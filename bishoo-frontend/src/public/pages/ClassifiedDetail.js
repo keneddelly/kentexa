@@ -12,6 +12,8 @@ import { classifiedLink } from '../utils/shareLinks';
 import { formatText, formatTitle } from '../utils/kentexaText';
 import ListingStatsCard from '../components/ListingStatsCard';
 
+import { applyPageSeo, absoluteImageUrl } from '../../utils/pageSeo';
+
 /**
  * ClassifiedDetail — one listing (owner 2026-10-26 redesign, same look as the
  * product page): photos, price and facts, then the person or business behind it
@@ -166,6 +168,23 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
       .catch(() => { if (live) setPublicViews(null); });
     return () => { live = false; };
   }, [classified?.id]);
+
+  // Search discovery: give every public classified its own title, canonical URL and structured data.
+  useEffect(() => {
+    if (!classified) return undefined;
+    const name = String(classified.title || 'Tangazo').trim();
+    const description = String(classified.description || `Tazama tangazo la ${name} kwenye Kentexa Tanzania.`).replace(/\\s+/g, ' ').slice(0, 160);
+    const canonical = `${window.location.origin}${window.location.pathname}`;
+    const image = absoluteImageUrl(classified.images?.[0]);
+    const price = Number(classified.price);
+    return applyPageSeo({
+      title: `${name} | Tangazo Kentexa Tanzania`, description, canonical, image, type: 'product',
+      jsonLd: { '@context': 'https://schema.org', '@type': 'Product', name, description, url: canonical,
+        ...(image ? { image: [image] } : {}),
+        ...(Number.isFinite(price) && price > 0 ? { offers: { '@type': 'Offer', priceCurrency: 'TZS', price: String(price), availability: 'https://schema.org/InStock', url: canonical } } : {}) },
+    });
+  }, [classified]);
+
   const goBack = () => onNavigate('back');
   const backBar = (
     <div style={{ height:52, display:'flex', alignItems:'center', padding:'0 8px', backgroundColor:WH, borderBottom:`1px solid ${LINE}` }}>
