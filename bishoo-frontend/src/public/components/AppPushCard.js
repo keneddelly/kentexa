@@ -75,11 +75,16 @@ export default function AppPushCard({ allowDenied = true, variant = 'float' } = 
     );
   }
 
+  // Float variant: a centered popup over a dimmed backdrop (owner 2026-11-29: centered, not below the page).
   return (
+    <div style={{
+      position: 'fixed', inset: 0, zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center',
+      padding: 16, background: 'rgba(15,23,42,0.45)',
+    }}>
     <div data-testid="app-push-card" role="status" style={{
-      position: 'fixed', bottom: 76, left: 16, right: 16, maxWidth: 440, margin: '0 auto', zIndex: 9000,
-      background: '#0f172a', color: '#fff', borderRadius: 16, padding: 14, boxShadow: '0 8px 30px rgba(0,0,0,0.24)',
-      display: 'flex', flexDirection: 'column', gap: 8,
+      width: '100%', maxWidth: 360,
+      background: '#0f172a', color: '#fff', borderRadius: 16, padding: 18, boxShadow: '0 12px 40px rgba(0,0,0,0.3)',
+      display: 'flex', flexDirection: 'column', gap: 10,
     }}>
       <strong style={{ fontSize: 14 }}>Washa arifa za KenteXa</strong>
       <span style={{ fontSize: 13, opacity: 0.85, lineHeight: 1.45 }}>
@@ -99,6 +104,7 @@ export default function AppPushCard({ allowDenied = true, variant = 'float' } = 
           Baadaye
         </button>
       </div>
+    </div>
     </div>
   );
 }
