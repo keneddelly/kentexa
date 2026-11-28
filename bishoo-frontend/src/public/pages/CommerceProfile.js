@@ -184,9 +184,11 @@ const tabs = (profileType, isOwn, t) => {
   if (!rest.some(x => x.key === 'about')) rest.push({ key:'about', label:t('commerce_profile.tab_about') });
   // Owner 2026-11-29: a user's ads (Matangazo) and services (Huduma) open before Machapisho.
   if (profileType === 'personal') {
-    const direct = rest
-      .filter(x => x.key === 'posts' || x.key === 'services_pub')
-      .map(x => (x.key === 'posts' ? { ...x, label:'Matangazo' } : { ...x, label:'Huduma' }));
+    // Huduma leads, then Matangazo (Huduma is first when there are no ads).
+    const direct = [
+      ...rest.filter(x => x.key === 'services_pub').map(x => ({ ...x, label:'Huduma' })),
+      ...rest.filter(x => x.key === 'posts').map(x => ({ ...x, label:'Matangazo' })),
+    ];
     const others = rest.filter(x => !direct.some(d => d.key === x.key));
     return feed ? [...direct, { ...feed, label:'Machapisho' }, ...others] : [...direct, ...others];
   }
@@ -677,7 +679,7 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
     // Owner 2026-11-29: a business without a shop page shows its ads (Bidhaa) and services (Huduma)
     // first, the way Duka opens on Bidhaa. Store and brand pages keep their own layout above/below.
     : activeProfile.type === 'business' && !isBrandPage
-      ? [...plainTabs.filter((x) => x.key === 'posts' || x.key === 'services_pub').map((x) => (x.key === 'posts' ? { ...x, label: 'Matangazo' } : x)), ...plainTabs.filter((x) => x.key !== 'posts' && x.key !== 'services_pub')]
+      ? [...plainTabs.filter((x) => x.key === 'services_pub'), ...plainTabs.filter((x) => x.key === 'posts').map((x) => ({ ...x, label: 'Matangazo' })), ...plainTabs.filter((x) => x.key !== 'posts' && x.key !== 'services_pub')]
     : plainTabs;
   const shopHours = isStore ? openState(storefront?.openingHours) : null;
 
