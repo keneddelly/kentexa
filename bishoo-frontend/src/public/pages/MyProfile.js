@@ -109,6 +109,27 @@ const MyProfile = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser, on
     } catch { setMarketingError(t('my_profile.marketing_failed')); }
     finally { setMarketingSaving(false); }
   };
+  // Follower post digest: one daily email about new posts from businesses and communities the
+  // person follows or has joined. Opt-in, default off.
+  const [digestOn, setDigestOn] = useState(false);
+  const [digestSaving, setDigestSaving] = useState(false);
+  const [digestError, setDigestError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    api.get('/email/digest/preference')
+      .then((r) => { if (alive) setDigestOn(!!r.data?.enabled); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const toggleDigest = async () => {
+    if (digestSaving) return;
+    setDigestSaving(true); setDigestError('');
+    try {
+      const res = await api.patch('/email/digest/preference', { enabled: !digestOn });
+      setDigestOn(!!res.data?.enabled);
+    } catch { setDigestError('Imeshindikana kuhifadhi. Jaribu tena.'); }
+    finally { setDigestSaving(false); }
+  };
   const [rep,        setRep]        = useState(null);
   const [orders,     setOrders]     = useState([]);
   const [payments,   setPayments]   = useState([]);
@@ -1008,6 +1029,12 @@ const MyProfile = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser, on
                   sub={marketingError || (marketingOff ? t('my_profile.marketing_off') : t('my_profile.marketing_on'))}
                   value={marketingOff ? t('my_profile.marketing_value_off') : t('my_profile.marketing_value_on')} color={marketingOff ? '#536471' : '#16A34A'}
                   onAction={toggleMarketing} />
+              </div>
+              <div data-testid="digest-toggle">
+                <Row icon="bell" label="Barua za machapisho mapya"
+                  sub={digestError || (digestOn ? 'Utapokea muhtasari wa machapisho mapya kila siku' : 'Hupokei muhtasari wa machapisho mapya')}
+                  value={digestOn ? 'Imewashwa' : 'Imezimwa'} color={digestOn ? '#16A34A' : '#536471'}
+                  onAction={toggleDigest} />
               </div>
               {isBusinessOwner && (
                 <Row icon="store" label={t('my_profile.store_settings_label')}
