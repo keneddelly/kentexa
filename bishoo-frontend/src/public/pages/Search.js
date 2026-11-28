@@ -16,7 +16,6 @@ import { B, DK, GR, WH, LINE, fmt, Icon, I, Star, Verified, Avatar, Photo, selle
 import { trackSearch } from '../hooks/useAnalytics';
 import { isAppleMobile } from '../utils/isAppleMobile';
 import api           from '../../api/api';
-import ContactDiscovery from '../components/ContactDiscovery';
 import { listingUrl, listingWhatsAppHref } from '../utils/listingWhatsApp';
 
 
@@ -896,7 +895,13 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
         {/* ── DISCOVER (no search yet) ── */}
         {!searched && (
           <>
-            {isLoggedIn && <ContactDiscovery compact />}
+            {/* Owner 2026-11-29: contacts no longer take the top of Soko; a small link opens the invite page. */}
+            {isLoggedIn && (
+              <button type="button" onClick={() => onNavigate('InviteFriends')}
+                style={{ display:'block', margin:'0 0 14px', padding:0, border:'none', background:'none', color:B, fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
+                Tafuta marafiki kutoka contacts →
+              </button>
+            )}
             {/* Businesses first: the identity behind the products (CLAUDE.md §15). */}
             {sellers.length > 0 && (
               <Section title={t('search.businesses_title')} sub={t('search.businesses_sub')}
