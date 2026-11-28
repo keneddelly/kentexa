@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CommerceProfile from './CommerceProfile';
 import api from '../../api/api';
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), defaults: { baseURL: '' } } }));
@@ -46,6 +46,8 @@ test('personal profile: visitors see the Listings tab right after Moments; a lis
     return Promise.resolve({ data: [] });
   });
   render(<CommerceProfile pageParam="45" currentUser={{ id: 99 }} isLoggedIn onNavigate={onNavigate} />);
+  // Owner 2026-11-29: the profile opens on Matangazo; the Machapisho posts are one tap away.
+  fireEvent.click(await screen.findByRole('button', { name: 'Machapisho' }));
   const img = await screen.findByTestId('post-photo');
   const labels = screen.getAllByRole('button').map(b => b.textContent);
   const iMoments = labels.indexOf('Machapisho'); // owner 2026-11-02: Moments tab is now Machapisho
