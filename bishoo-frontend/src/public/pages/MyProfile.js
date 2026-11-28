@@ -954,6 +954,20 @@ const MyProfile = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser, on
               <Row icon="bell" label={t('my_profile.notifications_label')} value={unread > 0 ? t('my_profile.new_count', { count: unread }) : t('my_profile.all_read')}
                 color={unread>0?'#dc2626':GR}
                 onAction={() => onNavigate('Activity')} />
+              <Row icon="bell" label="Phone notifications"
+                sub={pushState === 'enabled' ? 'Alerts are on for this device' :
+                  pushState === 'unavailable' ? 'Alerts are not available yet' :
+                  pushState === 'denied' ? 'Allow alerts in your device settings' :
+                  pushState === 'unsupported' ? 'Install Kentexa to check if alerts are supported' :
+                  pushKey === null ? 'Checking availability…' : 'Get alerts for messages, moments and followers'}
+                onAction={pushKey ? async () => {
+                  try {
+                    if (pushState === 'enabled') {
+                      await disablePushNotifications();
+                      setPushState('off');
+                    } else setPushState(await enablePushNotifications(pushKey));
+                  } catch { setPushState('unavailable'); }
+                } : undefined} />
               <div data-testid="digest-toggle">
                 <Row icon="bell" label="Barua za machapisho mapya"
                   sub={digestError || (digestOn ? 'Utapokea muhtasari wa machapisho mapya kila siku' : 'Hupokei muhtasari wa machapisho mapya')}
@@ -1016,20 +1030,6 @@ const MyProfile = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser, on
                 <Row icon="phone" label={t('my_profile.install_kentexa_label')}
                   sub={t('my_profile.install_kentexa_sub')} onAction={onInstallKentexa} />
               )}
-              <Row icon="bell" label="Phone notifications"
-                sub={pushState === 'enabled' ? 'Alerts are on for this device' :
-                  pushState === 'unavailable' ? 'Alerts are not available yet' :
-                  pushState === 'denied' ? 'Allow alerts in your device settings' :
-                  pushState === 'unsupported' ? 'Install Kentexa to check if alerts are supported' :
-                  pushKey === null ? 'Checking availability…' : 'Get alerts for messages, moments and followers'}
-                onAction={pushKey ? async () => {
-                  try {
-                    if (pushState === 'enabled') {
-                      await disablePushNotifications();
-                      setPushState('off');
-                    } else setPushState(await enablePushNotifications(pushKey));
-                  } catch { setPushState('unavailable'); }
-                } : undefined} />
               <div data-testid="marketing-toggle">
                 <Row icon="bell" label={t('my_profile.marketing_label')}
                   sub={marketingError || (marketingOff ? t('my_profile.marketing_off') : t('my_profile.marketing_on'))}
