@@ -157,6 +157,11 @@ const BusinessDashboard = ({ onNavigate, isLoggedIn, activeContext, businessId }
     } finally { setSaving(false); }
   };
 
+  useEffect(() => {
+    if (!business?.id) return;
+    api.get(`/business/${business.id}/setup-counts`).then((r) => setSetupCounts(r.data || null)).catch(() => setSetupCounts(null));
+  }, [business?.id]);
+
   if (loading) return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: GR }}>
       {t('common.loading')}
@@ -176,11 +181,6 @@ const BusinessDashboard = ({ onNavigate, isLoggedIn, activeContext, businessId }
       <div style={{ padding: '48px 24px', textAlign: 'center', color: GR }}>{error}</div>
     </div>
   );
-
-  useEffect(() => {
-    if (!business?.id) return;
-    api.get(`/business/${business.id}/setup-counts`).then((r) => setSetupCounts(r.data || null)).catch(() => setSetupCounts(null));
-  }, [business?.id]);
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#f1f5f9' }}>
