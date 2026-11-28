@@ -707,10 +707,14 @@ export class KentexaFeeService implements OnModuleInit {
     if (!(await this.ready())) throw new BadRequestException(FEE_TEXT.notReady);
     const why = String(reason ?? '').trim();
     if (decision === 'reject' && why.length < 5) throw new BadRequestException(FEE_TEXT.reasonShort);
-    const [row] = await this.db.query(`UPDATE public.kentexa_fee_payment
+    // TypeORM returns [rows, affectedCount] for an UPDATE on Postgres, so take the rows first.
+    // Reading the first element as the row gave undefined ids -> NaN in later queries (Error Watch, 2026-11-28).
+    const updated: any = await this.db.query(`UPDATE public.kentexa_fee_payment
       SET status = $2::varchar, reason = $3::varchar, "reviewedByUserId" = $4::int, "reviewedAt" = now()
       WHERE id = $1::int AND status = 'waiting' RETURNING "accountType", "accountId", "userId", amount`,
       [id, decision === 'confirm' ? 'confirmed' : 'rejected', decision === 'reject' ? why.slice(0, 200) : null, adminUserId]);
+    const updatedRows: any[] = Array.isArray(updated?.[0]) ? updated[0] : (updated ?? []);
+    const row = updatedRows[0];
     if (!row) {
       const [exists] = await this.db.query(`SELECT id FROM public.kentexa_fee_payment WHERE id = $1::int`, [id]);
       throw exists ? new BadRequestException(FEE_TEXT.notWaiting) : new NotFoundException(FEE_TEXT.missing);
