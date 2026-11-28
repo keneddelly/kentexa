@@ -4,10 +4,18 @@
  * remembers it (campaignIntent), then opens sign-up; after sign-up the person
  * is taken to that service. Sign-up itself is unchanged: phone or email.
  */
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AUDIENCES, Icon } from './Welcome';
 import { setIntent } from '../../utils/campaignIntent';
+
+// Swahili unless the visitor chose a language (?lang= or a saved choice). Not saved here, so the
+// first-visit language picker still opens and the visitor can switch.
+const hasLanguageChoice = () => {
+  try {
+    return !!new URLSearchParams(window.location.search).get('lang') || !!localStorage.getItem('kentexa_lang');
+  } catch { return false; }
+};
 
 const CSS = `
 .kxa{min-height:100vh;background:#fff;color:#0f1419;font-family:inherit}
@@ -30,7 +38,10 @@ const CSS = `
 `;
 
 const ServiceChooser = ({ onNavigate }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  useEffect(() => {
+    if (!hasLanguageChoice()) i18n.changeLanguage('sw');
+  }, [i18n]);
   const choose = (intent) => {
     setIntent(intent);
     onNavigate('Register');
