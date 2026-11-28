@@ -254,10 +254,10 @@ const MessageBubble = ({ msg, mode, t, onRetry, onNavigate }) => {
       <div data-testid="bubble" style={{ maxWidth: '78%', backgroundColor: bg, color: INK,
         padding: msg.imageUrl && !msg.content ? 4 : '7px 10px 5px', borderRadius: 12,
         borderBottomRightRadius: isMine ? 4 : 12, borderBottomLeftRadius: isMine ? 12 : 4,
-        fontSize: 15, lineHeight: 1.4, boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)', opacity: isSending ? 0.7 : 1, overflowWrap: 'anywhere' }}>
+        fontSize: 15, lineHeight: 1.4, boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)', opacity: isSending ? 0.7 : 1, overflowWrap: 'break-word' }}>
         {isNote && <div style={{ fontSize: 12, fontWeight: 700, color: '#92400e', marginBottom: 2 }}>{t('seller_inbox.internal_note_label')}</div>}
         {msg.imageUrl && <img src={msg.imageUrl} alt="" style={{ maxWidth: '100%', borderRadius: 10, display: 'block', marginBottom: msg.content ? 4 : 0 }} />}
-        {msg.content && <span style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</span>}
+        {msg.content && <span style={{ whiteSpace: 'pre-line' }}>{msg.content}</span>}
         <span style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 3, fontSize: 12, color: MUTED, marginTop: 2,
           ...(msg.imageUrl && !msg.content ? { padding: '0 4px 2px' } : {}) }}>
           {msg.createdAt ? hhmm(msg.createdAt) : ''}
