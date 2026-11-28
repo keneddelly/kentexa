@@ -1288,7 +1288,13 @@ export class ConversationService {
       take: limit + 1,
     });
     const hasMore = rows.length > limit;
-    const page = rows.slice(0, limit).reverse(); // oldest-first for display
+    // Unsent (owner 2026-11-28): the text and photo are hidden for everyone. The row is kept,
+    // so audit and admin chat review still see what was sent.
+    const page = rows.slice(0, limit).reverse().map((m) => (
+      m.metadata?.unsentAt
+        ? ({ ...m, content: null, imageUrl: null, unsent: true } as unknown as ConversationMessage)
+        : m
+    )); // oldest-first for display
     return { messages: page, hasMore };
   }
 
@@ -1309,6 +1315,48 @@ export class ConversationService {
         .execute();
       if (res?.affected) this.gateway.emitMessagesRead(conversationId, readerSide);
     } catch { /* never block reading */ }
+  }
+
+  /**
+   * Unsend (owner 2026-11-28): the sender takes back one of their own messages, once. The message
+   * is marked in its metadata, so no schema change is needed. Seller side: a seller or employee
+   * message in a conversation the caller owns. Buyer side: a customer message in a conversation
+   * the caller started. System messages and other people's messages cannot be unsent.
+   */
+  async unsendMessage(
+    actorId: number,
+    conversationId: number,
+    messageId: number,
+    side: 'seller' | 'buyer',
+    workspaceHint?: WorkspaceHint,
+  ): Promise<{ id: number; unsentAt: string }> {
+    const convo = await this.convoRepo.findOne({
+      where: side === 'seller'
+        ? { id: conversationId, sellerId: actorId }
+        : { id: conversationId, customerId: actorId },
+    });
+    if (!convo) throw new NotFoundException('Conversation not found');
+    if (
+      side === 'seller' &&
+      workspaceHint &&
+      convo.ownerWorkspaceId != null &&
+      (convo.ownerWorkspaceType !== workspaceHint.workspaceType || convo.ownerWorkspaceId !== workspaceHint.workspaceId)
+    ) {
+      throw new ForbiddenException('This conversation does not belong to your active Seller workspace');
+    }
+    const msg = await this.msgRepo.findOne({ where: { id: messageId, conversationId } });
+    if (!msg) throw new NotFoundException('Message not found');
+    const mine = side === 'seller'
+      ? ['seller', 'employee'].includes(msg.senderType)
+      : msg.senderType === 'customer';
+    if (!mine) throw new ForbiddenException('You can only unsend your own messages');
+    const existing = (msg.metadata as any)?.unsentAt;
+    if (existing) return { id: msg.id, unsentAt: String(existing) };
+    const unsentAt = new Date().toISOString();
+    await this.msgRepo.update(messageId, {
+      metadata: { ...(msg.metadata || {}), unsentAt } as any,
+    } as any);
+    return { id: messageId, unsentAt };
   }
 
   async getMessages(

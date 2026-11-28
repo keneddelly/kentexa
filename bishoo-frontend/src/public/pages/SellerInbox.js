@@ -168,7 +168,7 @@ const ConversationRow = ({ convo, onClick, t, menuOpen, onOpenMenu, onCloseMenu,
 
 const cardBox = { backgroundColor: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', overflow: 'hidden' };
 
-const MessageBubble = ({ msg, mode, t, onRetry, onNavigate }) => {
+const MessageBubble = ({ msg, mode, t, onRetry, onNavigate, onUnsend }) => {
   const isMine = isMineMsg(msg, mode);
   const isSystem = msg.senderType === 'system';
   const isNote = msg.isNote;
@@ -257,13 +257,21 @@ const MessageBubble = ({ msg, mode, t, onRetry, onNavigate }) => {
         fontSize: 15, lineHeight: 1.4, boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)', opacity: isSending ? 0.7 : 1, overflowWrap: 'break-word' }}>
         {isNote && <div style={{ fontSize: 12, fontWeight: 700, color: '#92400e', marginBottom: 2 }}>{t('seller_inbox.internal_note_label')}</div>}
         {msg.imageUrl && <img src={msg.imageUrl} alt="" style={{ maxWidth: '100%', borderRadius: 10, display: 'block', marginBottom: msg.content ? 4 : 0 }} />}
-        {msg.content && <span style={{ whiteSpace: 'pre-line' }}>{msg.content}</span>}
+        {msg.unsent
+          ? <span style={{ fontStyle: 'italic', color: MUTED }}>Ujumbe umefutwa</span>
+          : msg.content && <span style={{ whiteSpace: 'pre-line' }}>{msg.content}</span>}
         <span style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 3, fontSize: 12, color: MUTED, marginTop: 2,
           ...(msg.imageUrl && !msg.content ? { padding: '0 4px 2px' } : {}) }}>
           {msg.createdAt ? hhmm(msg.createdAt) : ''}
           {isMine && !isNote && (isSending ? <Spinner size={12} color={MUTED} /> : !isFailed && <Ticks read={!!(msg.isRead || msg.readAt)} />)}
         </span>
       </div>
+      {isMine && !isNote && !isSystem && !msg.unsent && !isSending && !isFailed && onUnsend && (
+        <button type="button" onClick={() => onUnsend(msg)}
+          style={{ marginTop: 2, background: 'none', border: 'none', cursor: 'pointer', color: BLUE, fontSize: 12, fontWeight: 700, fontFamily: 'inherit', padding: '2px 4px' }}>
+          Futa ujumbe
+        </button>
+      )}
       {isFailed && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, fontSize: 12 }}>
           <span style={{ color: '#b91c1c' }}>{t('seller_inbox.status_failed')}</span>
@@ -740,6 +748,17 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
 
   const handleRetry = (msg) => msg._file ? handleAttachImage(msg._file, msg.id) : handleSend(msg);
 
+  // Unsend (owner 2026-11-28): the sender takes back their own message. The text disappears for
+  // everyone; the server keeps the row for audit. Seller and buyer threads only.
+  const handleUnsend = async (msg) => {
+    const base = active?._mode === 'buyer' ? '/business/my-conversations' : active?._mode === 'seller' ? '/business/inbox' : null;
+    if (!base || !msg?.id || msg._status) return;
+    try {
+      await api.patch(`${base}/${active.id}/messages/${msg.id}/unsend`);
+      setMessages(prev => prev.map(m => (m.id === msg.id ? { ...m, content: null, imageUrl: null, unsent: true } : m)));
+    } catch { /* the message stays as it was */ }
+  };
+
   // `item` is already normalized to {type, id, name, price, image} by the
   // products+classifieds fetch above, regardless of which listing type it
   // came from — share-product itself doesn't care (see its own comment),
@@ -1009,7 +1028,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
                           <span data-testid="day-separator" style={{ fontSize: 12, color: MUTED, backgroundColor: '#fff', padding: '4px 10px', borderRadius: 8 }}>{g.label}</span>
                         </div>
                       )}
-                      {g.items.map(msg => <MessageBubble key={msg.id} msg={msg} mode={active._mode} t={t} onRetry={handleRetry} onNavigate={onNavigate} />)}
+                      {g.items.map(msg => <MessageBubble key={msg.id} msg={msg} mode={active._mode} t={t} onRetry={handleRetry} onUnsend={handleUnsend} onNavigate={onNavigate} />)}
                     </React.Fragment>
                   ))}
                 </>

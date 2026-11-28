@@ -438,6 +438,17 @@ export class BusinessController {
     );
   }
 
+  @Patch('inbox/:id/messages/:messageId/unsend')
+  async unsendInboxMessage(
+    @Request() req,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('messageId', ParseIntPipe) messageId: number,
+  ) {
+    const sellerId = await this.resolveInboxActorId(req.user, 'canSendMessages');
+    const hint = await this.resolveSellerWorkspaceHint(req.user);
+    return this.conversationService.unsendMessage(sellerId, id, messageId, 'seller', hint);
+  }
+
   @Get('inbox/:id/messages')
   async getMessages(
     @Request() req,
@@ -702,6 +713,15 @@ export class BusinessController {
   }
 
   @UseGuards(RoleContextGuard)
+  @Patch('my-conversations/:id/messages/:messageId/unsend')
+  unsendMyMessage(
+    @Request() req,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('messageId', ParseIntPipe) messageId: number,
+  ) {
+    return this.conversationService.unsendMessage(req.user.id, id, messageId, 'buyer');
+  }
+
   @Get('my-conversations/:id/messages')
   getMyConversationMessages(
     @Request() req,
