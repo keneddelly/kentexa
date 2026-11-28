@@ -18,8 +18,10 @@ export const JOURNEYS = {
     steps: [
       { id: 'profile', labelKey: 'onboarding.journey_approved_seller_step_profile', labelDefault: 'Kamilisha wasifu wa biashara', targetPage: 'BusinessDashboard',
         computeDone: ctx => !!(ctx.business?.logo && ctx.business?.description && ctx.business?.category) },
-      { id: 'first_post', labelKey: 'onboarding.journey_approved_seller_step_first_post', labelDefault: 'Weka chapisho lako la kwanza', targetPage: 'Home' },
-      { id: 'first_offer', labelKey: 'onboarding.journey_approved_seller_step_first_offer', labelDefault: 'Ongeza bidhaa au huduma', targetPage: 'SellerProducts' },
+      { id: 'first_post', labelKey: 'onboarding.journey_approved_seller_step_first_post', labelDefault: 'Weka chapisho lako la kwanza', targetPage: 'Home',
+        computeDone: ctx => Number(ctx.counts?.posts || 0) > 0 },
+      { id: 'first_offer', labelKey: 'onboarding.journey_approved_seller_step_first_offer', labelDefault: 'Ongeza bidhaa au huduma', targetPage: 'SellerProducts',
+        computeDone: ctx => Number(ctx.counts?.products || 0) + Number(ctx.counts?.services || 0) > 0 },
     ],
   },
 

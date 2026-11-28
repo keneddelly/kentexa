@@ -67,6 +67,7 @@ const BusinessDashboard = ({ onNavigate, isLoggedIn, activeContext, businessId }
   const [insight, setInsight] = useState(null);
   const [insightLoading, setInsightLoading] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [setupCounts, setSetupCounts] = useState(null);
   const [error, setError] = useState('');
   const [showEdit, setShowEdit] = useState(false);
   const [editForm, setEditForm] = useState(null);
@@ -176,6 +177,11 @@ const BusinessDashboard = ({ onNavigate, isLoggedIn, activeContext, businessId }
     </div>
   );
 
+  useEffect(() => {
+    if (!business?.id) return;
+    api.get(`/business/${business.id}/setup-counts`).then((r) => setSetupCounts(r.data || null)).catch(() => setSetupCounts(null));
+  }, [business?.id]);
+
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#f1f5f9' }}>
       <BackBar onBack={() => onNavigate('back')} title={t('business_dashboard.title')} top={0} />
@@ -183,7 +189,7 @@ const BusinessDashboard = ({ onNavigate, isLoggedIn, activeContext, businessId }
       <div style={{ padding: 16, maxWidth: 560, margin: '0 auto' }}>
         {/* Setup checklist after approval (sellers only) */}
         {dash?.hasSeller && business && (
-          <SetupProgressCard journeyKey="approved_seller" context={{ business }} onNavigate={onNavigate} />
+          <SetupProgressCard journeyKey="approved_seller" context={{ business, counts: setupCounts }} onNavigate={onNavigate} />
         )}
         {/* Header */}
         <SCard>
