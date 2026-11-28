@@ -10,13 +10,17 @@ export const DIGEST_MAX_BUSINESSES = 5;
 export interface DigestPostRow {
   id: number;
   title: string;
-  commerceProfileId: number;
-  bizName: string;
+  /** 'p<commerceProfileId>' for a business post, 'c<communityId>' for a community discussion. */
+  groupKey: string;
+  /** The business name, or the community's name for a discussion. */
+  label: string;
+  inCommunity: boolean;
 }
 
 export interface DigestSection {
-  commerceProfileId: number;
-  bizName: string;
+  groupKey: string;
+  label: string;
+  inCommunity: boolean;
   count: number;
   posts: { id: number; title: string }[];
 }
@@ -49,14 +53,14 @@ export function verifyDigestToken(token: unknown, secret: string): number | null
   return timingSafeEqual(expected, given) ? userId : null;
 }
 
-/** Group new posts by business: newest first, a few titles per business, a few businesses per email. */
+/** Group new posts by business or community: newest first, a few titles each, a few groups per email. */
 export function groupDigest(rows: DigestPostRow[]): DigestSection[] {
-  const byBiz = new Map<number, DigestSection>();
+  const byBiz = new Map<string, DigestSection>();
   for (const r of rows) {
-    let s = byBiz.get(r.commerceProfileId);
+    let s = byBiz.get(r.groupKey);
     if (!s) {
-      s = { commerceProfileId: r.commerceProfileId, bizName: r.bizName || 'Biashara', count: 0, posts: [] };
-      byBiz.set(r.commerceProfileId, s);
+      s = { groupKey: r.groupKey, label: r.label || 'Biashara', inCommunity: !!r.inCommunity, count: 0, posts: [] };
+      byBiz.set(r.groupKey, s);
     }
     s.count += 1;
     if (s.posts.length < DIGEST_MAX_POSTS_PER_BUSINESS) s.posts.push({ id: r.id, title: r.title || '' });
