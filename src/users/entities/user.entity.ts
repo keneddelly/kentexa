@@ -207,14 +207,6 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   marketingOptOutAt: Date | null;
 
-  // Follower post digest: one email a day about new public posts from businesses this person
-  // follows. Opt-in (false by default). lastPostDigestAt is the cut-off for the next digest.
-  @Column({ type: 'boolean', default: false })
-  emailPostUpdates: boolean;
-
-  @Column({ type: 'timestamptz', nullable: true })
-  lastPostDigestAt: Date | null;
-
   @Column({ type: 'simple-array', nullable: true })
   interests: string[] | null; // ['electronics','fashion','food'...]
 

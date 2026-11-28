@@ -61,12 +61,19 @@ export class FollowerDigestService {
     }
     this.running = true;
     try {
-      const users: DigestUser[] = await this.db.query(
-        `SELECT id, email, name, "lastPostDigestAt" FROM public."user"
+      let users: DigestUser[];
+      try {
+        users = await this.db.query(
+          `SELECT id, email, name, "lastPostDigestAt" FROM public."user"
           WHERE "emailPostUpdates" = true AND "isVerified" = true AND "marketingOptOut" = false
             AND email IS NOT NULL AND email <> ''
           ORDER BY id LIMIT ${MAX_USERS_PER_RUN}`,
-      );
+        );
+      } catch (err) {
+        // Most likely the digest migration has not run yet. Nothing is sent; nothing else breaks.
+        this.logger.warn(`Follower digest skipped: ${(err as Error).message}`);
+        return result;
+      }
       for (const u of users) {
         try {
           result[await this.digestFor(u, now)] += 1;
