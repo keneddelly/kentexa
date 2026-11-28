@@ -3022,6 +3022,16 @@
         "subheadline": "Collectez et livrez des colis dans votre ville, recevez des missions sur votre téléphone et gagnez à chaque course.",
         "cta": "Postuler comme agent"
       },
+      "transport": {
+        "headline": "Enregistrez votre véhicule sur KenteXa",
+        "subheadline": "Trouvez des colis à transporter en ville et entre régions, planifiez vos trajets et soyez payé à chaque course.",
+        "cta": "Rejoindre comme transporteur"
+      },
+      "community": {
+        "headline": "Rejoignez les communautés KenteXa",
+        "subheadline": "Rencontrez des personnes qui partagent vos intérêts, participez aux discussions et recevez les nouvelles des entreprises proches.",
+        "cta": "Rejoindre une communauté"
+      },
       "business": {
         "headline": "Mettez votre entreprise sur KenteXa",
         "subheadline": "Hôtel, restaurant, boutique ou bureau : une page, un menu QR, une caisse gratuite et des clients qui vous écrivent.",
@@ -3098,6 +3108,21 @@
           "title": "Agents de livraison",
           "desc": "Collectez et livrez dans votre ville ; gagnez à chaque course.",
           "cta": "Postuler comme agent"
+        },
+        "transport": {
+          "title": "Transporteurs",
+          "desc": "Voiture, moto ou camion : trouvez des livraisons et planifiez votre horaire.",
+          "cta": "Rejoindre comme transporteur"
+        },
+        "classified": {
+          "title": "Petites annonces gratuites",
+          "desc": "Vendez, achetez ou louez vite ; les acheteurs proches voient votre annonce.",
+          "cta": "Publier une annonce"
+        },
+        "community": {
+          "title": "Communautés",
+          "desc": "Rejoignez des groupes qui partagent vos intérêts, participez aux discussions et interrogez les membres.",
+          "cta": "Trouver une communauté"
         },
         "service": {
           "title": "Prestataires de services",
