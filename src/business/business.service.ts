@@ -169,6 +169,22 @@ export class BusinessService {
   // Own dashboard stats -- only what this Business genuinely has data for
   // today. Leads/Messages are honest empty placeholders, not real backing
   // data yet (see Phase 2 plan's "explicitly not in this phase").
+  // Setup checklist counts for the approved-seller journey: how many posts, services and products
+  // this business has. Authorization is the dashboard's own check (getDashboard throws if not allowed).
+  async getSetupCounts(businessId: number, user: User): Promise<{ posts: number; services: number; products: number }> {
+    await this.getDashboard(businessId, user);
+    const one = async (sql: string, params: any[]): Promise<number> => {
+      const rows = await this.dataSource.query(sql, params);
+      return Number(rows?.[0]?.c || 0);
+    };
+    const [posts, services, products] = await Promise.all([
+      one(`SELECT COUNT(*)::int AS c FROM "business_feed_item" WHERE "businessId" = $1`, [businessId]),
+      one(`SELECT COUNT(*)::int AS c FROM "service_ad" WHERE "businessId" = $1`, [businessId]),
+      one(`SELECT COUNT(*)::int AS c FROM "product" p WHERE p."commerceProfileId" IN (SELECT cp.id FROM "commerce_profile" cp WHERE cp."businessId" = $1)`, [businessId]),
+    ]);
+    return { posts, services, products };
+  }
+
   async getDashboard(businessId: number, user: User) {
     const business = await this.findById(businessId);
     if (business.user.id !== user.id) {

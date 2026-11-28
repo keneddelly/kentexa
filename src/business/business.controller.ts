@@ -162,6 +162,11 @@ export class BusinessController {
     return this.businessService.getDashboard(id, req.user);
   }
 
+  @Get(':id/setup-counts')
+  getSetupCounts(@Param('id', ParseIntPipe) id: number, @Request() req) {
+    return this.businessService.getSetupCounts(id, req.user);
+  }
+
   @Get(':id/today')
   getTodayIntelligence(@Param('id', ParseIntPipe) id: number, @Request() req) {
     return this.businessService.getTodayIntelligence(id, req.user);
