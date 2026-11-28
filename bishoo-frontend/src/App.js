@@ -629,6 +629,19 @@ function App() {
         setNavParams(null);
         // Signed in from the checkout: straight on to the order; photo and welcome wait for Home.
         const fromCheckout = isCheckoutBuyer();
+        // A new account (photo or welcome still to come) keeps its sign-up choice: it is handed to
+        // the photo and welcome steps through kentexa_after_login, which both already honour.
+        // Without this a new ad sign-up landed on Home and the chosen service was lost.
+        const newAccountSteps = !fromCheckout && profile &&
+          ((!profile.avatarUrl && !photoSkipped(profile.id)) || profile.onboardingCompleted === false);
+        if (newAccountSteps) {
+          const campaignDestination = destinationForIntent(consumeIntent());
+          try {
+            if (campaignDestination && !localStorage.getItem('kentexa_after_login')) {
+              localStorage.setItem('kentexa_after_login', campaignDestination);
+            }
+          } catch { /* storage blocked: the person still gets the photo and welcome steps */ }
+        }
         if (!fromCheckout && profile && !profile.avatarUrl && !photoSkipped(profile.id)) {
           setPage('AddProfilePhoto');
           return;
