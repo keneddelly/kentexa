@@ -27,8 +27,6 @@ import { CommunitiesService } from './communities.service';
 import { CommunitiesController } from './communities.controller';
 import { CvsService } from './cvs.service';
 import { FeedController } from './feed.controller';
-import { FollowerDigestController } from './follower-digest.controller';
-import { FollowerDigestService } from './follower-digest.service';
 import {
   EngagementsController,
   CommentsController,
@@ -81,10 +79,9 @@ import { TopicsAdminController } from './topics-admin.controller';
     ActivityModule,
     SearchModule,
   ],
-  controllers: [FollowerDigestController, FeedController, EngagementsController, CommentsController, CommunitiesController, HashtagsController, WriterWeekController, FeedTraysController, PostViewsController, SeriesController, TopicsAdminController, WriterOutreachController],
+  controllers: [FeedController, EngagementsController, CommentsController, CommunitiesController, HashtagsController, WriterWeekController, FeedTraysController, PostViewsController, SeriesController, TopicsAdminController, WriterOutreachController],
   providers: [
     SeriesService,
-    FollowerDigestService,
     WriterOutreachService,
     FeedService,
     CvsService,

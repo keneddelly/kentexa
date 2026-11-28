@@ -338,25 +338,4 @@ ${message}</p>
       );
     }
   }
-
-  // ── Follower post digest: one daily email, with one-click unsubscribe ────
-  // Never logs the address. Returns false instead of throwing, so the digest can retry later.
-  async sendPostDigest(email: string, subject: string, html: string, unsubscribeUrl: string): Promise<boolean> {
-    try {
-      await this.transporter.sendMail({
-        from: `"KenteXa" <${process.env.MAIL_USER}>`,
-        to: email,
-        subject,
-        html,
-        headers: {
-          'List-Unsubscribe': `<${unsubscribeUrl}>`,
-          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-        },
-      });
-      return true;
-    } catch (err) {
-      this.logger.warn(`Post digest email failed: ${(err as Error).message}`);
-      return false;
-    }
-  }
 }
