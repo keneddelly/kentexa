@@ -65,7 +65,9 @@ export const AUDIENCES = [
   { key: 'ship', icon: 'box', intent: 'ship', more: '/local-delivery-tanzania/' },
   { key: 'office', icon: 'office', intent: 'office', more: '/ofisi-ya-mizigo/' },
   { key: 'agent', icon: 'bike', intent: 'agent', more: null },
+  { key: 'transport', icon: 'truck', intent: 'transport', more: null },
   { key: 'service', icon: 'tool', intent: 'service', more: null },
+  { key: 'classified', icon: 'tag', intent: 'classified', more: null },
   { key: 'hotel', icon: 'dish', intent: 'business', more: '/hotel-restaurant-qr-menu/' },
   { key: 'writer', icon: 'pen', intent: 'writer', more: '/waandishi/' },
 ];

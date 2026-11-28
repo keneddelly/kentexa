@@ -2841,6 +2841,11 @@
         "subheadline": "Chukua na fikisha mizigo mjini kwako, pokea kazi kwenye simu yako na pata ada ya kila safari.",
         "cta": "Omba kuwa wakala"
       },
+      "transport": {
+        "headline": "Sajili gari lako kwenye KenteXa",
+        "subheadline": "Pata kazi za kusafirisha mizigo mjini na mikoani, panga njia zako na pokea malipo kwa kila safari.",
+        "cta": "Jiunge kama msafirishaji"
+      },
       "business": {
         "headline": "Weka biashara yako kwenye KenteXa",
         "subheadline": "Hoteli, mgahawa, duka au ofisi: ukurasa wa biashara, menyu ya QR, POS ya bure na wateja wanaokuandikia moja kwa moja.",
@@ -2917,6 +2922,16 @@
           "title": "Mawakala wa usafirishaji",
           "desc": "Chukua na fikisha mizigo mjini kwako; pata ada ya kila safari.",
           "cta": "Omba kuwa wakala"
+        },
+        "transport": {
+          "title": "Wasafirishaji",
+          "desc": "Gari, pikipiki au lori: pata kazi za usafirishaji na panga ratiba yako.",
+          "cta": "Jiunge kama msafirishaji"
+        },
+        "classified": {
+          "title": "Matangazo ya bure",
+          "desc": "Uza, nunua au pangisha haraka; wanunuzi wa karibu nawe wanakuona.",
+          "cta": "Weka tangazo"
         },
         "service": {
           "title": "Watoa huduma",

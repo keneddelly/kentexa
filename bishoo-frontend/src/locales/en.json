@@ -3062,6 +3062,11 @@
         "subheadline": "Collect and deliver parcels in your town, get jobs on your phone and earn a fee for every trip.",
         "cta": "Apply as an agent"
       },
+      "transport": {
+        "headline": "Register your vehicle on KenteXa",
+        "subheadline": "Find parcels to carry in town and across regions, plan your routes and get paid for every trip.",
+        "cta": "Join as a transporter"
+      },
       "business": {
         "headline": "Put your business on KenteXa",
         "subheadline": "Hotel, restaurant, shop or office: a business page, QR menu, free POS and customers who message you directly.",
@@ -3138,6 +3143,16 @@
           "title": "Delivery agents",
           "desc": "Collect and deliver parcels in your town; earn a fee for every trip.",
           "cta": "Apply as an agent"
+        },
+        "transport": {
+          "title": "Transporters",
+          "desc": "Car, motorbike or truck: find delivery jobs and plan your own schedule.",
+          "cta": "Join as a transporter"
+        },
+        "classified": {
+          "title": "Free classifieds",
+          "desc": "Sell, buy or rent quickly; buyers near you see your listing.",
+          "cta": "Post a classified"
         },
         "service": {
           "title": "Service providers",
