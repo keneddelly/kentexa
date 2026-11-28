@@ -84,37 +84,17 @@ export class FollowerDigestService {
 
   private async digestFor(u: DigestUser, now: Date): Promise<'sent' | 'skipped' | 'failed'> {
     const since = u.lastPostDigestAt ? new Date(u.lastPostDigestAt) : new Date(now.getTime() - DAY_MS);
-    // Two sources, both public posts only (email is never followers-only or request-only content):
-    //  1. a business post in a profile this person follows, outside communities, or inside an
-    //     OPEN community (the same rule the app uses);
-    //  2. any new discussion in an active community this person has joined (request-only too).
-    // Hidden or inactive profiles, auto-listings and the person's own posts are always left out.
     const rows: DigestPostRow[] = await this.db.query(
-      `SELECT x.id, x.title,
-              CASE WHEN x."communityId" IS NULL THEN 'p' || x."commerceProfileId" ELSE 'c' || x."communityId" END AS "groupKey",
-              CASE WHEN x."communityId" IS NULL
-                   THEN COALESCE(NULLIF(cp."displayName", ''), NULLIF(bu."storeName", ''), bu.name, 'Biashara')
-                   ELSE cv.name END AS label,
-              (x."communityId" IS NOT NULL) AS "inCommunity"
+      `SELECT x.id, x.title, x."commerceProfileId", COALESCE(cp."displayName", '') AS "bizName"
          FROM public.business_feed_item x
-         LEFT JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
-         LEFT JOIN public."user" bu ON bu.id = x."businessId"
-         LEFT JOIN public.community cv ON cv.id = x."communityId"
+         JOIN public.commerce_profile_follow f
+           ON f."commerceProfileId" = x."commerceProfileId" AND f."followerId" = $1
+         JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
         WHERE x."isActive" = true AND x.status::text = 'published' AND x.visibility::text = 'public'
-          AND x."autoListing" = false AND x."businessId" <> $1
+          AND x."autoListing" = false AND x."communityId" IS NULL
+          AND x."businessId" <> $1
           AND x."createdAt" > $2 AND x."createdAt" <= $3
-          AND (x."commerceProfileId" IS NULL OR (cp.status::text = 'active' AND cp."hiddenFromPublic" = false))
-          AND (
-            (x."communityId" IS NULL AND EXISTS (
-               SELECT 1 FROM public.commerce_profile_follow f
-                WHERE f."followerId" = $1 AND f."commerceProfileId" = x."commerceProfileId"))
-            OR (x."communityId" IS NOT NULL AND cv.status = 'active' AND (
-               EXISTS (SELECT 1 FROM public.community_member m
-                        WHERE m."communityId" = cv.id AND m."userId" = $1 AND m.status = 'active')
-               OR (cv."joinPolicy" = 'open' AND EXISTS (
-                    SELECT 1 FROM public.commerce_profile_follow f
-                     WHERE f."followerId" = $1 AND f."commerceProfileId" = x."commerceProfileId"))))
-          )
+          AND cp.status::text = 'active' AND cp."hiddenFromPublic" = false
         ORDER BY x."createdAt" DESC
         LIMIT 60`,
       [u.id, since, now],
@@ -163,9 +143,7 @@ export class FollowerDigestService {
   digestHtml(name: string | null, sections: DigestSection[], unsubscribeUrl: string): string {
     const blocks = sections
       .map((s) => {
-        const count = s.inCommunity
-          ? (s.count === 1 ? '1 mjadala mpya' : `${s.count} mijadala mipya`)
-          : (s.count === 1 ? '1 chapisho jipya' : `${s.count} machapisho mapya`);
+        const count = s.count === 1 ? '1 chapisho jipya' : `${s.count} machapisho mapya`;
         const titles = s.posts
           .map(
             (p) =>
@@ -173,7 +151,7 @@ export class FollowerDigestService {
           )
           .join('');
         return `<div style="padding:14px 0;border-top:1px solid #e6ecf0;">
-            <div style="font-weight:700;color:#0f1419;font-size:15px;">${escapeHtml(s.label)}</div>
+            <div style="font-weight:700;color:#0f1419;font-size:15px;">${escapeHtml(s.bizName)}</div>
             <div style="color:#536471;font-size:13px;margin:2px 0 4px;">${count}</div>
             ${titles}
           </div>`;
@@ -182,7 +160,7 @@ export class FollowerDigestService {
     return `<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0f1419;">
         <div style="font-size:22px;font-weight:900;">Kente<span style="color:#1d4ed8;">Xa</span></div>
         <p style="font-size:15px;line-height:1.6;">Habari ${escapeHtml(name || '')},</p>
-        <p style="font-size:15px;line-height:1.6;">Biashara na jumuiya zako kwenye KenteXa zimechapisha mambo mapya:</p>
+        <p style="font-size:15px;line-height:1.6;">Biashara unazozifuata kwenye KenteXa zimechapisha mambo mapya:</p>
         ${blocks}
         <p style="margin-top:18px;"><a href="${FRONTEND_URL}?src=email" style="color:#1d4ed8;">Fungua KenteXa</a></p>
         <p style="color:#94a3b8;font-size:12px;line-height:1.6;margin-top:24px;">
