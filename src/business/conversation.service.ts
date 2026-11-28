@@ -1291,7 +1291,7 @@ export class ConversationService {
     // Unsent (owner 2026-11-28): the text and photo are hidden for everyone. The row is kept,
     // so audit and admin chat review still see what was sent.
     const page = rows.slice(0, limit).reverse().map((m) => (
-      m.metadata?.unsentAt
+      (m.metadata as any)?.unsentAt
         ? ({ ...m, content: null, imageUrl: null, unsent: true } as unknown as ConversationMessage)
         : m
     )); // oldest-first for display
