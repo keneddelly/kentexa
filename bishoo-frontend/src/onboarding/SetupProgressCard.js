@@ -63,7 +63,7 @@ const SetupProgressCard = ({ journeyKey, context = {}, onNavigate }) => {
         {steps.map(s => (
           <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5 }}>
             <span style={{ color: s.done ? '#16A34A' : '#CBD5E1', fontWeight:800 }}>{s.done ? '✓' : '○'}</span>
-            <span style={{ color: s.done ? DK : GR, fontWeight: s.done ? 700 : 500 }}>{t(s.labelKey)}</span>
+            <span style={{ color: s.done ? DK : GR, fontWeight: s.done ? 700 : 500 }}>{t(s.labelKey, { defaultValue: s.labelDefault || s.labelKey })}</span>
           </div>
         ))}
       </div>

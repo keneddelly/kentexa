@@ -11,6 +11,18 @@
  */
 
 export const JOURNEYS = {
+  // Approved business (owner-approved design, 2026-11-28): the three first steps after approval.
+  approved_seller: {
+    labelKey: 'onboarding.journey_approved_seller_label',
+    labelDefault: 'Anza hapa',
+    steps: [
+      { id: 'profile', labelKey: 'onboarding.journey_approved_seller_step_profile', labelDefault: 'Kamilisha wasifu wa biashara', targetPage: 'BusinessDashboard',
+        computeDone: ctx => !!(ctx.business?.logo && ctx.business?.description && ctx.business?.category) },
+      { id: 'first_post', labelKey: 'onboarding.journey_approved_seller_step_first_post', labelDefault: 'Weka chapisho lako la kwanza', targetPage: 'Home' },
+      { id: 'first_offer', labelKey: 'onboarding.journey_approved_seller_step_first_offer', labelDefault: 'Ongeza bidhaa au huduma', targetPage: 'SellerProducts' },
+    ],
+  },
+
   seller: {
     labelKey: 'onboarding.journey_seller_label',
     steps: [

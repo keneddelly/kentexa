@@ -22,6 +22,7 @@ import { getMyBusinesses } from '../../api/business';
 import { resolveBusinessEntry, BUSINESS_ENTRY } from '../../context/businessEntry';
 import BusinessContextMismatch from '../components/BusinessContextMismatch';
 import LineIcon from '../components/LineIcon';
+import SetupProgressCard from '../../onboarding/SetupProgressCard';
 
 const B  = '#2563EB';
 const DK = '#0F172A';
@@ -180,6 +181,10 @@ const BusinessDashboard = ({ onNavigate, isLoggedIn, activeContext, businessId }
       <BackBar onBack={() => onNavigate('back')} title={t('business_dashboard.title')} top={0} />
 
       <div style={{ padding: 16, maxWidth: 560, margin: '0 auto' }}>
+        {/* Setup checklist after approval (sellers only) */}
+        {dash?.hasSeller && business && (
+          <SetupProgressCard journeyKey="approved_seller" context={{ business }} onNavigate={onNavigate} />
+        )}
         {/* Header */}
         <SCard>
           <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
