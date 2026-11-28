@@ -85,9 +85,9 @@ export class FollowerDigestService {
   private async digestFor(u: DigestUser, now: Date): Promise<'sent' | 'skipped' | 'failed'> {
     const since = u.lastPostDigestAt ? new Date(u.lastPostDigestAt) : new Date(now.getTime() - DAY_MS);
     // Two sources, both public posts only (email is never followers-only or request-only content):
-    //  1. a business post in a profile this person follows, outside communities;
+    //  1. a business post in a profile this person follows, outside communities, or inside an
+    //     OPEN community (the same rule the app uses);
     //  2. any new discussion in an active community this person has joined (request-only too).
-    //     Communities the person has not joined never send email, even if a followed business posts there.
     // Hidden or inactive profiles, auto-listings and the person's own posts are always left out.
     const rows: DigestPostRow[] = await this.db.query(
       `SELECT x.id, x.title,
@@ -108,9 +108,12 @@ export class FollowerDigestService {
             (x."communityId" IS NULL AND EXISTS (
                SELECT 1 FROM public.commerce_profile_follow f
                 WHERE f."followerId" = $1 AND f."commerceProfileId" = x."commerceProfileId"))
-            OR (x."communityId" IS NOT NULL AND cv.status = 'active' AND EXISTS (
-               SELECT 1 FROM public.community_member m
-                WHERE m."communityId" = cv.id AND m."userId" = $1 AND m.status = 'active'))
+            OR (x."communityId" IS NOT NULL AND cv.status = 'active' AND (
+               EXISTS (SELECT 1 FROM public.community_member m
+                        WHERE m."communityId" = cv.id AND m."userId" = $1 AND m.status = 'active')
+               OR (cv."joinPolicy" = 'open' AND EXISTS (
+                    SELECT 1 FROM public.commerce_profile_follow f
+                     WHERE f."followerId" = $1 AND f."commerceProfileId" = x."commerceProfileId"))))
           )
         ORDER BY x."createdAt" DESC
         LIMIT 60`,
