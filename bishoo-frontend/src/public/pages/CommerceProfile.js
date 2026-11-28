@@ -666,7 +666,7 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
     // Owner 2026-11-29: a business without a shop page shows its ads (Bidhaa) and services (Huduma)
     // first, the way Duka opens on Bidhaa. Store and brand pages keep their own layout above/below.
     : activeProfile.type === 'business' && !isBrandPage
-      ? [...plainTabs.filter((x) => x.key === 'posts' || x.key === 'services_pub'), ...plainTabs.filter((x) => x.key !== 'posts' && x.key !== 'services_pub')]
+      ? [...plainTabs.filter((x) => x.key === 'posts' || x.key === 'services_pub').map((x) => (x.key === 'posts' ? { ...x, label: 'Matangazo' } : x)), ...plainTabs.filter((x) => x.key !== 'posts' && x.key !== 'services_pub')]
     : plainTabs;
   const shopHours = isStore ? openState(storefront?.openingHours) : null;
 
