@@ -2980,6 +2980,12 @@
     "button": "Partager",
     "link_copied": "Lien copié !"
   },
+  "chooser": {
+    "title": "Que voulez-vous faire ?",
+    "lead": "Choisissez ce que vous voulez faire sur KenteXa. Après l'inscription, vous y êtes dirigé directement.",
+    "login": "Se connecter",
+    "note": "Vous vous inscrivez avec un numéro de téléphone ou un e-mail."
+  },
   "welcome": {
     "headline": "Conversations, commerce et livraison en Tanzanie, au même endroit.",
     "subheadline": "Posez des questions, rejoignez des communautés, achetez et vendez près de chez vous, envoyez des colis partout.",

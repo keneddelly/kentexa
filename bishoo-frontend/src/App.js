@@ -143,6 +143,7 @@ const VerifyProduct = lazyPage(() => import('./public/pages/VerifyProduct'));
 const MyWarranties = lazyPage(() => import('./public/pages/MyWarranties'));
 const MyResales = lazyPage(() => import('./public/pages/MyResales'));
 const UzaTena = lazyPage(() => import('./public/pages/UzaTena'));
+const ServiceChooser = lazyPage(() => import('./public/pages/ServiceChooser'));
 const SellerWarrantyClaims = lazyPage(() => import('./public/pages/SellerWarrantyClaims'));
 const SellerClassifieds = lazyPage(() => import('./public/pages/SellerClassifieds'));
 const SellerOrders = lazyPage(() => import('./public/pages/SellerOrders'));
@@ -1094,6 +1095,7 @@ function App() {
 
       case 'AboutUs':              return <AboutUs {...publicProps} />;
       case 'UzaTena':              return <UzaTena {...publicProps} />;
+      case 'ServiceChooser':       return <ServiceChooser {...publicProps} />;
       case 'StartSelling':         return <SellerRecruitment {...publicProps} />;
       case 'ContactUs':            return <ContactUs {...publicProps} />;
       case 'HowItWorks':           return <HowItWorks {...publicProps} />;

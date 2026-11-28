@@ -2799,6 +2799,12 @@
     "button": "Shiriki",
     "link_copied": "Kiungo kimenakiliwa!"
   },
+  "chooser": {
+    "title": "Unataka kufanya nini?",
+    "lead": "Chagua unachotaka kufanya kwenye KenteXa. Baada ya kujisajili utaelekezwa moja kwa moja huko.",
+    "login": "Ingia",
+    "note": "Unajisajili kwa namba ya simu au barua pepe."
+  },
   "welcome": {
     "headline": "Mazungumzo, biashara na usafiri wa Tanzania, mahali pamoja.",
     "subheadline": "Uliza na ujibu, jiunge na jumuiya, nunua na uza karibu nawe, tuma mzigo popote.",

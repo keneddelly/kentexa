@@ -3020,6 +3020,12 @@
     "button": "Share",
     "link_copied": "Link copied!"
   },
+  "chooser": {
+    "title": "What do you want to do?",
+    "lead": "Choose what you want to do on KenteXa. After you sign up you go straight there.",
+    "login": "Sign in",
+    "note": "You sign up with a phone number or email."
+  },
   "welcome": {
     "headline": "Conversations, business and delivery in Tanzania, in one place.",
     "subheadline": "Ask and answer, join communities, buy and sell near you, send parcels anywhere.",
