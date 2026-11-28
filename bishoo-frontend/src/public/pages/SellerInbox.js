@@ -748,6 +748,18 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
 
   const handleRetry = (msg) => msg._file ? handleAttachImage(msg._file, msg.id) : handleSend(msg);
 
+  // Open the other person's profile from the chat header. Buyer: the seller's business profile.
+  // Seller: the customer's profile.
+  const openProfile = () => {
+    if (!active) return;
+    if (active._mode === 'buyer') {
+      if (active.sellerId) onNavigate(`CommerceProfile-${active.sellerId}`, { commerceProfileId: active.commerceProfile?.id || undefined });
+      return;
+    }
+    const uid = active.customer?.id || active.customerId;
+    if (uid) onNavigate(`CommerceProfile-${uid}`);
+  };
+
   // Unsend (owner 2026-11-28): the sender takes back their own message. The text disappears for
   // everyone; the server keeps the row for audit. Seller and buyer threads only.
   const handleUnsend = async (msg) => {
@@ -968,6 +980,8 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
                 style={{ width: 40, height: 40, borderRadius: 20, border: 'none', background: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Icon d={IC.back} size={22} color={INK} sw={2.2} />
               </button>
+              <button type="button" onClick={openProfile} aria-label={party.name}
+                style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: 'inherit' }}>
               <Avatar photo={party.photo} name={party.name} size={40} />
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                 <span data-testid="chat-name" style={{ fontSize: 16, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{party.name}</span>
@@ -975,6 +989,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
                   {isSellerSide ? [t('seller_inbox.customer_fallback'), active.customer?.phone].filter(Boolean).join(' · ') : 'Biashara'}
                 </span>
               </span>
+              </button>
               {isSellerSide && active.customer?.phone && (
                 <a href={`tel:${active.customer.phone}`} aria-label="Piga simu"
                   style={{ width: 40, height: 40, borderRadius: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
