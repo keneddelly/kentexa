@@ -4,7 +4,9 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
+import { SmsService } from '../sms/sms.service';
 import { assertBusinessWriteTarget } from './business-write-authority';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
@@ -129,6 +131,15 @@ const AUTHORITY_LIKE_KEYS = new Set([
 // for COMMERCE -> BusinessCapabilityApplication PENDING + SellerProfile
 // PENDING + exact workspace-bound Seller AccountRole PENDING, atomically,
 // with ZERO BusinessCapability write -- entitlement is Stage B3's job.
+// Swahili name of each capability, used in the approval SMS.
+const APPROVAL_LABELS: Partial<Record<BusinessCapabilityCode, string>> = {
+  [BusinessCapabilityCode.COMMERCE]: 'kuuza bidhaa',
+  [BusinessCapabilityCode.SERVICE]: 'huduma',
+  [BusinessCapabilityCode.SUPER_AGENT]: 'wakala/ofisi',
+  [BusinessCapabilityCode.TRANSPORT]: 'usafirishaji',
+  [BusinessCapabilityCode.CARGO]: 'mizigo',
+};
+
 @Injectable()
 export class BusinessCapabilityApplicationService {
   constructor(
@@ -139,7 +150,10 @@ export class BusinessCapabilityApplicationService {
     private readonly dataSource: DataSource,
     private readonly verification: VerificationService,
     private readonly tzLocation: TzLocationService,
+    private readonly smsService: SmsService,
   ) {}
+
+  private readonly logger = new Logger(BusinessCapabilityApplicationService.name);
 
   /** The one currently-live application for this workspace+capability, if any. */
   async findPending(
@@ -242,7 +256,9 @@ export class BusinessCapabilityApplicationService {
     if (verificationTier !== undefined && !(Object.values(SellerVerificationTier) as string[]).includes(verificationTier)) {
       throw new BadRequestException({ code: 'INVALID_VERIFICATION_TIER', message: 'INVALID_VERIFICATION_TIER' });
     }
-    return this.dataSource.transaction(async (manager) => {
+    // Set only on the first real approval (not an idempotent retry), then used after commit to send the SMS.
+    let freshly: { userId: number; capability: BusinessCapabilityCode } | null = null;
+    const result = await this.dataSource.transaction(async (manager) => {
       const applicationRepo = manager.getRepository(BusinessCapabilityApplication);
       const application = await applicationRepo.findOne({
         where: { id: applicationId },
@@ -351,8 +367,28 @@ export class BusinessCapabilityApplicationService {
       // had a live ActiveRoleSession) before this moment -- there is
       // nothing to revoke. No JWT is issued here; the user must
       // explicitly call /auth/switch-role themselves.
+      freshly = { userId: application.requestedByUserId, capability: application.capabilityCode };
       return this.toApprovalResponse(application, profileType, approvedProfile, role, capability);
     });
+    const approved = freshly as { userId: number; capability: BusinessCapabilityCode } | null;
+    if (approved) await this.notifyApprovedByPhone(approved.userId, approved.capability);
+    return result;
+  }
+
+  // Approval SMS (owner-approved design, 2026-11-28): one plain SMS per first approval, with a next step.
+  // Sent after commit; a failure is logged and never changes the approval.
+  private async notifyApprovedByPhone(userId: number, capability: BusinessCapabilityCode): Promise<void> {
+    try {
+      const user = await this.dataSource.getRepository(User).findOne({ where: { id: userId } });
+      if (!user?.phone) return;
+      const label = APPROVAL_LABELS[capability] || 'biashara';
+      await this.smsService.sendSms(
+        user.phone,
+        `Kentexa: Ombi lako la ${label} limekubaliwa. Ingia sasa, weka chapisho lako la kwanza ili wateja wakupate.`,
+      );
+    } catch (err) {
+      this.logger.warn(`Approval SMS not sent for user ${userId}: ${String((err as Error)?.message || err)}`);
+    }
   }
 
   /**

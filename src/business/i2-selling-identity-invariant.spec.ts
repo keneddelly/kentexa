@@ -78,6 +78,7 @@ describe('Business Selling identity invariant (shared validator), real disposabl
     apps = new BusinessCapabilityApplicationService(
       repo(BusinessCapabilityApplication), repo(BusinessCapability), ds,
       { requireFeature: jest.fn(), getIdentityProfile: async () => ({ status: 'verified' }) } as any, { resolveAgentLocation: jest.fn() } as any,
+      { sendSms: jest.fn().mockResolvedValue(true) } as any,
     );
     roles = new RoleContextService(
       repo(User), repo(AccountRole), repo(ActiveRoleSession), repo(SellerProfile),

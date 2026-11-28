@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SmsModule } from '../sms/sms.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -60,6 +61,7 @@ import { InstagramMessagingService } from './instagram-messaging.service';
 
 @Module({
   imports: [
+    SmsModule,
     TypeOrmModule.forFeature([
       BusinessCustomer,
       Conversation,

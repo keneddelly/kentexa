@@ -66,6 +66,7 @@ describe('BusinessCapabilityApplicationService.applyForCapability() — transact
       outerApplicationRepo, outerCapabilityRepo, dataSource,
       { requireFeature: async () => undefined, getIdentityProfile: async () => ({ status: 'verified' }) } as any,
       { resolveAgentLocation: async () => ({ district: 'Dar es Salaam' } as any) } as any,
+      { sendSms: jest.fn().mockResolvedValue(true) } as any,
     );
     return { service, profileSave, roleSave, applicationSave, dataSource };
   };
