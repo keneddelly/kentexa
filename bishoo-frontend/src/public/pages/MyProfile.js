@@ -954,6 +954,12 @@ const MyProfile = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser, on
               <Row icon="bell" label={t('my_profile.notifications_label')} value={unread > 0 ? t('my_profile.new_count', { count: unread }) : t('my_profile.all_read')}
                 color={unread>0?'#dc2626':GR}
                 onAction={() => onNavigate('Activity')} />
+              <div data-testid="digest-toggle">
+                <Row icon="bell" label="Barua za machapisho mapya"
+                  sub={digestError || (digestOn ? 'Utapokea muhtasari wa machapisho mapya kila siku' : 'Hupokei muhtasari wa machapisho mapya')}
+                  value={digestOn ? 'Imewashwa' : 'Imezimwa'} color={digestOn ? '#16A34A' : '#536471'}
+                  onAction={toggleDigest} />
+              </div>
               <Row icon="megaphone" label={t('my_profile.business_updates_label')}
                 sub={t('my_profile.new_products_sub')}
                 onAction={() => onNavigate('Home')} />
@@ -1029,12 +1035,6 @@ const MyProfile = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser, on
                   sub={marketingError || (marketingOff ? t('my_profile.marketing_off') : t('my_profile.marketing_on'))}
                   value={marketingOff ? t('my_profile.marketing_value_off') : t('my_profile.marketing_value_on')} color={marketingOff ? '#536471' : '#16A34A'}
                   onAction={toggleMarketing} />
-              </div>
-              <div data-testid="digest-toggle">
-                <Row icon="bell" label="Barua za machapisho mapya"
-                  sub={digestError || (digestOn ? 'Utapokea muhtasari wa machapisho mapya kila siku' : 'Hupokei muhtasari wa machapisho mapya')}
-                  value={digestOn ? 'Imewashwa' : 'Imezimwa'} color={digestOn ? '#16A34A' : '#536471'}
-                  onAction={toggleDigest} />
               </div>
               {isBusinessOwner && (
                 <Row icon="store" label={t('my_profile.store_settings_label')}
