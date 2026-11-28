@@ -2846,6 +2846,11 @@
         "subheadline": "Pata kazi za kusafirisha mizigo mjini na mikoani, panga njia zako na pokea malipo kwa kila safari.",
         "cta": "Jiunge kama msafirishaji"
       },
+      "community": {
+        "headline": "Jiunge na jumuiya za KenteXa",
+        "subheadline": "Kutana na watu wenye maslahi yako, shiriki mijadala na upate habari za biashara karibu nawe.",
+        "cta": "Jiunge na jumuiya"
+      },
       "business": {
         "headline": "Weka biashara yako kwenye KenteXa",
         "subheadline": "Hoteli, mgahawa, duka au ofisi: ukurasa wa biashara, menyu ya QR, POS ya bure na wateja wanaokuandikia moja kwa moja.",
@@ -2932,6 +2937,11 @@
           "title": "Matangazo ya bure",
           "desc": "Uza, nunua au pangisha haraka; wanunuzi wa karibu nawe wanakuona.",
           "cta": "Weka tangazo"
+        },
+        "community": {
+          "title": "Jumuiya",
+          "desc": "Jiunge na makundi yenye maslahi yako, shiriki mijadala na uulize wanachama.",
+          "cta": "Tafuta jumuiya"
         },
         "service": {
           "title": "Watoa huduma",

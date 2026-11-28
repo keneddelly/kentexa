@@ -68,6 +68,7 @@ export const AUDIENCES = [
   { key: 'transport', icon: 'truck', intent: 'transport', more: null },
   { key: 'service', icon: 'tool', intent: 'service', more: null },
   { key: 'classified', icon: 'tag', intent: 'classified', more: null },
+  { key: 'community', icon: 'people', intent: 'community', more: null },
   { key: 'hotel', icon: 'dish', intent: 'business', more: '/hotel-restaurant-qr-menu/' },
   { key: 'writer', icon: 'pen', intent: 'writer', more: '/waandishi/' },
 ];

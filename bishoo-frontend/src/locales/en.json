@@ -3067,6 +3067,11 @@
         "subheadline": "Find parcels to carry in town and across regions, plan your routes and get paid for every trip.",
         "cta": "Join as a transporter"
       },
+      "community": {
+        "headline": "Join KenteXa communities",
+        "subheadline": "Meet people who share your interests, join discussions and get news from businesses near you.",
+        "cta": "Join a community"
+      },
       "business": {
         "headline": "Put your business on KenteXa",
         "subheadline": "Hotel, restaurant, shop or office: a business page, QR menu, free POS and customers who message you directly.",
@@ -3153,6 +3158,11 @@
           "title": "Free classifieds",
           "desc": "Sell, buy or rent quickly; buyers near you see your listing.",
           "cta": "Post a classified"
+        },
+        "community": {
+          "title": "Communities",
+          "desc": "Join groups that share your interests, take part in discussions and ask members.",
+          "cta": "Find a community"
         },
         "service": {
           "title": "Service providers",
