@@ -902,16 +902,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
                 Tafuta marafiki kutoka contacts →
               </button>
             )}
-            {/* Businesses first: the identity behind the products (CLAUDE.md §15). */}
-            {sellers.length > 0 && (
-              <Section title={t('search.businesses_title')} sub={t('search.businesses_sub')}
-                action={t('search.see_all')} onAction={() => onNavigate('Stores')} hscroll>
-                {sellers.map(s => (
-                  <SellerCard key={s.id||s.userId} seller={s} onNavigate={onNavigate} isLoggedIn={isLoggedIn} />
-                ))}
-              </Section>
-            )}
-
+            {/* Owner 2026-11-29: Soko opens on what buyers want (products, ads, services); businesses follow. */}
             {loadingFeat ? (
               <Section title={t('search.new_products_title')}>
                 <SkeletonGrid count={4} />
@@ -933,6 +924,15 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
                 <div style={{ ...grid, gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))' }}>
                   {featSvc.slice(0,4).map(s => <ServiceCard key={s.id} item={s} onNavigate={onNavigate} />)}
                 </div>
+              </Section>
+            )}
+
+            {sellers.length > 0 && (
+              <Section title={t('search.businesses_title')} sub={t('search.businesses_sub')}
+                action={t('search.see_all')} onAction={() => onNavigate('Stores')} hscroll>
+                {sellers.map(s => (
+                  <SellerCard key={s.id||s.userId} seller={s} onNavigate={onNavigate} isLoggedIn={isLoggedIn} />
+                ))}
               </Section>
             )}
 
