@@ -50,8 +50,10 @@ test('personal profile: visitors see the Listings tab right after Moments; a lis
   const labels = screen.getAllByRole('button').map(b => b.textContent);
   const iMoments = labels.indexOf('Machapisho'); // owner 2026-11-02: Moments tab is now Machapisho
   expect(iMoments).toBeGreaterThan(-1);
-  // New profiles part 2: Machapisho, Majibu, Jumuiya, then the person's listings.
-  expect(labels.slice(iMoments + 1, iMoments + 4)).toEqual(['Majibu', 'Jumuiya', 'commerce_profile.tab_listings']);
+  // Owner 2026-11-29: the user's ads (Matangazo) open before Machapisho; then Majibu and Jumuiya.
+  expect(labels.indexOf('Matangazo')).toBeGreaterThan(-1);
+  expect(labels.indexOf('Matangazo')).toBeLessThan(iMoments);
+  expect(labels.slice(iMoments + 1, iMoments + 3)).toEqual(['Majibu', 'Jumuiya']);
   img.click();
   expect(onNavigate).toHaveBeenCalledWith('ClassifiedDetail-31');
 });

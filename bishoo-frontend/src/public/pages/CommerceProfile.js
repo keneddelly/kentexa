@@ -182,6 +182,14 @@ const tabs = (profileType, isOwn, t) => {
   const feed = list.find(x => x.key === 'feed');
   const rest = list.filter(x => x.key !== 'feed');
   if (!rest.some(x => x.key === 'about')) rest.push({ key:'about', label:t('commerce_profile.tab_about') });
+  // Owner 2026-11-29: a user's ads (Matangazo) and services (Huduma) open before Machapisho.
+  if (profileType === 'personal') {
+    const direct = rest
+      .filter(x => x.key === 'posts' || x.key === 'services_pub')
+      .map(x => (x.key === 'posts' ? { ...x, label:'Matangazo' } : { ...x, label:'Huduma' }));
+    const others = rest.filter(x => !direct.some(d => d.key === x.key));
+    return feed ? [...direct, { ...feed, label:'Machapisho' }, ...others] : [...direct, ...others];
+  }
   // New profiles (owner approved 2026-11-02): every profile opens on Machapisho.
   return feed ? [{ ...feed, label:'Machapisho' }, ...rest] : rest;
 };
@@ -249,6 +257,8 @@ const tabsInner = (profileType, isOwn, t) => {
   base.push({ key:'posts', label:t('commerce_profile.tab_listings') });
   base.push({ key:'feed', label:t('commerce_profile.tab_posts') });
   base.push({ key:'about', label:t('commerce_profile.tab_about') });
+  // Visitors see Huduma (public services) only when the user offers some; see the tab filter.
+  base.push({ key:'services_pub', label:'Huduma' });
   if (isOwn) base.push({ key:'services', label:t('commerce_profile.tab_services') });
   base.push({ key:'reputation', label:t('commerce_profile.tab_reputation') });
   return base;
@@ -490,7 +500,7 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
     // never the raw owner id, which would mix every business/personal
     // service the same human runs into one list (B6D-P0).
     setProviderServices([]);
-    if (['business', 'service_provider', 'agent'].includes(activeProfile.type)) {
+    if (['business', 'service_provider', 'agent', 'personal'].includes(activeProfile.type)) {
       api.get(`/services/for-profile/${activeProfile.id}`).then(r => setProviderServices(r.data || [])).catch(() => {});
     }
 
@@ -637,6 +647,7 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
   // New profiles part 3: a business shows Bidhaa only when it has products or listings, and
   // Huduma only when it offers services (the owner always sees both, to add the first one).
   const baseTabs = tabs(activeProfile.type, isOwnProfile, t).filter((x) => {
+    if (activeProfile.type === 'personal' && !isOwnProfile && x.key === 'services_pub') return providerServices.length > 0;
     if (activeProfile.type !== 'business' || isOwnProfile) return true;
     if (x.key === 'posts') return products.length > 0 || classifieds.length > 0;
     if (x.key === 'services_pub') return providerServices.length > 0;
