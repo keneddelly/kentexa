@@ -64,6 +64,7 @@ const BusinessHome = ({ businessId, onNavigate, isLoggedIn, currentUser, activeC
   const [business, setBusiness] = useState(null);
   const [workspaces, setWorkspaces] = useState(null); // null = loading
   const [applications, setApplications] = useState([]);
+  const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
   const [mismatch, setMismatch] = useState(null);
   const [onboarding, setOnboarding] = useState({ profile: null, hasMoment: false, loading: true });
@@ -84,6 +85,8 @@ const BusinessHome = ({ businessId, onNavigate, isLoggedIn, currentUser, activeC
       setBusiness(mine.find((b) => Number(b.id) === resolvedId) || { id: resolvedId });
       const ws = await getBusinessWorkspaces(resolvedId);
       setWorkspaces(ws);
+      // Followers/rating counts for the hub. Non-blocking: a failure just hides the card.
+      api.get(`/business/${resolvedId}/dashboard`).then((res) => setStats(res.data || null)).catch(() => setStats(null));
       // Resolve onboarding against this exact Business profile, never another profile owned by the user.
       setOnboarding({ profile: null, hasMoment: false, loading: true });
       if (currentUser?.id) {
@@ -258,6 +261,28 @@ const BusinessHome = ({ businessId, onNavigate, isLoggedIn, currentUser, activeC
         )}
 
         {business?.id && workspaces && !mismatch && <BusinessTodayCard businessId={business.id} onNavigate={onNavigate} />}
+
+        {business?.id && workspaces && !mismatch && stats && (
+          <div data-testid="business-hub-stats"
+            style={{ display: 'flex', gap: 10, margin: '4px 0 12px' }}>
+            {[
+              { key: 'followers', label: t('business_dashboard.followers_label'), value: stats.followersCount ?? 0 },
+              { key: 'rating', label: t('business_dashboard.analytics_label'), value: stats.rating ? Number(stats.rating).toFixed(1) : '—' },
+            ].map((s) => (
+              <div key={s.key} style={{ flex: 1, minWidth: 0, background: '#fff', borderRadius: 14, padding: '12px 14px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+                <div style={{ fontSize: 18, fontWeight: 800, color: DK }}>{s.value}</div>
+                <div style={{ fontSize: 12, color: GR, marginTop: 2 }}>{s.label}</div>
+              </div>
+            ))}
+            <button type="button" data-testid="business-hub-messages" onClick={() => onNavigate('SellerInbox')}
+              style={{ flex: 1, minWidth: 0, background: '#fff', borderRadius: 14, padding: '12px 14px', border: 'none',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.05)', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: DK }}>›</div>
+              <div style={{ fontSize: 12, color: GR, marginTop: 2 }}>{t('business_dashboard.messages_label')}</div>
+            </button>
+          </div>
+        )}
 
         {business?.id && workspaces && !mismatch && (
           <button type="button" data-testid="business-overview" onClick={() => onNavigate(`BusinessDashboard-${business.id}`)}
