@@ -14,6 +14,7 @@ describe('related discussions', () => {
     qb.andWhere = jest.fn((w: string) => { wheres.push(String(w)); return qb; });
     qb.getMany = jest.fn().mockResolvedValue([{ id: 9 }]);
     svc.assertCanSeePost = jest.fn().mockResolvedValue(undefined);
+    svc.logger = { warn: jest.fn() };
     svc.feedRepo = {
       createQueryBuilder: jest.fn(() => qb),
       query: jest.fn(async (sql: string) => {
@@ -139,4 +140,17 @@ describe('content-to-commerce V2 topic matching', () => {
     expect(results[0].id).toBe(1);
     expect(adMatchScore(wordsOf(post), null, candidates[0])).toBeGreaterThan(adMatchScore(wordsOf(post), null, candidates[1]));
   });
+});
+
+it('logs candidate-query failures instead of silently presenting them as no matches', async () => {
+  const post = { communityId: null, topic: null, title: 'CCTV Camera', body: 'Security camera', category: null };
+  const { svc } = build(post);
+  svc.feedRepo.query = jest.fn(async (sql: string) => {
+    if (sql.includes('SELECT "communityId", topic')) return [post];
+    if (sql.includes('FROM public.classified x')) throw new Error('classified query failed');
+    return [];
+  });
+  const result = await svc.getRelated(7, null);
+  expect(result.ads).toEqual([]);
+  expect(svc.logger.warn).toHaveBeenCalledWith(expect.stringContaining('classified query failed'));
 });
