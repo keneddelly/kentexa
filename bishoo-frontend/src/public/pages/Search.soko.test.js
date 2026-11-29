@@ -32,7 +32,8 @@ test('Soko: text category chips, businesses, and listings that show who sells th
   expect(EMOJI.test(container.textContent)).toBe(false);
 
   const seeAll = screen.getAllByRole('button', { name: 'search.see_all' });
-  fireEvent.click(seeAll[seeAll.length - 1]);
+  // Products is the first section on Soko, so its See all is the first button.
+  fireEvent.click(seeAll[0]);
   expect(onNavigate).toHaveBeenCalledWith('ClassifiedsPublic');
 
   fireEvent.click(screen.getByText('Samsung A15 mpya'));
