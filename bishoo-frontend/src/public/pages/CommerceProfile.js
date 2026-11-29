@@ -18,6 +18,7 @@ import ProfileCompletion from '../components/ProfileCompletion';
 import api             from '../../api/api';
 
 import ProfileConnections from '../components/ProfileConnections';
+import BusinessPhotoPrompt from '../components/BusinessPhotoPrompt';
 import { listingUrl, listingWhatsAppHref } from '../utils/listingWhatsApp';
 import { profileLink } from '../utils/shareLinks';
 import { PostCard } from './HomeFeed';
@@ -813,6 +814,10 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
       )}
 
       <div style={{ backgroundColor:WH, marginBottom:4 }}>
+        {/* Owner 2026-11-29: a business without a picture asks its owner for one (visitors see initials). */}
+        {isOwnProfile && isBusinessProfile && !activeProfile.photoUrl && (
+          <BusinessPhotoPrompt profileId={activeProfile.id} onSaved={() => window.location.reload()} />
+        )}
         {/* Cover + logo */}
         <div style={{ position:'relative' }}>
           <div style={{ height:132, overflow:'hidden',

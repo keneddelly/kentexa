@@ -2980,6 +2980,13 @@
     "button": "Partager",
     "link_copied": "Lien copié !"
   },
+  "business_photo": {
+    "title": "Complétez le profil de votre entreprise",
+    "desc": "Ajoutez une photo de votre entreprise pour que les clients la reconnaissent vite.",
+    "add": "Ajouter une photo",
+    "saving": "Enregistrement...",
+    "failed": "La photo n'a pas pu être enregistrée. Réessayez."
+  },
   "chooser": {
     "title": "Que voulez-vous faire ?",
     "lead": "Choisissez ce que vous voulez faire sur KenteXa. Après l'inscription, vous y êtes dirigé directement.",
