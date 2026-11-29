@@ -70,3 +70,19 @@ test('products and services under the post open their pages', async () => {
   fireEvent.click(screen.getByTestId('related-service-12'));
   expect(onNavigate).toHaveBeenCalledWith('ServiceDetail-12');
 });
+
+test('renders related classified ads, products and services from the discovery API', async () => {
+  api.get.mockResolvedValue({ data: {
+    discussions: [], communities: [], businesses: [],
+    ads: [{ id: 11, title: 'CCTV Camera Sale', price: 50000, displayName: 'BIS', images: [] }],
+    products: [{ id: 12, title: 'IP Security Camera', price: 75000, displayName: 'BIS', images: [] }],
+    services: [{ id: 13, title: 'CCTV Installation', price: 30000, displayName: 'BIS', images: [] }],
+  } });
+  const onNavigate = jest.fn();
+  await act(async () => { render(<RelatedDiscussions postId={44} onNavigate={onNavigate} />); });
+  expect(screen.getByTestId('related-ad-11')).toHaveTextContent('CCTV Camera Sale');
+  expect(screen.getByTestId('related-product-12')).toHaveTextContent('IP Security Camera');
+  expect(screen.getByTestId('related-service-13')).toHaveTextContent('CCTV Installation');
+  fireEvent.click(screen.getByTestId('related-product-12'));
+  expect(onNavigate).toHaveBeenCalledWith('ProductDetail-12');
+});
