@@ -1,0 +1,38 @@
+import { PUBLIC_SERVICE_AD } from '../services/service-ad-visibility';
+
+/**
+ * Candidate queries for the "under a post" sections (see related-ads.ts for the strict match).
+ * Kept as SQL builders so the real-PostgreSQL spec runs exactly the SQL the feed runs.
+ * Each query returns at most the newest 300 rows; the strict match then keeps up to four.
+ */
+export const RELATED_AD_SQL = () => `
+  SELECT x.id, x.title, x.price, x.category, x.subcategory, x.location, x.images, x."commerceProfileId",
+         cp."displayName", cp.username, cp."photoUrl"
+    FROM public.classified x
+    JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
+   WHERE x.status = 'active'
+     AND cp.status = 'active'
+     AND cp."hiddenFromPublic" = false
+   ORDER BY x."createdAt" DESC
+   LIMIT 300`;
+
+export const RELATED_PRODUCT_SQL = () => `
+  SELECT x.id, x.name AS title, x."displayPrice" AS price, x.category, x.subcategory, x.images, x."commerceProfileId",
+         cp."displayName", cp.username, cp."photoUrl"
+    FROM public.product x
+    JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
+   WHERE x."isActive" = true AND x."availableOnline" = true AND x.stock > 0
+     AND cp.status = 'active' AND cp."hiddenFromPublic" = false
+   ORDER BY x."createdAt" DESC
+   LIMIT 300`;
+
+export const RELATED_SERVICE_SQL = () => `
+  SELECT x.id, x.title, x.price, x.category, x.subcategory, x.images, x."commerceProfileId",
+         cp."displayName", cp.username, cp."photoUrl"
+    FROM public.service_ad x
+    JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
+   WHERE x.status = 'active'
+     AND cp.status = 'active' AND cp."hiddenFromPublic" = false
+     AND ${PUBLIC_SERVICE_AD('x')}
+   ORDER BY x."createdAt" DESC
+   LIMIT 300`;
