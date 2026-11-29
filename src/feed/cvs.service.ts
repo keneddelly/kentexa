@@ -19,6 +19,7 @@ import { Product } from '../products/entities/products.entity';
 import { ServiceAd } from '../services/entities/service-ad.entity';
 import { pickRelatedAds, expandTopicText } from './related-ads';
 import { PUBLIC_SERVICE_AD } from '../services/service-ad-visibility';
+import { RELATED_AD_SQL, RELATED_PRODUCT_SQL, RELATED_SERVICE_SQL } from './related-candidates';
 import { TransportRoute } from '../transport/entities/transport-route.entity';
 
 // Which linkedEntityType values get the "unified comment thread" treatment
