@@ -18,8 +18,9 @@ import { useTranslation } from 'react-i18next';
 import BackBar from './BackBar';
 import VerifyIdentityModal from './VerifyIdentityModal';
 import LineIcon from './LineIcon';
+import { capabilityBackTarget } from '../../navigation/capabilityBack';
 
-const SellerAccessGate = ({ onNavigate, identityStatus, onVerified }) => {
+const SellerAccessGate = ({ onNavigate, identityStatus, onVerified, activeContext }) => {
   const { t } = useTranslation();
   const [showVerify, setShowVerify] = useState(false);
   const rejected = identityStatus?.status === 'rejected';
@@ -28,7 +29,7 @@ const SellerAccessGate = ({ onNavigate, identityStatus, onVerified }) => {
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#f1f5f9' }}>
-      <BackBar onBack={() => onNavigate('MyProfile')} title="" top={0} />
+      <BackBar onBack={() => onNavigate(capabilityBackTarget(activeContext))} title="" top={0} />
       <div style={{ maxWidth: 480, margin: '40px auto', padding: '0 16px' }}>
         <div style={{ backgroundColor: '#fff', borderRadius: 16, padding: 24,
           boxShadow: '0 1px 4px rgba(0,0,0,0.06)', textAlign: 'center' }}>

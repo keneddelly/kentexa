@@ -898,6 +898,7 @@ function App() {
       return (
         <SellerAccessGate
           onNavigate={handleNavigate}
+          activeContext={activeContext}
           identityStatus={identityStatus}
           onVerified={() => setIdentityStatus(prev => afterIdentitySent(prev))}
         />

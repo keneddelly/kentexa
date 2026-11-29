@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { actorLabelParts } from '../utils/publicActor';
+import { capabilityBackTarget } from '../../navigation/capabilityBack';
 import { useTranslation } from 'react-i18next';
 import BackBar from '../components/BackBar';
 import PhoneNudgeBanner from '../components/PhoneNudgeBanner';
@@ -74,7 +75,7 @@ export const weekBars = (paidLast7Days, today = new Date()) => {
   });
 };
 
-const SellerDashboard = ({ onNavigate, isLoggedIn, onOpenMoment, currentUser, activeProfileId, activeProfile }) => {
+const SellerDashboard = ({ onNavigate, isLoggedIn, onOpenMoment, currentUser, activeProfileId, activeProfile, activeContext }) => {
   const { t } = useTranslation();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -118,7 +119,7 @@ const SellerDashboard = ({ onNavigate, isLoggedIn, onOpenMoment, currentUser, ac
 
   if (loading) return (
     <div style={{ minHeight: '100vh', backgroundColor: '#fff' }}>
-      <BackBar onBack={() => onNavigate('MyProfile')} title="Dashibodi" top={0} />
+      <BackBar onBack={() => onNavigate(capabilityBackTarget(activeContext))} title="Dashibodi" top={0} />
       <PageLoading label="Inapakia dashibodi" />
     </div>
   );
@@ -195,7 +196,7 @@ const SellerDashboard = ({ onNavigate, isLoggedIn, onOpenMoment, currentUser, ac
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#fff', color: INK, paddingBottom: 90 }}>
-      <BackBar onBack={() => onNavigate('MyProfile')} title="Dashibodi" top={0} right={verified ? <TourTrigger tourKey="seller_dashboard_orientation" /> : null} />
+      <BackBar onBack={() => onNavigate(capabilityBackTarget(activeContext))} title="Dashibodi" top={0} right={verified ? <TourTrigger tourKey="seller_dashboard_orientation" /> : null} />
       <FeatureTour tourKey="seller_dashboard_orientation" autoStart />
 
       <div style={{ maxWidth: 720, margin: '0 auto' }}>
