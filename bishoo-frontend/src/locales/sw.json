@@ -2799,6 +2799,13 @@
     "button": "Shiriki",
     "link_copied": "Kiungo kimenakiliwa!"
   },
+  "business_photo": {
+    "title": "Kamilisha wasifu wa biashara",
+    "desc": "Weka picha ya biashara yako ili wateja wakutambue haraka.",
+    "add": "Ongeza picha",
+    "saving": "Inahifadhi...",
+    "failed": "Imeshindikana kuhifadhi picha. Jaribu tena."
+  },
   "chooser": {
     "title": "Unataka kufanya nini?",
     "lead": "Chagua unachotaka kufanya kwenye KenteXa. Baada ya kujisajili utaelekezwa moja kwa moja huko.",

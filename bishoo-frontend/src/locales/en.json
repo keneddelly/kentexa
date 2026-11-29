@@ -3020,6 +3020,13 @@
     "button": "Share",
     "link_copied": "Link copied!"
   },
+  "business_photo": {
+    "title": "Complete your business profile",
+    "desc": "Add a picture for your business so customers recognise it quickly.",
+    "add": "Add picture",
+    "saving": "Saving...",
+    "failed": "The picture could not be saved. Try again."
+  },
   "chooser": {
     "title": "What do you want to do?",
     "lead": "Choose what you want to do on KenteXa. After you sign up you go straight there.",
