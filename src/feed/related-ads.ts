@@ -8,6 +8,8 @@
 
 export const RELATED_AD_MIN_WORD = 3;
 export const RELATED_AD_MAX_ITEMS = 5;
+/** Minimum score for a suggestion. One matching word or topic is enough; ranking still puts the strongest first. */
+export const RELATED_AD_MIN_SCORE = 1;
 
 const STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'what', 'why', 'how', 'are', 'was', 'were',
@@ -123,7 +125,7 @@ export function adMatchScore(postWords: Set<string>, postCategory: string | null
 }
 
 export function qualifiesAsRelatedAd(postWords: Set<string>, postCategory: string | null, ad: RelatedAdCandidate): boolean {
-  return adMatchScore(postWords, postCategory, ad) >= 3;
+  return adMatchScore(postWords, postCategory, ad) >= RELATED_AD_MIN_SCORE;
 }
 
 /** Keeps qualifying candidates strongest-first; original order breaks ties (newest first). */
@@ -134,7 +136,7 @@ export function pickRelatedAds<T extends RelatedAdCandidate>(
   const postWords = wordsOf(postText);
   const postTopics = matchedTopicGroups(postText);
   return ads
-    .filter((ad) => adMatchScore(postWords, postCategory, ad, postTopics) >= 3)
+    .filter((ad) => adMatchScore(postWords, postCategory, ad, postTopics) >= RELATED_AD_MIN_SCORE)
     .map((ad) => ({ ...ad, matchScore: adMatchScore(postWords, postCategory, ad, postTopics) }))
     .sort((a, b) => b.matchScore - a.matchScore)
     .slice(0, RELATED_AD_MAX_ITEMS);
