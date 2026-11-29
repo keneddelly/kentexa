@@ -1,8 +1,8 @@
 import { pickRelatedAds, wordsOf, qualifiesAsRelatedAd, RELATED_AD_MAX_ITEMS } from './related-ads';
 
 describe('related ads (strict)', () => {
-  it('keeps only 4+ letter words, lowercased', () => {
-    expect([...wordsOf('Biashara ya GPS, na app 2026')].sort()).toEqual(['biashara']);
+  it('keeps only 3+ letter words, lowercased', () => {
+    expect([...wordsOf('Biashara ya GPS, na app 2026')].sort()).toEqual(['biashara', 'gps']);
   });
 
   it('qualifies with two whole-word matches in title or subcategory', () => {
@@ -25,8 +25,8 @@ describe('related ads (strict)', () => {
     expect(qualifiesAsRelatedAd(postWords, null, { title: 'trackers software', subcategory: null, category: null })).toBe(false);
   });
 
-  it('returns at most four ads, strongest match first, ties keep input order', () => {
-    // Post words (4+ letters): tracking, software, lori. 'gps' is too short and is ignored.
+  it('returns at most five ads, strongest match first, ties keep input order', () => {
+    // Post words (3+ letters): tracking, software, lori, gps.
     const ads = [
       { id: 1, title: 'tracking', subcategory: null, category: null },            // 1 match: dropped
       { id: 2, title: 'tracking software', subcategory: null, category: null },   // 2
@@ -39,6 +39,6 @@ describe('related ads (strict)', () => {
     const picked = pickRelatedAds('tracking software lori', '', null, ads);
     expect(picked.length).toBe(RELATED_AD_MAX_ITEMS);
     expect(picked[0].matchScore).toBe(3);
-    expect(picked.map((a) => a.id)).toEqual([3, 6, 2, 5]);
+    expect(picked.map((a) => a.id)).toEqual([3, 6, 2, 5, 7]);
   });
 });

@@ -17,7 +17,7 @@ import {
 import { Classified } from '../classifieds/entities/classified.entity';
 import { Product } from '../products/entities/products.entity';
 import { ServiceAd } from '../services/entities/service-ad.entity';
-import { pickRelatedAds } from './related-ads';
+import { pickRelatedAds, expandTopicText } from './related-ads';
 import { PUBLIC_SERVICE_AD } from '../services/service-ad-visibility';
 import { TransportRoute } from '../transport/entities/transport-route.entity';
 
@@ -2105,7 +2105,10 @@ export class CvsService {
   async getRelated(postId: number, viewerId: number | null): Promise<{ discussions: any[]; communities: any[]; businesses: any[]; ads: any[]; products: any[]; services: any[] }> {
     await this.assertCanSeePost(postId, viewerId);
     const [p] = await this.feedRepo.query(
-      `SELECT "communityId", topic, title, body, category FROM public.business_feed_item WHERE id = $1`, [postId]).catch(() => []);
+      `SELECT "communityId", topic, title, body, category FROM public.business_feed_item WHERE id = $1`, [postId]).catch((err) => {
+        this.logger.warn(`Related discovery post lookup failed for post ${postId}: ${err?.message || err}`);
+        return [];
+      });
     if (!p) return { discussions: [], communities: [], businesses: [], ads: [], products: [], services: [] };
     const qb = this.feedRepo.createQueryBuilder('f')
       .leftJoin('f.business', 'b')
@@ -2143,6 +2146,7 @@ export class CvsService {
     //    that have no feed_topic key (for example a CCTV article with #CCTV).
     // No AI call runs during a visitor request; the matching evidence is already
     // stored on public commerce profiles. Keep visibility and profile-type gates.
+    const postMatchText = expandTopicText(`${p.title || ''} ${p.body || ''} ${p.category || ''}`);
     const businesses = await this.feedRepo.query(
       `SELECT cp.id, cp."ownerId", cp.type, cp."displayName", cp.username, cp."photoUrl",
               cp.category, cp.location, cp."isVerified"
@@ -2177,10 +2181,13 @@ export class CvsService {
                  AND (cp."aiKeywords"::jsonb -> 'topicMatches') ? $1 THEN 0 ELSE 1 END,
           cp."isVerified" DESC, cp."followersCount" DESC, cp.id ASC
         LIMIT 6`,
-      [p.topic || null, p.title || '', p.body || '', p.category || ''],
-    ).catch(() => []);
-    // Matangazo yanayohusiana (strict, see related-ads.ts). Only active ads of business profiles that are
-    // active and not hidden from the public. The newest 300 are checked; the strict rule keeps at most four.
+      [p.topic || null, postMatchText, '', ''],
+    ).catch((err) => {
+      this.logger.warn(`Related discovery business query failed for post ${postId}: ${err?.message || err}`);
+      return [];
+    });
+    // Related classified ads: public, active listings from visible profiles. Topic-aware matching
+    // examines up to 1000 newest candidates and returns the strongest five.
     const adCandidates = await this.feedRepo.query(
       `SELECT x.id, x.title, x.price, x.category, x.subcategory, x.location, x.images, x."commerceProfileId",
               cp."displayName", cp.username, cp."photoUrl"
@@ -2190,11 +2197,14 @@ export class CvsService {
           AND cp.status = 'active'
           AND cp."hiddenFromPublic" = false
         ORDER BY x."createdAt" DESC
-        LIMIT 300`,
-    ).catch(() => []);
+        LIMIT 1000`,
+    ).catch((err) => {
+      this.logger.warn(`Related discovery classified query failed for post ${postId}: ${err?.message || err}`);
+      return [];
+    });
     const ads = pickRelatedAds(p.title, p.body, p.category, adCandidates)
       .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
-    // Bidhaa and huduma under the post: same strict rule, same identity and visibility rules.
+    // Products and services use the same topic-aware matcher and public visibility rules.
     // A product must be active, online and in stock; a service ad follows PUBLIC_SERVICE_AD (poster's ID verified after 14 Oct 2026).
     const productCandidates = await this.feedRepo.query(
       `SELECT x.id, x.name AS title, x."displayPrice" AS price, x.category, x.subcategory, x.images, x."commerceProfileId",
@@ -2204,8 +2214,11 @@ export class CvsService {
         WHERE x."isActive" = true AND x."availableOnline" = true AND x.stock > 0
           AND cp.status = 'active' AND cp."hiddenFromPublic" = false
         ORDER BY x."createdAt" DESC
-        LIMIT 300`,
-    ).catch(() => []);
+        LIMIT 1000`,
+    ).catch((err) => {
+      this.logger.warn(`Related discovery product query failed for post ${postId}: ${err?.message || err}`);
+      return [];
+    });
     const products = pickRelatedAds(p.title, p.body, p.category, productCandidates)
       .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
     const serviceCandidates = await this.feedRepo.query(
@@ -2217,8 +2230,11 @@ export class CvsService {
           AND cp.status = 'active' AND cp."hiddenFromPublic" = false
           AND ${PUBLIC_SERVICE_AD('x')}
         ORDER BY x."createdAt" DESC
-        LIMIT 300`,
-    ).catch(() => []);
+        LIMIT 1000`,
+    ).catch((err) => {
+      this.logger.warn(`Related discovery service query failed for post ${postId}: ${err?.message || err}`);
+      return [];
+    });
     const services = pickRelatedAds(p.title, p.body, p.category, serviceCandidates)
       .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
     return {
