@@ -2193,7 +2193,7 @@ export class CvsService {
         LIMIT 300`,
     ).catch(() => []);
     const ads = pickRelatedAds(p.title, p.body, p.category, adCandidates)
-      .map((a) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
+      .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
     return {
       discussions: discussions.map((d) => ({ ...d, replyCount: Number(byId.get(d.id)?.n || 0), lastReplyAt: byId.get(d.id)?.last || null })),
       communities,

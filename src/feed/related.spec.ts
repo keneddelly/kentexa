@@ -40,7 +40,7 @@ describe('related discussions', () => {
 
   it('a post with no community and no topic returns empty recommendation collections', async () => {
     expect(await build({ communityId: null, topic: null }).svc.getRelated(7, null))
-      .toEqual({ discussions: [], communities: [], businesses: [] });
+      .toEqual({ discussions: [], communities: [], businesses: [], ads: [] });
   });
 
   it('matches public businesses from post text when an older post has no topic', async () => {
