@@ -5,11 +5,21 @@ import { PUBLIC_SERVICE_AD } from '../services/service-ad-visibility';
  * Kept as SQL builders so the real-PostgreSQL spec runs exactly the SQL the feed runs.
  * Each query returns at most the newest 300 rows; the strict match then keeps up to four.
  */
+/**
+ * A listing posted as a profile uses commerceProfileId. Older listings have it NULL and belong to the
+ * seller's business, so they resolve to that business the same way ClassifiedsService does.
+ */
 export const RELATED_AD_SQL = () => `
   SELECT x.id, x.title, x.price, x.category, x.subcategory, x.location, x.images, x."commerceProfileId",
          cp."displayName", cp.username, cp."photoUrl"
     FROM public.classified x
-    JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
+    JOIN LATERAL (
+      SELECT p.* FROM public.commerce_profile p
+       WHERE p.id = COALESCE(x."commerceProfileId",
+             (SELECT b.id FROM public.commerce_profile b
+               WHERE b."ownerId" = x."sellerId" AND b.type = 'business'
+               ORDER BY b.id LIMIT 1))
+    ) cp ON true
    WHERE x.status = 'active'
      AND cp.status = 'active'
      AND cp."hiddenFromPublic" = false
