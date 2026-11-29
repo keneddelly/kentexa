@@ -284,7 +284,7 @@ export default function Workspace({ onNavigate, isLoggedIn, currentUser, activeC
                 <span>Una hoteli au mgahawa? Weka menyu ya chakula</span><Chevron />
               </button>
             )}
-            <button type="button" data-testid="business-today" onClick={() => onNavigate(`BusinessDashboard-${current.businessId}`)}
+            <button type="button" data-testid="business-today" onClick={() => onNavigate(`BusinessHome-${current.businessId}`)}
               style={{ minHeight: 52, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '0 14px',
                 border: `1px solid ${LINE}`, borderRadius: 14, background: '#fff', fontFamily: 'inherit', fontSize: 15, fontWeight: 700, color: INK, cursor: 'pointer' }}>
               <span>Leo: wateja, oda na wafuasi</span><Chevron />

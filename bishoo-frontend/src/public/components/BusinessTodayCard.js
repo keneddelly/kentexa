@@ -47,7 +47,7 @@ export default function BusinessTodayCard({ businessId, onNavigate }) {
     <section data-testid="business-today-card" style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 14, padding: 16, margin: '0 0 18px', color: DK }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
         <strong style={{ fontSize: 16 }}>Leo kwa biashara</strong>
-        <button type="button" onClick={() => onNavigate(`BusinessDashboard-${businessId}`)}
+        <button type="button" onClick={() => onNavigate(`BusinessHome-${businessId}`)}
           style={{ background: 'none', border: 'none', color: '#1d4ed8', cursor: 'pointer', fontSize: 14, fontWeight: 700, fontFamily: 'inherit', padding: 0 }}>Ona zaidi</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>

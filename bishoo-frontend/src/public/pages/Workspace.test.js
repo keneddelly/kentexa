@@ -95,7 +95,7 @@ test('no items, no section: nothing is invented', async () => {
 test('each business keeps its daily summary ("Leo") as a tool', async () => {
   const { onNavigate } = await setup(2, [], { roleType: 'seller' });
   fireEvent.click(screen.getByTestId('business-today'));
-  expect(onNavigate).toHaveBeenCalledWith('BusinessDashboard-10');
+  expect(onNavigate).toHaveBeenCalledWith('BusinessHome-10');
 });
 
 test('a food business shows its kitchen and menu; any other business can switch its menu on', async () => {

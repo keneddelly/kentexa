@@ -53,7 +53,7 @@ const Row = ({ icon, label, value, onAction, color = DK, sub, locked }) => (
   </div>
 );
 
-const BusinessDashboard = ({ onNavigate, isLoggedIn, activeContext, businessId }) => {
+const BusinessDashboard = ({ onNavigate, onReplace, isLoggedIn, activeContext, businessId }) => {
   const { t, i18n } = useTranslation();
   const [business, setBusiness] = useState(null);
   const [mismatch, setMismatch] = useState(null);
@@ -90,7 +90,9 @@ const BusinessDashboard = ({ onNavigate, isLoggedIn, activeContext, businessId }
       if (entry.status !== BUSINESS_ENTRY.OK) { onNavigate('MyBusinesses'); return; }
       const selected = mine.find((b) => Number(b.id) === entry.businessId);
       const chosen = { data: selected };
-      setBusiness(selected);
+      // The business hub now carries these tools; send the owner there (replace, so Back does not return here).
+      (onReplace || onNavigate)(`BusinessHome-${selected.id}`);
+      return;
       const [dashRes, todayRes] = await Promise.all([
         api.get(`/business/${chosen.data.id}/dashboard`).catch(() => null),
         api.get(`/business/${chosen.data.id}/today`).catch(() => null),
