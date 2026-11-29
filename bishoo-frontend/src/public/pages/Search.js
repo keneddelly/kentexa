@@ -356,7 +356,9 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
   useEffect(() => {
     setLoadingFeat(true);
     Promise.allSettled([
-      api.get('/classifieds/search?limit=8&sort=newest'),
+      // /classifieds/search returns nothing without a query, so the products row was always empty;
+      // the plain list returns the live ads (the row shows the first six).
+      api.get('/classifieds'),
       api.get('/seller/public/all'),
       api.get('/services?limit=6'),
     ]).then(([c, s, sv]) => {
