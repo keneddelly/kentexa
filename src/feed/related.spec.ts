@@ -140,9 +140,8 @@ describe('content-to-commerce V2 topic matching', () => {
     expect(results[0].id).toBe(1);
     expect(adMatchScore(wordsOf(post), null, candidates[0])).toBeGreaterThan(adMatchScore(wordsOf(post), null, candidates[1]));
   });
-});
 
-it('logs candidate-query failures instead of silently presenting them as no matches', async () => {
+  it('logs candidate-query failures instead of silently presenting them as no matches', async () => {
   const post = { communityId: null, topic: null, title: 'CCTV Camera', body: 'Security camera', category: null };
   const { svc } = build(post);
   svc.feedRepo.query = jest.fn(async (sql: string) => {
@@ -153,4 +152,5 @@ it('logs candidate-query failures instead of silently presenting them as no matc
   const result = await svc.getRelated(7, null);
   expect(result.ads).toEqual([]);
   expect(svc.logger.warn).toHaveBeenCalledWith(expect.stringContaining('classified query failed'));
+  });
 });
