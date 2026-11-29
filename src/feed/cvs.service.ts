@@ -17,6 +17,7 @@ import {
 import { Classified } from '../classifieds/entities/classified.entity';
 import { Product } from '../products/entities/products.entity';
 import { ServiceAd } from '../services/entities/service-ad.entity';
+import { pickRelatedAds } from './related-ads';
 import { PUBLIC_SERVICE_AD } from '../services/service-ad-visibility';
 import { TransportRoute } from '../transport/entities/transport-route.entity';
 
@@ -2101,11 +2102,11 @@ export class CvsService {
    * topic, newest activity first, under the feed's visibility rules for this viewer. "Jumuiya
    * zinazofanana": up to 3 open communities on the same topic, largest first.
    */
-  async getRelated(postId: number, viewerId: number | null): Promise<{ discussions: any[]; communities: any[]; businesses: any[] }> {
+  async getRelated(postId: number, viewerId: number | null): Promise<{ discussions: any[]; communities: any[]; businesses: any[]; ads: any[] }> {
     await this.assertCanSeePost(postId, viewerId);
     const [p] = await this.feedRepo.query(
       `SELECT "communityId", topic, title, body, category FROM public.business_feed_item WHERE id = $1`, [postId]).catch(() => []);
-    if (!p) return { discussions: [], communities: [], businesses: [] };
+    if (!p) return { discussions: [], communities: [], businesses: [], ads: [] };
     const qb = this.feedRepo.createQueryBuilder('f')
       .leftJoin('f.business', 'b')
       .addSelect(['b.id', 'b.name', 'b.storeName', 'b.logo', 'b.businessLocation', 'b.isVerified', 'b.role'])
@@ -2178,10 +2179,26 @@ export class CvsService {
         LIMIT 6`,
       [p.topic || null, p.title || '', p.body || '', p.category || ''],
     ).catch(() => []);
+    // Matangazo yanayohusiana (strict, see related-ads.ts). Only active ads of business profiles that are
+    // active and not hidden from the public. The newest 300 are checked; the strict rule keeps at most four.
+    const adCandidates = await this.feedRepo.query(
+      `SELECT x.id, x.title, x.price, x.category, x.subcategory, x.location, x.images, x."commerceProfileId",
+              cp."displayName", cp.username, cp."photoUrl"
+         FROM public.classified x
+         JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
+        WHERE x.status = 'active'
+          AND cp.status = 'active'
+          AND cp."hiddenFromPublic" = false
+        ORDER BY x."createdAt" DESC
+        LIMIT 300`,
+    ).catch(() => []);
+    const ads = pickRelatedAds(p.title, p.body, p.category, adCandidates)
+      .map((a) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
     return {
       discussions: discussions.map((d) => ({ ...d, replyCount: Number(byId.get(d.id)?.n || 0), lastReplyAt: byId.get(d.id)?.last || null })),
       communities,
       businesses,
+      ads,
     };
   }
 

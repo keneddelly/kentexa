@@ -35,7 +35,8 @@ export default function RelatedDiscussions({ postId, onNavigate }) {
   const discussions = Array.isArray(data?.discussions) ? data.discussions : [];
   const communities = Array.isArray(data?.communities) ? data.communities : [];
   const businesses = Array.isArray(data?.businesses) ? data.businesses : [];
-  const hasRecommendations = discussions.length > 0 || communities.length > 0 || businesses.length > 0;
+  const ads = Array.isArray(data?.ads) ? data.ads : [];
+  const hasRecommendations = discussions.length > 0 || communities.length > 0 || businesses.length > 0 || ads.length > 0;
   const h = { margin: 0, padding: '14px 16px 6px', fontSize: 17, fontWeight: 800, color: INK };
   return (
     <div data-testid="related" style={{ borderTop: `8px solid ${LINE}`, background: '#fff' }}>
@@ -47,6 +48,25 @@ export default function RelatedDiscussions({ postId, onNavigate }) {
               <ThreadCard key={p.id} post={p} showCommunity testId={`related-post-${p.id}`} onOpen={() => onNavigate(`PostDetail-${p.id}`)} />
             ))}
           </div>
+        </section>
+      )}
+      {ads.length > 0 && (
+        <section aria-label="Matangazo yanayohusiana" data-testid="related-ads">
+          <h2 style={h}>Matangazo yanayohusiana</h2>
+          <p style={{ margin: '0 16px 8px', color: MUTED, fontSize: 13 }}>Matangazo kutoka biashara zinazolingana na mada hii.</p>
+          {ads.map((ad) => (
+            <button key={ad.id} type="button" data-testid={`related-ad-${ad.id}`}
+              onClick={() => onNavigate(`ClassifiedDetail-${ad.id}`)}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', border: 'none', borderBottom: `1px solid ${LINE}`,
+                background: '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
+              {ad.images?.[0] ? <img src={ad.images[0]} alt="" loading="lazy" style={{ width: 46, height: 46, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }} /> :
+                <span aria-hidden="true" style={{ width: 46, height: 46, borderRadius: 12, background: '#f1f5f9', flexShrink: 0 }} />}
+              <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 2 }}>
+                <b style={{ fontSize: 15, color: INK, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ad.title}</b>
+                <span style={{ fontSize: 13, color: MUTED }}>{[ad.price != null ? `TSh ${Number(ad.price).toLocaleString('en-US')}` : '', formatName(ad.displayName || '')].filter(Boolean).join(' · ')}</span>
+              </span>
+            </button>
+          ))}
         </section>
       )}
       {businesses.length > 0 && (

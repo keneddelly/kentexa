@@ -36,3 +36,22 @@ test('matching recommendations are shown alongside the always-available discover
   expect(screen.getByTestId('related-business-9')).toHaveTextContent('BIS');
   expect(screen.getByTestId('discovery-fallback')).toHaveTextContent('Chunguza biashara');
 });
+
+test('matching ads under the post open the listing; the section is hidden when there are none', async () => {
+  api.get.mockResolvedValueOnce({ data: { discussions: [], communities: [], businesses: [], ads: [
+    { id: 77, title: 'GPS tracking software kwa lori', price: 150000, displayName: 'Duka la Mfano', images: [] },
+  ] } });
+  const onNavigate = jest.fn();
+  await act(async () => { render(<RelatedDiscussions postId={9} onNavigate={onNavigate} />); });
+
+  expect(screen.getByTestId('related-ads')).toHaveTextContent('Matangazo yanayohusiana');
+  fireEvent.click(screen.getByTestId('related-ad-77'));
+  expect(onNavigate).toHaveBeenCalledWith('ClassifiedDetail-77');
+});
+
+test('no ads means no ads section', async () => {
+  api.get.mockResolvedValueOnce({ data: { discussions: [], communities: [], businesses: [], ads: [] } });
+  await act(async () => { render(<RelatedDiscussions postId={9} onNavigate={jest.fn()} />); });
+
+  expect(screen.queryByTestId('related-ads')).toBeNull();
+});
