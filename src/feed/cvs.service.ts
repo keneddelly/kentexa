@@ -2102,11 +2102,11 @@ export class CvsService {
    * topic, newest activity first, under the feed's visibility rules for this viewer. "Jumuiya
    * zinazofanana": up to 3 open communities on the same topic, largest first.
    */
-  async getRelated(postId: number, viewerId: number | null): Promise<{ discussions: any[]; communities: any[]; businesses: any[]; ads: any[] }> {
+  async getRelated(postId: number, viewerId: number | null): Promise<{ discussions: any[]; communities: any[]; businesses: any[]; ads: any[]; products: any[]; services: any[] }> {
     await this.assertCanSeePost(postId, viewerId);
     const [p] = await this.feedRepo.query(
       `SELECT "communityId", topic, title, body, category FROM public.business_feed_item WHERE id = $1`, [postId]).catch(() => []);
-    if (!p) return { discussions: [], communities: [], businesses: [], ads: [] };
+    if (!p) return { discussions: [], communities: [], businesses: [], ads: [], products: [], services: [] };
     const qb = this.feedRepo.createQueryBuilder('f')
       .leftJoin('f.business', 'b')
       .addSelect(['b.id', 'b.name', 'b.storeName', 'b.logo', 'b.businessLocation', 'b.isVerified', 'b.role'])
@@ -2194,11 +2194,40 @@ export class CvsService {
     ).catch(() => []);
     const ads = pickRelatedAds(p.title, p.body, p.category, adCandidates)
       .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
+    // Bidhaa and huduma under the post: same strict rule, same identity and visibility rules.
+    // A product must be active, online and in stock; a service ad follows PUBLIC_SERVICE_AD (poster's ID verified after 14 Oct 2026).
+    const productCandidates = await this.feedRepo.query(
+      `SELECT x.id, x.name AS title, x."displayPrice" AS price, x.category, x.subcategory, x.images, x."commerceProfileId",
+              cp."displayName", cp.username, cp."photoUrl"
+         FROM public.product x
+         JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
+        WHERE x."isActive" = true AND x."availableOnline" = true AND x.stock > 0
+          AND cp.status = 'active' AND cp."hiddenFromPublic" = false
+        ORDER BY x."createdAt" DESC
+        LIMIT 300`,
+    ).catch(() => []);
+    const products = pickRelatedAds(p.title, p.body, p.category, productCandidates)
+      .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
+    const serviceCandidates = await this.feedRepo.query(
+      `SELECT x.id, x.title, x.price, x.category, x.subcategory, x.images, x."commerceProfileId",
+              cp."displayName", cp.username, cp."photoUrl"
+         FROM public.service_ad x
+         JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
+        WHERE x.status = 'active'
+          AND cp.status = 'active' AND cp."hiddenFromPublic" = false
+          AND ${PUBLIC_SERVICE_AD('x')}
+        ORDER BY x."createdAt" DESC
+        LIMIT 300`,
+    ).catch(() => []);
+    const services = pickRelatedAds(p.title, p.body, p.category, serviceCandidates)
+      .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
     return {
       discussions: discussions.map((d) => ({ ...d, replyCount: Number(byId.get(d.id)?.n || 0), lastReplyAt: byId.get(d.id)?.last || null })),
       communities,
       businesses,
       ads,
+      products,
+      services,
     };
   }
 

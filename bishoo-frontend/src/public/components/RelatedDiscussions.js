@@ -17,6 +17,29 @@ const buttonStyle = {
   fontFamily: 'inherit',
 };
 
+function RelatedItemsSection({ testId, label, heading, note, items, prefix, route, onNavigate }) {
+  if (!items.length) return null;
+  return (
+    <section aria-label={label} data-testid={testId}>
+      <h2 style={{ margin: 0, padding: '14px 16px 6px', fontSize: 17, fontWeight: 800, color: INK }}>{heading}</h2>
+      <p style={{ margin: '0 16px 8px', color: MUTED, fontSize: 13 }}>{note}</p>
+      {items.map((it) => (
+        <button key={it.id} type="button" data-testid={`${prefix}-${it.id}`}
+          onClick={() => onNavigate(`${route}-${it.id}`)}
+          style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', border: 'none', borderBottom: `1px solid ${LINE}`,
+            background: '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
+          {it.images?.[0] ? <img src={it.images[0]} alt="" loading="lazy" style={{ width: 46, height: 46, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }} /> :
+            <span aria-hidden="true" style={{ width: 46, height: 46, borderRadius: 12, background: '#f1f5f9', flexShrink: 0 }} />}
+          <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 2 }}>
+            <b style={{ fontSize: 15, color: INK, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</b>
+            <span style={{ fontSize: 13, color: MUTED }}>{[it.price != null ? `TSh ${Number(it.price).toLocaleString('en-US')}` : '', formatName(it.displayName || '')].filter(Boolean).join(' · ')}</span>
+          </span>
+        </button>
+      ))}
+    </section>
+  );
+}
+
 export default function RelatedDiscussions({ postId, onNavigate }) {
   const [data, setData] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -36,7 +59,9 @@ export default function RelatedDiscussions({ postId, onNavigate }) {
   const communities = Array.isArray(data?.communities) ? data.communities : [];
   const businesses = Array.isArray(data?.businesses) ? data.businesses : [];
   const ads = Array.isArray(data?.ads) ? data.ads : [];
-  const hasRecommendations = discussions.length > 0 || communities.length > 0 || businesses.length > 0 || ads.length > 0;
+  const products = Array.isArray(data?.products) ? data.products : [];
+  const services = Array.isArray(data?.services) ? data.services : [];
+  const hasRecommendations = discussions.length > 0 || communities.length > 0 || businesses.length > 0 || ads.length > 0 || products.length > 0 || services.length > 0;
   const h = { margin: 0, padding: '14px 16px 6px', fontSize: 17, fontWeight: 800, color: INK };
   return (
     <div data-testid="related" style={{ borderTop: `8px solid ${LINE}`, background: '#fff' }}>
@@ -50,25 +75,12 @@ export default function RelatedDiscussions({ postId, onNavigate }) {
           </div>
         </section>
       )}
-      {ads.length > 0 && (
-        <section aria-label="Matangazo yanayohusiana" data-testid="related-ads">
-          <h2 style={h}>Matangazo yanayohusiana</h2>
-          <p style={{ margin: '0 16px 8px', color: MUTED, fontSize: 13 }}>Matangazo kutoka biashara zinazolingana na mada hii.</p>
-          {ads.map((ad) => (
-            <button key={ad.id} type="button" data-testid={`related-ad-${ad.id}`}
-              onClick={() => onNavigate(`ClassifiedDetail-${ad.id}`)}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', border: 'none', borderBottom: `1px solid ${LINE}`,
-                background: '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
-              {ad.images?.[0] ? <img src={ad.images[0]} alt="" loading="lazy" style={{ width: 46, height: 46, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }} /> :
-                <span aria-hidden="true" style={{ width: 46, height: 46, borderRadius: 12, background: '#f1f5f9', flexShrink: 0 }} />}
-              <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 2 }}>
-                <b style={{ fontSize: 15, color: INK, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ad.title}</b>
-                <span style={{ fontSize: 13, color: MUTED }}>{[ad.price != null ? `TSh ${Number(ad.price).toLocaleString('en-US')}` : '', formatName(ad.displayName || '')].filter(Boolean).join(' · ')}</span>
-              </span>
-            </button>
-          ))}
-        </section>
-      )}
+      <RelatedItemsSection testId="related-ads" label="Matangazo yanayohusiana" heading="Matangazo yanayohusiana"
+        note="Matangazo kutoka biashara zinazolingana na mada hii." items={ads} prefix="related-ad" route="ClassifiedDetail" onNavigate={onNavigate} />
+      <RelatedItemsSection testId="related-products" label="Bidhaa zinazohusiana" heading="Bidhaa zinazohusiana"
+        note="Bidhaa zinazopatikana sasa kutoka biashara zinazolingana na mada hii." items={products} prefix="related-product" route="ProductDetail" onNavigate={onNavigate} />
+      <RelatedItemsSection testId="related-services" label="Huduma zinazohusiana" heading="Huduma zinazohusiana"
+        note="Huduma kutoka biashara zinazolingana na mada hii." items={services} prefix="related-service" route="ServiceDetail" onNavigate={onNavigate} />
       {businesses.length > 0 && (
         <section aria-label="Biashara zinazohusiana na mada hii">
           <h2 style={h}>Biashara zinazohusiana na mada hii</h2>

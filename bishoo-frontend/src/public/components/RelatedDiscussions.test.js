@@ -55,3 +55,18 @@ test('no ads means no ads section', async () => {
 
   expect(screen.queryByTestId('related-ads')).toBeNull();
 });
+
+test('products and services under the post open their pages', async () => {
+  api.get.mockResolvedValueOnce({ data: { discussions: [], communities: [], businesses: [], ads: [],
+    products: [{ id: 31, title: 'Kifaa cha GPS', price: 85000, displayName: 'Duka Mfano', images: [] }],
+    services: [{ id: 12, title: 'Ufungaji wa tracking', price: 20000, displayName: 'Fundi Mfano', images: [] }] } });
+  const onNavigate = jest.fn();
+  await act(async () => { render(<RelatedDiscussions postId={9} onNavigate={onNavigate} />); });
+
+  expect(screen.getByTestId('related-products')).toHaveTextContent('Bidhaa zinazohusiana');
+  expect(screen.getByTestId('related-services')).toHaveTextContent('Huduma zinazohusiana');
+  fireEvent.click(screen.getByTestId('related-product-31'));
+  expect(onNavigate).toHaveBeenCalledWith('ProductDetail-31');
+  fireEvent.click(screen.getByTestId('related-service-12'));
+  expect(onNavigate).toHaveBeenCalledWith('ServiceDetail-12');
+});
