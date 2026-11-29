@@ -82,17 +82,41 @@ export interface RelatedAdCandidate {
   category: string | null;
 }
 
-export function adMatchScore(postWords: Set<string>, postCategory: string | null, ad: RelatedAdCandidate): number {
-  const titleWords = expandedTerms(ad.title);
-  const subcategoryWords = expandedTerms(ad.subcategory);
-  const categoryWords = expandedTerms(ad.category);
+function matchedTopicGroups(text: string | null | undefined): Set<number> {
+  const normalized = ` ${normalizeText(text)} `;
+  const matches = new Set<number>();
+  TOPIC_GROUPS.forEach((group, index) => {
+    if (groupMatches(normalized, group)) matches.add(index);
+  });
+  return matches;
+}
+
+function topicScore(postTopics: Set<number>, ad: RelatedAdCandidate): number {
+  const titleTopics = matchedTopicGroups(ad.title);
+  const subcategoryTopics = matchedTopicGroups(ad.subcategory);
+  const categoryTopics = matchedTopicGroups(ad.category);
+  let score = 0;
+  for (const topic of postTopics) {
+    if (titleTopics.has(topic)) score += 3;
+    else if (subcategoryTopics.has(topic)) score += 2;
+    else if (categoryTopics.has(topic)) score += 1;
+  }
+  return score;
+}
+
+/** Scores literal word overlaps only; topic aliases are scored once per topic separately. */
+export function adMatchScore(postWords: Set<string>, postCategory: string | null, ad: RelatedAdCandidate, postTopics: Set<number> = new Set()): number {
+  const titleWords = wordsOf(ad.title);
+  const subcategoryWords = wordsOf(ad.subcategory);
+  const categoryWords = wordsOf(ad.category);
   let score = 0;
   for (const w of postWords) {
     if (titleWords.has(w)) score += 3;
     else if (subcategoryWords.has(w)) score += 2;
     else if (categoryWords.has(w)) score += 1;
   }
-  const postCategoryWords = expandedTerms(postCategory);
+  score += topicScore(postTopics, ad);
+  const postCategoryWords = wordsOf(postCategory);
   const exactCategory = postCategoryWords.size > 0 && Array.from(postCategoryWords).some((w) => categoryWords.has(w));
   if (exactCategory) score += 2;
   return score;
@@ -106,10 +130,12 @@ export function qualifiesAsRelatedAd(postWords: Set<string>, postCategory: strin
 export function pickRelatedAds<T extends RelatedAdCandidate>(
   postTitle: string | null, postBody: string | null, postCategory: string | null, ads: T[],
 ): (T & { matchScore: number })[] {
-  const postWords = expandedTerms(`${postTitle || ''} ${postBody || ''}`);
+  const postText = `${postTitle || ''} ${postBody || ''}`;
+  const postWords = wordsOf(postText);
+  const postTopics = matchedTopicGroups(postText);
   return ads
-    .filter((ad) => qualifiesAsRelatedAd(postWords, postCategory, ad))
-    .map((ad) => ({ ...ad, matchScore: adMatchScore(postWords, postCategory, ad) }))
+    .filter((ad) => adMatchScore(postWords, postCategory, ad, postTopics) >= 3)
+    .map((ad) => ({ ...ad, matchScore: adMatchScore(postWords, postCategory, ad, postTopics) }))
     .sort((a, b) => b.matchScore - a.matchScore)
     .slice(0, RELATED_AD_MAX_ITEMS);
 }
