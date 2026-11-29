@@ -2126,9 +2126,22 @@ export class CvsService {
     if (p.communityId && p.topic) qb.andWhere('(f."communityId" = :rc OR f.topic = :rt)', { rc: p.communityId, rt: p.topic });
     else if (p.communityId) qb.andWhere('f."communityId" = :rc', { rc: p.communityId });
     else if (p.topic) qb.andWhere('f.topic = :rt', { rt: p.topic });
-    const rows = p.communityId || p.topic
+    let rows: BusinessFeedItem[] = p.communityId || p.topic
       ? await qb.orderBy('rel_rank', 'ASC').addOrderBy('activity_at', 'DESC').take(5).getMany().catch(() => [])
       : [];
+    // Every post gets suggestions: when the community/topic link finds nothing (or the post has none),
+    // match the post's words against recent visible posts, using the same matcher as the ads.
+    if (rows.length === 0) {
+      const candidates = await qb.clone().orderBy('f."createdAt"', 'DESC').take(300).getMany().catch(() => [] as BusinessFeedItem[]);
+      rows = pickRelatedAds(p.title, p.body, p.category, candidates.map((c) => ({
+        entity: c,
+        title: `${c.title || ''} ${c.body || ''}`,
+        subcategory: null as string | null,
+        category: c.category ?? null,
+      })))
+        .slice(0, 5)
+        .map((x) => x.entity);
+    }
     const followed = await this.getFollowedSellerIds(viewerId);
     const discussions = await this.presentRealItems(rows, followed, []);
     const ids = discussions.map((d) => d.id);

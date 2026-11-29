@@ -10,6 +10,7 @@ import api from '../../api/api';
 import { formatName } from '../utils/kentexaText';
 import { ARTICLE, readMinutes } from '../utils/articleText';
 import { ArticleBody, BookIcon, TEAL } from './ArticlePost';
+import ImageStudio from './ImageStudio';
 
 const INK = '#0f1419';
 const MUTED = '#536471';
@@ -37,6 +38,7 @@ export default function ArticleEditor({ onClose, onPosted, initialCommunityId = 
   const [text, setText] = useState(draft?.text || initialText || '');
   const [communityId, setCommunityId] = useState(initialCommunityId ?? draft?.communityId ?? null);
   const [cover, setCover] = useState(null); // { file, preview }
+  const [studio, setStudio] = useState(null); // photo open in the Image Studio: { kind: 'cover' } or { kind: 'inside', index }
   const [inside, setInside] = useState([]); // photos inside the text: [{ file, preview }]
   const [communities, setCommunities] = useState([]);
   const [preview, setPreview] = useState(false);
@@ -86,11 +88,20 @@ export default function ArticleEditor({ onClose, onPosted, initialCommunityId = 
     if (el) requestAnimationFrame(() => { try { el.focus(); el.setSelectionRange(at, at); } catch { /* older browser */ } });
   };
 
+  // Saving in the Image Studio replaces the cover or the photo inside with the framed version.
+  const saveStudio = (edited) => {
+    if (!studio) return;
+    if (studio.kind === 'cover') setCover(edited);
+    else setInside((prev) => prev.map((x, i) => (i === studio.index ? edited : x)));
+    setStudio(null);
+  };
+
   const addInside = (file) => {
     if (!file) return;
     if (inside.length >= ARTICLE.photos - 1) { setError(`Picha za ndani zisizidi ${ARTICLE.photos - 1}.`); return; }
     const n = firstInside + inside.length;
     setInside((prev) => [...prev, { file, preview: URL.createObjectURL(file) }]);
+    setStudio({ kind: 'inside', index: inside.length });
     const el = bodyRef.current;
     const at = el ? el.selectionStart : text.length;
     const before = text.slice(0, at);
@@ -179,7 +190,7 @@ export default function ArticleEditor({ onClose, onPosted, initialCommunityId = 
                     <span style={{ position: 'absolute', right: 10, bottom: 10, background: 'rgba(15,20,25,0.7)', color: '#fff', borderRadius: 999, padding: '5px 12px', fontSize: 13, fontWeight: 700 }}>Badilisha picha</span>
                   </>
                 ) : 'Weka picha ya juu (si lazima)'}
-                <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setCover({ file: f, preview: URL.createObjectURL(f) }); e.target.value = ''; }} />
+                <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setCover({ file: f, preview: URL.createObjectURL(f) }); setStudio({ kind: 'cover' }); } e.target.value = ''; }} />
               </label>
               <textarea data-testid="article-title-input" value={title} onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' ').slice(0, ARTICLE.title))}
                 placeholder="Kichwa cha makala" aria-label="Kichwa cha makala" rows={2}
@@ -220,6 +231,9 @@ export default function ArticleEditor({ onClose, onPosted, initialCommunityId = 
           </div>
         )}
       </div>
+      {studio && (studio.kind === 'cover' ? cover : inside[studio.index]) && (
+        <ImageStudio photo={studio.kind === 'cover' ? cover : inside[studio.index]} onClose={() => setStudio(null)} onSave={saveStudio} />
+      )}
     </div>
   );
 }

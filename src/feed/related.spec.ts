@@ -13,6 +13,7 @@ describe('related discussions', () => {
     qb.where = jest.fn((w: string) => { wheres.push(w); return qb; });
     qb.andWhere = jest.fn((w: string) => { wheres.push(String(w)); return qb; });
     qb.getMany = jest.fn().mockResolvedValue([{ id: 9 }]);
+    qb.clone = jest.fn(() => qb);
     svc.assertCanSeePost = jest.fn().mockResolvedValue(undefined);
     svc.logger = { warn: jest.fn() };
     svc.feedRepo = {
@@ -27,7 +28,7 @@ describe('related discussions', () => {
     };
     svc.getFollowedSellerIds = jest.fn().mockResolvedValue(new Set());
     svc.presentRealItems = jest.fn(async (items: any[]) => items);
-    return { svc, wheres };
+    return { svc, wheres, qb };
   };
 
   it("same community first, then same topic, under the viewer's visibility rules", async () => {
@@ -69,6 +70,17 @@ describe('related discussions', () => {
     expect(matchingCall[1][3]).toBe('');
     expect(matchingCall[0]).toContain("jsonb_array_elements_text");
     expect(matchingCall[0]).toContain("topicMatches");
+  });
+
+  it('a post with no community or topic still gets matching posts from its words', async () => {
+    const post = { communityId: null, topic: null, title: 'CCTV camera', body: 'security camera', category: null };
+    const { svc, qb } = build(post);
+    qb.getMany.mockResolvedValueOnce([
+      { id: 12, title: 'Camera CCTV ya usalama', body: 'kamera za nyumba', category: null },
+      { id: 13, title: 'Kitabu cha hadithi', body: 'hadithi za zamani', category: null },
+    ]);
+    const result = await svc.getRelated(7, null);
+    expect(result.discussions.map((d: any) => d.id)).toEqual([12]);
   });
 
   it('logs candidate-query failures instead of silently presenting them as no matches', async () => {
