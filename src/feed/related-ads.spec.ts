@@ -1,8 +1,8 @@
 import { pickRelatedAds, wordsOf, qualifiesAsRelatedAd, RELATED_AD_MAX_ITEMS } from './related-ads';
 
 describe('related ads (strict)', () => {
-  it('keeps only 3+ letter words, lowercased', () => {
-    expect([...wordsOf('Biashara ya GPS, na app 2026')].sort()).toEqual(['biashara', 'gps']);
+  it('keeps 3+ letter words, lowercased, and drops bare numbers', () => {
+    expect([...wordsOf('Biashara ya GPS, na app 2026')].sort()).toEqual(['app', 'biashara', 'gps']);
   });
 
   it('qualifies with two whole-word matches in title or subcategory', () => {

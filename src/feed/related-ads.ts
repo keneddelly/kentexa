@@ -47,7 +47,7 @@ function normalizeText(text: string | null | undefined): string {
 export function wordsOf(text: string | null | undefined): Set<string> {
   const out = new Set<string>();
   for (const w of normalizeText(text).split(/\s+/u)) {
-    if (w.length >= RELATED_AD_MIN_WORD && !STOP_WORDS.has(w)) out.add(w);
+    if (w.length >= RELATED_AD_MIN_WORD && !STOP_WORDS.has(w) && !/^\d+$/u.test(w)) out.add(w);
   }
   return out;
 }
