@@ -2132,7 +2132,7 @@ export class CvsService {
     // Every post gets suggestions: when the community/topic link finds nothing (or the post has none),
     // match the post's words against recent visible posts, using the same matcher as the ads.
     if (rows.length === 0) {
-      const candidates = await qb.clone().orderBy('f."createdAt"', 'DESC').take(300).getMany().catch(() => [] as BusinessFeedItem[]);
+      const candidates = await qb.clone().orderBy('f.createdAt', 'DESC').take(300).getMany().catch(() => [] as BusinessFeedItem[]);
       rows = pickRelatedAds(p.title, p.body, p.category, candidates.map((c) => ({
         entity: c,
         title: `${c.title || ''} ${c.body || ''}`,
