@@ -2186,8 +2186,8 @@ export class CvsService {
       this.logger.warn(`Related discovery business query failed for post ${postId}: ${err?.message || err}`);
       return [];
     });
-    // Matangazo yanayohusiana (strict, see related-ads.ts). Only active ads of business profiles that are
-    // active and not hidden from the public. The newest 300 are checked; the strict rule keeps at most four.
+    // Related classified ads: public, active listings from visible profiles. Topic-aware matching
+    // examines up to 1000 newest candidates and returns the strongest five.
     const adCandidates = await this.feedRepo.query(
       `SELECT x.id, x.title, x.price, x.category, x.subcategory, x.location, x.images, x."commerceProfileId",
               cp."displayName", cp.username, cp."photoUrl"
@@ -2204,7 +2204,7 @@ export class CvsService {
     });
     const ads = pickRelatedAds(p.title, p.body, p.category, adCandidates)
       .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
-    // Bidhaa and huduma under the post: same strict rule, same identity and visibility rules.
+    // Products and services use the same topic-aware matcher and public visibility rules.
     // A product must be active, online and in stock; a service ad follows PUBLIC_SERVICE_AD (poster's ID verified after 14 Oct 2026).
     const productCandidates = await this.feedRepo.query(
       `SELECT x.id, x.name AS title, x."displayPrice" AS price, x.category, x.subcategory, x.images, x."commerceProfileId",
