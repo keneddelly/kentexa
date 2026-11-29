@@ -63,7 +63,7 @@ type Recipient = { id: number; phone: string | null };
 
 export function smsText(a: Pick<Announcement, 'title' | 'message' | 'linkUrl' | 'actionPage'>): string {
   const link = a.linkUrl || (a.actionPage ? process.env.FRONTEND_URL || 'https://kentexa.com' : '');
-  return `KenteXa: ${a.title}\n${a.message}${link ? `\n${link}` : ''}`;
+  return `${a.title}\n${a.message}${link ? `\n${link}` : ''}`;
 }
 
 /** SMS parts for plain text: one part up to 160 characters, then 153 per part. */
