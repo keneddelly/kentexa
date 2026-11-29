@@ -91,8 +91,8 @@ const BusinessDashboard = ({ onNavigate, onReplace, isLoggedIn, activeContext, b
       const selected = mine.find((b) => Number(b.id) === entry.businessId);
       const chosen = { data: selected };
       // The business hub now carries these tools; send the owner there (replace, so Back does not return here).
+      setBusiness(selected);
       (onReplace || onNavigate)(`BusinessHome-${selected.id}`);
-      return;
       const [dashRes, todayRes] = await Promise.all([
         api.get(`/business/${chosen.data.id}/dashboard`).catch(() => null),
         api.get(`/business/${chosen.data.id}/today`).catch(() => null),
