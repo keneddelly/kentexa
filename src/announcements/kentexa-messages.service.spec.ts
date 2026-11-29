@@ -107,6 +107,6 @@ describe('Tuma taarifa', () => {
     const p = await svc.preview({ ...draft, sendSms: true }, 'manager');
     expect(p).toMatchObject({ recipients: 4, withPhone: 2, smsParts: 1, smsCostTzs: 2 * SMS_PART_TZS, needsApproval: true });
     expect(smsParts('x'.repeat(161))).toBe(2);
-    expect(smsText({ title: 'A', message: 'B', linkUrl: null, actionPage: null } as any)).toBe('KenteXa: A\nB');
+    expect(smsText({ title: 'A', message: 'B', linkUrl: null, actionPage: null } as any)).toBe('A\nB');
   });
 });

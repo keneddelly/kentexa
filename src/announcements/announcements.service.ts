@@ -151,7 +151,7 @@ export class AnnouncementsService {
     }
 
     let sent = 0;
-    const msg = `KenteXa: ${announcement.title}\n${announcement.message}${announcement.linkUrl ? '\n' + announcement.linkUrl : ''}`;
+    const msg = `${announcement.title}\n${announcement.message}${announcement.linkUrl ? '\n' + announcement.linkUrl : ''}`;
 
     for (const user of users) {
       try {
