@@ -260,6 +260,18 @@ const BusinessHome = ({ businessId, onNavigate, isLoggedIn, currentUser, activeC
         {business?.id && workspaces && !mismatch && <BusinessTodayCard businessId={business.id} onNavigate={onNavigate} />}
 
         {business?.id && workspaces && !mismatch && (
+          <button type="button" data-testid="business-overview" onClick={() => onNavigate(`BusinessDashboard-${business.id}`)}
+            style={{ width: '100%', minHeight: 54, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+              padding: '0 16px', margin: '4px 0 18px', border: '1px solid #dbeafe', borderRadius: 14,
+              background: '#fff', color: DK, cursor: 'pointer', textAlign: 'left' }}>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <strong style={{ fontSize: 15 }}>{t('business_dashboard.title')}</strong>
+            </span>
+            <span aria-hidden="true" style={{ color: B, fontSize: 22 }}>›</span>
+          </button>
+        )}
+
+        {business?.id && workspaces && !mismatch && (
           <button type="button" data-testid="business-integrations" onClick={() => onNavigate('BusinessIntegrations', { businessId: business.id })}
             style={{ width: '100%', minHeight: 54, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
               padding: '0 16px', margin: '4px 0 18px', border: '1px solid #dbeafe', borderRadius: 14,
