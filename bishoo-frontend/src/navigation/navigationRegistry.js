@@ -6,7 +6,8 @@ const common = {
 // Kazi (owner 2026-11-01): one bottom bar for every role -- Mwanzo, Tafuta, Tengeneza, Inbox,
 // Kazi. Each role's tools live in Kazi (Workspace); a role's `home` stays its main tool page.
 // Profile opens from the avatar on the Home header and in Kazi.
-const discover = item('discover', 'common.search', 'search', 'Search');
+// Soko (the Search page): classifieds, products, services and businesses in one place.
+const discover = item('discover', 'bottom_nav.marketplace', 'marketplace', 'Search');
 const workspace = item('workspace', 'bottom_nav.workspace', 'work', 'Workspace');
 const bottom = () => [common.home, discover, common.post, common.inbox, workspace];
 

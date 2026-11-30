@@ -840,6 +840,7 @@
     "parts_only": "Parts Only"
   },
   "bottom_nav": {
+    "marketplace": "Marketplace",
     "activity": "Activity",
     "dashboard": "Dashboard",
     "orders": "Orders",

@@ -12,11 +12,11 @@ const renderNav = (roleType, activeProfile = { type: 'business', sellerProfileId
   return onNavigate;
 };
 
-test('one bar for every role (owner 2026-11-01): Mwanzo, Tafuta, +, Inbox, Kazi', () => {
+test('one bar for every role (owner 2026-11-01): Mwanzo, Soko, +, Inbox, Kazi', () => {
   for (const role of ['buyer', 'seller', 'transport_provider', 'super_agent', 'agent', 'service_provider']) {
     const onNavigate = renderNav(role, role === 'buyer' ? { type: 'brand' } : undefined);
     expect(screen.getByLabelText('nav.home')).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('common.search'));
+    fireEvent.click(screen.getByLabelText('bottom_nav.marketplace'));
     expect(onNavigate).toHaveBeenCalledWith('Search');
     fireEvent.click(screen.getByLabelText('bottom_nav.workspace'));
     expect(onNavigate).toHaveBeenCalledWith('Workspace');

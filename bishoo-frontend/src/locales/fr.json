@@ -828,6 +828,7 @@
     "parts_only": "Pièces Seulement"
   },
   "bottom_nav": {
+    "marketplace": "Marketplace",
     "activity": "Activité",
     "dashboard": "Tableau de bord",
     "orders": "Commandes",

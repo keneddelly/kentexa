@@ -41,6 +41,8 @@ const ICONS = {
   admin:     { d: 'M12 3l7.5 3v5.2c0 4.6-3.1 8.4-7.5 9.8-4.4-1.4-7.5-5.2-7.5-9.8V6z', cut: 'M8.8 12l2.2 2.2 4.2-4.4' },
   // Kazi (My Workspace): a briefcase.
   work:      { d: 'M3.5 8h17v12h-17zM9 8V5h6v3', cut: 'M3.5 13.5h17' },
+  // Marketplace (Soko): a storefront with a scalloped awning, in the style of the Facebook Marketplace tab.
+  marketplace: { d: 'M3 3.5h18v3.5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM4.5 10.5v10h15v-10', cut: 'M10 20.5v-5h4v5' },
   dot:       { d: 'M12 14a2 2 0 100-4 2 2 0 000 4z' },
 };
 const boldIcon = (name) => (active) => {
@@ -133,7 +135,7 @@ const BottomNav = ({ currentPage, onNavigate, isLoggedIn, currentUser, onPostCli
   activeProfile, activeContext, activeBusinessName, onOpenSwitcher, myProfiles, inboxUnread }) => {
   const { t } = useTranslation();
   const semanticIcon = {
-    home: boldIcon('home'), search: boldIcon('search'), inbox: boldIcon('inbox'), dashboard: boldIcon('dashboard'),
+    home: boldIcon('home'), search: boldIcon('search'), marketplace: boldIcon('marketplace'), inbox: boldIcon('inbox'), dashboard: boldIcon('dashboard'),
     agent: boldIcon('agent'), hub: boldIcon('hub'), transport: boldIcon('transport'),
     services: boldIcon('services'), admin: boldIcon('admin'), work: boldIcon('work'),
   };
