@@ -48,6 +48,14 @@ const getTabs = t => [
 ];
 
 // ── Service card ──────────────────────────────────────────────────────────────
+// Soko feed (owner 2026-11-30): take one from each list in turn, so classifieds, products and services mix.
+const interleaveFeed = (lists) => {
+  const out = [];
+  const n = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < n; i++) lists.forEach((l) => { if (i < l.length) out.push(l[i]); });
+  return out;
+};
+
 const ServiceCard = ({ item, onNavigate }) => {
   const { t } = useTranslation();
   const s = sellerOf(item);
@@ -349,6 +357,12 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
   const [sellers,     setSellers]     = useState([]);    // top sellers
   const [featSvc,     setFeatSvc]     = useState([]);    // featured services
   const [loadingFeat, setLoadingFeat] = useState(true);
+  // Soko feed: all products (loaded once), the services page by page, and how many feed items show.
+  const [feedProducts, setFeedProducts] = useState([]);
+  const [feedMore,     setFeedMore]     = useState(true);
+  const [feedVisible,  setFeedVisible]  = useState(12);
+  const [feedBusy,     setFeedBusy]     = useState(false);
+  const feedSentinel = useRef(null);
 
   const inputRef = useRef(null);
 
@@ -356,18 +370,55 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
   useEffect(() => {
     setLoadingFeat(true);
     Promise.allSettled([
-      // /classifieds/search returns nothing without a query, so the products row was always empty;
-      // the plain list returns the live ads (the row shows the first six).
+      // The plain list returns the live ads; the feed shows all of them as you scroll.
       api.get('/classifieds'),
       api.get('/seller/public/all'),
-      api.get('/services?limit=6'),
-    ]).then(([c, s, sv]) => {
+      api.get('/services?limit=20&offset=0'),
+      api.get('/products'),
+    ]).then(([c, s, sv, pr]) => {
       if (c.status  === 'fulfilled') setFeatured(c.value.data?.classifieds || c.value.data || []);
       if (s.status  === 'fulfilled') setSellers((s.value.data?.sellers || s.value.data || []).slice(0,8));
-      if (sv.status === 'fulfilled') setFeatSvc(sv.value.data?.ads || sv.value.data || []);
+      if (sv.status === 'fulfilled') {
+        const rows = sv.value.data?.ads || sv.value.data || [];
+        setFeatSvc(rows);
+        setFeedMore(rows.length === 20);
+      }
+      if (pr.status === 'fulfilled') setFeedProducts(pr.value.data?.products || pr.value.data || []);
     }).catch(() => {})
       .finally(() => setLoadingFeat(false));
   }, []);
+
+  const feedItems = React.useMemo(() => interleaveFeed([
+    featured.map((x) => ({ ...x, _type: 'classified' })),
+    feedProducts.map((x) => ({ ...x, _type: 'product' })),
+    featSvc.map((x) => ({ ...x, _type: 'service' })),
+  ]), [featured, feedProducts, featSvc]);
+
+  // Show more of what is loaded; when that runs out, fetch the next page of services.
+  const loadMoreFeed = useCallback(() => {
+    if (feedBusy) return;
+    if (feedVisible < feedItems.length) { setFeedVisible((v) => v + 12); return; }
+    if (!feedMore) return;
+    setFeedBusy(true);
+    api.get(`/services?limit=20&offset=${featSvc.length}`)
+      .then((r) => {
+        const rows = r.data?.ads || r.data || [];
+        setFeatSvc((prev) => [...prev, ...rows]);
+        setFeedMore(rows.length === 20);
+      })
+      .catch(() => setFeedMore(false))
+      .finally(() => setFeedBusy(false));
+  }, [feedBusy, feedVisible, feedItems.length, feedMore, featSvc.length]);
+
+  useEffect(() => {
+    const el = feedSentinel.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) loadMoreFeed();
+    }, { rootMargin: '600px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadMoreFeed]);
 
   // ── Auto-search if initialQuery provided ─────────────────────────────────
   // aiIntent (from the homepage AI front door) skips the blind 3x-parallel
@@ -904,41 +955,47 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
                 Tafuta marafiki kutoka contacts →
               </button>
             )}
-            {/* Owner 2026-11-29: Soko opens on what buyers want (products, ads, services); businesses follow. */}
+            {/* Owner 2026-11-30: Soko is one mixed feed (classifieds, products, services) that keeps loading as you scroll. */}
             {loadingFeat ? (
               <Section title={t('search.new_products_title')}>
                 <SkeletonGrid count={4} />
               </Section>
-            ) : featured.length > 0 ? (
-              <Section title={t('search.new_products_title')} sub={t('search.new_products_sub')}
-                action={t('search.see_all')} onAction={() => onNavigate('ClassifiedsPublic')}>
-                <div style={grid}>
-                  {featured.slice(0,6).map(c => (
-                    <ClassifiedCard key={c.id} item={c} onNavigate={onNavigate} isLoggedIn={isLoggedIn} />
-                  ))}
-                </div>
-              </Section>
+            ) : feedItems.length > 0 ? (
+              <>
+                <Section title={t('search.new_products_title')} sub={t('search.new_products_sub')}>
+                  <div style={grid}>
+                    {feedItems.slice(0, Math.min(8, feedVisible)).map((item) => item._type === 'product'
+                    ? <ProductCard key={`p-${item.id}`} item={item} onNavigate={onNavigate} />
+                    : item._type === 'service'
+                      ? <ServiceCard key={`s-${item.id}`} item={item} onNavigate={onNavigate} />
+                      : <ClassifiedCard key={`c-${item.id}`} item={item} onNavigate={onNavigate} isLoggedIn={isLoggedIn} />)}
+                  </div>
+                </Section>
+
+                {sellers.length > 0 && (
+                  <Section title={t('search.businesses_title')} sub={t('search.businesses_sub')}
+                    action={t('search.see_all')} onAction={() => onNavigate('Stores')} hscroll>
+                    {sellers.map(s => (
+                      <SellerCard key={s.id||s.userId} seller={s} onNavigate={onNavigate} isLoggedIn={isLoggedIn} />
+                    ))}
+                  </Section>
+                )}
+
+                {feedVisible > 8 && (
+                  <div style={{ ...grid, marginTop: 16 }}>
+                    {feedItems.slice(8, feedVisible).map((item) => item._type === 'product'
+                    ? <ProductCard key={`p-${item.id}`} item={item} onNavigate={onNavigate} />
+                    : item._type === 'service'
+                      ? <ServiceCard key={`s-${item.id}`} item={item} onNavigate={onNavigate} />
+                      : <ClassifiedCard key={`c-${item.id}`} item={item} onNavigate={onNavigate} isLoggedIn={isLoggedIn} />)}
+                  </div>
+                )}
+                <div ref={feedSentinel} aria-hidden="true" style={{ height: 1 }} />
+                {feedBusy && <div style={{ textAlign: 'center', padding: '16px 0', color: GR, fontSize: 14 }}>Inapakia zaidi…</div>}
+              </>
             ) : null}
 
-            {featSvc.length > 0 && (
-              <Section title={t('search.services_title')} sub={t('search.services_sub')}
-                action={t('search.see_all')} onAction={() => onNavigate('Services')}>
-                <div style={{ ...grid, gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))' }}>
-                  {featSvc.slice(0,4).map(s => <ServiceCard key={s.id} item={s} onNavigate={onNavigate} />)}
-                </div>
-              </Section>
-            )}
-
-            {sellers.length > 0 && (
-              <Section title={t('search.businesses_title')} sub={t('search.businesses_sub')}
-                action={t('search.see_all')} onAction={() => onNavigate('Stores')} hscroll>
-                {sellers.map(s => (
-                  <SellerCard key={s.id||s.userId} seller={s} onNavigate={onNavigate} isLoggedIn={isLoggedIn} />
-                ))}
-              </Section>
-            )}
-
-            {!loadingFeat && featured.length === 0 && sellers.length === 0 && (
+            {!loadingFeat && feedItems.length === 0 && sellers.length === 0 && (
               <EmptyState title={t('search.discover_empty_title')} desc={t('search.discover_empty_desc')} />
             )}
           </>

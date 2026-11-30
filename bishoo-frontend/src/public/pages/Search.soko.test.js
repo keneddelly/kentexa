@@ -32,9 +32,9 @@ test('Soko: text category chips, businesses, and listings that show who sells th
   expect(EMOJI.test(container.textContent)).toBe(false);
 
   const seeAll = screen.getAllByRole('button', { name: 'search.see_all' });
-  // Products is the first section on Soko, so its See all is the first button.
+  // The mixed feed has no See all; the first one belongs to the businesses row.
   fireEvent.click(seeAll[0]);
-  expect(onNavigate).toHaveBeenCalledWith('ClassifiedsPublic');
+  expect(onNavigate).toHaveBeenCalledWith('Stores');
 
   fireEvent.click(screen.getByText('Samsung A15 mpya'));
   expect(onNavigate).toHaveBeenCalledWith('ClassifiedDetail-5');
