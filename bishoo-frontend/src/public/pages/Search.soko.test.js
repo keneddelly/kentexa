@@ -69,3 +69,14 @@ test('Soko search includes communities and matching discussions in All and Jumui
   fireEvent.click(screen.getAllByText('Business & Entrepreneurship')[0]);
   expect(onNavigate).toHaveBeenCalledWith('Community-4');
 });
+
+test('Soko: Start selling opens a menu to post an ad, a product or a service', () => {
+  const onNavigate = jest.fn();
+  render(<Search onNavigate={onNavigate} isLoggedIn />);
+  expect(screen.queryByTestId('soko-sell-menu')).toBeNull();
+  fireEvent.click(screen.getByTestId('soko-start-selling'));
+  expect(screen.getByTestId('soko-sell-menu')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('soko-sell-SellerProducts'));
+  expect(onNavigate).toHaveBeenCalledWith('SellerProducts');
+  expect(screen.queryByTestId('soko-sell-menu')).toBeNull();
+});

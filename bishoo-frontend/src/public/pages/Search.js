@@ -363,6 +363,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
   const [feedVisible,  setFeedVisible]  = useState(12);
   const [feedBusy,     setFeedBusy]     = useState(false);
   const feedSentinel = useRef(null);
+  const [sellOpen, setSellOpen] = useState(false); // "Start selling" menu at the top right
 
   const inputRef = useRef(null);
 
@@ -791,7 +792,29 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
       {/* ── Header: title, search, categories (sticky) ── */}
       <header style={{ position:'sticky', top:0, zIndex:200, backgroundColor:'rgba(255,255,255,0.96)',
         backdropFilter:'blur(8px)', borderBottom:`1px solid ${LINE}`, padding:'10px 16px' }}>
-        <h1 style={{ margin:'2px 0 10px', fontSize:20, fontWeight:800 }}>Soko</h1>
+        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, margin:'2px 0 10px', position:'relative' }}>
+          <h1 style={{ margin:0, fontSize:20, fontWeight:800 }}>Soko</h1>
+          <button type="button" data-testid="soko-start-selling" aria-expanded={sellOpen} onClick={() => setSellOpen(v => !v)}
+            style={{ height:36, padding:'0 14px', borderRadius:18, border:'none', background:B, color:WH, fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit', whiteSpace:'nowrap' }}>
+            {t('search.start_selling')}
+          </button>
+          {sellOpen && (
+            <div role="menu" data-testid="soko-sell-menu"
+              style={{ position:'absolute', top:'100%', right:0, marginTop:6, minWidth:200, background:WH, border:`1px solid ${LINE}`, borderRadius:14, boxShadow:'0 8px 24px rgba(15,20,25,0.12)', padding:6, zIndex:300 }}>
+              {[
+                ['CreateClassified', 'search.sell_ad'],
+                ['SellerProducts', 'search.sell_product'],
+                ['PostService', 'search.sell_service'],
+              ].map(([dest, key]) => (
+                <button key={dest} type="button" role="menuitem" data-testid={`soko-sell-${dest}`}
+                  onClick={() => { setSellOpen(false); onNavigate(isLoggedIn ? dest : 'PublicLogin'); }}
+                  style={{ display:'block', width:'100%', textAlign:'left', padding:'10px 12px', border:'none', background:'none', borderRadius:10, fontSize:15, fontWeight:600, color:DK, cursor:'pointer', fontFamily:'inherit' }}>
+                  {t(key)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <form role="search" onSubmit={e => { e.preventDefault(); handleSearch(query); }}
           style={{ display:'flex', alignItems:'center', gap:10, height:44, borderRadius:22, backgroundColor:LINE, padding:'0 6px 0 16px' }}>
           <Icon d={I.search} size={18} />
