@@ -32,6 +32,8 @@ export const DESTINATIONS = Object.freeze(Object.fromEntries([
   ['BecomeTransportProvider', destination('BecomeTransportProvider', DESTINATION_KIND.ACCOUNT)],
   // Existing MyServices identity/backend behavior remains a documented Phase F dependency.
   ['MyServices', destination('MyServices', DESTINATION_KIND.OPERATIONAL, ['service_provider', 'seller'])],
+  // Soko's "Add a service" (owner-approved 2026-11-30): service providers and sellers post services.
+  ['PostService', destination('PostService', DESTINATION_KIND.OPERATIONAL, ['service_provider', 'seller'])],
   ...ADMIN_PAGES.map((id) => [id, destination(id, DESTINATION_KIND.ADMIN, ['admin', 'manager', 'customer_care', 'finance', 'moderator'])]),
 ]));
 

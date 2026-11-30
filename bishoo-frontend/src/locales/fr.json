@@ -1273,6 +1273,8 @@
     "flash_sales_title": "Ventes Flash",
     "flash_sales_sub": "Grosses réductions · Temps limité",
     "start_selling": "Commencer à vendre",
+    "posting_as": "Publier en tant que {{name}}",
+    "set_up_selling": "Configurer la vente pour ajouter des produits ou services",
     "sell_ad": "Publier une annonce",
     "sell_product": "Ajouter un produit",
     "sell_service": "Ajouter un service",

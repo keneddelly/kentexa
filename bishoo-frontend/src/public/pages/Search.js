@@ -9,6 +9,7 @@
  * On search: All | Listings | Shops | Services | Moments | Transport | Offices | People | Authorized.
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { evaluateDestination } from '../../navigation/navigationPolicy';
 import { useTranslation } from 'react-i18next';
 import ReputationBadge from '../components/ReputationBadge';
 import { Spinner, SkeletonGrid } from '../components/Loading';
@@ -309,7 +310,7 @@ const rankResults = (list, semanticExtras, intent) => {
 // ── Main ──────────────────────────────────────────────────────────────────────
 const AI_DOMAIN_TO_TAB = { product: 'products', classified: 'classifieds', service: 'services', moment: 'moments', transport: 'transport', hub: 'hub', people: 'people', business: 'business', all: 'all' };
 
-const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, initialTab, aiIntent, track }) => {
+const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, initialTab, aiIntent, track, activeContext, activeProfile, activeBusinessName, capabilities }) => {
   const { t } = useTranslation();
   const CATEGORIES = getCategories(t);
   const TABS = getTabs(t);
@@ -798,22 +799,42 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
             style={{ height:36, padding:'0 14px', borderRadius:18, border:'none', background:B, color:WH, fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit', whiteSpace:'nowrap' }}>
             {t('search.start_selling')}
           </button>
-          {sellOpen && (
-            <div role="menu" data-testid="soko-sell-menu"
-              style={{ position:'absolute', top:'100%', right:0, marginTop:6, minWidth:200, background:WH, border:`1px solid ${LINE}`, borderRadius:14, boxShadow:'0 8px 24px rgba(15,20,25,0.12)', padding:6, zIndex:300 }}>
-              {[
-                ['CreateClassified', 'search.sell_ad'],
-                ['SellerProducts', 'search.sell_product'],
-                ['PostService', 'search.sell_service'],
-              ].map(([dest, key]) => (
-                <button key={dest} type="button" role="menuitem" data-testid={`soko-sell-${dest}`}
-                  onClick={() => { setSellOpen(false); onNavigate(isLoggedIn ? dest : 'PublicLogin'); }}
-                  style={{ display:'block', width:'100%', textAlign:'left', padding:'10px 12px', border:'none', background:'none', borderRadius:10, fontSize:15, fontWeight:600, color:DK, cursor:'pointer', fontFamily:'inherit' }}>
-                  {t(key)}
-                </button>
-              ))}
-            </div>
-          )}
+          {sellOpen && (() => {
+            // Each option shows only when the identity acting now may use that page (navigation policy,
+            // which reads the role and capabilities the server issued). Signed out: all three, leading to sign-in.
+            const allowed = (dest) => !isLoggedIn || evaluateDestination({ page: dest, isAuthenticated: true, roleType: activeContext?.roleType, capabilities: capabilities || [] }).allowed;
+            const options = [
+              ['CreateClassified', 'search.sell_ad'],
+              ['SellerProducts', 'search.sell_product'],
+              ['PostService', 'search.sell_service'],
+            ].filter(([dest]) => allowed(dest));
+            const hidden = options.length < 3 && isLoggedIn;
+            const who = activeBusinessName || activeProfile?.displayName || '';
+            const itemStyle = { display:'block', width:'100%', textAlign:'left', padding:'10px 12px', border:'none', background:'none', borderRadius:10, fontSize:15, fontWeight:600, color:DK, cursor:'pointer', fontFamily:'inherit' };
+            return (
+              <div role="menu" data-testid="soko-sell-menu"
+                style={{ position:'absolute', top:'100%', right:0, marginTop:6, minWidth:220, background:WH, border:`1px solid ${LINE}`, borderRadius:14, boxShadow:'0 8px 24px rgba(15,20,25,0.12)', padding:6, zIndex:300 }}>
+                {who && isLoggedIn && (
+                  <div data-testid="soko-sell-as" style={{ padding:'6px 12px 8px', fontSize:12, color:GR, borderBottom:`1px solid ${LINE}`, marginBottom:4 }}>
+                    {t('search.posting_as', { name: who })}
+                  </div>
+                )}
+                {options.map(([dest, key]) => (
+                  <button key={dest} type="button" role="menuitem" data-testid={`soko-sell-${dest}`}
+                    onClick={() => { setSellOpen(false); onNavigate(isLoggedIn ? dest : 'PublicLogin'); }} style={itemStyle}>
+                    {t(key)}
+                  </button>
+                ))}
+                {hidden && (
+                  <button type="button" role="menuitem" data-testid="soko-sell-setup"
+                    onClick={() => { setSellOpen(false); onNavigate('StartSelling'); }}
+                    style={{ ...itemStyle, color:B, fontWeight:700 }}>
+                    {t('search.set_up_selling')}
+                  </button>
+                )}
+              </div>
+            );
+          })()}
         </div>
         <form role="search" onSubmit={e => { e.preventDefault(); handleSearch(query); }}
           style={{ display:'flex', alignItems:'center', gap:10, height:44, borderRadius:22, backgroundColor:LINE, padding:'0 6px 0 16px' }}>

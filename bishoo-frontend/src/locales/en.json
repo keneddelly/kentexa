@@ -1313,6 +1313,8 @@
     "flash_sales_title": "Flash sales",
     "flash_sales_sub": "Big discounts · Limited time",
     "start_selling": "Start selling",
+    "posting_as": "Posting as {{name}}",
+    "set_up_selling": "Set up selling to add products or services",
     "sell_ad": "Post an ad",
     "sell_product": "Add a product",
     "sell_service": "Add a service",
