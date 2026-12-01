@@ -19,7 +19,7 @@ import { Product } from '../products/entities/products.entity';
 import { ServiceAd } from '../services/entities/service-ad.entity';
 import { pickRelatedAds, expandTopicText } from './related-ads';
 import { PUBLIC_SERVICE_AD } from '../services/service-ad-visibility';
-import { RELATED_AD_SQL, RELATED_PRODUCT_SQL, RELATED_SERVICE_SQL } from './related-candidates';
+import { RELATED_AD_SQL, RELATED_PRODUCT_SQL, RELATED_SERVICE_SQL, firstImages } from './related-candidates';
 import { TransportRoute } from '../transport/entities/transport-route.entity';
 
 // Which linkedEntityType values get the "unified comment thread" treatment
@@ -2209,7 +2209,7 @@ export class CvsService {
       return [];
     });
     const ads = pickRelatedAds(p.title, p.body, p.category, adCandidates)
-      .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
+      .map((a: any) => ({ ...a, images: firstImages(a.images) }));
     // Products and services use the same topic-aware matcher and public visibility rules.
     // A product must be active, online and in stock; a service ad follows PUBLIC_SERVICE_AD (poster's ID verified after 14 Oct 2026).
     const productCandidates = await this.feedRepo.query(
@@ -2219,7 +2219,7 @@ export class CvsService {
       return [];
     });
     const products = pickRelatedAds(p.title, p.body, p.category, productCandidates)
-      .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
+      .map((a: any) => ({ ...a, images: firstImages(a.images) }));
     const serviceCandidates = await this.feedRepo.query(
       RELATED_SERVICE_SQL(),
     ).catch((err) => {
@@ -2227,7 +2227,7 @@ export class CvsService {
       return [];
     });
     const services = pickRelatedAds(p.title, p.body, p.category, serviceCandidates)
-      .map((a: any) => ({ ...a, images: Array.isArray(a.images) ? a.images.slice(0, 1) : [] }));
+      .map((a: any) => ({ ...a, images: firstImages(a.images) }));
     return {
       discussions: discussions.map((d) => ({ ...d, replyCount: Number(byId.get(d.id)?.n || 0), lastReplyAt: byId.get(d.id)?.last || null })),
       communities,

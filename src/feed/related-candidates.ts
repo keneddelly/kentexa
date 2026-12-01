@@ -46,3 +46,16 @@ export const RELATED_SERVICE_SQL = () => `
      AND ${PUBLIC_SERVICE_AD('x')}
    ORDER BY x."createdAt" DESC
    LIMIT 300`;
+
+/**
+ * Image columns are TypeORM simple-array (comma-separated text). Raw SQL returns the text,
+ * so this turns it into a list and keeps the first picture. Arrays pass through unchanged.
+ */
+export const firstImages = (images: unknown): string[] => {
+  const list = Array.isArray(images)
+    ? images.map((x) => String(x))
+    : typeof images === 'string'
+      ? images.split(',')
+      : [];
+  return list.map((x) => x.trim()).filter((x) => x.length > 0).slice(0, 1);
+};
