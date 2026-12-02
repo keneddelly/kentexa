@@ -992,13 +992,12 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
         {/* ── DISCOVER (no search yet) ── */}
         {!searched && (
           <>
-            {/* Owner 2026-11-29: contacts no longer take the top of Soko; a small link opens the invite page. */}
-            {isLoggedIn && (
-              <button type="button" onClick={() => onNavigate('InviteFriends')}
-                style={{ display:'block', margin:'0 0 14px', padding:0, border:'none', background:'none', color:B, fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
-                Tafuta marafiki kutoka contacts →
-              </button>
-            )}
+            {/* Owner 2026-12-02: this row is Start selling (the contacts invite page, InviteFriends, is kept as it was). */}
+            <button type="button" data-testid="soko-start-selling-row"
+              onClick={() => { window.scrollTo?.({ top: 0, behavior: 'smooth' }); setSellOpen(true); }}
+              style={{ display:'block', margin:'0 0 14px', padding:0, border:'none', background:'none', color:B, fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
+              {t('search.start_selling')} →
+            </button>
             {/* Owner 2026-11-30: Soko is one mixed feed (classifieds, products, services) that keeps loading as you scroll. */}
             {loadingFeat ? (
               <Section title={t('search.new_products_title')}>

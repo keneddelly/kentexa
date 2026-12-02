@@ -93,3 +93,9 @@ test('Soko: a buyer sees only the ad option and the set-up link, not products or
   fireEvent.click(screen.getByTestId('soko-sell-setup'));
   expect(onNavigate).toHaveBeenCalledWith('StartSelling');
 });
+
+test('Soko: the row under the chips opens the Start selling menu', () => {
+  render(<Search onNavigate={jest.fn()} isLoggedIn activeContext={{ roleType: 'seller' }} capabilities={[]} />);
+  fireEvent.click(screen.getByTestId('soko-start-selling-row'));
+  expect(screen.getByTestId('soko-sell-menu')).toBeInTheDocument();
+});
