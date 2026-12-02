@@ -193,6 +193,9 @@ export class ShareController {
       res.set('Cache-Control', 'public, max-age=300');
       return res.status(200).type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`);
     } catch {
+      // The XML may already be on its way (e.g. the crawler dropped the connection mid-send);
+      // a second response on the same request throws "Cannot set headers after they are sent".
+      if (res.headersSent) return;
       return res.status(503).type('text').send('Sitemap temporarily unavailable');
     }
   }
