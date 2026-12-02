@@ -69,3 +69,33 @@ test('Soko search includes communities and matching discussions in All and Jumui
   fireEvent.click(screen.getAllByText('Business & Entrepreneurship')[0]);
   expect(onNavigate).toHaveBeenCalledWith('Community-4');
 });
+
+test('Soko: a seller sees all three Start selling options and can open products', () => {
+  const onNavigate = jest.fn();
+  render(<Search onNavigate={onNavigate} isLoggedIn activeContext={{ roleType: 'seller' }} capabilities={[]} />);
+  expect(screen.queryByTestId('soko-sell-menu')).toBeNull();
+  fireEvent.click(screen.getByTestId('soko-start-selling'));
+  expect(screen.getByTestId('soko-sell-menu')).toBeInTheDocument();
+  expect(screen.getByTestId('soko-sell-CreateClassified')).toBeInTheDocument();
+  expect(screen.getByTestId('soko-sell-PostService')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('soko-sell-SellerProducts'));
+  expect(onNavigate).toHaveBeenCalledWith('SellerProducts');
+  expect(screen.queryByTestId('soko-sell-menu')).toBeNull();
+});
+
+test('Soko: a buyer sees only the ad option and the set-up link, not products or services', () => {
+  const onNavigate = jest.fn();
+  render(<Search onNavigate={onNavigate} isLoggedIn activeContext={{ roleType: 'buyer' }} capabilities={[]} />);
+  fireEvent.click(screen.getByTestId('soko-start-selling'));
+  expect(screen.getByTestId('soko-sell-CreateClassified')).toBeInTheDocument();
+  expect(screen.queryByTestId('soko-sell-SellerProducts')).toBeNull();
+  expect(screen.queryByTestId('soko-sell-PostService')).toBeNull();
+  fireEvent.click(screen.getByTestId('soko-sell-setup'));
+  expect(onNavigate).toHaveBeenCalledWith('StartSelling');
+});
+
+test('Soko: the row under the chips opens the Start selling menu', () => {
+  render(<Search onNavigate={jest.fn()} isLoggedIn activeContext={{ roleType: 'seller' }} capabilities={[]} />);
+  fireEvent.click(screen.getByTestId('soko-start-selling-row'));
+  expect(screen.getByTestId('soko-sell-menu')).toBeInTheDocument();
+});

@@ -9,6 +9,7 @@
  * On search: All | Listings | Shops | Services | Moments | Transport | Offices | People | Authorized.
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { evaluateDestination } from '../../navigation/navigationPolicy';
 import { useTranslation } from 'react-i18next';
 import ReputationBadge from '../components/ReputationBadge';
 import { Spinner, SkeletonGrid } from '../components/Loading';
@@ -309,7 +310,7 @@ const rankResults = (list, semanticExtras, intent) => {
 // ── Main ──────────────────────────────────────────────────────────────────────
 const AI_DOMAIN_TO_TAB = { product: 'products', classified: 'classifieds', service: 'services', moment: 'moments', transport: 'transport', hub: 'hub', people: 'people', business: 'business', all: 'all' };
 
-const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, initialTab, aiIntent, track }) => {
+const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, initialTab, aiIntent, track, activeContext, activeProfile, activeBusinessName, capabilities }) => {
   const { t } = useTranslation();
   const CATEGORIES = getCategories(t);
   const TABS = getTabs(t);
@@ -363,6 +364,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
   const [feedVisible,  setFeedVisible]  = useState(12);
   const [feedBusy,     setFeedBusy]     = useState(false);
   const feedSentinel = useRef(null);
+  const [sellOpen, setSellOpen] = useState(false); // "Start selling" menu at the top right
 
   const inputRef = useRef(null);
 
@@ -791,7 +793,49 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
       {/* ── Header: title, search, categories (sticky) ── */}
       <header style={{ position:'sticky', top:0, zIndex:200, backgroundColor:'rgba(255,255,255,0.96)',
         backdropFilter:'blur(8px)', borderBottom:`1px solid ${LINE}`, padding:'10px 16px' }}>
-        <h1 style={{ margin:'2px 0 10px', fontSize:20, fontWeight:800 }}>Soko</h1>
+        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, margin:'2px 0 10px', position:'relative' }}>
+          <h1 style={{ margin:0, fontSize:20, fontWeight:800 }}>Soko</h1>
+          <button type="button" data-testid="soko-start-selling" aria-expanded={sellOpen} onClick={() => setSellOpen(v => !v)}
+            style={{ height:36, padding:'0 14px', borderRadius:18, border:'none', background:B, color:WH, fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit', whiteSpace:'nowrap' }}>
+            {t('search.start_selling')}
+          </button>
+          {sellOpen && (() => {
+            // Each option shows only when the identity acting now may use that page (navigation policy,
+            // which reads the role and capabilities the server issued). Signed out: all three, leading to sign-in.
+            const allowed = (dest) => !isLoggedIn || evaluateDestination({ page: dest, isAuthenticated: true, roleType: activeContext?.roleType, capabilities: capabilities || [] }).allowed;
+            const options = [
+              ['CreateClassified', 'search.sell_ad'],
+              ['SellerProducts', 'search.sell_product'],
+              ['PostService', 'search.sell_service'],
+            ].filter(([dest]) => allowed(dest));
+            const hidden = options.length < 3 && isLoggedIn;
+            const who = activeBusinessName || activeProfile?.displayName || '';
+            const itemStyle = { display:'block', width:'100%', textAlign:'left', padding:'10px 12px', border:'none', background:'none', borderRadius:10, fontSize:15, fontWeight:600, color:DK, cursor:'pointer', fontFamily:'inherit' };
+            return (
+              <div role="menu" data-testid="soko-sell-menu"
+                style={{ position:'absolute', top:'100%', right:0, marginTop:6, minWidth:220, background:WH, border:`1px solid ${LINE}`, borderRadius:14, boxShadow:'0 8px 24px rgba(15,20,25,0.12)', padding:6, zIndex:300 }}>
+                {who && isLoggedIn && (
+                  <div data-testid="soko-sell-as" style={{ padding:'6px 12px 8px', fontSize:12, color:GR, borderBottom:`1px solid ${LINE}`, marginBottom:4 }}>
+                    {t('search.posting_as', { name: who })}
+                  </div>
+                )}
+                {options.map(([dest, key]) => (
+                  <button key={dest} type="button" role="menuitem" data-testid={`soko-sell-${dest}`}
+                    onClick={() => { setSellOpen(false); onNavigate(isLoggedIn ? dest : 'PublicLogin'); }} style={itemStyle}>
+                    {t(key)}
+                  </button>
+                ))}
+                {hidden && (
+                  <button type="button" role="menuitem" data-testid="soko-sell-setup"
+                    onClick={() => { setSellOpen(false); onNavigate('StartSelling'); }}
+                    style={{ ...itemStyle, color:B, fontWeight:700 }}>
+                    {t('search.set_up_selling')}
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+        </div>
         <form role="search" onSubmit={e => { e.preventDefault(); handleSearch(query); }}
           style={{ display:'flex', alignItems:'center', gap:10, height:44, borderRadius:22, backgroundColor:LINE, padding:'0 6px 0 16px' }}>
           <Icon d={I.search} size={18} />
@@ -948,13 +992,12 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
         {/* ── DISCOVER (no search yet) ── */}
         {!searched && (
           <>
-            {/* Owner 2026-11-29: contacts no longer take the top of Soko; a small link opens the invite page. */}
-            {isLoggedIn && (
-              <button type="button" onClick={() => onNavigate('InviteFriends')}
-                style={{ display:'block', margin:'0 0 14px', padding:0, border:'none', background:'none', color:B, fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
-                Tafuta marafiki kutoka contacts →
-              </button>
-            )}
+            {/* Owner 2026-12-02: this row is Start selling (the contacts invite page, InviteFriends, is kept as it was). */}
+            <button type="button" data-testid="soko-start-selling-row"
+              onClick={() => { window.scrollTo?.({ top: 0, behavior: 'smooth' }); setSellOpen(true); }}
+              style={{ display:'block', margin:'0 0 14px', padding:0, border:'none', background:'none', color:B, fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
+              {t('search.start_selling')} →
+            </button>
             {/* Owner 2026-11-30: Soko is one mixed feed (classifieds, products, services) that keeps loading as you scroll. */}
             {loadingFeat ? (
               <Section title={t('search.new_products_title')}>
