@@ -86,6 +86,21 @@ export const Badge = ({ children, tone = 'light' }) => (
     backgroundColor: tone === 'red' ? '#b91c1c' : WH, color: tone === 'red' ? WH : DK,
     fontSize:12, fontWeight:700, display:'flex', alignItems:'center' }}>{children}</span>
 );
+// Type label on every Soko card: Bidhaa (product), Tangazo (classified), Huduma (service).
+export const KindBadge = ({ kind }) => {
+  const { t } = useTranslation();
+  const colors = {
+    product:    { bg:'#1d4ed8', fg:WH },
+    classified: { bg:'#f59e0b', fg:'#1f2937' },
+    service:    { bg:'#16a34a', fg:WH },
+  }[kind] || { bg:DK, fg:WH };
+  return (
+    <span data-testid={`kind-badge-${kind}`} style={{ position:'absolute', left:8, bottom:8, height:22, padding:'0 8px', borderRadius:6,
+      backgroundColor:colors.bg, color:colors.fg, fontSize:11, fontWeight:800, letterSpacing:'.02em', display:'flex', alignItems:'center' }}>
+      {t(`search.kind_${kind}`)}
+    </span>
+  );
+};
 export const cardBtn = { display:'flex', flexDirection:'column', gap:6, textAlign:'left', padding:0, border:'none',
   background:'none', cursor:'pointer', color:DK, fontFamily:'inherit', minWidth:0, width:'100%' };
 export const titleStyle = { fontSize:14, lineHeight:1.3, display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden' };
@@ -100,6 +115,7 @@ export const ClassifiedCard = ({ item, onNavigate, isLoggedIn }) => {
       <button type="button" onClick={() => onNavigate(`ClassifiedDetail-${item.id}`)} style={cardBtn}>
         <Photo src={item.images?.[0]} alt={item.title}>
           {item.isFlashSale && <Badge tone="red">Punguzo</Badge>}
+          <KindBadge kind="classified" />
         </Photo>
         <span style={{ fontSize:16, fontWeight:800, color: item.isFlashSale ? '#b91c1c' : DK }}>
           TZS {fmt(item.flashSalePrice || item.price)}
@@ -121,6 +137,7 @@ export const ProductCard = ({ item, onNavigate }) => {
     <button type="button" onClick={() => onNavigate(`ProductDetail-${item.id}`)} style={cardBtn}>
       <Photo src={item.images?.[0]} alt={item.name}>
         {item.codEnabled && <Badge>{t('search.cod_badge')}</Badge>}
+        <KindBadge kind="product" />
       </Photo>
       {/* Product has no plain `price` field — it's displayPrice/basePrice. */}
       <span style={{ fontSize:16, fontWeight:800 }}>TZS {fmt(item.displayPrice ?? item.basePrice)}</span>

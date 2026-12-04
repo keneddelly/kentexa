@@ -13,7 +13,7 @@ import { evaluateDestination } from '../../navigation/navigationPolicy';
 import { useTranslation } from 'react-i18next';
 import ReputationBadge from '../components/ReputationBadge';
 import { Spinner, SkeletonGrid } from '../components/Loading';
-import { B, DK, GR, WH, LINE, fmt, Icon, I, Star, Verified, Avatar, Photo, sellerOf, cardBtn, titleStyle, tile, ClassifiedCard, ProductCard } from '../components/ListingCard';
+import { B, DK, GR, WH, LINE, fmt, Icon, I, Star, Verified, Avatar, Photo, KindBadge, sellerOf, cardBtn, titleStyle, tile, ClassifiedCard, ProductCard } from '../components/ListingCard';
 import { trackSearch } from '../hooks/useAnalytics';
 import { isAppleMobile } from '../utils/isAppleMobile';
 import api           from '../../api/api';
@@ -80,7 +80,9 @@ const ServiceCard = ({ item, onNavigate }) => {
   const s = sellerOf(item);
   return (
     <button type="button" onClick={() => onNavigate(`ServiceDetail-${item.id}`)} style={tile}>
-      <Photo src={item.images?.[0]} alt={item.title} />
+      <Photo src={item.images?.[0]} alt={item.title}>
+        <KindBadge kind="service" />
+      </Photo>
       {item.category && (
         <span style={{ alignSelf:'flex-start', fontSize:12, fontWeight:700, color:'#166534', backgroundColor:'#f0fdf4',
           padding:'3px 8px', borderRadius:100 }}>{item.category}</span>
