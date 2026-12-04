@@ -1,5 +1,6 @@
 import React from 'react';
 import { buildInlineTextSegments } from '../utils/inlineReferences';
+import { splitLinks } from '../utils/linkText';
 
 const LINK_STYLE = {
   color: '#2563EB',
@@ -34,7 +35,16 @@ const InlineEntityText = ({ text, references = [], onReferenceClick, onHashtagCl
             </button>
           );
         }
-        return <React.Fragment key={`text-${index}`}>{segment.text}</React.Fragment>;
+        // Plain text: any web address in it is a clickable link (owner 2026-12-04).
+        return (
+          <React.Fragment key={`text-${index}`}>
+            {splitLinks(segment.text).map((piece, i) => (piece.url ? (
+              <a key={`l-${index}-${i}`} href={piece.url} target="_blank" rel="noopener noreferrer" data-testid="text-link"
+                onClick={(event) => event.stopPropagation()}
+                style={{ color: '#2563EB', textDecoration: 'underline', wordBreak: 'break-all' }}>{piece.text}</a>
+            ) : <React.Fragment key={`t-${index}-${i}`}>{piece.text}</React.Fragment>))}
+          </React.Fragment>
+        );
       })}
     </span>
   );
