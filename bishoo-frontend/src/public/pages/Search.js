@@ -13,7 +13,7 @@ import { evaluateDestination } from '../../navigation/navigationPolicy';
 import { useTranslation } from 'react-i18next';
 import ReputationBadge from '../components/ReputationBadge';
 import { Spinner, SkeletonGrid } from '../components/Loading';
-import { B, DK, GR, WH, LINE, fmt, Icon, I, Star, Verified, Avatar, Photo, sellerOf, cardBtn, titleStyle, tile, ClassifiedCard, ProductCard } from '../components/ListingCard';
+import { B, DK, GR, WH, LINE, fmt, Icon, I, Star, Verified, Avatar, Photo, KindBadge, sellerOf, cardBtn, titleStyle, tile, ClassifiedCard, ProductCard } from '../components/ListingCard';
 import { trackSearch } from '../hooks/useAnalytics';
 import { isAppleMobile } from '../utils/isAppleMobile';
 import api           from '../../api/api';
@@ -34,6 +34,9 @@ const getCategories = t => [
   { label:t('search.cat_agriculture'), q:'kilimo'  },
   { label:t('search.cat_services'),    q:'fundi'   },
 ];
+
+// Category tile colours (soko-category-tiles): one per category, cycled.
+const CAT_COLORS = ['#1d4ed8','#7c3aed','#0f766e','#b45309','#be123c','#4338ca','#15803d','#c2410c','#0369a1','#a16207','#166534','#6d28d9'];
 
 const getTabs = t => [
   { key:'all',        label:t('search.tab_all')         },
@@ -80,7 +83,9 @@ const ServiceCard = ({ item, onNavigate }) => {
   const s = sellerOf(item);
   return (
     <button type="button" onClick={() => onNavigate(`ServiceDetail-${item.id}`)} style={tile}>
-      <Photo src={item.images?.[0]} alt={item.title} />
+      <Photo src={item.images?.[0]} alt={item.title}>
+        <KindBadge kind="service" />
+      </Photo>
       {item.category && (
         <span style={{ alignSelf:'flex-start', fontSize:12, fontWeight:700, color:'#166534', backgroundColor:'#f0fdf4',
           padding:'3px 8px', borderRadius:100 }}>{item.category}</span>
@@ -822,7 +827,11 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
     border: active ? 'none' : '1px solid #cfd9de', backgroundColor: active ? DK : WH, color: active ? WH : DK });
   const runCategory = (label) => { setQuery(label); handleSearch(label); };
 
-  const visibleFeed = feedKind === 'all' ? feedItems : feedItems.filter(i => kindOf(i) === feedKind);
+  // Soko shows only listings that have a photo. Older listings created before
+  // the photo rule are hidden from the mixed feed until they add one.
+  const hasPhoto = (i) => Boolean(i.images?.[0] || i.imageUrl);
+  const photoFeed = feedItems.filter(hasPhoto);
+  const visibleFeed = feedKind === 'all' ? photoFeed : photoFeed.filter(i => kindOf(i) === feedKind);
 
   return (
     <div style={{ minHeight:'100vh', backgroundColor:WH, color:DK, fontFamily:'inherit' }}>
@@ -896,19 +905,37 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
             <button type="button" style={chip(false)} onClick={() => onNavigate('FlashSales')}>{t('search.flash_sales_title')}</button>
             {/* "Uza tena" (owner 2026-11-10): the catalogue of products anyone can resell for a profit. */}
             <button type="button" data-testid="search-resale" style={chip(false)} onClick={() => onNavigate('MyResales', { tab: 'open' })}>Bidhaa za kuuza tena</button>
-            {CATEGORIES.map(c => (
-              <button type="button" key={c.q} style={chip(false)} onClick={() => runCategory(c.label)}>{c.label}</button>
+            {CATEGORIES.map((c, i) => (
+              <button type="button" key={c.q} data-testid={`soko-cat-${c.q}`} onClick={() => runCategory(c.label)}
+                style={{ flexShrink:0, width:76, display:'flex', flexDirection:'column', alignItems:'center', gap:6, padding:0, border:'none', background:'none', cursor:'pointer', fontFamily:'inherit', color:DK }}>
+                <span aria-hidden="true" style={{ width:56, height:56, borderRadius:16, backgroundColor:CAT_COLORS[i % CAT_COLORS.length], color:WH,
+                  display:'flex', alignItems:'center', justifyContent:'center', fontSize:20, fontWeight:800 }}>{c.label.charAt(0)}</span>
+                <span style={{ fontSize:12, fontWeight:600, textAlign:'center', lineHeight:1.2 }}>{c.label}</span>
+              </button>
             ))}
           </nav>
         )}
       </header>
 
-      <div style={{ paddingBottom:96, maxWidth:1280, margin:'0 auto' }}>
+      <div className="soko-layout" style={{ maxWidth:1280, margin:'0 auto', paddingBottom:96 }}>
+        {/* Desktop sort + region column (hidden on phones, see the style block). */}
+        <aside className="soko-side" aria-label={t('search.search_by_type')}>
+          {SORT_OPTIONS.map(o => (
+            <button type="button" key={o.key} data-testid={`soko-side-sort-${o.key}`} aria-pressed={sortKey === o.key}
+              onClick={() => setSortKey(sortKey === o.key ? null : o.key)} style={chip(sortKey === o.key)}>{o.label}</button>
+          ))}
+          <span aria-hidden="true" style={{ height:1, background:LINE, margin:'6px 0' }} />
+          {REGION_OPTIONS.map(r => (
+            <button type="button" key={r} data-testid={`soko-side-region-${r}`} aria-pressed={regionKey === r}
+              onClick={() => setRegionKey(regionKey === r ? null : r)} style={chip(regionKey === r)}>{r}</button>
+          ))}
+        </aside>
+        <div className="soko-main" style={{ minWidth:0 }}>
 
         {/* ── SEARCH RESULTS ── */}
         {searched && (
           <>
-            <div data-testid="soko-filters" style={{ display:'flex', gap:8, overflowX:'auto', scrollbarWidth:'none', padding:'10px 16px' }}>
+            <div data-testid="soko-filters" className="soko-filter-row" style={{ display:'flex', gap:8, overflowX:'auto', scrollbarWidth:'none', padding:'10px 16px' }}>
               {SORT_OPTIONS.map(o => (
                 <button type="button" key={o.key} data-testid={`soko-sort-${o.key}`} aria-pressed={sortKey === o.key}
                   onClick={() => setSortKey(sortKey === o.key ? null : o.key)} style={chip(sortKey === o.key)}>{o.label}</button>
@@ -1105,9 +1132,18 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
             )}
           </>
         )}
+        </div>
       </div>
 
-      <style>{`::-webkit-scrollbar { display:none }`}</style>
+      <style>{`
+        ::-webkit-scrollbar { display:none }
+        .soko-side { display:none }
+        @media (min-width:1024px) {
+          .soko-layout { display:grid; grid-template-columns:220px minmax(0,1fr); gap:24px; padding:0 24px; box-sizing:border-box }
+          .soko-side { display:flex; flex-direction:column; align-items:stretch; gap:8px; position:sticky; top:120px; align-self:start }
+          .soko-filter-row { display:none !important }
+        }
+      `}</style>
     </div>
   );
 };
