@@ -913,12 +913,25 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
         )}
       </header>
 
-      <div style={{ paddingBottom:96, maxWidth:1280, margin:'0 auto' }}>
+      <div className="soko-layout" style={{ maxWidth:1280, margin:'0 auto', paddingBottom:96 }}>
+        {/* Desktop sort + region column (hidden on phones, see the style block). */}
+        <aside className="soko-side" aria-label={t('search.search_by_type')}>
+          {SORT_OPTIONS.map(o => (
+            <button type="button" key={o.key} data-testid={`soko-side-sort-${o.key}`} aria-pressed={sortKey === o.key}
+              onClick={() => setSortKey(sortKey === o.key ? null : o.key)} style={chip(sortKey === o.key)}>{o.label}</button>
+          ))}
+          <span aria-hidden="true" style={{ height:1, background:LINE, margin:'6px 0' }} />
+          {REGION_OPTIONS.map(r => (
+            <button type="button" key={r} data-testid={`soko-side-region-${r}`} aria-pressed={regionKey === r}
+              onClick={() => setRegionKey(regionKey === r ? null : r)} style={chip(regionKey === r)}>{r}</button>
+          ))}
+        </aside>
+        <div className="soko-main" style={{ minWidth:0 }}>
 
         {/* ── SEARCH RESULTS ── */}
         {searched && (
           <>
-            <div data-testid="soko-filters" style={{ display:'flex', gap:8, overflowX:'auto', scrollbarWidth:'none', padding:'10px 16px' }}>
+            <div data-testid="soko-filters" className="soko-filter-row" style={{ display:'flex', gap:8, overflowX:'auto', scrollbarWidth:'none', padding:'10px 16px' }}>
               {SORT_OPTIONS.map(o => (
                 <button type="button" key={o.key} data-testid={`soko-sort-${o.key}`} aria-pressed={sortKey === o.key}
                   onClick={() => setSortKey(sortKey === o.key ? null : o.key)} style={chip(sortKey === o.key)}>{o.label}</button>
@@ -1115,9 +1128,18 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
             )}
           </>
         )}
+        </div>
       </div>
 
-      <style>{`::-webkit-scrollbar { display:none }`}</style>
+      <style>{`
+        ::-webkit-scrollbar { display:none }
+        .soko-side { display:none }
+        @media (min-width:1024px) {
+          .soko-layout { display:grid; grid-template-columns:220px minmax(0,1fr); gap:24px; padding:0 24px; box-sizing:border-box }
+          .soko-side { display:flex; flex-direction:column; align-items:stretch; gap:8px; position:sticky; top:120px; align-self:start }
+          .soko-filter-row { display:none !important }
+        }
+      `}</style>
     </div>
   );
 };

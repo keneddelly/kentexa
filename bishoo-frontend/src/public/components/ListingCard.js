@@ -51,7 +51,7 @@ export const Avatar = ({ src, name, size = 18, round = true }) => (
   </span>
 );
 export const Photo = ({ src, alt, children }) => (
-  <div style={{ aspectRatio:'1 / 1', borderRadius:14, overflow:'hidden', backgroundColor:'#f7f9f9', position:'relative',
+  <div style={{ aspectRatio:'1 / 1', borderRadius:14, overflow:'hidden', backgroundColor:'#f7f9f9', position:'relative', border:`1px solid ${LINE}`, boxShadow:'0 1px 2px rgba(15,23,42,0.06)', boxSizing:'border-box',
     display:'flex', alignItems:'center', justifyContent:'center' }}>
     {src
       ? <img src={src} alt={alt || ''} loading="lazy" style={{ width:'100%', height:'100%', objectFit:'cover' }} onError={e => { e.target.style.display='none'; }} />
