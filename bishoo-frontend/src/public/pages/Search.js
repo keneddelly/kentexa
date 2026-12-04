@@ -824,7 +824,11 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
     border: active ? 'none' : '1px solid #cfd9de', backgroundColor: active ? DK : WH, color: active ? WH : DK });
   const runCategory = (label) => { setQuery(label); handleSearch(label); };
 
-  const visibleFeed = feedKind === 'all' ? feedItems : feedItems.filter(i => kindOf(i) === feedKind);
+  // Soko shows only listings that have a photo. Older listings created before
+  // the photo rule are hidden from the mixed feed until they add one.
+  const hasPhoto = (i) => Boolean(i.images?.[0] || i.imageUrl);
+  const photoFeed = feedItems.filter(hasPhoto);
+  const visibleFeed = feedKind === 'all' ? photoFeed : photoFeed.filter(i => kindOf(i) === feedKind);
 
   return (
     <div style={{ minHeight:'100vh', backgroundColor:WH, color:DK, fontFamily:'inherit' }}>
