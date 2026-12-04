@@ -13,7 +13,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{23F3}\u{231B}]/u;
 beforeEach(() => {
   api.get.mockImplementation((url) => {
     if (url === '/classifieds') return Promise.resolve({ data: { classifieds: [
-      { id: 5, title: 'Samsung A15 mpya', price: 420000, location: 'Kariakoo', images: [], seller: { id: 9, storeName: 'Drone Phonex', isVerified: true } },
+      { id: 5, title: 'Samsung A15 mpya', price: 420000, location: 'Kariakoo', images: ['https://example.com/samsung-a15.jpg'], seller: { id: 9, storeName: 'Drone Phonex', isVerified: true } },
     ] } });
     if (url === '/seller/public/all') return Promise.resolve({ data: [{ id: 9, userId: 9, storeName: 'Drone Phonex', businessLocation: 'Kariakoo' }] });
     if (url.startsWith('/services')) return Promise.resolve({ data: { ads: [] } });
