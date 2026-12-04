@@ -13,6 +13,7 @@ import LocationPicker from '../components/LocationPicker';
 import { Spinner } from '../components/Loading';
 import api from '../../api/api';
 import { useSocket } from '../../context/SocketProvider';
+import HashtagText from '../components/HashtagText';
 
 const INK = '#0f1419';
 const MUTED = '#536471';
@@ -259,7 +260,7 @@ const MessageBubble = ({ msg, mode, t, onRetry, onNavigate, onUnsend }) => {
         {msg.imageUrl && <img src={msg.imageUrl} alt="" style={{ maxWidth: '100%', borderRadius: 10, display: 'block', marginBottom: msg.content ? 4 : 0 }} />}
         {msg.unsent
           ? <span style={{ fontStyle: 'italic', color: MUTED }}>Ujumbe umefutwa</span>
-          : msg.content && <span style={{ whiteSpace: 'pre-line' }}>{msg.content}</span>}
+          : msg.content && <span style={{ whiteSpace: 'pre-line' }}><HashtagText text={msg.content} raw /></span>}
         <span style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 3, fontSize: 12, color: MUTED, marginTop: 2,
           ...(msg.imageUrl && !msg.content ? { padding: '0 4px 2px' } : {}) }}>
           {msg.createdAt ? hhmm(msg.createdAt) : ''}
