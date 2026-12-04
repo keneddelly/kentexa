@@ -200,6 +200,9 @@ export class ProductsService {
       // keyword search just because the AI guessed a brand that isn't in
       // Kentexa's own Brand table.
       brand?: string | null;
+      // Explicit user sort for the Soko grid. When set it replaces the
+      // relevance ranking; when absent the existing relevance order holds.
+      sort?: 'price_asc' | 'price_desc' | 'newest' | null;
     },
   ) {
     const qb = this.repo
@@ -271,6 +274,16 @@ export class ProductsService {
           { [param]: `%${value.toLowerCase()}%` },
         );
       });
+    }
+
+    if (filters?.sort === 'price_asc' || filters?.sort === 'price_desc') {
+      const dir = filters.sort === 'price_asc' ? 'ASC' : 'DESC';
+      const sorted = await qb.orderBy('p.basePrice', dir).addOrderBy('p.createdAt', 'DESC').getMany();
+      return this.withIdentities(sorted);
+    }
+    if (filters?.sort === 'newest') {
+      const sorted = await qb.orderBy('p.createdAt', 'DESC').getMany();
+      return this.withIdentities(sorted);
     }
 
     const products = await qb.orderBy('p.createdAt', 'DESC').getMany();

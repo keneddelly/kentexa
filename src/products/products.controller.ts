@@ -84,9 +84,11 @@ export class ProductsController {
     @Query('minPrice') minPrice?: string,
     @Query('maxPrice') maxPrice?: string,
     @Query('location') location?: string,
+    @Query('sort') sort?: string,
     @Query() allQuery?: Record<string, string>,
   ) {
     if (!q) return [];
+    const validSort = sort === 'price_asc' || sort === 'price_desc' || sort === 'newest' ? sort : null;
     // Structured attribute filters — e.g. ?attr_color=Black&attr_brand=Hisense
     // — read alongside the named params above rather than replacing them,
     // since NestJS doesn't support a "everything except these keys" query
@@ -112,6 +114,7 @@ export class ProductsController {
           ...parsed,
           category: aiCategory || undefined,
           attributes: Object.keys(attributes).length ? attributes : undefined,
+          sort: validSort,
         });
       } catch {
         // AI parsing failed — fall through to the plain keyword search.
@@ -128,6 +131,7 @@ export class ProductsController {
       maxPrice: maxPrice ? Number(maxPrice) : undefined,
       location: location || undefined,
       attributes: Object.keys(attributes).length ? attributes : undefined,
+      sort: validSort,
     });
   }
 
