@@ -781,7 +781,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
     business:    businesses.map(b => ({...b, _type:'business'})),
   };
 
-  const grid = { display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(155px,1fr))', gap:'16px 12px' };
+  const grid = { display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(clamp(155px,16vw,212px),1fr))', gap:'16px 14px' };
   const chip = (active) => ({ flexShrink:0, height:36, padding:'0 14px', borderRadius:18, cursor:'pointer', fontFamily:'inherit',
     fontSize:14, fontWeight: active ? 700 : 600, whiteSpace:'nowrap',
     border: active ? 'none' : '1px solid #cfd9de', backgroundColor: active ? DK : WH, color: active ? WH : DK });
@@ -866,7 +866,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
         )}
       </header>
 
-      <div style={{ paddingBottom:96 }}>
+      <div style={{ paddingBottom:96, maxWidth:1280, margin:'0 auto' }}>
 
         {/* ── SEARCH RESULTS ── */}
         {searched && (
