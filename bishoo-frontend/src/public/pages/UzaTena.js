@@ -17,7 +17,7 @@ const GREEN = '#166534';
 const STEPS = [
   ['Jiunge bure', 'Namba ya simu iliyothibitishwa na kanuni 3 fupi. Hakuna ada, hakuna kusubiri.'],
   ['Chagua bidhaa, weka bei yako', 'Unaona bei unayolipa duka. Unaongeza bei yako juu; tofauti ni faida yako.'],
-  ['Shiriki, mteja anaagiza', 'Weka Status ya WhatsApp au tuma kiungo. Duka linafikisha mzigo na kupokea malipo, kisha linakulipa faida.'],
+  ['Shiriki kiungo chako, mteja anaagiza', 'Kiungo chako ndicho kinacholeta wateja: kila anayefungua kiungo chako anakuja kupitia wewe. Weka Status ya WhatsApp au tuma kiungo. Duka linafikisha mzigo na kupokea malipo, kisha linakulipa faida.'],
 ];
 const FAQ = [
   ['Nahitaji mtaji au duka?', 'Hapana. Huna mzigo wala duka. Duka lenye bidhaa ndilo linafikisha.'],

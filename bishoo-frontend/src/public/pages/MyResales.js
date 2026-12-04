@@ -207,6 +207,9 @@ export default function MyResales({ onNavigate, startTab, supplierId, currentUse
                     {o.opens.total > 0
                       ? `Watu ${o.opens.total} wamefungua kiungo (siku 30): Status ${o.opens.status} · kushiriki ${o.opens.share}`
                       : 'Bado hakuna aliyefungua kiungo. Kishiriki kwenye WhatsApp Status.'}
+                    {o.opens.total === 0 && o.isActive && (
+                      <button type="button" data-testid={`offer-share-now-${o.id}`} onClick={() => share(o)} style={{ ...small(B), marginLeft: 8 }}>Shiriki sasa</button>
+                    )}
                   </div>
                 )}
                 {o.needsNewPrice && <div style={{ fontSize: 13, color: '#b45309', fontWeight: 600 }}>Duka limepandisha bei. Badilisha bei yako kabla ya kuuza.</div>}
