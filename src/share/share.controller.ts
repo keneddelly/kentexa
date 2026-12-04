@@ -189,6 +189,8 @@ export class ShareController {
       add(communities, (r) => '/community/' + r.id);
       add(seriesRows, (r) => `/series/${r.id}${slugify(r.title) ? `-${slugify(r.title)}` : ''}`);
       add(topicRows, (r) => '/topic/' + r.key);
+      // Soko (the marketplace page) is one fixed public page, kentexa.com/soko.
+      rows.push({ loc: base + '/soko' });
       const body = rows.map((r) => `<url><loc>${xml(r.loc)}</loc>${r.lastmod ? `<lastmod>${new Date(r.lastmod).toISOString()}</lastmod>` : ''}</url>`).join('');
       res.set('Cache-Control', 'public, max-age=300');
       return res.status(200).type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`);
