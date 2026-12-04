@@ -752,7 +752,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
       domainCounts, topItems: topItems.slice(0, 4),
       classifiedsList: lists.classifieds, productsList: lists.products, servicesList: lists.services,
     });
-  }, [query, track]);
+  }, [query, track, sortKey, regionKey]);
 
   // Every search on this page goes through the AI query-understanding step
   // first — previously only the FIRST query (handed off from the homepage's
@@ -769,7 +769,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
       if (res?.data) intent = res.data;
     } catch {}
     await handleAiSearch(trimmed, intent);
-  }, [query, handleAiSearch, sortKey, regionKey]);
+  }, [query, handleAiSearch]);
 
   // Re-run the current search when the user changes sort or region (skip mount).
   const filtersMounted = useRef(false);
