@@ -833,6 +833,9 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
   const hasPhoto = (i) => Boolean(i.images?.[0] || i.imageUrl);
   const photoFeed = feedItems.filter(hasPhoto).filter(i => !verifiedOnly || Boolean(i.seller?.isVerified || i.isVerified));
   const visibleFeed = feedKind === 'all' ? photoFeed : photoFeed.filter(i => kindOf(i) === feedKind);
+  // "Karibu nawe": listings in the region the user picked. Uses no location data.
+  const placeOf = (i) => i.location || i.city || i.seller?.businessLocation || '';
+  const nearItems = regionKey ? photoFeed.filter(i => placeOf(i).toLowerCase().includes(regionKey.toLowerCase())).slice(0, 8) : [];
 
   return (
     <div style={{ minHeight:'100vh', backgroundColor:WH, color:DK, fontFamily:'inherit' }}>
@@ -1096,6 +1099,16 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
               </Section>
             ) : feedItems.length > 0 ? (
               <>
+                {nearItems.length > 0 && (
+                  <Section title={t('search.near_you_title')} sub={regionKey} hscroll>
+                    {nearItems.map(item => item._type === 'product'
+                      ? <div key={`np-${item.id}`} style={{ minWidth:160, width:160 }}><ProductCard item={item} onNavigate={onNavigate} /></div>
+                      : item._type === 'service'
+                        ? <div key={`ns-${item.id}`} style={{ minWidth:160, width:160 }}><ServiceCard item={item} onNavigate={onNavigate} /></div>
+                        : <div key={`nc-${item.id}`} style={{ minWidth:160, width:160 }}><ClassifiedCard item={item} onNavigate={onNavigate} isLoggedIn={isLoggedIn} /></div>)}
+                  </Section>
+                )}
+
                 <Section title={t('search.soko_feed_title')} sub={t('search.new_products_sub')}>
                   <div role="group" aria-label={t('search.soko_feed_title')} style={{ display:'flex', gap:8, overflowX:'auto', scrollbarWidth:'none', marginBottom:12 }}>
                     {FEED_KINDS.map(k => (
