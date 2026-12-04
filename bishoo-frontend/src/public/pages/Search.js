@@ -57,11 +57,22 @@ const interleaveFeed = (lists) => {
   return out;
 };
 
+// Soko sort + region controls (phase 2). Sort applies to products; region
+// applies to every listing type through the server's existing location/city
+// filters.
+const SORT_OPTIONS = [
+  { key:'newest',     label:'Mpya zaidi' },
+  { key:'price_asc',  label:'Bei: ndogo kwanza' },
+  { key:'price_desc', label:'Bei: kubwa kwanza' },
+];
+const REGION_OPTIONS = ['Dar es Salaam', 'Mwanza', 'Zanzibar', 'Arusha'];
+
 const ServiceCard = ({ item, onNavigate }) => {
   const { t } = useTranslation();
   const s = sellerOf(item);
   return (
     <button type="button" onClick={() => onNavigate(`ServiceDetail-${item.id}`)} style={tile}>
+      <Photo src={item.images?.[0]} alt={item.title} />
       {item.category && (
         <span style={{ alignSelf:'flex-start', fontSize:12, fontWeight:700, color:'#166534', backgroundColor:'#f0fdf4',
           padding:'3px 8px', borderRadius:100 }}>{item.category}</span>
@@ -365,6 +376,8 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
   const [feedBusy,     setFeedBusy]     = useState(false);
   const feedSentinel = useRef(null);
   const [sellOpen, setSellOpen] = useState(false); // "Start selling" menu at the top right
+  const [sortKey, setSortKey] = useState(null);     // 'newest' | 'price_asc' | 'price_desc' | null
+  const [regionKey, setRegionKey] = useState(null); // one of REGION_OPTIONS | null
 
   const inputRef = useRef(null);
 
@@ -694,6 +707,11 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
     if (intent?.location) listingParams.set('location', intent.location);
     const serviceParams = new URLSearchParams({ q: trimmed, limit: '20' });
     if (intent?.location) serviceParams.set('city', intent.location);
+    // User-chosen region overrides the AI-guessed one.
+    if (regionKey) {
+      listingParams.set('location', regionKey);
+      serviceParams.set('city', regionKey);
+    }
 
     let count = 0;
     const domainCounts = {};
@@ -703,7 +721,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
       const results = await Promise.allSettled(
         domains.map((d) => {
           if (d === 'classifieds') return api.get(`/classifieds/search?${listingParams}`);
-          if (d === 'products') return api.get(`/products/search?${listingParams}`);
+          if (d === 'products') return api.get(`/products/search?${listingParams}${sortKey ? `&sort=${sortKey}` : ''}`);
           return api.get(`/services?${serviceParams}`); // filterable browse endpoint — supports q, not the product/classified category taxonomy
         }),
       );
@@ -751,7 +769,15 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
       if (res?.data) intent = res.data;
     } catch {}
     await handleAiSearch(trimmed, intent);
-  }, [query, handleAiSearch]);
+  }, [query, handleAiSearch, sortKey, regionKey]);
+
+  // Re-run the current search when the user changes sort or region (skip mount).
+  const filtersMounted = useRef(false);
+  useEffect(() => {
+    if (!filtersMounted.current) { filtersMounted.current = true; return; }
+    if (searched && query.trim()) handleSearch(query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sortKey, regionKey]);
 
   const total = classifieds.length + products.length + services.length + transports.length + hubs.length + profiles.length + businesses.length + moments.length + semanticRoutes.length + communities.length + communityPosts.length;
 
@@ -871,6 +897,17 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
         {/* ── SEARCH RESULTS ── */}
         {searched && (
           <>
+            <div data-testid="soko-filters" style={{ display:'flex', gap:8, overflowX:'auto', scrollbarWidth:'none', padding:'10px 16px' }}>
+              {SORT_OPTIONS.map(o => (
+                <button type="button" key={o.key} data-testid={`soko-sort-${o.key}`} aria-pressed={sortKey === o.key}
+                  onClick={() => setSortKey(sortKey === o.key ? null : o.key)} style={chip(sortKey === o.key)}>{o.label}</button>
+              ))}
+              <span aria-hidden="true" style={{ width:1, flexShrink:0, background:LINE, margin:'4px 4px' }} />
+              {REGION_OPTIONS.map(r => (
+                <button type="button" key={r} data-testid={`soko-region-${r}`} aria-pressed={regionKey === r}
+                  onClick={() => setRegionKey(regionKey === r ? null : r)} style={chip(regionKey === r)}>{r}</button>
+              ))}
+            </div>
             <div role="tablist" style={{ display:'flex', borderBottom:`1px solid ${LINE}`, overflowX:'auto', scrollbarWidth:'none', padding:'0 8px' }}>
               {TABS.map(tabItem => {
                 const on = tab === tabItem.key;
