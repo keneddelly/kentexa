@@ -392,6 +392,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
   const [sortKey, setSortKey] = useState(null);     // 'newest' | 'price_asc' | 'price_desc' | null
   const [regionKey, setRegionKey] = useState(null); // one of REGION_OPTIONS | null
   const [feedKind, setFeedKind] = useState('all');   // default-view feed type filter
+  const [verifiedOnly, setVerifiedOnly] = useState(false); // sidebar: only verified sellers
 
   const inputRef = useRef(null);
 
@@ -830,8 +831,11 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
   // Soko shows only listings that have a photo. Older listings created before
   // the photo rule are hidden from the mixed feed until they add one.
   const hasPhoto = (i) => Boolean(i.images?.[0] || i.imageUrl);
-  const photoFeed = feedItems.filter(hasPhoto);
+  const photoFeed = feedItems.filter(hasPhoto).filter(i => !verifiedOnly || Boolean(i.seller?.isVerified || i.isVerified));
   const visibleFeed = feedKind === 'all' ? photoFeed : photoFeed.filter(i => kindOf(i) === feedKind);
+  // "Karibu nawe": listings in the region the user picked. Uses no location data.
+  const placeOf = (i) => i.location || i.city || i.seller?.businessLocation || '';
+  const nearItems = regionKey ? photoFeed.filter(i => placeOf(i).toLowerCase().includes(regionKey.toLowerCase())).slice(0, 8) : [];
 
   return (
     <div style={{ minHeight:'100vh', backgroundColor:WH, color:DK, fontFamily:'inherit' }}>
@@ -924,6 +928,13 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
             <button type="button" key={o.key} data-testid={`soko-side-sort-${o.key}`} aria-pressed={sortKey === o.key}
               onClick={() => setSortKey(sortKey === o.key ? null : o.key)} style={chip(sortKey === o.key)}>{o.label}</button>
           ))}
+          <span aria-hidden="true" style={{ height:1, background:LINE, margin:'6px 0' }} />
+          {FEED_KINDS.map(k => (
+            <button type="button" key={k.key} data-testid={`soko-side-kind-${k.key}`} aria-pressed={feedKind === k.key}
+              onClick={() => setFeedKind(k.key)} style={chip(feedKind === k.key)}>{t(`search.${k.label}`)}</button>
+          ))}
+          <button type="button" data-testid="soko-side-verified" aria-pressed={verifiedOnly}
+            onClick={() => setVerifiedOnly(v => !v)} style={chip(verifiedOnly)}>{t('search.soko_verified_only')}</button>
           <span aria-hidden="true" style={{ height:1, background:LINE, margin:'6px 0' }} />
           {REGION_OPTIONS.map(r => (
             <button type="button" key={r} data-testid={`soko-side-region-${r}`} aria-pressed={regionKey === r}
@@ -1088,6 +1099,16 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
               </Section>
             ) : feedItems.length > 0 ? (
               <>
+                {nearItems.length > 0 && (
+                  <Section title={t('search.near_you_title')} sub={regionKey} hscroll>
+                    {nearItems.map(item => item._type === 'product'
+                      ? <div key={`np-${item.id}`} style={{ minWidth:160, width:160 }}><ProductCard item={item} onNavigate={onNavigate} /></div>
+                      : item._type === 'service'
+                        ? <div key={`ns-${item.id}`} style={{ minWidth:160, width:160 }}><ServiceCard item={item} onNavigate={onNavigate} /></div>
+                        : <div key={`nc-${item.id}`} style={{ minWidth:160, width:160 }}><ClassifiedCard item={item} onNavigate={onNavigate} isLoggedIn={isLoggedIn} /></div>)}
+                  </Section>
+                )}
+
                 <Section title={t('search.soko_feed_title')} sub={t('search.new_products_sub')}>
                   <div role="group" aria-label={t('search.soko_feed_title')} style={{ display:'flex', gap:8, overflowX:'auto', scrollbarWidth:'none', marginBottom:12 }}>
                     {FEED_KINDS.map(k => (
