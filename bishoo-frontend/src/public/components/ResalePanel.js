@@ -192,6 +192,7 @@ export default function ResalePanel({ product, isOwner, isLoggedIn, onNavigate, 
           </div>
           {err && <div role="alert" style={{ fontSize: 14, color: '#b91c1c', fontWeight: 600 }}>{err}</div>}
           {msg && <div role="status" style={{ fontSize: 14, color: '#166534', fontWeight: 600, overflowWrap: 'anywhere' }}>{msg}</div>}
+          {saved && <span data-testid="resale-success" style={{ fontSize: 14, color: DK, fontWeight: 600 }}>Hongera! Wateja wanaagiza kupitia kiungo chako. Shiriki sasa ili waanze.</span>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" onClick={saveOffer} disabled={busy} data-testid="resale-save" style={{ ...btn(DK), flex: 1 }}>
               {busy ? 'Inahifadhi...' : saved ? 'Badilisha bei' : 'Hifadhi na pata kiungo'}

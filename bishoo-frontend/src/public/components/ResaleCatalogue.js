@@ -85,14 +85,17 @@ function Row({ p, onNavigate, onSaved, resellerName }) {
         </div>
       )}
       {offer && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 14, color: GREEN, fontWeight: 700 }}>Tayari kwa {tzs(offer.price)}. Iko kwenye wasifu wako (Anauza).</span>
-          <button type="button" onClick={share} data-testid={`catalogue-share-${p.id}`} style={btn(B)}>Shiriki kiungo</button>
+        <div data-testid={`catalogue-success-${p.id}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, borderRadius: 12, backgroundColor: '#f0fdf4' }}>
+          <span style={{ fontSize: 15, fontWeight: 800, color: GREEN }}>Hongera! Tayari kuuza kwa {tzs(offer.price)}.</span>
+          <span style={{ fontSize: 14, color: DK }}>Wateja wanaagiza kupitia kiungo chako pekee. Shiriki sasa ili waanze kuagiza.</span>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" data-testid={`catalogue-status-${p.id}`} style={btn('#16a34a')}
             onClick={async () => {
               const r = await shareToStatus({ product: p, offer, resellerName });
               if (STATUS_DONE[r]) setOffer({ ...offer, copied: STATUS_DONE[r] });
             }}>Weka Status</button>
+          <button type="button" onClick={share} data-testid={`catalogue-share-${p.id}`} style={btn(B)}>Shiriki kiungo</button>
+          </div>
           {offer.copied === true && <span style={{ fontSize: 13, color: GR }}>Kiungo kimenakiliwa.</span>}
           {typeof offer.copied === 'string' && <span style={{ fontSize: 13, color: GR, overflowWrap: 'anywhere' }}>{offer.copied}</span>}
         </div>
