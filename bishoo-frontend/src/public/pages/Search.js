@@ -66,6 +66,14 @@ const SORT_OPTIONS = [
   { key:'price_desc', label:'Bei: kubwa kwanza' },
 ];
 const REGION_OPTIONS = ['Dar es Salaam', 'Mwanza', 'Zanzibar', 'Arusha'];
+// Feed type chips on the default Soko view (mixed feed filter, client-side).
+const FEED_KINDS = [
+  { key:'all',         label:'soko_chip_all' },
+  { key:'classifieds', label:'soko_chip_classifieds' },
+  { key:'products',    label:'soko_chip_products' },
+  { key:'services',    label:'soko_chip_services' },
+];
+const kindOf = (item) => item._type === 'product' ? 'products' : item._type === 'service' ? 'services' : 'classifieds';
 
 const ServiceCard = ({ item, onNavigate }) => {
   const { t } = useTranslation();
@@ -378,6 +386,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
   const [sellOpen, setSellOpen] = useState(false); // "Start selling" menu at the top right
   const [sortKey, setSortKey] = useState(null);     // 'newest' | 'price_asc' | 'price_desc' | null
   const [regionKey, setRegionKey] = useState(null); // one of REGION_OPTIONS | null
+  const [feedKind, setFeedKind] = useState('all');   // default-view feed type filter
 
   const inputRef = useRef(null);
 
@@ -813,6 +822,8 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
     border: active ? 'none' : '1px solid #cfd9de', backgroundColor: active ? DK : WH, color: active ? WH : DK });
   const runCategory = (label) => { setQuery(label); handleSearch(label); };
 
+  const visibleFeed = feedKind === 'all' ? feedItems : feedItems.filter(i => kindOf(i) === feedKind);
+
   return (
     <div style={{ minHeight:'100vh', backgroundColor:WH, color:DK, fontFamily:'inherit' }}>
 
@@ -1029,6 +1040,14 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
         {/* ── DISCOVER (no search yet) ── */}
         {!searched && (
           <>
+            <section data-testid="soko-hero" style={{ margin:'12px 16px 0', borderRadius:16, background:'linear-gradient(120deg,#1e3a8a,#1d4ed8 60%,#3b82f6)', color:WH, padding:'22px 20px' }}>
+              <div style={{ fontSize:22, fontWeight:800, lineHeight:1.2 }}>{t('search.soko_hero_title')}</div>
+              <div style={{ fontSize:14, opacity:0.92, marginTop:6 }}>{t('search.soko_hero_sub')}</div>
+              <button type="button" onClick={() => setSellOpen(true)}
+                style={{ marginTop:14, height:38, padding:'0 16px', borderRadius:19, border:'none', background:WH, color:B, fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
+                {t('search.soko_hero_cta')}
+              </button>
+            </section>
             {/* Owner 2026-12-02: this row is Start selling (the contacts invite page, InviteFriends, is kept as it was). */}
             <button type="button" data-testid="soko-start-selling-row"
               onClick={() => { window.scrollTo?.({ top: 0, behavior: 'smooth' }); setSellOpen(true); }}
@@ -1042,9 +1061,15 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
               </Section>
             ) : feedItems.length > 0 ? (
               <>
-                <Section title={t('search.new_products_title')} sub={t('search.new_products_sub')}>
+                <Section title={t('search.soko_feed_title')} sub={t('search.new_products_sub')}>
+                  <div role="group" aria-label={t('search.soko_feed_title')} style={{ display:'flex', gap:8, overflowX:'auto', scrollbarWidth:'none', marginBottom:12 }}>
+                    {FEED_KINDS.map(k => (
+                      <button type="button" key={k.key} data-testid={`soko-feed-${k.key}`} aria-pressed={feedKind === k.key}
+                        onClick={() => setFeedKind(k.key)} style={chip(feedKind === k.key)}>{t(`search.${k.label}`)}</button>
+                    ))}
+                  </div>
                   <div style={grid}>
-                    {feedItems.slice(0, Math.min(8, feedVisible)).map((item) => item._type === 'product'
+                    {visibleFeed.slice(0, Math.min(8, feedVisible)).map((item) => item._type === 'product'
                     ? <ProductCard key={`p-${item.id}`} item={item} onNavigate={onNavigate} />
                     : item._type === 'service'
                       ? <ServiceCard key={`s-${item.id}`} item={item} onNavigate={onNavigate} />
@@ -1063,7 +1088,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
 
                 {feedVisible > 8 && (
                   <div style={{ ...grid, marginTop: 16 }}>
-                    {feedItems.slice(8, feedVisible).map((item) => item._type === 'product'
+                    {visibleFeed.slice(8, feedVisible).map((item) => item._type === 'product'
                     ? <ProductCard key={`p-${item.id}`} item={item} onNavigate={onNavigate} />
                     : item._type === 'service'
                       ? <ServiceCard key={`s-${item.id}`} item={item} onNavigate={onNavigate} />
