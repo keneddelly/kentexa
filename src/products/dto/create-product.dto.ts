@@ -1,4 +1,5 @@
 import {
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsEnum,
@@ -96,11 +97,12 @@ export class CreateProductDto {
   @IsArray()
   features?: string[];
 
-  @IsOptional()
+  // Soko: every product and classified needs at least one photo.
   @IsArray()
+  @ArrayMinSize(1, { message: 'At least one photo is required' })
   @ArrayMaxSize(20)
   @IsUrl({ protocols: ['https'], require_protocol: true }, { each: true })
-  images?: string[];
+  images: string[];
 
   @IsOptional()
   @IsBoolean()
