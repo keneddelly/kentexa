@@ -35,6 +35,9 @@ const getCategories = t => [
   { label:t('search.cat_services'),    q:'fundi'   },
 ];
 
+// Category tile colours (soko-category-tiles): one per category, cycled.
+const CAT_COLORS = ['#1d4ed8','#7c3aed','#0f766e','#b45309','#be123c','#4338ca','#15803d','#c2410c','#0369a1','#a16207','#166534','#6d28d9'];
+
 const getTabs = t => [
   { key:'all',        label:t('search.tab_all')         },
   { key:'classifieds',label:t('search.tab_classifieds')  },
@@ -898,8 +901,13 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
             <button type="button" style={chip(false)} onClick={() => onNavigate('FlashSales')}>{t('search.flash_sales_title')}</button>
             {/* "Uza tena" (owner 2026-11-10): the catalogue of products anyone can resell for a profit. */}
             <button type="button" data-testid="search-resale" style={chip(false)} onClick={() => onNavigate('MyResales', { tab: 'open' })}>Bidhaa za kuuza tena</button>
-            {CATEGORIES.map(c => (
-              <button type="button" key={c.q} style={chip(false)} onClick={() => runCategory(c.label)}>{c.label}</button>
+            {CATEGORIES.map((c, i) => (
+              <button type="button" key={c.q} data-testid={`soko-cat-${c.q}`} onClick={() => runCategory(c.label)}
+                style={{ flexShrink:0, width:76, display:'flex', flexDirection:'column', alignItems:'center', gap:6, padding:0, border:'none', background:'none', cursor:'pointer', fontFamily:'inherit', color:DK }}>
+                <span aria-hidden="true" style={{ width:56, height:56, borderRadius:16, backgroundColor:CAT_COLORS[i % CAT_COLORS.length], color:WH,
+                  display:'flex', alignItems:'center', justifyContent:'center', fontSize:20, fontWeight:800 }}>{c.label.charAt(0)}</span>
+                <span style={{ fontSize:12, fontWeight:600, textAlign:'center', lineHeight:1.2 }}>{c.label}</span>
+              </button>
             ))}
           </nav>
         )}
