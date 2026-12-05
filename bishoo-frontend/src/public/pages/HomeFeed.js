@@ -386,10 +386,10 @@ const CommentSection = ({ post, isLoggedIn, onNavigate, currentUser, activeProfi
     }
   };
 
-  const chip = (extra = {}) => ({ display:'flex', alignItems:'center', gap:5, minHeight:32, padding:'0 12px', borderRadius:999,
-    border:`1px solid ${LINE_BTN}`, background:WH, color:INK_TX, fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:'inherit', ...extra });
+  const chip = (extra = {}) => ({ display:'flex', alignItems:'center', gap:6, minHeight:44, padding:'0 14px', borderRadius:999,
+    border:`1px solid ${LINE_BTN}`, background:WH, color:INK_TX, fontSize:15, fontWeight:600, cursor:'pointer', fontFamily:'inherit', ...extra });
   const chipIcon = (d, fill) => (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill={fill || 'none'} stroke={fill || INK_TX} strokeWidth="2" aria-hidden="true"><path d={d} /></svg>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill={fill || 'none'} stroke={fill || INK_TX} strokeWidth="2" aria-hidden="true"><path d={d} /></svg>
   );
   const HEART = 'M12 21s-7.5-4.6-9.5-9.2C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.3C19.5 16.4 12 21 12 21z';
   const BUBBLE = 'M21 12a8 8 0 01-11.6 7.2L4 20l1-4.6A8 8 0 1121 12z';
