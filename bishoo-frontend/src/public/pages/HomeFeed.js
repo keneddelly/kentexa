@@ -928,16 +928,16 @@ export const PostCard = ({ post: postProp, isLoggedIn, onNavigate, currentUser, 
   const caption = commerceBox ? { lead: '', text: postText } : formatCaption(headline, postText);
   const priceText = formatPrice(price);
   const icon = (d, filled) => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill={filled || 'none'} stroke={filled || INK_TX} strokeWidth="2" aria-hidden="true"><path d={d} /></svg>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill={filled || 'none'} stroke={filled || INK_TX} strokeWidth="2" aria-hidden="true"><path d={d} /></svg>
   );
   // #374 C/B: every action is a visible button (icon, count, big enough to tap).
   const act = (on = false, onColor = INK_TX, onBg = '#f7f9f9') => (detail
-    ? { display:'flex', alignItems:'center', justifyContent:'center', gap:6, minHeight:44, minWidth:44, padding:'0 12px', borderRadius:999,
-        border:'none', background: on ? onBg : '#f7f9f9', color: on ? onColor : INK_TX, fontSize:14, fontWeight: on ? 700 : 600,
+    ? { display:'flex', alignItems:'center', justifyContent:'center', gap:6, minHeight:48, minWidth:48, padding:'0 14px', borderRadius:999,
+        border:'none', background: on ? onBg : '#f7f9f9', color: on ? onColor : INK_TX, fontSize:15, fontWeight: on ? 700 : 600,
         cursor:'pointer', fontFamily:'inherit' }
     // #374 B: on Home too: a light pill with its icon and count, never text that looks unclickable.
-    : { display:'flex', alignItems:'center', justifyContent:'center', gap:5, minHeight:36, minWidth:44, padding:'0 10px', borderRadius:999,
-        border:'none', background: on ? onBg : '#f7f9f9', color: on ? onColor : INK_TX, fontSize:13, fontWeight: on ? 700 : 600,
+    : { display:'flex', alignItems:'center', justifyContent:'center', gap:6, minHeight:44, minWidth:48, padding:'0 12px', borderRadius:999,
+        border:'none', background: on ? onBg : '#f7f9f9', color: on ? onColor : INK_TX, fontSize:15, fontWeight: on ? 700 : 600,
         cursor:'pointer', fontFamily:'inherit' });
   const openProfile = () => bizId && !actorUnresolved && onNavigate(`CommerceProfile-${bizId}`, bizNavParams);
   const isOwnPost = !!currentUser?.id && Number(post.businessId ?? bizId) === Number(currentUser.id);
@@ -1101,7 +1101,6 @@ export const PostCard = ({ post: postProp, isLoggedIn, onNavigate, currentUser, 
             {fullTime(post.createdAt)}{post.editedAt ? ' · imehaririwa' : ''}
           </div>
         )}
-        {detail && detailExtra}
         <div data-testid="post-actions" style={{ display:'flex', alignItems:'center', justifyContent: detail ? 'space-between' : 'flex-start', gap:6, flexWrap:'wrap', color:MUTED_TX, fontSize:13, paddingTop: detail ? 0 : 2,
           ...(detail ? { borderTop:`1px solid ${LINE_TX}`, borderBottom:`1px solid ${LINE_TX}`, padding:'8px 4px' } : {}) }}>
           <button type="button" onClick={openComments} aria-label={t('home_feed.view_all_comments')} style={act()}>
@@ -1173,6 +1172,8 @@ export const PostCard = ({ post: postProp, isLoggedIn, onNavigate, currentUser, 
               activeProfileId={activeProfileId} />
           )
         )}
+        {/* Mijadala zaidi, matangazo and the rest go to the bottom, after the actions and comments (owner 2026-12-05). */}
+        {detail && detailExtra}
       </div>
       </div>
 
