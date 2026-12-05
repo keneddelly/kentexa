@@ -18,6 +18,7 @@ import { needsIdentityStep } from '../../utils/identityState';
 import useIdentityRefresh from '../../utils/useIdentityRefresh';
 import { LineIcon, LINE_ICONS } from '../components/LineIcon';
 import DeleteAccount from '../components/DeleteAccount';
+import { firstPostStart } from '../../utils/firstPost';
 
 const B   = '#2563EB';
 const DK  = '#0F172A';
@@ -365,6 +366,11 @@ const MyProfile = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser, on
             <button data-testid="edit-current-profile" onClick={() => onNavigate('EditPublicProfile', { commerceProfileId: activeProfile?.id || personalProfile?.id })}
               style={{ height:36, padding:'0 16px', borderRadius:18, border:'1px solid #cfd9de', background:'#fff', color:'#0f1419', fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
               {t('profile_editor.title')}
+            </button>
+            {/* "Mimi ni nani": the introduction post, opened with a ready start (owner 2026-12-05). */}
+            <button type="button" data-testid="profile-intro-post" onClick={() => onOpenMoment?.('moment', { kind: 'moment', text: firstPostStart(currentUser, currentUser?.city) })}
+              style={{ height:36, padding:'0 16px', borderRadius:18, border:'1px solid #cfd9de', background:'#fff', color:'#0f1419', fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
+              Mimi ni nani
             </button>
             <button data-testid="view-current-profile" onClick={() => onNavigate('CommerceProfile')}
               style={{ height:36, padding:'0 16px', borderRadius:18, border:'none', background:'#0f1419', color:'#fff', fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
