@@ -21,6 +21,11 @@ const hiddenKey = (uid, what) => `kentexa_nudge_${what}_${uid}`;
 const hidden = (uid, what) => {
   try { return Date.now() - Number(window.localStorage.getItem(hiddenKey(uid, what)) || 0) < DAY; } catch { return false; }
 };
+// The first post is asked on every visit to Home until it is written (owner 2026-12-05).
+// "Baadaye" skips it only for this visit, so it is back the next time.
+const skippedThisVisit = (uid) => {
+  try { return window.sessionStorage.getItem(hiddenKey(uid, 'post')) === '1'; } catch { return false; }
+};
 
 export default function NewcomerNudge({ currentUser, activeProfileId, onNavigate, onOpenMoment, refreshKey = 0 }) {
   const uid = currentUser?.id;
@@ -37,7 +42,13 @@ export default function NewcomerNudge({ currentUser, activeProfileId, onNavigate
   }, [uid, activeProfileId, refreshKey]);
 
   if (!uid) return null;
-  const later = (what) => { try { window.localStorage.setItem(hiddenKey(uid, what), String(Date.now())); } catch { /* storage blocked */ } setTick((n) => n + 1); };
+  const later = (what) => {
+    try {
+      if (what === 'post') window.sessionStorage.setItem(hiddenKey(uid, 'post'), '1');
+      else window.localStorage.setItem(hiddenKey(uid, what), String(Date.now()));
+    } catch { /* storage blocked */ }
+    setTick((n) => n + 1);
+  };
 
   let card = null;
   if (currentUser.onboardingCompleted === true && !currentUser.onboardingState?.welcomedAt && !hidden(uid, 'welcome')) {
@@ -45,7 +56,7 @@ export default function NewcomerNudge({ currentUser, activeProfileId, onNavigate
       act: () => onNavigate('Onboarding') };
   } else if (!currentUser.avatarUrl && !hidden(uid, 'photo')) {
     card = { what: 'photo', title: 'Weka picha yako', text: 'Watu wanakuamini zaidi wakiona sura yako.', go: 'Weka picha', act: () => onNavigate('AddProfilePhoto') };
-  } else if (postCount === 0 && !hidden(uid, 'post')) {
+  } else if (postCount === 0 && !skippedThisVisit(uid)) {
     card = { what: 'post', title: 'Chapisho lako la kwanza', text: 'Jitambulishe: watu wa mada zako wataanza kukuona.', go: 'Andika sasa',
       act: () => onOpenMoment?.('moment', { kind: 'moment', text: firstPostStart(currentUser, currentUser.city) }) };
   }
