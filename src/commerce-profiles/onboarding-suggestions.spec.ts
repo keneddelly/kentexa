@@ -24,6 +24,12 @@ describe('onboarding profile suggestions', () => {
     expect(builder.andWhere).toHaveBeenCalledWith('p.id NOT IN (:...excludedIds)', { excludedIds: [2] });
     expect(result.every((p: any) => !('email' in p) && !('phone' in p))).toBe(true);
   });
+  it('a city match must have posted something public on KenteXa', async () => {
+    const { service, builder } = setup();
+    await service.getOnboardingSuggestions(7, 'Arusha');
+    const clauses = builder.andWhere.mock.calls.map((c: any[]) => c[0]);
+    expect(clauses.some((c: string) => c.includes('business_feed_item') && c.includes("bfi.visibility = 'public'"))).toBe(true);
+  });
   it('never adds an unrelated fallback if no business matches the city', async () => {
     const { service } = setup(null);
     expect((await service.getOnboardingSuggestions(7, 'Arusha')).map((p: any) => p.id)).toEqual([2]);

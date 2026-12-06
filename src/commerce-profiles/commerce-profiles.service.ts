@@ -162,6 +162,11 @@ export class CommerceProfilesService {
   // expansion and shop/duka/seller stopword-stripping (see
   // search-term-normalizer.util.ts) apply here too.
 
+  // A suggested profile must have posted something public on KenteXa (owner 2026-12-06):
+  // a published, public feed item published AS that profile.
+  private static readonly HAS_PUBLIC_POST_SQL =
+    `EXISTS (SELECT 1 FROM business_feed_item bfi WHERE bfi."commerceProfileId" = p.id AND bfi.status = 'published' AND bfi.visibility = 'public')`;
+
   // New-user follow suggestions: the official KenteXa profile, then one active
   // business in the user's city. No business is pinned by its id (owner
   // 2026-10-13: no special cases for any person or business); an admin-chosen
@@ -188,6 +193,7 @@ export class CommerceProfilesService {
         .andWhere('p.hiddenFromPublic = false')
         .andWhere('p.id NOT IN (:...excludedIds)', { excludedIds })
         .andWhere('LOWER(p.location) ~ :location', { location: `(^|[^a-z])${escaped}([^a-z]|$)` })
+        .andWhere(CommerceProfilesService.HAS_PUBLIC_POST_SQL)
         .orderBy('p.isVerified', 'DESC')
         .addOrderBy('p.followersCount', 'DESC')
         .addOrderBy('p.id', 'ASC')
@@ -217,7 +223,8 @@ export class CommerceProfilesService {
     const q = this.repo.createQueryBuilder('p')
       .where('p.status = :status', { status: CommerceProfileStatus.ACTIVE })
       .andWhere('p.hiddenFromPublic = false')
-      .andWhere("COALESCE(TRIM(p.displayName), '') <> ''");
+      .andWhere("COALESCE(TRIM(p.displayName), '') <> ''")
+      .andWhere(CommerceProfilesService.HAS_PUBLIC_POST_SQL);
     if (userId) {
       q.andWhere('p.ownerId != :userId', { userId })
         .andWhere('NOT EXISTS (SELECT 1 FROM commerce_profile_follow f WHERE f."commerceProfileId" = p.id AND f."followerId" = :userId)', { userId });
