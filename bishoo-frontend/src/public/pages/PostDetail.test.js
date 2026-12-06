@@ -37,14 +37,15 @@ test('shows the post the server returns, with its likes and its save', async () 
   expect(screen.getByTestId('post-save')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('discovery is placed before post actions and comments, not after the discussion thread', async () => {
+test('post actions and comments come first, discovery sits at the bottom after the discussion', async () => {
   answerPost(post);
   await open();
   const discovery = screen.getByTestId('related-discovery-marker');
   const actions = screen.getByTestId('post-actions');
   const reply = screen.getByTestId('reply-under-post');
-  expect(discovery.compareDocumentPosition(actions) & 4).toBeTruthy();
-  expect(discovery.compareDocumentPosition(reply) & 4).toBeTruthy();
+  // DOCUMENT_POSITION_FOLLOWING (4): discovery comes after actions and the reply control (owner 2026-12-05).
+  expect(actions.compareDocumentPosition(discovery) & 4).toBeTruthy();
+  expect(reply.compareDocumentPosition(discovery) & 4).toBeTruthy();
 });
 
 test('the heart is a like, not a save', async () => {
