@@ -11,6 +11,7 @@ import { formatName } from '../utils/kentexaText';
 import { ARTICLE, readMinutes } from '../utils/articleText';
 import { ArticleBody, BookIcon, TEAL } from './ArticlePost';
 import ImageStudio from './ImageStudio';
+import SeriesPicker, { attachToSeries } from './SeriesPicker';
 
 const INK = '#0f1419';
 const MUTED = '#536471';
@@ -41,6 +42,7 @@ export default function ArticleEditor({ onClose, onPosted, initialCommunityId = 
   const [studio, setStudio] = useState(null); // photo open in the Image Studio: { kind: 'cover' } or { kind: 'inside', index }
   const [inside, setInside] = useState([]); // photos inside the text: [{ file, preview }]
   const [communities, setCommunities] = useState([]);
+  const [seriesId, setSeriesId] = useState(null); // Mfululizo wangu this makala belongs to, or null
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -143,6 +145,15 @@ export default function ArticleEditor({ onClose, onPosted, initialCommunityId = 
         commerceProfileId: activeProfileId || undefined,
       });
       clearDraft();
+      // Mfululizo: the makala joins the chosen series, with its title as the episode title.
+      if (seriesId && r?.data?.id) {
+        try { await attachToSeries(r.data.id, seriesId, title.trim()); }
+        catch (err) {
+          onPosted?.(r?.data);
+          setError(err?.response?.data?.message || 'Makala imechapishwa, lakini haikuongezwa kwenye mfululizo. Ongeza kwenye Mfululizo wangu.');
+          return;
+        }
+      }
       onPosted?.(r?.data);
       onClose?.();
     } catch (err) {
@@ -214,6 +225,7 @@ export default function ArticleEditor({ onClose, onPosted, initialCommunityId = 
             <option value="">Chapisha kwenye: Mwanzo (wote)</option>
             {communities.map((c) => <option key={c.id} value={c.id}>Chapisha kwenye: {formatName(c.name)}</option>)}
           </select>
+          <SeriesPicker value={seriesId} onChange={setSeriesId} />
           <span data-testid="article-count" style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>
             {text.length.toLocaleString('en-US')} / {ARTICLE.text.toLocaleString('en-US')} · dakika {minutes}
           </span>
