@@ -162,10 +162,17 @@ export class CommerceProfilesService {
   // expansion and shop/duka/seller stopword-stripping (see
   // search-term-normalizer.util.ts) apply here too.
 
-  // A suggested profile must have posted something public on KenteXa (owner 2026-12-06):
-  // a published, public feed item published AS that profile.
-  private static readonly HAS_PUBLIC_POST_SQL =
-    `EXISTS (SELECT 1 FROM business_feed_item bfi WHERE bfi."commerceProfileId" = p.id AND bfi.status = 'published' AND bfi.visibility = 'public')`;
+  // A suggested profile must already be doing something on KenteXa (owner 2026-12-06): a
+  // public post, or a live product, classified or service, each published AS that profile.
+  private static readonly HAS_ACTIVITY_SQL = `(
+    EXISTS (SELECT 1 FROM business_feed_item bfi WHERE bfi."commerceProfileId" = p.id AND bfi.status = 'published' AND bfi.visibility = 'public')
+    OR EXISTS (SELECT 1 FROM product pr WHERE pr."commerceProfileId" = p.id AND pr."isActive" = true)
+    OR EXISTS (SELECT 1 FROM classified cl WHERE cl."commerceProfileId" = p.id AND cl.status = 'active')
+    OR EXISTS (SELECT 1 FROM service_ad sa WHERE sa."commerceProfileId" = p.id AND sa.status = 'active')
+  )`;
+  // Owner 2026-12-06: BiS is pinned for new users next to the KenteXa profile. Pinned profiles are
+  // an explicit choice, so they are shown without the activity check.
+  private static readonly PINNED_ONBOARDING_IDS = [2, 26];
 
   // New-user follow suggestions: the official KenteXa profile, then one active
   // business in the user's city. No business is pinned by its id (owner
@@ -173,8 +180,10 @@ export class CommerceProfilesService {
   // "featured profiles" setting comes later with N1.
   async getOnboardingSuggestions(userId: number, city?: string) {
     const official = await this.getOfficialKentexaProfile();
-    const pinned = [official].filter(
-      (p): p is CommerceProfile => !!p && p.status === CommerceProfileStatus.ACTIVE && p.ownerId !== userId,
+    const pinnedRows = await this.repo.find({ where: { id: In(CommerceProfilesService.PINNED_ONBOARDING_IDS.filter(id => id !== official?.id)) } });
+    const pinned = [official, ...pinnedRows].filter(
+      (p, i, all): p is CommerceProfile => !!p && p.status === CommerceProfileStatus.ACTIVE && p.ownerId !== userId
+        && all.findIndex(x => x?.id === p.id) === i,
     );
     // Never an empty IN () list: -1 matches no profile.
     const excludedIds = pinned.length ? pinned.map(p => p.id) : [-1];
@@ -193,13 +202,13 @@ export class CommerceProfilesService {
         .andWhere('p.hiddenFromPublic = false')
         .andWhere('p.id NOT IN (:...excludedIds)', { excludedIds })
         .andWhere('LOWER(p.location) ~ :location', { location: `(^|[^a-z])${escaped}([^a-z]|$)` })
-        .andWhere(CommerceProfilesService.HAS_PUBLIC_POST_SQL)
+        .andWhere(CommerceProfilesService.HAS_ACTIVITY_SQL)
         .orderBy('p.isVerified', 'DESC')
         .addOrderBy('p.followersCount', 'DESC')
         .addOrderBy('p.id', 'ASC')
         .getOne();
     }
-    const profiles = [...pinned, ...(local ? [local] : [])];
+    const profiles = [...pinned, ...(local && !pinned.some(p => p.id === local.id) ? [local] : [])];
     return Promise.all(profiles.map(async profile => ({
       id: profile.id, ownerId: profile.ownerId, displayName: profile.displayName,
       username: profile.username, photoUrl: profile.photoUrl, location: profile.location,
@@ -224,7 +233,7 @@ export class CommerceProfilesService {
       .where('p.status = :status', { status: CommerceProfileStatus.ACTIVE })
       .andWhere('p.hiddenFromPublic = false')
       .andWhere("COALESCE(TRIM(p.displayName), '') <> ''")
-      .andWhere(CommerceProfilesService.HAS_PUBLIC_POST_SQL);
+      .andWhere(CommerceProfilesService.HAS_ACTIVITY_SQL);
     if (userId) {
       q.andWhere('p.ownerId != :userId', { userId })
         .andWhere('NOT EXISTS (SELECT 1 FROM commerce_profile_follow f WHERE f."commerceProfileId" = p.id AND f."followerId" = :userId)', { userId });
