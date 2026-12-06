@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/api';
 import { COMPOSER, POST_KINDS, POLL, postPhotos, formatTag, photoAspect } from '../utils/feedPresentation';
 import ImageStudio from './ImageStudio';
+import SeriesPicker, { attachToSeries } from './SeriesPicker';
 import HashtagSuggestions from './HashtagSuggestions';
 
 const B  = '#2563EB';
@@ -122,6 +123,7 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
   // Social Home part 3: "Chapisha kwenye": Home, or one of the person's communities.
   const [myCommunities, setMyCommunities] = useState([]);
   const [communityId,   setCommunityId]   = useState(initialCommunityId ? Number(initialCommunityId) : null);
+  const [seriesId,      setSeriesId]      = useState(null); // Mfululizo wangu this post belongs to, or null
   useEffect(() => {
     if (isEdit) return undefined;
     let alive = true;
@@ -406,6 +408,15 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
       }
 
       postedRef.current = true;
+      // Mfululizo: the post joins the chosen series, with its text as the episode title.
+      if (mode === 'moment' && seriesId && created?.data?.id) {
+        try { await attachToSeries(created.data.id, seriesId, text || tagged?.title || 'Moment'); }
+        catch (err) {
+          onPosted?.(created?.data || null);
+          setError('Chapisho limechapishwa, lakini halikuongezwa kwenye mfululizo. Ongeza kwenye Mfululizo wangu.');
+          return;
+        }
+      }
       // Viral engine C11: the new post goes back, so the app can invite to share a question or poll.
       onPosted?.(created?.data || null);
       onClose();
@@ -671,6 +682,13 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
             </div>
           )}
 
+          {/* Mfululizo: pick one of your published series; its title shows on this post as an episode. */}
+          {mode === 'moment' && !isEdit && (
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:8, borderTop:`1px solid ${LN}`, paddingTop:12 }}>
+              <span style={{ fontSize:14, fontWeight:700, color:DK }}>Mfululizo</span>
+              <SeriesPicker value={seriesId} onChange={setSeriesId} />
+            </div>
+          )}
           {/* Audience: the server enforces it on every read */}
           <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:8, borderTop:`1px solid ${LN}`, paddingTop:12 }}>
             <span style={{ fontSize:14, fontWeight:700, color:DK }}>Wanaoona</span>
