@@ -29,7 +29,7 @@ test('community home shows member communities and public discovery with working 
   const { onNavigate } = setup();
   expect(await screen.findByTestId('community-card-2')).toBeInTheDocument();
   expect(screen.getByTestId('community-card-3')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Fungua jumuiya', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Anzisha jumuiya yako', exact: true }));
   expect(onNavigate).toHaveBeenCalledWith('CreateCommunity');
   fireEvent.click(screen.getByRole('button', { name: 'Jumuiya zangu (1)' }));
   expect(await screen.findByTestId('community-card-1')).toBeInTheDocument();
@@ -62,6 +62,6 @@ test('guest can browse but is asked to sign in before joining or creating', asyn
   expect(await screen.findByTestId('community-card-2')).toBeInTheDocument();
   fireEvent.click(screen.getAllByRole('button', { name: 'Jiunge' })[0]);
   expect(onNavigate).toHaveBeenCalledWith('PublicLogin');
-  fireEvent.click(screen.getByRole('button', { name: 'Fungua jumuiya' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Anzisha jumuiya yako' }));
   expect(onNavigate).toHaveBeenLastCalledWith('PublicLogin');
 });
