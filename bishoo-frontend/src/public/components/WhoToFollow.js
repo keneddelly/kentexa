@@ -83,12 +83,6 @@ export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, e
                   )}
                 </button>
                 <div style={{ fontSize: 12, color: MUTED, marginTop: 2, minHeight: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub}</div>
-                {p.reason && (
-                  <div data-testid={`who-to-follow-reason-${p.id}`}
-                    style={{ fontSize: 11, color: '#1d4ed8', marginTop: 4, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                    {p.reason}
-                  </div>
-                )}
               </div>
               <div style={{ padding: 10 }}>
                 <button type="button" onClick={() => follow(p)} aria-pressed={isFollowing}

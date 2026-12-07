@@ -82,9 +82,8 @@ export class CommerceProfilesController {
   // Home feed "Wafuate" (owner 2026-10-26): identities to follow, every kind.
   @Get('suggestions')
   @UseGuards(OptionalJwtAuthGuard)
-  async followSuggestions(@Request() req, @Query('city') city?: string, @Query('limit') limit?: string) {
-    const interest = await this.behaviour.interestFor(req.user?.id);
-    return this.service.getFollowSuggestions(req.user?.id, city, Number(limit) || 6, interest);
+  followSuggestions(@Request() req, @Query('city') city?: string, @Query('limit') limit?: string) {
+    return this.service.getFollowSuggestions(req.user?.id, city, Number(limit) || 6);
   }
 
   @Get('onboarding/suggestions')
@@ -104,10 +103,8 @@ export class CommerceProfilesController {
   // Owner 2026-12-07: people on KenteXa, shown on Gundua next to the businesses so people can
   // follow each other. Random order each request; only public personal profiles.
   @Get('directory/people')
-  @UseGuards(OptionalJwtAuthGuard)
-  async peopleDirectory(@Request() req, @Query('limit') limit?: string) {
-    const interest = await this.behaviour.interestFor(req.user?.id);
-    return this.service.peopleDirectory(Number(limit) || 12, interest);
+  peopleDirectory(@Query('limit') limit?: string) {
+    return this.service.peopleDirectory(Number(limit) || 12);
   }
 
   @Get(':id')
