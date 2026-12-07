@@ -14,3 +14,13 @@ export function normalizeTzPhone(phone: string): string {
   if (digits.startsWith('0')) return '255' + digits.slice(1);
   return digits;
 }
+
+/**
+ * Every form a Tanzanian number can be stored in. Older accounts were saved as "0766…" and new
+ * ones as "255766…", so a lookup must match both. The normalised form comes first.
+ */
+export function phoneLookupForms(phone: string): string[] {
+  const normalized = normalizeTzPhone(phone);
+  if (!normalized.startsWith('255') || normalized.length < 4) return [normalized];
+  return [normalized, '0' + normalized.slice(3)];
+}

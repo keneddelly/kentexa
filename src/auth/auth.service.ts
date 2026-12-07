@@ -23,7 +23,7 @@ import { CommerceProfilesService } from '../commerce-profiles/commerce-profiles.
 import { CommerceProfileType } from '../commerce-profiles/entities/commerce-profile.entity';
 import { PolicyVersionService } from '../policies/policy-version.service';
 import { PolicyType } from '../policies/entities/policy-version.entity';
-import { normalizeTzPhone } from '../common/utils/phone.util';
+import { normalizeTzPhone, phoneLookupForms } from '../common/utils/phone.util';
 import { SOCIAL_TEXT, SocialProfile, SocialProvider, providerName, socialConfig, verifyFacebook, verifyGoogle } from './social-login';
 import { DELETED_NAME, ERASE_TRACKING_SQL, HIDE_PUBLIC_SQL, OPEN_ORDER_STATUSES, erasedUserFields, maskContact } from './account-deletion';
 import { VerificationService } from '../identity/verification.service';
@@ -273,7 +273,7 @@ export class AuthService {
     if (name.length < 2) throw new BadRequestException('Andika jina lako.');
     const phone = typeof dto?.phone === 'string' ? normalizeTzPhone(dto.phone) : '';
     if (!/^255\d{9}$/.test(phone)) throw new BadRequestException('Weka namba sahihi ya simu (mf. 0712345678).');
-    const existing = await this.userRepo.findOne({ where: { phone } });
+    const existing = await this.findUserByPhone(phone);
     if (existing?.isVerified) return { status: 'has_account' as const, phone };
     const sent: any = existing
       ? await this.resendPhoneOtp(phone)
@@ -399,11 +399,23 @@ export class AuthService {
 
   }
 
+  /** Finds the account by phone in either stored form (255… or 0…), normalised form first. */
+  private async findUserByPhone(phone: string): Promise<User | null> {
+    const forms = phoneLookupForms(phone);
+    if (!forms[0]) return null;
+    return this.userRepo.createQueryBuilder('u')
+      .where('u.phone IN (:...forms)', { forms })
+      .orderBy(`CASE WHEN u.phone = :first THEN 0 ELSE 1 END`, 'ASC')
+      .setParameter('first', forms[0])
+      .limit(1)
+      .getOne();
+  }
+
   async verifyOtp(identifier: string, otp: string) {
     const isEmail = identifier.includes('@');
     const user = isEmail
       ? await this.userRepo.findOne({ where: { email: identifier } })
-      : await this.userRepo.findOne({ where: { phone: normalizeTzPhone(identifier) } });
+      : await this.findUserByPhone(identifier);
 
     if (!user) {
       this.journey('OTP_FAILED', null, { reason: 'no_account' });
@@ -455,7 +467,7 @@ export class AuthService {
   // ── RESEND OTP — phone ────────────────────────────────────────────────
   async resendPhoneOtp(phone: string) {
     const normalizedPhone = normalizeTzPhone(phone);
-    const user = await this.userRepo.findOne({ where: { phone: normalizedPhone } });
+    const user = await this.findUserByPhone(normalizedPhone);
     if (!user) throw authError(BadRequestException, 'ACCOUNT_NOT_FOUND', 'Phone number not found');
     if (user.isVerified) throw authError(BadRequestException, 'ALREADY_VERIFIED', 'Already verified');
 
@@ -670,7 +682,7 @@ export class AuthService {
     const p = this.readTicket(body?.ticket);
     const phone = typeof body?.phone === 'string' ? normalizeTzPhone(body.phone) : '';
     if (!/^255\d{9}$/.test(phone)) throw new BadRequestException(SOCIAL_TEXT.phone);
-    const existing = await this.userRepo.findOne({ where: { phone } });
+    const existing = await this.findUserByPhone(phone);
     if (existing && existing.name === DELETED_NAME) throw new BadRequestException(SOCIAL_TEXT.phone);
     let sent: any;
     if (existing?.isVerified) {
@@ -697,7 +709,7 @@ export class AuthService {
     const p = this.readTicket(body?.ticket);
     const phone = typeof body?.phone === 'string' ? normalizeTzPhone(body.phone) : '';
     const otp = typeof body?.otp === 'string' ? body.otp.trim() : '';
-    const user = phone ? await this.userRepo.findOne({ where: { phone } }) : null;
+    const user = phone ? await this.findUserByPhone(phone) : null;
     if (!user || user.name === DELETED_NAME) throw authError(BadRequestException, 'ACCOUNT_NOT_FOUND', 'Account not found');
     if (!user.isVerified) {
       // A new account: the normal sign-up check (welcome, personal profile) runs, then the link.
@@ -798,10 +810,7 @@ export class AuthService {
         .where('LOWER(u.email) = :id', { id: normalizedId })
         .getOne();
     } else {
-      user = await this.userRepo
-        .createQueryBuilder('u')
-        .where('u.phone = :id', { id: normalizedId })
-        .getOne();
+      user = await this.findUserByPhone(normalizedId);
     }
 
     if (!user) {
@@ -926,10 +935,7 @@ export class AuthService {
         .where('LOWER(u.email) = :id', { id: identifier.toLowerCase().trim() })
         .getOne();
     } else {
-      user = await this.userRepo
-        .createQueryBuilder('u')
-        .where('u.phone = :id', { id: normalizeTzPhone(identifier) })
-        .getOne();
+      user = await this.findUserByPhone(normalizeTzPhone(identifier));
     }
 
     if (!user) throw authError(BadRequestException, 'ACCOUNT_NOT_FOUND', 'Account not found');
@@ -966,10 +972,7 @@ export class AuthService {
         .where('u.email = :id', { id: identifier })
         .getOne();
     } else {
-      user = await this.userRepo
-        .createQueryBuilder('u')
-        .where('u.phone = :id', { id: normalizeTzPhone(identifier) })
-        .getOne();
+      user = await this.findUserByPhone(normalizeTzPhone(identifier));
     }
 
     if (!user) throw authError(BadRequestException, 'ACCOUNT_NOT_FOUND', 'Account not found');
