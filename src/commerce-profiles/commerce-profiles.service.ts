@@ -223,16 +223,22 @@ export class CommerceProfilesService {
   }
 
   /** Gundua's people (owner 2026-12-07): public personal profiles, random each request. */
-  async peopleDirectory(limit = 12) {
+  async peopleDirectory(limit = 12, interest: { profileIds: number[]; categories: string[] } = { profileIds: [], categories: [] }) {
     const take = Math.min(Math.max(Number(limit) || 12, 1), 30);
-    const rows = await this.repo.createQueryBuilder('p')
+    const q = this.repo.createQueryBuilder('p')
       .where('p.type = :type', { type: CommerceProfileType.PERSONAL })
       .andWhere('p.status = :status', { status: CommerceProfileStatus.ACTIVE })
       .andWhere('p.hiddenFromPublic = false')
-      .andWhere("COALESCE(TRIM(p.displayName), '') <> ''")
-      .orderBy('RANDOM()')
-      .limit(take)
-      .getMany();
+      .andWhere("COALESCE(TRIM(p.displayName), '') <> ''");
+    // Interest first when the viewer has recent views (design 4b); random order after that.
+    if (interest.categories.length) {
+      q.orderBy('CASE WHEN p.category IN (:...interestCats) THEN 0 ELSE 1 END', 'ASC')
+        .setParameter('interestCats', interest.categories)
+        .addOrderBy('RANDOM()');
+    } else {
+      q.orderBy('RANDOM()');
+    }
+    const rows = await q.limit(take).getMany();
     return rows.map((p) => ({
       id: p.id, ownerId: p.ownerId, displayName: p.displayName, username: p.username, photoUrl: p.photoUrl,
       location: p.location, type: p.type, category: (p as any).category ?? null, isVerified: p.isVerified,
@@ -247,7 +253,12 @@ export class CommerceProfilesService {
    * first, then the viewer's town, verified, most followed. Identity first: every
    * kind of profile, not only sellers.
    */
-  async getFollowSuggestions(userId: number | undefined, city?: string, limit = 6) {
+  async getFollowSuggestions(
+    userId: number | undefined,
+    city?: string,
+    limit = 6,
+    interest: { profileIds: number[]; categories: string[] } = { profileIds: [], categories: [] },
+  ) {
     const take = Math.min(Math.max(Number(limit) || 6, 1), 20);
     const location = (city || '').trim().toLowerCase().slice(0, 80);
     const q = this.repo.createQueryBuilder('p')
@@ -263,7 +274,15 @@ export class CommerceProfilesService {
     // Contributors first (owner 2026-12-07): profiles that write public posts lead, so the
     // people who post gain followers. Then the viewer's town, then a random order per request,
     // so each viewer sees a different set of people (owner 2026-12-07: not the same top list).
-    q.orderBy(`CASE WHEN ${CommerceProfilesService.HAS_PUBLIC_POST_SQL} THEN 0 ELSE 1 END`, 'ASC');
+    // Interest first (design 4b, owner-approved): categories the viewer looked at in 30 days.
+    // Empty when personalisation is off, for guests, or with no history.
+    if (interest.categories.length) {
+      q.orderBy(`CASE WHEN p.category IN (:...interestCats) THEN 0 ELSE 1 END`, 'ASC')
+        .addOrderBy(`CASE WHEN ${CommerceProfilesService.HAS_PUBLIC_POST_SQL} THEN 0 ELSE 1 END`, 'ASC')
+        .setParameter('interestCats', interest.categories);
+    } else {
+      q.orderBy(`CASE WHEN ${CommerceProfilesService.HAS_PUBLIC_POST_SQL} THEN 0 ELSE 1 END`, 'ASC');
+    }
     if (location) q.addOrderBy(`CASE WHEN POSITION(:loc IN LOWER(COALESCE(p.location, ''))) > 0 THEN 1 ELSE 0 END`, 'DESC');
     q.addOrderBy('RANDOM()')
       .limit(take * 4); // over-fetch, then keep one card per person below
@@ -286,11 +305,25 @@ export class CommerceProfilesService {
         .getRawMany();
       for (const r of found) contributorIds.add(Number(r.id));
     }
-    return rows.map((p) => ({
-      id: p.id, ownerId: p.ownerId, displayName: p.displayName, username: p.username, photoUrl: p.photoUrl,
-      location: p.location, type: p.type, category: (p as any).category ?? null, isVerified: p.isVerified,
-      followersCount: p.followersCount || 0, isContributor: contributorIds.has(p.id),
-    }));
+    // Reason line: named only when true. A card gets a reason when a profile the viewer looked at
+    // in the last 30 days has the same category; the name shown is that viewed profile's name.
+    const viewedByCategory = new Map<string, string>();
+    if (interest.profileIds.length && interest.categories.length && rows.length) {
+      const viewed: Array<{ displayName: string; category: string }> = await this.repo.manager.query(
+        `SELECT "displayName", category FROM commerce_profile WHERE id = ANY($1::int[]) AND category IS NOT NULL`,
+        [interest.profileIds]);
+      for (const v of viewed) if (v.displayName && !viewedByCategory.has(v.category)) viewedByCategory.set(v.category, v.displayName);
+    }
+    return rows.map((p) => {
+      const category = (p as any).category ?? null;
+      const viewedName = category ? viewedByCategory.get(category) : undefined;
+      return {
+        id: p.id, ownerId: p.ownerId, displayName: p.displayName, username: p.username, photoUrl: p.photoUrl,
+        location: p.location, type: p.type, category, isVerified: p.isVerified,
+        followersCount: p.followersCount || 0, isContributor: contributorIds.has(p.id),
+        reason: viewedName ? `Kwa sababu umetazama ${viewedName}` : null,
+      };
+    });
   }
 
   async search(q: string, limit = 15): Promise<CommerceProfile[]> {
