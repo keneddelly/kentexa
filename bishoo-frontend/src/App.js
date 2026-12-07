@@ -107,7 +107,7 @@ const PostService                 = lazyPage(() => import('./public/pages/PostSe
 const MyServices                  = lazyPage(() => import('./public/pages/MyServices')); // eslint-disable-line
 const TransportProviderDashboard = lazyPage(() => import('./public/pages/TransportProviderDashboard')); // eslint-disable-line
 const SellerInbox       = lazyPage(() => import('./public/pages/SellerInbox'));
-const Stores = lazyPage(() => import('./public/pages/Stores'));
+const Stores = lazyPage(() => import('./public/pages/GunduaDiscover'));
 const ClassifiedsPublic = lazyPage(() => import('./public/pages/ClassifiedsPublic'));
 const ProductDetail = lazyPage(() => import('./public/pages/ProductDetail'));
 const ClassifiedDetail = lazyPage(() => import('./public/pages/ClassifiedDetail'));
