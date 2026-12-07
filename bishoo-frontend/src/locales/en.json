@@ -1742,11 +1742,7 @@
     "marketing_off": "You do not receive news and offers. Messages about your orders, payments and parcels still arrive. Tap to turn on.",
     "marketing_failed": "Could not change it. Try again.",
     "marketing_value_on": "On",
-    "marketing_value_off": "Off",
-    "personal_label": "Personalised suggestions",
-    "personal_on": "Suggestions use the profiles you have viewed. Tap to turn off.",
-    "personal_off": "Suggestions do not use what you have viewed. Tap to turn on.",
-    "personal_failed": "Could not change it. Try again."
+    "marketing_value_off": "Off"
   },
   "commerce_profile": {
     "action_orders": "Orders",

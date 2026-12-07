@@ -1521,11 +1521,7 @@
     "marketing_off": "Hupokei habari na ofa. Taarifa za oda, malipo na mizigo yako zinaendelea. Gusa kuwasha.",
     "marketing_failed": "Imeshindikana kubadilisha. Jaribu tena.",
     "marketing_value_on": "Imewashwa",
-    "marketing_value_off": "Imezimwa",
-    "personal_label": "Mapendekezo binafsi",
-    "personal_on": "Mapendekezo yanatumia ulichotazama. Gusa kuzima.",
-    "personal_off": "Mapendekezo hayatumii ulichotazama. Gusa kuwasha.",
-    "personal_failed": "Imeshindikana kubadilisha. Jaribu tena."
+    "marketing_value_off": "Imezimwa"
   },
   "commerce_profile": {
     "action_orders": "Orders",
