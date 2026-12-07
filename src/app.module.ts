@@ -61,6 +61,7 @@ import { BrandsModule } from './brands/brands.module';
 import { WarrantyModule } from './warranty/warranty.module';
 import { AuditLogModule } from './audit-log/audit-log.module';
 import { ActivityModule } from './activity/activity.module';
+import { BehaviourModule } from './behaviour/behaviour.module';
 import { AdminIntelligenceModule } from './admin-intelligence/admin-intelligence.module';
 import { SellingCapabilityModule } from './selling-capability/selling-capability.module';
 import { PoliciesModule } from './policies/policies.module';
@@ -164,6 +165,7 @@ export const allowDevelopmentSchemaSync =
     DispatchRemindersModule,
     AuditLogModule,
     ActivityModule,
+    BehaviourModule,
     AdminIntelligenceModule,
     SellingCapabilityModule,
     PoliciesModule,
