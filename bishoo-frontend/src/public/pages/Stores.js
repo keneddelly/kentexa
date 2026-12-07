@@ -6,6 +6,7 @@
  * badges, inline Follow buttons with real state, category pills, featured
  * row up top. Replaces the old plain marketplace grid.
  */
+import WhoToFollow from '../components/WhoToFollow';
 import React, { useState, useEffect } from 'react';
 import { LineIcon } from '../components/LineIcon';
 import { useTranslation } from 'react-i18next';
@@ -342,6 +343,11 @@ const Stores = ({ onNavigate, isLoggedIn, userRole }) => {
                 </div>
               </div>
             )}
+
+            {/* Owner 2026-12-07: people sit on Gundua too, so people can follow each other. */}
+            <div style={{ marginBottom: 16 }}>
+              <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} endpoint="/profiles/directory/people" limit={12} title="Watu kwenye KenteXa" showMore={false} />
+            </div>
 
             {/* Full grid */}
             <div style={{ fontSize: 13, fontWeight: 800, color: DK, marginBottom: 12 }}>

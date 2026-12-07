@@ -96,6 +96,13 @@ export class CommerceProfilesController {
     return this.service.businessDirectory(Number(limit) || 40, Number(offset) || 0, type, sort === 'newest' ? 'newest' : 'top');
   }
 
+  // Owner 2026-12-07: people on KenteXa, shown on Gundua next to the businesses so people can
+  // follow each other. Random order each request; only public personal profiles.
+  @Get('directory/people')
+  peopleDirectory(@Query('limit') limit?: string) {
+    return this.service.peopleDirectory(Number(limit) || 12);
+  }
+
   @Get(':id')
   @UseGuards(OptionalJwtAuthGuard)
   async getById(@Request() req, @Param('id', ParseIntPipe) id: number) {

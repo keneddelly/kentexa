@@ -222,6 +222,24 @@ export class CommerceProfilesService {
     })));
   }
 
+  /** Gundua's people (owner 2026-12-07): public personal profiles, random each request. */
+  async peopleDirectory(limit = 12) {
+    const take = Math.min(Math.max(Number(limit) || 12, 1), 30);
+    const rows = await this.repo.createQueryBuilder('p')
+      .where('p.type = :type', { type: CommerceProfileType.PERSONAL })
+      .andWhere('p.status = :status', { status: CommerceProfileStatus.ACTIVE })
+      .andWhere('p.hiddenFromPublic = false')
+      .andWhere("COALESCE(TRIM(p.displayName), '') <> ''")
+      .orderBy('RANDOM()')
+      .limit(take)
+      .getMany();
+    return rows.map((p) => ({
+      id: p.id, ownerId: p.ownerId, displayName: p.displayName, username: p.username, photoUrl: p.photoUrl,
+      location: p.location, type: p.type, category: (p as any).category ?? null, isVerified: p.isVerified,
+      followersCount: p.followersCount || 0, isContributor: false,
+    }));
+  }
+
   /**
    * Home feed "Wafuate" (owner 2026-10-26): businesses, offices, transport, service
    * providers and people to follow - never the viewer's own profiles, never ones the
