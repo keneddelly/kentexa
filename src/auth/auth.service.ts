@@ -399,16 +399,13 @@ export class AuthService {
 
   }
 
-  /** Finds the account by phone in either stored form (255… or 0…), normalised form first. */
+  /** Finds the account by phone in either stored form: the 255… form first, then the older 0… form. */
   private async findUserByPhone(phone: string): Promise<User | null> {
-    const forms = phoneLookupForms(phone);
-    if (!forms[0]) return null;
-    return this.userRepo.createQueryBuilder('u')
-      .where('u.phone IN (:...forms)', { forms })
-      .orderBy(`CASE WHEN u.phone = :first THEN 0 ELSE 1 END`, 'ASC')
-      .setParameter('first', forms[0])
-      .limit(1)
-      .getOne();
+    const [first, legacy] = phoneLookupForms(phone);
+    if (!first) return null;
+    const user = await this.userRepo.findOne({ where: { phone: first } });
+    if (user || !legacy) return user;
+    return this.userRepo.findOne({ where: { phone: legacy } });
   }
 
   async verifyOtp(identifier: string, otp: string) {
