@@ -23,18 +23,18 @@ const shuffled = (items) => {
   return out;
 };
 
-export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3 }) {
+export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, endpoint = '/profiles/suggestions', title = 'Wafuate', showMore = true }) {
   const [list, setList] = useState(null);
   const [following, setFollowing] = useState({});
   useEffect(() => {
-    api.get('/profiles/suggestions', { params: { limit, ...(city ? { city } : {}) } })
+    api.get(endpoint, { params: endpoint === '/profiles/suggestions' ? { limit, ...(city ? { city } : {}) } : { limit } })
       .then((r) => {
         const all = Array.isArray(r.data) ? r.data : [];
         // Contributors come first; inside each group the order is random (owner 2026-12-07).
         setList([...shuffled(all.filter((p) => p.isContributor)), ...shuffled(all.filter((p) => !p.isContributor))]);
       })
       .catch(() => setList([]));
-  }, [city, limit]);
+  }, [city, limit, endpoint]);
   if (!list || list.length === 0) return null;
 
   const follow = async (p) => {
@@ -47,14 +47,16 @@ export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3 })
   const open = (p) => onNavigate(`CommerceProfile-${p.ownerId}`, { commerceProfileId: p.id });
 
   return (
-    <section aria-label="Wafuate" data-testid="who-to-follow"
+    <section aria-label={title} data-testid="who-to-follow"
       style={{ padding: '14px 0 16px', borderBottom: `1px solid ${LINE}`, background: '#ffffff', color: INK }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px 10px' }}>
-        <span style={{ fontSize: 20, fontWeight: 800 }}>Wafuate</span>
-        <button type="button" onClick={() => onNavigate('Stores')}
-          style={{ background: 'none', border: 'none', padding: 0, color: '#1d9bf0', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-          Ona zote
-        </button>
+        <span style={{ fontSize: 20, fontWeight: 800 }}>{title}</span>
+        {showMore && (
+          <button type="button" onClick={() => onNavigate('Stores')}
+            style={{ background: 'none', border: 'none', padding: 0, color: '#1d9bf0', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+            Ona zote
+          </button>
+        )}
       </div>
       <div data-testid="who-to-follow-tray"
         style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 16px 4px', scrollSnapType: 'x proximity', scrollbarWidth: 'none' }}>
