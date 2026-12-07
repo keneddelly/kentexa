@@ -19,6 +19,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '../users/entities/user.entity';
 import { CommerceProfilesService } from './commerce-profiles.service';
+import { BehaviourService } from '../behaviour/behaviour.service';
 import { CommerceProfilesBackfillService } from './commerce-profiles-backfill.service';
 import { CommerceProfileScopeService } from './commerce-profile-scope.service';
 import { TeamInvitationsService } from '../team-invitations/team-invitations.service';
@@ -33,6 +34,7 @@ export class CommerceProfilesController {
     private service: CommerceProfilesService,
     private backfill: CommerceProfilesBackfillService,
     private scope: CommerceProfileScopeService,
+    private behaviour: BehaviourService,
     private invitations: TeamInvitationsService,
   ) {}
 
@@ -49,8 +51,10 @@ export class CommerceProfilesController {
   // declared before ':id' below (route-ordering), same as the other
   // static-prefix routes on this controller.
   @Get('search')
-  search(@Query('q') q: string) {
-    return this.service.search(q);
+  async search(@Request() req, @Query('q') q: string) {
+    const results = await this.service.search(q);
+    this.behaviour.recordSearch(req, q, results.length, 'profile');
+    return results;
   }
 
   // Public — every profile a given account owns. Used today by
@@ -109,6 +113,7 @@ export class CommerceProfilesController {
     const profile = await this.service.findById(id);
     // A hidden profile (training office) answers like an unknown profile.
     if (!(await this.service.canSeeHidden(profile, req.user))) throw new NotFoundException('Commerce profile not found');
+    this.behaviour.recordView(req, 'profile', id);
     const [isFollowing, isFollowedBy, followersCount, followingCount] = await Promise.all([
       this.service.isFollowing(req.user?.id, id),
       this.service.isFollowedBy(id, req.user?.id),
