@@ -2388,6 +2388,8 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
       ) : posts.length === 0 ? (
         <>
         <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} city={currentUser?.city || currentUser?.businessLocation} limit={5} />
+        {/* New users: jumuiya to join sit with the people to follow, not only in a rotating tray (owner 2026-12-07). */}
+        {filter === 'for_you' && <SuggestedCommunities isLoggedIn={isLoggedIn} onNavigate={onNavigate} topic={topic} onSeeAll={() => onNavigate('JumuiyaHome')} />}
         <div style={{ textAlign:'center', padding:'60px 24px' }}>
           <div style={{ fontSize:48, marginBottom:12 }}>
             {''}
@@ -2503,6 +2505,9 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
                 )}
                 {i === 0 && (filter === 'for_you' || filter === 'following') && (
                   <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} city={currentUser?.city || currentUser?.businessLocation} />
+                )}
+                {i === 0 && filter === 'for_you' && (
+                  <SuggestedCommunities isLoggedIn={isLoggedIn} onNavigate={onNavigate} topic={topic} onSeeAll={() => onNavigate('JumuiyaHome')} />
                 )}
               </React.Fragment>
             );

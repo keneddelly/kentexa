@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../api/api';
 import { topicLabel } from '../utils/feedPresentation';
+import WhoToFollow from '../components/WhoToFollow';
 
 const CSS = `
 .kxjh{--ink:#101828;--muted:#667085;--line:#e7ebf2;--blue:#2457d6;min-height:100vh;background:#f7f9fc;color:var(--ink);font-family:inherit}
@@ -131,6 +132,10 @@ export default function JumuiyaHome({ onNavigate = () => {}, isLoggedIn = false 
           {isLoggedIn && <button type="button" className="kxjh-tab" aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>Jumuiya zangu ({mine.length})</button>}
         </div>
 
+        {/* People to follow sit on the jumuiya page too, so a new visitor has someone to follow (owner 2026-12-07). */}
+        {tab === 'discover' && !query.trim() && (
+          <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} limit={6} />
+        )}
         {tab === 'discover' && topics.length > 0 && (
           <div className="kxjh-topics" aria-label="Chuja kwa mada">
             <button type="button" className="kxjh-topic" aria-pressed={!topic} onClick={() => setTopic('')}>Mada zote</button>
