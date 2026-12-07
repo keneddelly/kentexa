@@ -28,7 +28,11 @@ export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3 })
   const [following, setFollowing] = useState({});
   useEffect(() => {
     api.get('/profiles/suggestions', { params: { limit, ...(city ? { city } : {}) } })
-      .then((r) => setList(Array.isArray(r.data) ? shuffled(r.data) : []))
+      .then((r) => {
+        const all = Array.isArray(r.data) ? r.data : [];
+        // Contributors come first; inside each group the order is random (owner 2026-12-07).
+        setList([...shuffled(all.filter((p) => p.isContributor)), ...shuffled(all.filter((p) => !p.isContributor))]);
+      })
       .catch(() => setList([]));
   }, [city, limit]);
   if (!list || list.length === 0) return null;
