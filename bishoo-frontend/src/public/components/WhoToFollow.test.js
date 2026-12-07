@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import api from '../../api/api';
 import WhoToFollow from './WhoToFollow';
 
@@ -16,7 +16,8 @@ test('shows identities of every kind and follows one', async () => {
   expect(screen.getByText('Ofisi ya usafirishaji · Kariakoo')).toBeInTheDocument();
   expect(screen.getByText('Nguo · Dar es Salaam')).toBeInTheDocument();
   expect(api.get).toHaveBeenCalledWith('/profiles/suggestions', { params: { limit: 3, city: 'Dar es Salaam' } });
-  fireEvent.click(screen.getAllByText('Fuata')[0]);
+  // The tray shuffles its order, so pick Samatta's own card rather than the first button.
+  fireEvent.click(within(screen.getByTestId('who-to-follow-card-5')).getByText('Fuata'));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/profiles/5/follow'));
   expect(await screen.findByText('Unafuata')).toBeInTheDocument();
 });
