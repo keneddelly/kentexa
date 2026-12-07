@@ -207,6 +207,11 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   marketingOptOutAt: Date | null;
 
+  // Recommendations (approved 2026-12-07): personalised suggestions use the person's own
+  // recent profile views. On by default; the person can switch it off in their profile.
+  @Column({ type: 'boolean', default: true })
+  personalSuggestions: boolean;
+
   @Column({ type: 'simple-array', nullable: true })
   interests: string[] | null; // ['electronics','fashion','food'...]
 

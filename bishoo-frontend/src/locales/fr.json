@@ -1702,7 +1702,11 @@
     "marketing_off": "Vous ne recevez pas les actualités et offres. Les messages sur vos commandes, paiements et colis arrivent toujours. Touchez pour activer.",
     "marketing_failed": "Modification impossible. Réessayez.",
     "marketing_value_on": "Activé",
-    "marketing_value_off": "Désactivé"
+    "marketing_value_off": "Désactivé",
+    "personal_label": "Suggestions personnalisées",
+    "personal_on": "Les suggestions utilisent les profils que vous avez consultés. Touchez pour désactiver.",
+    "personal_off": "Les suggestions n’utilisent pas vos consultations. Touchez pour activer.",
+    "personal_failed": "Modification impossible. Réessayez."
   },
   "commerce_profile": {
     "action_orders": "Commandes",

@@ -20,6 +20,12 @@ export class UsersService {
     private commerceProfiles: CommerceProfilesService,
   ) {}
 
+  /** Recommendations: the person's own choice to use their recent views for suggestions. */
+  async setPersonalSuggestions(userId: number, enabled: boolean): Promise<{ personalSuggestions: boolean }> {
+    await this.userRepo.update(userId, { personalSuggestions: enabled } as any);
+    return { personalSuggestions: enabled };
+  }
+
   /** Privacy (issue #365): the person's own yes or no to KenteXa's news and offers. */
   async setMarketingOptOut(userId: number, optOut: boolean): Promise<{ marketingOptOut: boolean; marketingOptOutAt: Date | null }> {
     const at = optOut ? new Date() : null;
