@@ -101,18 +101,6 @@ const MyProfile = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser, on
   const [marketingSaving, setMarketingSaving] = useState(false);
   const [marketingError, setMarketingError] = useState('');
   const marketingOff = !!profile?.marketingOptOut;
-  const [personalSaving, setPersonalSaving] = useState(false);
-  const [personalError, setPersonalError] = useState('');
-  const personalOff = profile?.personalSuggestions === false;
-  const togglePersonal = async () => {
-    if (personalSaving) return;
-    setPersonalSaving(true); setPersonalError('');
-    try {
-      const res = await api.patch('/users/me/personal-suggestions', { enabled: personalOff });
-      setProfile((p) => ({ ...(p || {}), personalSuggestions: !!res.data?.personalSuggestions }));
-    } catch { setPersonalError(t('my_profile.personal_failed')); }
-    finally { setPersonalSaving(false); }
-  };
   const toggleMarketing = async () => {
     if (marketingSaving) return;
     setMarketingSaving(true); setMarketingError('');
@@ -1048,12 +1036,6 @@ const MyProfile = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser, on
                 <Row icon="phone" label={t('my_profile.install_kentexa_label')}
                   sub={t('my_profile.install_kentexa_sub')} onAction={onInstallKentexa} />
               )}
-              <div data-testid="personal-suggestions-toggle">
-                <Row icon="bell" label={t('my_profile.personal_label')}
-                  sub={personalError || (personalOff ? t('my_profile.personal_off') : t('my_profile.personal_on'))}
-                  value={personalOff ? t('my_profile.marketing_value_off') : t('my_profile.marketing_value_on')} color={personalOff ? '#536471' : '#16A34A'}
-                  onAction={togglePersonal} />
-              </div>
               <div data-testid="marketing-toggle">
                 <Row icon="bell" label={t('my_profile.marketing_label')}
                   sub={marketingError || (marketingOff ? t('my_profile.marketing_off') : t('my_profile.marketing_on'))}

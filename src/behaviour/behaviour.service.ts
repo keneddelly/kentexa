@@ -68,34 +68,6 @@ export class BehaviourService {
     return res.affected ?? 0;
   }
 
-  /**
-   * What a signed-in person looked at in the last 30 days, for suggestions (design 4b).
-   * Returns nothing when the person has turned personalised suggestions off, when there is
-   * no history, or for guests. Only the person's own summary is read.
-   */
-  async interestFor(userId: number | undefined): Promise<{ profileIds: number[]; categories: string[] }> {
-    const empty = { profileIds: [], categories: [] };
-    if (!userId) return empty;
-    const [user] = await this.repo.manager.query(
-      `SELECT "personalSuggestions" FROM "user" WHERE id = $1`, [userId]);
-    if (!user || user.personalSuggestions === false) return empty;
-
-    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const rows: Array<{ profileViews: Record<string, number> }> = await this.summaries.createQueryBuilder('s')
-      .select('s."profileViews"', 'profileViews')
-      .where('s."subjectKey" = :key AND s.day >= :since', { key: `u:${userId}`, since })
-      .getRawMany();
-    const ids = new Set<number>();
-    for (const r of rows) for (const id of Object.keys(r.profileViews ?? {})) ids.add(Number(id));
-    if (ids.size === 0) return empty;
-
-    const profileIds = [...ids];
-    const cats: Array<{ category: string }> = await this.repo.manager.query(
-      `SELECT DISTINCT category FROM commerce_profile WHERE id = ANY($1::int[]) AND category IS NOT NULL AND category <> ''`,
-      [profileIds]);
-    return { profileIds, categories: cats.map((c) => c.category) };
-  }
-
   /** Yesterday's (UTC) events summarised per person or guest, at 03:40 every night. */
   @Cron('40 3 * * *')
   async summarizeYesterday(): Promise<number> {

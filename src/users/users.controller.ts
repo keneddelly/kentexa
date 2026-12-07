@@ -39,13 +39,6 @@ export class UsersController {
     return this.usersService.setMarketingOptOut(req.user.id, optOut);
   }
 
-  /** Recommendations: the signed-in person turns personalised suggestions on or off. */
-  @Patch('me/personal-suggestions')
-  setPersonalSuggestions(@Request() req, @Body('enabled') enabled: any) {
-    if (typeof enabled !== 'boolean') throw new BadRequestException('Chagua ndiyo au hapana.');
-    return this.usersService.setPersonalSuggestions(req.user.id, enabled);
-  }
-
   @Post()
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)
