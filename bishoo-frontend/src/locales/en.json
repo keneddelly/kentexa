@@ -5855,7 +5855,12 @@
     "phone_required": "Enter a phone number",
     "submit_failed": "Failed to create business",
     "open_business": "Open",
-    "open_another_business": "Open another business"
+    "open_another_business": "Open another business",
+    "logo_label": "Business logo (picture)",
+    "logo_hint": "Your business picture. It shows on your profile.",
+    "logo_required": "Add your business logo before continuing.",
+    "logo_uploading": "Uploading logo...",
+    "logo_failed": "Logo upload failed. Please try again."
   },
   "send_shipment": {
     "title": "Send Something",

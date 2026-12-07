@@ -5810,7 +5810,12 @@
     "phone_required": "Entrez un numéro de téléphone",
     "submit_failed": "Échec de la création de l'entreprise",
     "open_business": "Ouvrir",
-    "open_another_business": "Ouvrir une autre entreprise"
+    "open_another_business": "Ouvrir une autre entreprise",
+    "logo_label": "Logo de l'entreprise (photo)",
+    "logo_hint": "La photo de votre entreprise. Elle apparaît sur votre profil.",
+    "logo_required": "Ajoutez le logo de votre entreprise avant de continuer.",
+    "logo_uploading": "Téléversement du logo...",
+    "logo_failed": "Échec du téléversement du logo. Réessayez."
   },
   "send_shipment": {
     "title": "Envoyer un Colis",

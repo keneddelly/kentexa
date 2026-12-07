@@ -54,15 +54,29 @@ const BecomeBusiness = ({ onNavigate, isLoggedIn, currentUser, onLogout, userRol
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [draft] = useState(readBusinessDraft);
+  const [logoUploading, setLogoUploading] = useState(false);
   const [form, setForm] = useState({
     legalName: '', tradingName: '', description: '', category: presetCategory || '',
-    address: '', phone: '', email: '',
+    address: '', phone: '', email: '', logo: '',
     ...(draft?.form || {}),
   });
   // Opened from "Fungua hoteli": the form is shown straight away, as a hotel.
   const isHotel = form.category === 'food' && presetCategory === 'food';
   const [location, setLocation] = useState(draft?.location || {});
   const [moreDetails, setMoreDetails] = useState(() => !!(draft?.form?.tradingName || draft?.form?.description || draft?.form?.address));
+  const uploadLogo = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setLogoUploading(true); setError('');
+    try {
+      const body = new FormData(); body.append('files', file);
+      const res = await api.post('/upload/images', body, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const url = res.data?.urls?.[0];
+      if (!url) throw new Error('no url');
+      setForm(prev => ({ ...prev, logo: url }));
+    } catch { setError(t('become_business.logo_failed')); }
+    finally { setLogoUploading(false); }
+  };
   const goLogin = () => {
     saveBusinessDraft(form, location);
     try { localStorage.setItem('kentexa_after_login', 'BecomeBusiness'); } catch { /* storage unavailable */ }
@@ -93,6 +107,8 @@ const BecomeBusiness = ({ onNavigate, isLoggedIn, currentUser, onLogout, userRol
 
   const handleSubmit = async () => {
     if (!form.legalName.trim()) { setError(t('become_business.legal_name_required')); return; }
+    // Every business gets a logo: it is its picture on KenteXa (owner 2026-12-07).
+    if (!form.logo) { setError(t('become_business.logo_required')); return; }
     if (!form.phone.trim()) { setError(t('become_business.phone_required')); return; }
     if (!isLoggedIn) { goLogin(); return; }
     try {
@@ -105,6 +121,7 @@ const BecomeBusiness = ({ onNavigate, isLoggedIn, currentUser, onLogout, userRol
         address: form.address || undefined,
         phone: form.phone,
         email: form.email || undefined,
+        logo: form.logo,
         regionId: location.regionId || undefined,
         region: location.regionName || undefined,
         districtId: location.districtId || undefined,
@@ -149,6 +166,12 @@ const BecomeBusiness = ({ onNavigate, isLoggedIn, currentUser, onLogout, userRol
           <Field label={noEmoji(t('become_business.legal_name_label'))}>
             <input type="text" placeholder={t('become_business.legal_name_placeholder')}
               value={form.legalName} onChange={e => setForm({ ...form, legalName: e.target.value })} style={inputStyle} />
+          </Field>
+          <Field label={noEmoji(t('become_business.logo_label'))}>
+            {form.logo && <img src={form.logo} alt="" style={{ width: 96, height: 96, borderRadius: 16, objectFit: 'cover', marginBottom: 10, display: 'block' }} />}
+            <input id="business-logo" type="file" accept="image/*" disabled={loading || logoUploading} onChange={uploadLogo} style={{ fontSize: 16, maxWidth: '100%' }} />
+            <div style={{ fontSize: 13, color: K.MUTED, marginTop: 6 }}>{noEmoji(t('become_business.logo_hint'))}</div>
+            {logoUploading && <div role="status" style={{ fontSize: 13, color: K.MUTED, marginTop: 6 }}>{noEmoji(t('become_business.logo_uploading'))}</div>}
           </Field>
           <Field label={noEmoji(t('become_business.category_label'))}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

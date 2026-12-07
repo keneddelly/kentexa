@@ -5785,7 +5785,12 @@
     "phone_required": "Weka namba ya simu",
     "submit_failed": "Imeshindwa kuunda biashara",
     "open_business": "Fungua",
-    "open_another_business": "Fungua biashara nyingine"
+    "open_another_business": "Fungua biashara nyingine",
+    "logo_label": "Nembo ya biashara (picha)",
+    "logo_hint": "Picha ya biashara yako. Itaonekana kwenye wasifu wako.",
+    "logo_required": "Weka nembo ya biashara yako kabla ya kuendelea.",
+    "logo_uploading": "Inapakia nembo...",
+    "logo_failed": "Imeshindikana kupakia nembo. Jaribu tena."
   },
   "send_shipment": {
     "title": "Tuma Kitu",
