@@ -3,6 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
 import { Repository } from 'typeorm';
 import { BehaviourEvent } from './entities/behaviour-event.entity';
+import { BehaviourDailySummary } from './entities/behaviour-daily-summary.entity';
+
+const TOP_SEARCHES = 50;
 
 const RETENTION_DAYS = 90;
 export const VISITOR_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -15,7 +18,10 @@ export const VISITOR_RE = /^[A-Za-z0-9_-]{8,64}$/;
 export class BehaviourService {
   private readonly logger = new Logger(BehaviourService.name);
 
-  constructor(@InjectRepository(BehaviourEvent) private readonly repo: Repository<BehaviourEvent>) {}
+  constructor(
+    @InjectRepository(BehaviourEvent) private readonly repo: Repository<BehaviourEvent>,
+    @InjectRepository(BehaviourDailySummary) private readonly summaries: Repository<BehaviourDailySummary>,
+  ) {}
 
   recordView(req: any, targetType: string, targetId: number): void {
     if (!Number.isInteger(targetId) || targetId <= 0) return;
@@ -60,5 +66,82 @@ export class BehaviourService {
       .where(`"createdAt" < now() - (:days * interval '1 day')`, { days: RETENTION_DAYS })
       .execute();
     return res.affected ?? 0;
+  }
+
+  /** Yesterday's (UTC) events summarised per person or guest, at 03:40 every night. */
+  @Cron('40 3 * * *')
+  async summarizeYesterday(): Promise<number> {
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    return this.summarizeDay(yesterday);
+  }
+
+  /**
+   * Rebuilds the summary rows for one UTC day from raw events. Safe to re-run: rows for the
+   * day are overwritten, never duplicated. Follows and joins are not yet included (step 4).
+   */
+  async summarizeDay(day: string): Promise<number> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return 0;
+    const start = new Date(`${day}T00:00:00.000Z`);
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+
+    const raw: Array<{ subjectKey: string; userId: number | null; visitorId: string | null; kind: string;
+      targetType: string | null; targetId: number | null; query: string | null; n: string }> = await this.repo
+      .createQueryBuilder('e')
+      .select(`CASE WHEN e."userId" IS NOT NULL THEN 'u:' || e."userId" ELSE 'v:' || e."visitorId" END`, 'subjectKey')
+      .addSelect('MAX(e."userId")', 'userId')
+      .addSelect('MAX(e."visitorId")', 'visitorId')
+      .addSelect('e.kind', 'kind')
+      .addSelect('e."targetType"', 'targetType')
+      .addSelect('e."targetId"', 'targetId')
+      .addSelect('e.query', 'query')
+      .addSelect('COUNT(*)', 'n')
+      .where('e."createdAt" >= :start AND e."createdAt" < :end', { start, end })
+      .andWhere('(e."userId" IS NOT NULL OR e."visitorId" IS NOT NULL)')
+      .groupBy('subjectKey')
+      .addGroupBy('e.kind')
+      .addGroupBy('e."targetType"')
+      .addGroupBy('e."targetId"')
+      .addGroupBy('e.query')
+      .getRawMany();
+
+    const bySubject = new Map<string, BehaviourDailySummary>();
+    for (const r of raw) {
+      let row = bySubject.get(r.subjectKey);
+      if (!row) {
+        row = Object.assign(new BehaviourDailySummary(), {
+          day, subjectKey: r.subjectKey,
+          userId: r.userId ? Number(r.userId) : null,
+          visitorId: r.visitorId ?? null,
+          viewCount: 0, kinds: {}, profileViews: {}, searchCounts: {},
+        });
+        bySubject.set(r.subjectKey, row);
+      }
+      const n = Number(r.n);
+      if (r.kind === 'VIEW' && r.targetType) {
+        row.viewCount += n;
+        row.kinds[r.targetType] = (row.kinds[r.targetType] ?? 0) + n;
+        if (r.targetType === 'profile' && r.targetId) {
+          row.profileViews[String(r.targetId)] = (row.profileViews[String(r.targetId)] ?? 0) + n;
+        }
+      } else if (r.kind === 'SEARCH' && r.query) {
+        row.searchCounts[r.query] = (row.searchCounts[r.query] ?? 0) + n;
+      }
+    }
+    // Keep only the most searched terms per person per day.
+    for (const row of bySubject.values()) {
+      row.searchCounts = Object.fromEntries(
+        Object.entries(row.searchCounts).sort((a, b) => b[1] - a[1]).slice(0, TOP_SEARCHES),
+      );
+    }
+
+    const rows = [...bySubject.values()];
+    if (rows.length === 0) return 0;
+    await this.summaries.createQueryBuilder()
+      .insert()
+      .into(BehaviourDailySummary)
+      .values(rows)
+      .orUpdate(['userId', 'visitorId', 'viewCount', 'kinds', 'profileViews', 'searchCounts', 'updatedAt'], ['day', 'subjectKey'])
+      .execute();
+    return rows.length;
   }
 }
