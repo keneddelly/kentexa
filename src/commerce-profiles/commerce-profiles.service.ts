@@ -170,6 +170,9 @@ export class CommerceProfilesService {
     OR EXISTS (SELECT 1 FROM classified cl WHERE cl."commerceProfileId" = p.id AND cl.status = 'active')
     OR EXISTS (SELECT 1 FROM service_ad sa WHERE sa."commerceProfileId" = p.id AND sa.status = 'active')
   )`;
+  // A contributor: a public, published post made as that profile (owner 2026-12-07: they lead Wafuate).
+  private static readonly HAS_PUBLIC_POST_SQL =
+    `EXISTS (SELECT 1 FROM business_feed_item bfi WHERE bfi."commerceProfileId" = p.id AND bfi.status = 'published' AND bfi.visibility = 'public')`;
   // Owner 2026-12-06: BiS is pinned for new users next to the KenteXa profile. Pinned profiles are
   // an explicit choice, so they are shown without the activity check.
   private static readonly PINNED_ONBOARDING_IDS = [2, 26];
@@ -240,6 +243,9 @@ export class CommerceProfilesService {
     }
     // Raw ORDER BY expressions with LIMIT (no joins, so no take() subquery needed).
     q.orderBy(`CASE WHEN LOWER(COALESCE(p.username, '')) = 'kentexa' THEN 1 ELSE 0 END`, 'DESC');
+    // Contributors first (owner 2026-12-07): profiles that write public posts are suggested
+    // before the rest, so the people who post gain followers.
+    q.addOrderBy(`CASE WHEN ${CommerceProfilesService.HAS_PUBLIC_POST_SQL} THEN 0 ELSE 1 END`, 'ASC');
     if (location) q.addOrderBy(`CASE WHEN POSITION(:loc IN LOWER(COALESCE(p.location, ''))) > 0 THEN 1 ELSE 0 END`, 'DESC');
     q.addOrderBy('p.isVerified', 'DESC')
       .addOrderBy('p.followersCount', 'DESC')
@@ -247,10 +253,19 @@ export class CommerceProfilesService {
       .limit(take);
     if (location) q.setParameter('loc', location);
     const rows = await q.getMany();
+    const contributorIds = new Set<number>();
+    if (rows.length) {
+      const found = await this.repo.createQueryBuilder('p')
+        .select('p.id', 'id')
+        .where('p.id IN (:...ids)', { ids: rows.map(r => r.id) })
+        .andWhere(CommerceProfilesService.HAS_PUBLIC_POST_SQL)
+        .getRawMany();
+      for (const r of found) contributorIds.add(Number(r.id));
+    }
     return rows.map((p) => ({
       id: p.id, ownerId: p.ownerId, displayName: p.displayName, username: p.username, photoUrl: p.photoUrl,
       location: p.location, type: p.type, category: (p as any).category ?? null, isVerified: p.isVerified,
-      followersCount: p.followersCount || 0,
+      followersCount: p.followersCount || 0, isContributor: contributorIds.has(p.id),
     }));
   }
 
