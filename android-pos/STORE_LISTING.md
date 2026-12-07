@@ -39,9 +39,9 @@ A KenteXa account is required. For help, visit kentexa.com.
 ## Privacy and data
 - The app shows the KenteXa till (kentexa.com/pos). Account data is handled under KenteXa's privacy policy.
 - Shop sales, stock and customer debts are stored for the shop owner only.
-- [Owner to confirm: privacy policy URL on kentexa.com, and data-deletion request path.]
+- Privacy policy: https://kentexa.com/privacy
+- Data-deletion requests: [Owner to confirm the contact or request path.]
 
 ## Still needed from the owner
 - Screenshots (phone, at least 2) of the till: sales, stock, shift.
 - Feature graphic (1024×500).
-- Final privacy policy URL.
