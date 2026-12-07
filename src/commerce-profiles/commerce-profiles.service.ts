@@ -242,17 +242,23 @@ export class CommerceProfilesService {
         .andWhere('NOT EXISTS (SELECT 1 FROM commerce_profile_follow f WHERE f."commerceProfileId" = p.id AND f."followerId" = :userId)', { userId });
     }
     // Raw ORDER BY expressions with LIMIT (no joins, so no take() subquery needed).
-    q.orderBy(`CASE WHEN LOWER(COALESCE(p.username, '')) = 'kentexa' THEN 1 ELSE 0 END`, 'DESC');
-    // Contributors first (owner 2026-12-07): profiles that write public posts are suggested
-    // before the rest, so the people who post gain followers.
-    q.addOrderBy(`CASE WHEN ${CommerceProfilesService.HAS_PUBLIC_POST_SQL} THEN 0 ELSE 1 END`, 'ASC');
+    // Contributors first (owner 2026-12-07): profiles that write public posts lead, so the
+    // people who post gain followers. Then the viewer's town, then a random order per request,
+    // so each viewer sees a different set of people (owner 2026-12-07: not the same top list).
+    q.orderBy(`CASE WHEN ${CommerceProfilesService.HAS_PUBLIC_POST_SQL} THEN 0 ELSE 1 END`, 'ASC');
     if (location) q.addOrderBy(`CASE WHEN POSITION(:loc IN LOWER(COALESCE(p.location, ''))) > 0 THEN 1 ELSE 0 END`, 'DESC');
-    q.addOrderBy('p.isVerified', 'DESC')
-      .addOrderBy('p.followersCount', 'DESC')
-      .addOrderBy('p.id', 'DESC')
-      .limit(take);
+    q.addOrderBy('RANDOM()')
+      .limit(take * 4); // over-fetch, then keep one card per person below
     if (location) q.setParameter('loc', location);
-    const rows = await q.getMany();
+    const ranked = await q.getMany();
+    // One card per person (owner 2026-12-07): one account with several profiles shows once,
+    // as its highest-ranked profile (a contributor's profile wins over its other profiles).
+    const seenOwners = new Set<number>();
+    const rows = ranked.filter((p) => {
+      if (seenOwners.has(p.ownerId)) return false;
+      seenOwners.add(p.ownerId);
+      return true;
+    }).slice(0, take);
     const contributorIds = new Set<number>();
     if (rows.length) {
       const found = await this.repo.createQueryBuilder('p')
