@@ -250,9 +250,17 @@ export class CommerceProfilesService {
     q.addOrderBy('p.isVerified', 'DESC')
       .addOrderBy('p.followersCount', 'DESC')
       .addOrderBy('p.id', 'DESC')
-      .limit(take);
+      .limit(take * 4); // over-fetch, then keep one card per person below
     if (location) q.setParameter('loc', location);
-    const rows = await q.getMany();
+    const ranked = await q.getMany();
+    // One card per person (owner 2026-12-07): one account with several profiles shows once,
+    // as its highest-ranked profile (a contributor's profile wins over its other profiles).
+    const seenOwners = new Set<number>();
+    const rows = ranked.filter((p) => {
+      if (seenOwners.has(p.ownerId)) return false;
+      seenOwners.add(p.ownerId);
+      return true;
+    }).slice(0, take);
     const contributorIds = new Set<number>();
     if (rows.length) {
       const found = await this.repo.createQueryBuilder('p')
