@@ -50,6 +50,10 @@ export class ServerErrorFilter implements ExceptionFilter {
       this.logger.error(`${req?.method} ${route} -> ${status}`, exception instanceof Error ? exception.stack : undefined);
     }
 
+    // A response that already started (a streamed or half-sent body) cannot take a second one;
+    // writing again throws "Cannot set headers after they are sent" and buries the real error.
+    if (res?.headersSent || res?.writableEnded) return;
+
     if (exception instanceof HttpException) {
       res.status(exception.getStatus()).json(exception.getResponse());
       return;
