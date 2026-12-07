@@ -34,6 +34,14 @@ export class BehaviourDailySummary {
   @Column({ type: 'jsonb', default: {} })
   profileViews: Record<string, number>;
 
+  /** Commerce profile ids this person followed that day (people only) */
+  @Column({ type: 'jsonb', default: [] })
+  followedProfiles: number[];
+
+  /** Community ids this person joined (became active member) that day (people only) */
+  @Column({ type: 'jsonb', default: [] })
+  joinedCommunities: number[];
+
   /** { "kilimo": 2 } — search text -> times searched (top 50 per day) */
   @Column({ type: 'jsonb', default: {} })
   searchCounts: Record<string, number>;

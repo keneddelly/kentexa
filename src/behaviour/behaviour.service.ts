@@ -77,7 +77,7 @@ export class BehaviourService {
 
   /**
    * Rebuilds the summary rows for one UTC day from raw events. Safe to re-run: rows for the
-   * day are overwritten, never duplicated. Follows and joins are not yet included (step 4).
+   * day are overwritten, never duplicated. Includes follows and community joins (step 4).
    */
   async summarizeDay(day: string): Promise<number> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return 0;
@@ -105,17 +105,20 @@ export class BehaviourService {
       .getRawMany();
 
     const bySubject = new Map<string, BehaviourDailySummary>();
-    for (const r of raw) {
-      let row = bySubject.get(r.subjectKey);
+    const rowFor = (subjectKey: string, userId: number | null, visitorId: string | null) => {
+      let row = bySubject.get(subjectKey);
       if (!row) {
         row = Object.assign(new BehaviourDailySummary(), {
-          day, subjectKey: r.subjectKey,
-          userId: r.userId ? Number(r.userId) : null,
-          visitorId: r.visitorId ?? null,
+          day, subjectKey, userId, visitorId,
           viewCount: 0, kinds: {}, profileViews: {}, searchCounts: {},
+          followedProfiles: [], joinedCommunities: [],
         });
-        bySubject.set(r.subjectKey, row);
+        bySubject.set(subjectKey, row);
       }
+      return row;
+    };
+    for (const r of raw) {
+      const row = rowFor(r.subjectKey, r.userId ? Number(r.userId) : null, r.visitorId ?? null);
       const n = Number(r.n);
       if (r.kind === 'VIEW' && r.targetType) {
         row.viewCount += n;
@@ -127,6 +130,24 @@ export class BehaviourService {
         row.searchCounts[r.query] = (row.searchCounts[r.query] ?? 0) + n;
       }
     }
+    // Follows and joins made that day (people only; they are recorded against the account).
+    const follows: Array<{ userId: number; commerceProfileId: number }> = await this.repo.manager.query(
+      `SELECT "followerId" AS "userId", "commerceProfileId" FROM commerce_profile_follow
+        WHERE "createdAt" >= $1 AND "createdAt" < $2`, [start, end]);
+    for (const f of follows) {
+      rowFor(`u:${f.userId}`, Number(f.userId), null).followedProfiles.push(Number(f.commerceProfileId));
+    }
+    const joins: Array<{ userId: number; communityId: number }> = await this.repo.manager.query(
+      `SELECT "userId", "communityId" FROM community_member
+        WHERE status = 'active' AND "createdAt" >= $1 AND "createdAt" < $2`, [start, end]);
+    for (const j of joins) {
+      rowFor(`u:${j.userId}`, Number(j.userId), null).joinedCommunities.push(Number(j.communityId));
+    }
+    for (const row of bySubject.values()) {
+      row.followedProfiles = [...new Set(row.followedProfiles)];
+      row.joinedCommunities = [...new Set(row.joinedCommunities)];
+    }
+
     // Keep only the most searched terms per person per day.
     for (const row of bySubject.values()) {
       row.searchCounts = Object.fromEntries(
@@ -140,7 +161,7 @@ export class BehaviourService {
       .insert()
       .into(BehaviourDailySummary)
       .values(rows)
-      .orUpdate(['userId', 'visitorId', 'viewCount', 'kinds', 'profileViews', 'searchCounts', 'updatedAt'], ['day', 'subjectKey'])
+      .orUpdate(['userId', 'visitorId', 'viewCount', 'kinds', 'profileViews', 'searchCounts', 'followedProfiles', 'joinedCommunities', 'updatedAt'], ['day', 'subjectKey'])
       .execute();
     return rows.length;
   }
