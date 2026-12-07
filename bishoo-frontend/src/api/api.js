@@ -3,6 +3,7 @@ import { reportClientError } from '../utils/clientErrors';
 import { getTokenSnapshot, setAccessToken } from './tokenStore';
 import { API_BASE_URL } from './baseUrl';
 import { startRequest as startSlowWatch, finishRequest as finishSlowWatch } from './slowNetwork';
+import { getVisitorId, wasClaimed, markClaimed } from '../utils/visitorId';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -109,8 +110,20 @@ api.interceptors.request.use(async (config) => {
     }
   }
   config.__slowWatchId = startSlowWatch(config.method);
+  const visitorId = getVisitorId();
+  if (visitorId) config.headers['x-kx-visitor'] = visitorId;
+  if (token && visitorId && !wasClaimed(visitorId)) claimGuestHistory(token, visitorId);
   return config;
 });
+
+// Once per browser and account: guest activity recorded on this device becomes the
+// signed-in person's activity. Fire-and-forget; a failure just tries again next time.
+function claimGuestHistory(token, visitorId) {
+  axios.post(`${API_BASE_URL}/behaviour/claim-visitor`, { visitorId }, {
+    headers: { Authorization: `Bearer ${token}` },
+    timeout: 10000,
+  }).then(() => markClaimed(visitorId)).catch(() => {});
+}
 
 api.interceptors.response.use(
   (response) => {
