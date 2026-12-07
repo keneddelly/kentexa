@@ -27,6 +27,7 @@ import { evaluateDestination } from './navigation/navigationPolicy';
 import { unavailableNotice } from './navigation/unavailableNotice';
 import HomeFeed           from './public/pages/HomeFeed';
 import { photoSkipped }   from './utils/photoLater';
+import { isReturningVisitor } from './utils/visits';
 import { holdWelcomeSteps, isCheckoutBuyer } from './utils/checkoutBuyer';
 import BottomNav      from './public/components/BottomNav';
 import GuestJoinSheet from './public/components/GuestJoinSheet';
@@ -1496,7 +1497,7 @@ function App() {
         </div>
       )}
       <AndroidAppPromo languagePickerOpen={showLangPicker} page={page} />
-      {canInstall && showInstallPrompt && page === 'Home' && !showLangPicker && !showPostModal &&
+      {canInstall && showInstallPrompt && isReturningVisitor() && page === 'Home' && !showLangPicker && !showPostModal &&
         !showMomentModal && !showGuide &&
         !(environment.android && /Chrome\//i.test(navigator.userAgent || '') && !/EdgA|OPR|SamsungBrowser|Firefox|CriOS/i.test(navigator.userAgent || '')) &&
         <InstallBanner onInstall={handleInstall} onDismiss={handleDismiss} play={playOffer} />}

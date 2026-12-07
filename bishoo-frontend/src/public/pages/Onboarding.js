@@ -100,6 +100,8 @@ const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) =>
       } catch (err) { setError(err?.response?.data?.message || 'Mada hazikuhifadhiwa. Jaribu tena.'); setBusy(null); return; }
       setBusy(null);
     }
+    // Whether topics were chosen or skipped, the Home topics card is not shown again.
+    try { localStorage.setItem('kentexa_topics_asked', '1'); } catch { /* storage blocked */ }
     go('next');
   };
 
@@ -230,7 +232,7 @@ const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) =>
               style={{ ...pill(), opacity: chosen.length > 0 && chosen.length < MIN_TOPICS ? 0.5 : 1 }}>
               {chosen.length > 0 && chosen.length < MIN_TOPICS ? `Chagua mada ${MIN_TOPICS - chosen.length} zaidi` : 'Endelea'}
             </button>
-            <button type="button" onClick={() => { setChosen([]); go('next'); }} style={pill(false)}>Ruka</button>
+            <button type="button" onClick={() => { try { localStorage.setItem('kentexa_topics_asked', '1'); } catch { /* storage blocked */ } setChosen([]); go('next'); }} style={pill(false)}>Ruka</button>
           </>
         )}
 
