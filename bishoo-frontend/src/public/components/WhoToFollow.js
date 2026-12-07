@@ -13,12 +13,22 @@ const INK = '#0f1419';
 const MUTED = '#536471';
 const LINE = '#e6ebef';
 
+// Random order each time the tray loads (owner 2026-12-07: no ranking by group).
+const shuffled = (items) => {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
 export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3 }) {
   const [list, setList] = useState(null);
   const [following, setFollowing] = useState({});
   useEffect(() => {
     api.get('/profiles/suggestions', { params: { limit, ...(city ? { city } : {}) } })
-      .then((r) => setList(Array.isArray(r.data) ? r.data : []))
+      .then((r) => setList(Array.isArray(r.data) ? shuffled(r.data) : []))
       .catch(() => setList([]));
   }, [city, limit]);
   if (!list || list.length === 0) return null;
@@ -49,9 +59,9 @@ export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3 })
           const sub = [p.category || KIND[p.type], p.location].filter(Boolean).join(' · ');
           return (
             <article key={p.id} data-testid={`who-to-follow-card-${p.id}`}
-              style={{ width: 160, flexShrink: 0, scrollSnapAlign: 'start', border: `1px solid ${LINE}`, borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column', background: '#fff' }}>
+              style={{ width: 176, flexShrink: 0, scrollSnapAlign: 'start', border: `1px solid ${LINE}`, borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column', background: '#fff' }}>
               <button type="button" onClick={() => open(p)} aria-label={p.displayName}
-                style={{ height: 96, border: 'none', padding: 0, cursor: 'pointer', background: INK, color: '#fff', fontWeight: 800, fontSize: 28,
+                style={{ height: 168, border: 'none', padding: 0, cursor: 'pointer', background: INK, color: '#fff', fontWeight: 800, fontSize: 44,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                 {p.photoUrl ? <img src={p.photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (p.displayName || 'K').charAt(0).toUpperCase()}
               </button>
