@@ -27,6 +27,7 @@ import PostPhotos from '../components/PostPhotos';
 import PollBlock from '../components/PollBlock';
 import PostSafetyMenu from '../components/PostSafetyMenu';
 import TopicPicker from '../components/TopicPicker';
+import { isReturningVisitor } from '../../utils/visits';
 import LeoKwako from '../components/LeoKwako';
 import NewcomerNudge from '../components/NewcomerNudge';
 import ResaleStartCard from '../components/ResaleStartCard';
@@ -1890,6 +1891,8 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
   const [topics,      setTopics]      = useState([]);
   const [topic,       setTopic]       = useState('');
   const [askTopics,   setAskTopics]   = useState(false);
+  // Owner 2026-12-07: topics are a card on Home, not a popup that opens by itself.
+  const [showTopicCard, setShowTopicCard] = useState(false);
   const [posts,       setPosts]       = useState([]);
   const [loading,     setLoading]     = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -2036,17 +2039,22 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
       if (!alive) return;
       const list = Array.isArray(r.data) ? r.data : [];
       setTopics(list);
-      // First visit: someone logged in who follows no topic is asked once on this device.
+      // Someone logged in who follows no topic sees the topics card once, until they answer it.
       let asked = false;
       try { asked = localStorage.getItem('kentexa_topics_asked') === '1'; } catch { /* storage blocked */ }
-      if (isLoggedIn && list.length && !list.some((t) => t.following) && !asked) setAskTopics(true);
+      setShowTopicCard(!!(isLoggedIn && list.length && !list.some((t) => t.following) && !asked));
     }).catch(() => {});
     return () => { alive = false; };
   }, [isLoggedIn]);
+  const dismissTopicCard = () => {
+    try { localStorage.setItem('kentexa_topics_asked', '1'); } catch { /* storage blocked */ }
+    setShowTopicCard(false);
+  };
   const closeTopicPicker = (updated) => {
     try { localStorage.setItem('kentexa_topics_asked', '1'); } catch { /* storage blocked */ }
     if (Array.isArray(updated)) setTopics(updated);
     setAskTopics(false);
+    setShowTopicCard(false);
     if (updated) loadPosts(filter, 1, false);
   };
   const followedTopics = topics.filter((t) => t.following);
@@ -2107,7 +2115,19 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
         boxShadow:'0 0 0 1px rgba(15,23,42,0.05)' }}>
 
       {/* Alerts banner for signed-in web users with alerts off (owner choice 2026-11-27). Hidden inside the Android app. */}
-      {isLoggedIn && <AppPushCard variant="banner" allowDenied={false} />}
+      {showTopicCard && (
+        <div data-testid="home-topic-card" style={{ margin: '12px 16px', padding: '14px 16px', border: '1px solid #cfd9de', borderRadius: 16, background: '#f7f9f9' }}>
+          <div style={{ fontWeight: 800, fontSize: 16, color: '#0f1419', marginBottom: 4 }}>Chagua mada zako</div>
+          <div style={{ fontSize: 14, color: '#536471', marginBottom: 12 }}>Tutakuonyesha mazungumzo na biashara zinazokuhusu. Unaweza kubadilisha baadaye.</div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" data-testid="home-topic-choose" onClick={() => setAskTopics(true)}
+              style={{ height: 36, padding: '0 16px', borderRadius: 999, border: 'none', background: '#0f1419', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Chagua</button>
+            <button type="button" data-testid="home-topic-later" onClick={dismissTopicCard}
+              style={{ height: 36, padding: '0 16px', borderRadius: 999, border: '1px solid #cfd9de', background: '#fff', color: '#0f1419', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Baadaye</button>
+          </div>
+        </div>
+      )}
+      {isLoggedIn && isReturningVisitor() && <AppPushCard variant="banner" allowDenied={false} />}
       {/* ── Top bar ── */}
       <div style={{ position:'sticky', top:0, zIndex:200, backgroundColor:WH,
         borderBottom:'1px solid #F1F5F9', paddingTop:'env(safe-area-inset-top, 0px)' }}>

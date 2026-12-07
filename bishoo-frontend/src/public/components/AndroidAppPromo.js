@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { isReturningVisitor } from '../../utils/visits';
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.app.bishoo';
 const SESSION_KEY = 'kentexa_native_app_promo_seen';
+// Owner 2026-12-07: a small banner, not a popup, from the second visit; "later" closes it for good.
+const DISMISSED_KEY = 'kx_promo_dismissed';
 
 const isEligiblePublicPage = (page) => {
   if (typeof page !== 'string') return false;
@@ -19,6 +22,8 @@ export default function AndroidAppPromo({ languagePickerOpen, page }) {
 
   useEffect(() => {
     if (languagePickerOpen || startedRef.current || sessionStorage.getItem(SESSION_KEY)) return undefined;
+    if (!isReturningVisitor()) return undefined;
+    try { if (localStorage.getItem(DISMISSED_KEY) === '1') return undefined; } catch { /* storage blocked */ }
     startedRef.current = true;
 
     const ua = navigator.userAgent || '';
@@ -67,31 +72,24 @@ export default function AndroidAppPromo({ languagePickerOpen, page }) {
   const install = isEnglish ? 'Get it on Google Play' : 'Pakua Google Play';
   const later = isEnglish ? 'Maybe later' : 'Labda baadaye';
 
+  const close = () => {
+    try { localStorage.setItem(DISMISSED_KEY, '1'); } catch { /* storage blocked */ }
+    setVisible(false);
+  };
+
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="kentexa-app-promo-title"
-      style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(3, 7, 18, .72)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <div style={{ width: '100%', maxWidth: 380, borderRadius: 24, overflow: 'hidden',
-        background: '#fff', boxShadow: '0 24px 80px rgba(0,0,0,.38)', textAlign: 'center' }}>
-        <div style={{ padding: '28px 24px 24px', color: '#fff',
-          background: 'linear-gradient(145deg, #07152f 0%, #123f91 58%, #1672e8 100%)' }}>
-          <img src="/logo192.png" alt="KenteXa" width="76" height="76"
-            style={{ borderRadius: 19, objectFit: 'cover', background: '#fff', padding: 5 }} />
-          <div style={{ marginTop: 13, fontSize: 12, letterSpacing: 2, fontWeight: 800, opacity: .82 }}>KENTEXA</div>
-          <h2 id="kentexa-app-promo-title" style={{ margin: '8px 0 0', fontSize: 23,
-            lineHeight: 1.2, fontWeight: 900 }}>{title}</h2>
-        </div>
-        <div style={{ padding: '22px 24px 24px' }}>
-          <p style={{ margin: '0 0 22px', color: '#475569', fontSize: 15, lineHeight: 1.55 }}>{description}</p>
-          <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer"
-            style={{ display: 'block', padding: '15px 18px', borderRadius: 13,
-              background: '#1459c7', color: '#fff', textDecoration: 'none',
-              fontSize: 15, fontWeight: 800 }}>{install}</a>
-          <button type="button" onClick={() => setVisible(false)}
-            style={{ marginTop: 13, padding: 10, border: 0, background: 'transparent',
-              color: '#64748b', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{later}</button>
-        </div>
+    <div role="region" aria-labelledby="kentexa-app-promo-title" data-testid="app-promo-banner"
+      style={{ position: 'fixed', left: 12, right: 12, bottom: 'max(12px, env(safe-area-inset-bottom, 0px))', zIndex: 900,
+        background: '#fff', borderRadius: 16, boxShadow: '0 8px 30px rgba(15,20,25,.18)', border: '1px solid #e5e7eb',
+        display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', boxSizing: 'border-box', maxWidth: 560, margin: '0 auto' }}>
+      <img src="/logo192.png" alt="" width="44" height="44" style={{ borderRadius: 10, flexShrink: 0 }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div id="kentexa-app-promo-title" style={{ fontSize: 15, fontWeight: 800, color: '#0f1419' }}>{title}</div>
+        <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer"
+          style={{ fontSize: 13, fontWeight: 700, color: '#1459c7', textDecoration: 'none' }}>{install}</a>
       </div>
+      <button type="button" onClick={close} aria-label={later}
+        style={{ border: 0, background: 'transparent', color: '#64748b', fontSize: 20, lineHeight: 1, padding: 6, cursor: 'pointer', flexShrink: 0 }}>×</button>
     </div>
   );
 }
