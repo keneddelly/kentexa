@@ -66,9 +66,6 @@ export default function AndroidAppPromo({ languagePickerOpen, page }) {
   const language = localStorage.getItem('kentexa_lang') || 'sw';
   const isEnglish = language === 'en';
   const title = isEnglish ? 'Take KenteXa with you' : 'Beba KenteXa kila mahali';
-  const description = isEnglish
-    ? 'Shop, connect with businesses, resell products and track parcels directly from the KenteXa app.'
-    : 'Nunua, ungana na biashara, uza tena upate faida na fuatilia mizigo kupitia app ya KenteXa.';
   const install = isEnglish ? 'Get it on Google Play' : 'Pakua Google Play';
   const later = isEnglish ? 'Maybe later' : 'Labda baadaye';
 
