@@ -119,19 +119,47 @@ export class SeriesService {
     // Phase 5: the series' own creator manages it like admin does (drafts and hidden episodes too).
     const manage = Boolean(viewer?.isAdmin || (viewer?.id && s && Number(s.ownerUserId) === Number(viewer.id)));
     if (!s || (s.status !== 'published' && !manage)) throw new NotFoundException(SERIES_TEXT.missing);
-    const episodes = await this.episodes(id);
+    // Series linked to a digital product (owner-approved design): locked episodes are gated here.
+    // A creator, an admin and a buyer of the linked product see every episode in full.
+    const linked = s.productId != null ? Number(s.productId) : null;
+    const gated = linked != null && !manage && !(await this.viewerBuys(viewer?.id, linked));
+    const episodes = await this.episodes(id, gated);
     const followed = await this.followedSet(viewer?.id, [id]);
+    const access = linked == null ? null : {
+      productId: linked,
+      productTitle: await this.productTitle(linked),
+      freeCount: episodes.filter((e) => e.isFree).length,
+      ...(manage ? {} : { youHaveAccess: !gated }),
+    };
     return {
       ...this.card({ ...s, episodes: episodes.filter((e) => e.visible).length }, followed),
       status: s.status as SeriesStatus, communityName: s.communityName || null, canManage: manage,
+      access,
       episodeList: manage ? episodes : episodes.filter((e) => e.visible),
     };
   }
 
-  /** The episodes of a series in order: post details, whether it may be shown, and its number among the shown. */
-  private async episodes(seriesId: number) {
+  /** Whether this person bought the linked digital product (a paid or completed order). Fails closed. */
+  private async viewerBuys(userId: number | null | undefined, productId: number): Promise<boolean> {
+    if (!userId || !productId) return false;
+    const [r] = await this.db.query(`SELECT 1 AS ok FROM public."order" WHERE "buyerId" = $1::int AND "productId" = $2::int
+      AND status::text IN ('paid', 'completed') LIMIT 1`, [userId, productId]).catch(() => [null]);
+    return Boolean(r);
+  }
+
+  private async productTitle(productId: number): Promise<string | null> {
+    const [p] = await this.db.query(`SELECT name FROM public.product WHERE id = $1::int`, [productId]).catch(() => [null]);
+    return p?.name ?? null;
+  }
+
+  /**
+   * The episodes of a series in order: post details, whether it may be shown, and its number among the shown.
+   * `gated`: the viewer has no access to the linked product, so a locked episode (not free) gives its title
+   * and place only: no summary, cover, intent or post date, and no title taken from the body.
+   */
+  private async episodes(seriesId: number, gated = false) {
     const rows: any[] = await this.db.query(`
-      SELECT e."postId", e.position, e.title AS "episodeTitle", e."createdAt",
+      SELECT e."postId", e.position, e.title AS "episodeTitle", e."createdAt", e."isFree",
              x.title, x.body, x.intent, x."imageUrl", x.media, x."createdAt" AS "postedAt",
              (${PUBLIC_TO_GUESTS('x')}) AS visible,
              (SELECT COUNT(*)::int FROM public.post_comment pc WHERE pc."postId" = x.id AND pc."isDeleted" = false) AS replies
@@ -141,24 +169,35 @@ export class SeriesService {
        ORDER BY e.position ASC`, [seriesId]);
     const shown = numberVisible(rows.map((r) => ({ ...r, position: Number(r.position), visible: Boolean(r.visible) })));
     const numberOf = new Map(shown.map((r) => [Number(r.postId), r.number]));
-    return rows.map((r) => ({
-      postId: Number(r.postId), position: Number(r.position), number: numberOf.get(Number(r.postId)) ?? null,
-      title: (r.episodeTitle || '').trim() || words(r).slice(0, 120), summary: stripArticle(String(r.body || '')).split('\n').join(' ').slice(0, 180),
-      intent: r.intent || null, cover: cover(r), postedAt: r.postedAt, addedAt: r.createdAt, replies: Number(r.replies || 0), visible: Boolean(r.visible),
-    }));
+    return rows.map((r) => {
+      const locked = gated && !r.isFree;
+      const base = {
+        postId: Number(r.postId), position: Number(r.position), number: numberOf.get(Number(r.postId)) ?? null,
+        isFree: Boolean(r.isFree), locked, addedAt: r.createdAt, visible: Boolean(r.visible),
+      };
+      if (locked) {
+        return { ...base, title: (r.episodeTitle || '').trim() || `Sehemu ${Number(r.position)}`, summary: '', intent: null, cover: null, postedAt: null, replies: 0 };
+      }
+      return {
+        ...base,
+        title: (r.episodeTitle || '').trim() || words(r).slice(0, 120), summary: stripArticle(String(r.body || '')).split('\n').join(' ').slice(0, 180),
+        intent: r.intent || null, cover: cover(r), postedAt: r.postedAt, replies: Number(r.replies || 0),
+      };
+    });
   }
 
   /** The series a post belongs to, for the bar on the post: its number, the total, previous and next. */
   async forPost(postId: number) {
     if (!(await this.ready())) return [];
     const series: any[] = await this.db.query(`
-      SELECT s.id, s.title FROM public.content_series s
+      SELECT s.id, s.title, s."productId" FROM public.content_series s
         JOIN public.content_series_episode e ON e."seriesId" = s.id
        WHERE e."postId" = $1::int AND s.status = 'published'
        ORDER BY s.id`, [postId]);
     const out: any[] = [];
     for (const s of series) {
-      const list = (await this.episodes(Number(s.id))).filter((e) => e.visible);
+      // The bar has no viewer, so a linked series' locked episodes show only their place and title.
+      const list = (await this.episodes(Number(s.id), s.productId != null)).filter((e) => e.visible);
       const at = neighbours(list, postId);
       if (!at) continue;
       const brief = (e: any) => (e ? { postId: e.postId, number: e.number, title: e.title } : null);
@@ -373,6 +412,49 @@ export class SeriesService {
     });
     this.event('SERIES_REORDERED', adminUserId, seriesId, { creator });
     return this.get(seriesId, { id: adminUserId, isAdmin: !creator });
+  }
+
+  // ── Digital product link (owner-approved design: series linked to a digital product) ──
+  /**
+   * The creator links one of THEIR digital products to their series (productId), or unlinks it (productId null),
+   * and says how many episodes stay free: the first `freeCount` by place. Other episodes are locked to buyers
+   * of the product. Only a digital product the creator sells can be linked.
+   */
+  async setAccess(userId: number, seriesId: number, body: any) {
+    if (!(await this.ready())) throw new NotFoundException(SERIES_TEXT.missing);
+    const unlink = body?.productId === null || body?.productId === '';
+    let productId: number | null = null;
+    if (!unlink) {
+      productId = Number(body?.productId);
+      if (!Number.isInteger(productId) || productId <= 0) throw new BadRequestException(SERIES_TEXT.product);
+      const [p] = await this.db.query(`SELECT id, "productType", "sellerId" FROM public.product WHERE id = $1::int`, [productId]);
+      if (!p || Number(p.sellerId) !== Number(userId)) throw new BadRequestException(SERIES_TEXT.productNotYours);
+      if (p.productType !== 'digital') throw new BadRequestException(SERIES_TEXT.productNotDigital);
+    }
+    const freeCount = body?.freeCount === undefined ? null : Math.floor(Number(body.freeCount));
+    if (freeCount !== null && (!Number.isFinite(freeCount) || freeCount < 0)) throw new BadRequestException(SERIES_TEXT.freeCount);
+    await this.db.transaction(async (m) => {
+      const [s] = await m.query(`SELECT id, "ownerUserId" FROM public.content_series WHERE id = $1::int FOR UPDATE`, [seriesId]);
+      if (!s || Number(s.ownerUserId) !== Number(userId)) throw new NotFoundException(SERIES_TEXT.missing);
+      await m.query(`UPDATE public.content_series SET "productId" = $2::int, "updatedAt" = now() WHERE id = $1::int`, [seriesId, productId]);
+      if (productId != null && freeCount !== null) {
+        await m.query(`UPDATE public.content_series_episode e SET "isFree" = (e.position <= $2::int) WHERE e."seriesId" = $1::int`, [seriesId, freeCount]);
+      }
+    });
+    this.event('SERIES_PRODUCT_LINKED', userId, seriesId, { productId, freeCount });
+    return this.get(seriesId, { id: userId, isAdmin: false });
+  }
+
+  /** The creator's sales for the linked product: paid or completed orders only. */
+  async sales(userId: number, seriesId: number) {
+    if (!(await this.ready())) throw new NotFoundException(SERIES_TEXT.missing);
+    const [s] = await this.db.query(`SELECT id, "ownerUserId", "productId" FROM public.content_series WHERE id = $1::int`, [seriesId]);
+    if (!s || Number(s.ownerUserId) !== Number(userId)) throw new NotFoundException(SERIES_TEXT.missing);
+    if (s.productId == null) return { linked: false, productId: null, orders: 0, buyers: 0, gross: 0, earned: 0 };
+    const [r] = await this.db.query(`SELECT COUNT(*)::int AS orders, COUNT(DISTINCT "buyerId")::int AS buyers,
+        COALESCE(SUM("totalAmount"), 0)::float AS gross, COALESCE(SUM("sellerAmount"), 0)::float AS earned
+      FROM public."order" WHERE "productId" = $1::int AND status::text IN ('paid', 'completed')`, [Number(s.productId)]);
+    return { linked: true, productId: Number(s.productId), orders: Number(r.orders), buyers: Number(r.buyers), gross: Number(r.gross), earned: Number(r.earned) };
   }
 
   /**
