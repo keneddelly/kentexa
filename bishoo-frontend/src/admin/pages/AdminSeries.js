@@ -57,6 +57,13 @@ export function SeriesEditor({ id, topics, onBack, mine = false }) {
   const [busy, setBusy] = useState(false);
   const [post, setPost] = useState('');
   const [epTitle, setEpTitle] = useState('');
+  const [myPosts, setMyPosts] = useState([]);
+
+  // Creators pick from their own posts instead of copying links.
+  useEffect(() => {
+    if (!mine) return;
+    Promise.resolve().then(() => api.get('/series/my/posts')).then((r) => setMyPosts(Array.isArray(r.data) ? r.data : [])).catch(() => setMyPosts([]));
+  }, [mine, id]);
 
   const take = (data) => {
     setS(data);
@@ -87,6 +94,9 @@ export function SeriesEditor({ id, topics, onBack, mine = false }) {
     run(() => api.put(`${base}/episodes/order`, { postIds: ids }));
   };
   const remove = (postId) => run(() => api.delete(`${base}/episodes/${postId}`), 'Sehemu imeondolewa');
+  const addMine = async (postId) => {
+    await run(() => api.post(`${base}/episodes`, { post: postId, title: epTitle || undefined }), 'Sehemu imeongezwa');
+  };
   const uploadCover = async (file) => {
     if (!file) return;
     setBusy(true); setMsg('');
@@ -148,6 +158,18 @@ export function SeriesEditor({ id, topics, onBack, mine = false }) {
                 <button type="button" disabled={busy} onClick={() => remove(e.postId)} style={small}>Ondoa</button>
               </div>
             ))}
+            {mine && (
+              <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="series-my-posts">
+                <b style={{ fontSize: 15 }}>Machapisho yako</b>
+                {myPosts.length === 0 && <span style={{ fontSize: 14, color: MUTED }}>Huna chapisho la wazi bado. Chapisha kwanza, kisha urudi hapa.</span>}
+                {myPosts.filter((p) => !s.episodeList.some((e) => Number(e.postId) === Number(p.id))).map((p) => (
+                  <div key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ fontSize: 14, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title || p.snippet || `Chapisho #${p.id}`}</span>
+                    <button type="button" disabled={busy} onClick={() => addMine(p.id)} style={small} data-testid={`series-add-mine-${p.id}`}>Ongeza</button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', borderTop: `1px solid ${LINE}`, paddingTop: 12 }}>
               <input value={post} onChange={(e) => setPost(e.target.value)} placeholder={mine ? 'Kiungo cha chapisho lako (kentexa.com/post/...)' : 'Kiungo cha chapisho (kentexa.com/post/...) au namba yake'}
                 style={{ ...input, flex: 2, minWidth: 220 }} data-testid="series-add-post" />

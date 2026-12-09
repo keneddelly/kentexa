@@ -307,6 +307,14 @@ export class SeriesService {
   }
 
   /** Attach a public post as the next episode. */
+  /** A creator's own public posts that can be added as episodes (no links to copy). */
+  async myPosts(userId: number) {
+    if (!(await this.ready())) return [];
+    return this.db.query(`SELECT x.id, x.title, LEFT(COALESCE(x.body, ''), 160) AS snippet, x."createdAt"
+      FROM public.business_feed_item x WHERE x."businessId" = $1::int AND ${PUBLIC_TO_GUESTS('x')}
+      ORDER BY x."createdAt" DESC LIMIT 50`, [userId]);
+  }
+
   async addEpisode(adminUserId: number, seriesId: number, body: any, creator = false) {
     if (!(await this.ready())) throw new NotFoundException(SERIES_TEXT.missing);
     const postId = SeriesService.postIdFrom(body?.post ?? body?.postId);
