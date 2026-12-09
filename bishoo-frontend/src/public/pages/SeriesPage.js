@@ -16,6 +16,12 @@ const MUTED = '#536471';
 const LINE = '#eff3f4';
 const BLUE = '#1d4ed8';
 
+const LockMark = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={MUTED} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Imefungwa" role="img" style={{ flexShrink: 0, marginTop: 10 }}>
+    <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);
+
 const KIND = { question: 'Swali', discussion: 'Mjadala', poll: 'Kura', article: 'Makala', experience: 'Uzoefu' };
 
 export default function SeriesPage({ seriesId, onNavigate, isLoggedIn }) {
@@ -24,6 +30,8 @@ export default function SeriesPage({ seriesId, onNavigate, isLoggedIn }) {
   const [topics, setTopics] = useState([]);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadMsg, setDownloadMsg] = useState('');
 
   const load = useCallback(() => {
     setState('loading');
@@ -65,6 +73,21 @@ export default function SeriesPage({ seriesId, onNavigate, isLoggedIn }) {
       setCopied(true); setTimeout(() => setCopied(false), 2500);
     } catch { /* closed or not allowed */ }
   };
+
+  // Buyers of the linked digital product get a short-lived download link from the server.
+  const download = async () => {
+    if (!s?.access?.productId) return;
+    setDownloading(true); setDownloadMsg('');
+    try {
+      const r = await api.get(`/products/${s.access.productId}/download`);
+      if (!r?.data?.downloadUrl) throw new Error('no url');
+      window.open(r.data.downloadUrl, '_blank', 'noopener');
+    } catch (e) {
+      setDownloadMsg(e?.response?.data?.message || 'Imeshindikana kupakua kitabu. Jaribu tena.');
+    } finally { setDownloading(false); }
+  };
+
+  const openProduct = () => onNavigate(`ProductDetail-${s.access.productId}`);
 
   const label = (key) => topics.find((t) => t.key === key)?.label || key;
   const back = () => onNavigate('back');
@@ -131,10 +154,36 @@ export default function SeriesPage({ seriesId, onNavigate, isLoggedIn }) {
             </div>
           </section>
 
+          {s.access && (() => {
+            const hasAccess = s.access.youHaveAccess !== false;
+            const lockedCount = s.episodeList.filter((e) => e.locked).length;
+            return (
+              <section data-testid="series-access" style={{ margin: '14px 16px 4px', padding: 16, borderRadius: 16, border: `1px solid ${LINE}`, background: '#fff', boxShadow: '0 1px 2px rgba(15,20,25,0.04)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.06em', color: BLUE }}>KITABU CHA KIDIJITALI</span>
+                <b data-testid="series-access-title" style={{ fontSize: 18, lineHeight: '23px', color: INK, overflowWrap: 'anywhere' }}>{formatTitle(s.access.productTitle || 'Kitabu')}</b>
+                <span style={{ fontSize: 14, color: MUTED }}>
+                  Sehemu {s.access.freeCount} za bure{lockedCount > 0 ? ` · ${lockedCount} zimefungwa` : ''}
+                </span>
+                {hasAccess ? (
+                  <button type="button" data-testid="series-download" disabled={downloading} onClick={download}
+                    style={{ height: 40, borderRadius: 20, border: 'none', background: INK, color: '#fff', fontWeight: 800, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit', opacity: downloading ? 0.6 : 1 }}>
+                    {downloading ? 'Inaandaa...' : 'Pakua kitabu'}
+                  </button>
+                ) : (
+                  <button type="button" data-testid="series-buy" onClick={openProduct}
+                    style={{ height: 40, borderRadius: 20, border: 'none', background: INK, color: '#fff', fontWeight: 800, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    Nunua kitabu ili kufungua sehemu zote
+                  </button>
+                )}
+                {downloadMsg && <span role="alert" style={{ fontSize: 13, color: MUTED }}>{downloadMsg}</span>}
+              </section>
+            );
+          })()}
+
           <section data-testid="series-episodes">
             {s.episodeList.length === 0 && <div style={{ padding: 24, color: MUTED, textAlign: 'center' }}>Bado hakuna sehemu iliyochapishwa.</div>}
             {s.episodeList.map((e) => (
-              <button key={e.postId} type="button" data-testid={`series-episode-${e.postId}`} onClick={() => onNavigate(`PostDetail-${e.postId}`)}
+              <button key={e.postId} type="button" data-testid={`series-episode-${e.postId}`} data-locked={e.locked ? 'true' : undefined} onClick={() => (e.locked ? openProduct() : onNavigate(`PostDetail-${e.postId}`))}
                 style={{ width: '100%', display: 'flex', gap: 12, alignItems: 'flex-start', padding: '14px 16px', border: 'none', borderBottom: `1px solid ${LINE}`, background: '#fff',
                   cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: INK }}>
                 <span style={{ width: 40, height: 40, borderRadius: 12, background: '#eef2ff', color: BLUE, fontWeight: 900, fontSize: 15, flexShrink: 0,
@@ -145,9 +194,12 @@ export default function SeriesPage({ seriesId, onNavigate, isLoggedIn }) {
                     <span style={{ fontSize: 14, lineHeight: '19px', color: MUTED, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>{e.summary}</span>
                   )}
                   <span style={{ fontSize: 13, color: MUTED }}>
-                    {[KIND[e.intent], e.postedAt ? new Date(e.postedAt).toLocaleDateString('en-GB') : null, e.replies ? `majibu ${e.replies}` : null].filter(Boolean).join(' · ')}
+                    {e.locked
+                      ? 'Imefungwa · nunua kitabu ili kusoma'
+                      : [KIND[e.intent], e.postedAt ? new Date(e.postedAt).toLocaleDateString('en-GB') : null, e.replies ? `majibu ${e.replies}` : null].filter(Boolean).join(' · ')}
                   </span>
                 </span>
+                {e.locked && <LockMark />}
                 {e.cover && <img src={e.cover} alt="" style={{ width: 72, height: 54, borderRadius: 10, objectFit: 'cover', flexShrink: 0, background: '#f1f5f9' }} />}
               </button>
             ))}

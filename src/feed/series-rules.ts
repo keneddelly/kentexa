@@ -19,6 +19,11 @@ export const SERIES_TEXT = {
   notYours: 'Unaweza kuongeza machapisho yako mwenyewe tu.',
   notEligible: 'Ili kuunda mfululizo, thibitisha kitambulisho chako au chapisha angalau machapisho 3 ya wazi.',
   tooMany: 'Umefikia idadi ya juu ya mfululizo (20).',
+  product: 'Chagua bidhaa ya kidijitali unayoiuza.',
+  productNotYours: 'Unaweza kuunganisha bidhaa zako mwenyewe tu.',
+  productNotDigital: 'Ni bidhaa za kidijitali (kitabu, faili) tu zinazoweza kuunganishwa na mfululizo.',
+  notSeller: 'Ili kuunganisha bidhaa, fungua akaunti yako ya muuzaji na uwe na ruhusa ya kusimamia bidhaa.',
+  freeCount: 'Idadi ya sehemu za bure lazima iwe namba 0 au zaidi.',
 } as const;
 
 /** Phase 5 (owner 2026-11-17 "should be on"): who may make series, and how many. */
