@@ -12,10 +12,12 @@ import {
   Body,
   Query,
   Request,
+  Optional,
   UseGuards,
   ParseIntPipe,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/auth.guard';
+import { ListingStatsService } from '../listing-stats/listing-stats.service';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '../users/entities/user.entity';
@@ -38,6 +40,7 @@ export class ServicesController {
     private readonly svc: ServicesService,
     private readonly aiDescription: AiListingDescriptionService,
     private readonly verification: VerificationService,
+    @Optional() private readonly listingStats?: ListingStatsService,
   ) {}
 
   // Reads the provider's already-uploaded photo(s) + typed title and
@@ -90,8 +93,10 @@ export class ServicesController {
   }
 
   @Get(':id')
-  getById(@Param('id', ParseIntPipe) id: number) {
-    return this.svc.getById(id);
+  async getById(@Param('id', ParseIntPipe) id: number, @Request() req) {
+    const ad = await this.svc.getById(id);
+    this.listingStats?.recordView('service', id, req);
+    return ad;
   }
 
   // Public — backs the Services section on a CommerceProfile page.

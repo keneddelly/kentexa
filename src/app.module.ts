@@ -63,6 +63,7 @@ import { WarrantyModule } from './warranty/warranty.module';
 import { AuditLogModule } from './audit-log/audit-log.module';
 import { ActivityModule } from './activity/activity.module';
 import { BehaviourModule } from './behaviour/behaviour.module';
+import { ListingStatsModule } from './listing-stats/listing-stats.module';
 import { AdminIntelligenceModule } from './admin-intelligence/admin-intelligence.module';
 import { SellingCapabilityModule } from './selling-capability/selling-capability.module';
 import { PoliciesModule } from './policies/policies.module';
@@ -167,6 +168,7 @@ export const allowDevelopmentSchemaSync =
     AuditLogModule,
     ActivityModule,
     BehaviourModule,
+    ListingStatsModule,
     AdminIntelligenceModule,
     SellingCapabilityModule,
     PoliciesModule,

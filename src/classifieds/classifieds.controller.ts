@@ -8,10 +8,12 @@ import {
   Body,
   UseGuards,
   Request,
+  Optional,
   Query,
   ParseIntPipe,
 } from '@nestjs/common';
 import { ClassifiedsService } from './classifieds.service';
+import { ListingStatsService } from '../listing-stats/listing-stats.service';
 import { PriceSuggestionService } from './price-suggestion.service';
 import { CreateClassifiedDto } from './dto/create-classified.dto';
 import { updateClassifiedDto } from './dto/update-classified.dto';
@@ -44,6 +46,7 @@ export class ClassifiedsController {
     private readonly aiCategorySuggestion: AiCategorySuggestionService,
     private readonly sellerScope: SellerScopeService,
     private readonly verification: VerificationService,
+    @Optional() private readonly listingStats?: ListingStatsService,
   ) {}
 
   // Reads the seller's already-uploaded photo(s) + typed title and writes
@@ -363,8 +366,10 @@ export class ClassifiedsController {
   // ─── :id routes LAST ─────────────────────────────────────────────────────
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.service.findOne(id);
+  async findOne(@Param('id', ParseIntPipe) id: number, @Request() req) {
+    const listing = await this.service.findOne(id);
+    this.listingStats?.recordView('classified', id, req);
+    return listing;
   }
 
   @UseGuards(JwtAuthGuard)
