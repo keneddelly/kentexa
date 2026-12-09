@@ -47,10 +47,22 @@ test('a buyer downloads through the server link', async () => {
   expect(window.open).toHaveBeenCalledWith('https://files.example/kitabu.pdf', '_blank', 'noopener');
 });
 
-test('the creator control stays hidden when the server does not authorize a seller', async () => {
+test('a non-seller sees the steps and the button goes to the seller application', async () => {
   api.get.mockRejectedValue({ response: { status: 403 } });
-  await act(async () => { render(<SeriesProductAccess seriesId={7} access={null} />); });
-  expect(screen.queryByTestId('series-product-access')).toBeNull();
+  const onNavigate = jest.fn();
+  await act(async () => { render(<SeriesProductAccess seriesId={7} access={null} onNavigate={onNavigate} />); });
+  expect(screen.getByTestId('series-product-steps')).toBeInTheDocument();
+  expect(screen.getByTestId('series-product-steps').querySelectorAll('li')).toHaveLength(4);
+  fireEvent.click(screen.getByTestId('series-product-cta'));
+  expect(onNavigate).toHaveBeenCalledWith('BecomeSeller');
+});
+
+test('a seller with no digital product is sent to add one', async () => {
+  api.get.mockResolvedValue({ data: [{ id: 4, name: 'Kiatu', productType: 'physical' }] });
+  const onNavigate = jest.fn();
+  await act(async () => { render(<SeriesProductAccess seriesId={7} access={null} onNavigate={onNavigate} />); });
+  fireEvent.click(screen.getByTestId('series-product-cta'));
+  expect(onNavigate).toHaveBeenCalledWith('SellerProducts');
 });
 
 test('the creator links a digital product and sets free episodes', async () => {
