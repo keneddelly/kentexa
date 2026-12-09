@@ -13,7 +13,6 @@ import api from '../../api/api';
 const INK = '#0f1419';
 const MUTED = '#536471';
 const LINE = '#eff3f4';
-const BLUE = '#1d4ed8';
 
 const input = { boxSizing: 'border-box', padding: '9px 11px', borderRadius: 10, border: '1px solid #cfd9de', fontSize: 14, fontFamily: 'inherit', background: '#fff', color: INK };
 const btn = (dark, busy) => ({ height: 38, padding: '0 16px', borderRadius: 19, border: dark ? 'none' : '1px solid #cfd9de', background: dark ? INK : '#fff',
