@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import api from '../../api/api';
+import SeriesProductAccess from '../../public/components/SeriesProductAccess';
 
 /**
  * Admin: Mfululizo na Mada (Topic Series #410 phase 3, owner approved 2026-11-17).
@@ -158,6 +159,7 @@ export function SeriesEditor({ id, topics, onBack, mine = false }) {
                 <button type="button" disabled={busy} onClick={() => remove(e.postId)} style={small}>Ondoa</button>
               </div>
             ))}
+            {mine && s && <SeriesProductAccess seriesId={id} access={s.access} onSaved={take} />}
             {mine && (
               <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="series-my-posts">
                 <b style={{ fontSize: 15 }}>Machapisho yako</b>
