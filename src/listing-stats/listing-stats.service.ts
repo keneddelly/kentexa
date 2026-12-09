@@ -97,7 +97,7 @@ export class ListingStatsService {
     );
     const [m] = await this.ds.query(
       `SELECT COUNT(msg.id)::int AS messages FROM conversation_message msg
-       JOIN conversation cv ON cv.id = msg."conversationId"
+       JOIN conversation cv ON cv.id = msg.conversation_id
        WHERE cv."linkedContextType"=$1 AND cv."linkedContextId"=$2 AND msg."createdAt" >= $3::date`,
       [listingType, listingId, from],
     );
@@ -115,7 +115,7 @@ export class ListingStatsService {
          (SELECT COUNT(*)::int FROM conversation cv
             WHERE cv."linkedContextType"=$3 AND cv."linkedContextId"=l.id AND cv."createdAt" >= $2::date) AS inquiries,
          (SELECT COUNT(msg.id)::int FROM conversation_message msg
-            JOIN conversation cv ON cv.id = msg."conversationId"
+            JOIN conversation cv ON cv.id = msg.conversation_id
             WHERE cv."linkedContextType"=$3 AND cv."linkedContextId"=l.id AND msg."createdAt" >= $2::date) AS messages
        FROM ${t.table} l
        LEFT JOIN listing_daily_stat s ON s."listingType"=$3 AND s."listingId"=l.id AND s.day >= $2::date
@@ -139,7 +139,7 @@ export class ListingStatsService {
        WHERE "linkedContextType" IN ('classified','service') AND "createdAt" >= $1::date`, [from]);
     const [m] = await this.ds.query(
       `SELECT COUNT(msg.id)::int AS messages FROM conversation_message msg
-       JOIN conversation cv ON cv.id = msg."conversationId"
+       JOIN conversation cv ON cv.id = msg.conversation_id
        WHERE cv."linkedContextType" IN ('classified','service') AND msg."createdAt" >= $1::date`, [from]);
     const top = await this.ds.query(
       `SELECT s."listingType", s."listingId", SUM(s.views)::int AS views, SUM(s."uniqueViews")::int AS "uniqueViews"
