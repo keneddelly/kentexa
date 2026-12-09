@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import BackBar  from '../components/BackBar';
 import api      from '../../api/api';
 import LineIcon from '../components/LineIcon';
+import MyListingStats from '../components/MyListingStats';
 
 const getJobStatus = (t) => ({
   pending:     { bg: '#fef3c7', text: '#d97706', label: t('my_services.status_pending')    },
@@ -95,6 +96,7 @@ const MyServices = ({ onNavigate, activeProfileId, activeContext, activeBusiness
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column',
       backgroundColor: '#f8fafc', fontFamily:'inherit' }}>
       <BackBar onBack={() => onNavigate('back')} title={t('my_services.page_title')} top={0} />
+      <MyListingStats listingType="service" />
 
       <div style={{ flex: 1, maxWidth: 900, margin: '0 auto',
         padding: '16px 16px 48px', width: '100%', boxSizing: 'border-box' }}>

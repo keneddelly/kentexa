@@ -15,6 +15,7 @@ import CommerceCommentSection from '../components/CommerceCommentSection';
 import { listingUrl, listingWhatsAppHref } from '../utils/listingWhatsApp';
 import { serviceLink } from '../utils/shareLinks';
 import { formatText, formatTitle } from '../utils/kentexaText';
+import ListingStatsCard from '../components/ListingStatsCard';
 
 const B = '#1d4ed8';
 const DK = '#0f1419';
@@ -244,6 +245,7 @@ const ServiceDetail = ({ onNavigate, isLoggedIn, serviceId, currentUser, onOpenM
         {Number.isFinite(Number(ad.views)) && <p style={{ margin: '12px 0 0', fontSize: 13, color: GR }}>{t('service_detail.views_count', { count: Number(ad.views) + 1 })}</p>}
       </section>
 
+      {isOwner && <ListingStatsCard listingType="service" listingId={ad.id} />}
       <style>{`.sd-actions{bottom:0}.sd-actions-nav{bottom:calc(60px + env(safe-area-inset-bottom, 0px))}@media (min-width:1024px){.sd-actions-nav{bottom:0}}`}</style>
       {!sent && !isOwner && (
         // Above the phone's bottom menu (owner 2026-11-09: "the request service button is lost": the
