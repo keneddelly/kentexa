@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { listingUrl, listingWhatsAppHref } from '../utils/listingWhatsApp';
 import { classifiedLink } from '../utils/shareLinks';
 import { formatText, formatTitle } from '../utils/kentexaText';
+import ListingStatsCard from '../components/ListingStatsCard';
 
 /**
  * ClassifiedDetail — one listing (owner 2026-10-26 redesign, same look as the
@@ -262,6 +263,7 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
       <div className="cd-root">
         <div className="cd-grid">
 
+          {isOwner && <ListingStatsCard listingType="classified" listingId={classified.id} />}
           {/* ── Photos ── */}
           <div className="cd-media" style={{ position:'relative', backgroundColor:'#f7f9f9' }}>
             <div style={{ width:'100%', aspectRatio:'4/3', overflow:'hidden', position:'relative', maxHeight:500 }}>

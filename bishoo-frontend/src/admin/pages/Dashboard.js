@@ -4,6 +4,7 @@ import api from '../../api/api';
 import SpikeModeCard from '../components/SpikeModeCard';
 import ViralGrowthCard from '../components/ViralGrowthCard';
 import WriterWeekAdminCard from '../components/WriterWeekAdminCard';
+import AdminListingStatsCard from '../components/AdminListingStatsCard';
 
 const Dashboard = ({ activePage, onNavigate, onLogout }) => {
   const [overview, setOverview] = useState(null);
@@ -83,6 +84,7 @@ const Dashboard = ({ activePage, onNavigate, onLogout }) => {
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc' }}>
       <Sidebar activePage={activePage} onNavigate={onNavigate} onLogout={onLogout} />
       <main style={{ marginLeft: '250px', flex: 1, padding: '32px' }}>
+        <div style={{ marginBottom: 16 }}><AdminListingStatsCard /></div>
 
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', backgroundColor: '#0f172a', padding: '24px 28px', borderRadius: '16px', color: '#fff' }}>

@@ -5,6 +5,7 @@ import api from '../../api/api';
 import PlaceSearchField, { placeLabel } from '../components/PlaceSearchField';
 import VerifyIdentityModal from '../components/VerifyIdentityModal';
 import { createSubmissionLock, emptyLocation, locationFromText, normalizeListingError, runOnce, validateClassifiedListing, validateImageSelection } from '../utils/listingForm';
+import MyListingStats from '../components/MyListingStats';
 
 // Categories fetched from GET /categories (src/categories/categories.data.ts
 // — the single source of truth). This used to be its own independently-
@@ -379,6 +380,7 @@ const SellerClassifieds = ({ onNavigate, isLoggedIn, onLogout, userRole, current
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#fff', paddingBottom: 90 }}>
       <BackBar onBack={() => onNavigate('back')} title={t('seller_classifieds.page_title')} />
+      <MyListingStats listingType="classified" />
       {/* createOnly is an immediate-create destination, not the manage
           dashboard — its own modal below is the entire view, so the list,
           stats and their banners (which would otherwise render duplicate
