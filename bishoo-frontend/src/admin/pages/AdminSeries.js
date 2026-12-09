@@ -50,7 +50,7 @@ const TopicChips = ({ topics, value, onChange }) => (
  * The series editor, for admin and (phase 5) for a creator's own series: `mine` uses the creator
  * routes (/series/my/...), which the server limits to the creator's own series and own posts.
  */
-export function SeriesEditor({ id, topics, onBack, mine = false }) {
+export function SeriesEditor({ id, topics, onBack, mine = false, onNavigate }) {
   const base = mine ? `/series/my/${id}` : `/series/${id}`;
   const [s, setS] = useState(null);
   const [form, setForm] = useState(null);
@@ -159,7 +159,7 @@ export function SeriesEditor({ id, topics, onBack, mine = false }) {
                 <button type="button" disabled={busy} onClick={() => remove(e.postId)} style={small}>Ondoa</button>
               </div>
             ))}
-            {mine && s && <SeriesProductAccess seriesId={id} access={s.access} onSaved={take} />}
+            {mine && s && <SeriesProductAccess seriesId={id} access={s.access} onSaved={take} onNavigate={onNavigate} />}
             {mine && (
               <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="series-my-posts">
                 <b style={{ fontSize: 15 }}>Machapisho yako</b>

@@ -1,8 +1,11 @@
 /**
  * SeriesProductAccess.js — the creator's control to link a digital product (a book) to a series.
- * Only a seller who may manage products sees it: the server decides (GET /products/my/products
- * answers 403 otherwise), so the section stays hidden for everyone else. The first `freeCount`
- * episodes stay open; the rest are locked to buyers. Sales come from GET /series/my/:id/sales.
+ * Everyone who manages a series sees it. The server decides what they can do:
+ *   - not a seller (or not allowed to manage products): the steps to become a seller, with a button
+ *     to the seller application (BecomeSeller);
+ *   - a seller without a digital product: the step to add one, with a button to the product page;
+ *   - a seller with a digital product: link it, set the free episodes, and see sales.
+ * The first `freeCount` episodes stay open; the rest are locked to buyers.
  */
 import React, { useEffect, useState } from 'react';
 import api from '../../api/api';
@@ -20,9 +23,28 @@ const err = (e, fallback) => {
 };
 const money = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 
-export default function SeriesProductAccess({ seriesId, access, onSaved }) {
-  const [products, setProducts] = useState(null); // null: loading, []: none or not allowed
-  const [allowed, setAllowed] = useState(true);
+const SELLER_STEPS = [
+  'Omba kuwa muuzaji wa KenteXa na ujaze taarifa za biashara yako.',
+  'Subiri KenteXa ithibitishe ombi lako.',
+  'Ongeza kitabu chako kama bidhaa ya kidijitali (faili la PDF au EPUB).',
+  'Rudi kwenye mfululizo huu, chagua kitabu, kisha weka sehemu za bure.',
+];
+
+function Steps({ onNavigate, page, cta, title, steps, active }) {
+  return (
+    <div data-testid="series-product-steps" style={{ borderTop: `1px solid ${LINE}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <span style={{ fontSize: 13, fontWeight: 800, color: INK }}>{title}</span>
+      <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, lineHeight: '20px', color: INK }}>
+        {steps.map((t, i) => <li key={t} style={{ fontWeight: i === active ? 800 : 400, color: i === active ? INK : MUTED }}>{t}</li>)}
+      </ol>
+      <button type="button" data-testid="series-product-cta" onClick={() => onNavigate && onNavigate(page)} style={{ ...btn(true, false), alignSelf: 'flex-start' }}>{cta}</button>
+    </div>
+  );
+}
+
+export default function SeriesProductAccess({ seriesId, access, onSaved, onNavigate }) {
+  const [products, setProducts] = useState(null); // null: loading
+  const [status, setStatus] = useState('loading'); // loading | ready | not-seller | no-products
   const [productId, setProductId] = useState(access?.productId ? String(access.productId) : '');
   const [freeCount, setFreeCount] = useState(String(access?.freeCount ?? 0));
   const [sales, setSales] = useState(null);
@@ -34,10 +56,11 @@ export default function SeriesProductAccess({ seriesId, access, onSaved }) {
     Promise.resolve().then(() => api.get('/products/my/products'))
       .then((r) => {
         if (!live) return;
-        const list = Array.isArray(r?.data) ? r.data : (r?.data?.items || []);
-        setProducts(list.filter((p) => p.productType === 'digital'));
+        const list = (Array.isArray(r?.data) ? r.data : (r?.data?.items || [])).filter((p) => p.productType === 'digital');
+        setProducts(list);
+        setStatus(list.length ? 'ready' : 'no-products');
       })
-      .catch(() => { if (live) { setAllowed(false); setProducts([]); } });
+      .catch(() => { if (live) { setProducts([]); setStatus('not-seller'); } }); // the server refuses non-sellers
     return () => { live = false; };
   }, []);
 
@@ -50,8 +73,25 @@ export default function SeriesProductAccess({ seriesId, access, onSaved }) {
     return () => { live = false; };
   }, [seriesId, access?.productId]);
 
-  // Hidden for anyone the server does not authorize as a product manager.
-  if (!allowed || products === null || products.length === 0) return null;
+  if (status === 'loading') return null;
+
+  if (status === 'not-seller') {
+    return (
+      <div data-testid="series-product-access">
+        <Steps onNavigate={onNavigate} page="BecomeSeller" cta="Omba kuwa muuzaji" active={0}
+          title="Uza kitabu chako kupitia mfululizo huu" steps={SELLER_STEPS} />
+      </div>
+    );
+  }
+
+  if (status === 'no-products') {
+    return (
+      <div data-testid="series-product-access">
+        <Steps onNavigate={onNavigate} page="SellerProducts" cta="Ongeza kitabu" active={2}
+          title="Unganisha kitabu chako" steps={SELLER_STEPS} />
+      </div>
+    );
+  }
 
   const save = async (unlink) => {
     setBusy(true); setMsg('');

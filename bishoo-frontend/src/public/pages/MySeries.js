@@ -52,7 +52,7 @@ export default function MySeries({ onNavigate, isLoggedIn }) {
 
       <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {open ? (
-          <SeriesEditor id={open} topics={topics} mine onBack={() => { setOpen(null); load(); }} />
+          <SeriesEditor id={open} topics={topics} mine onNavigate={onNavigate} onBack={() => { setOpen(null); load(); }} />
         ) : (
           <>
             <p style={{ margin: 0, fontSize: 15, color: MUTED, lineHeight: '21px' }}>
