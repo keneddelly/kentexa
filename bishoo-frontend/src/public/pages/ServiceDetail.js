@@ -242,7 +242,6 @@ const ServiceDetail = ({ onNavigate, isLoggedIn, serviceId, currentUser, onOpenM
         <h2 style={{ margin: '0 0 10px', fontSize: 18, fontWeight: 800 }}>{t('service_detail.comments_title')}</h2>
         <CommerceCommentSection entityType="service" entityId={ad.id} entityTitle={ad.title} sellerId={ad.provider?.id}
           isLoggedIn={isLoggedIn} currentUser={currentUser} onNavigate={onNavigate} activeProfileId={activeProfileId} />
-        {Number.isFinite(Number(ad.views)) && <p style={{ margin: '12px 0 0', fontSize: 13, color: GR }}>{t('service_detail.views_count', { count: Number(ad.views) + 1 })}</p>}
       </section>
 
       {isOwner && <ListingStatsCard listingType="service" listingId={ad.id} />}
