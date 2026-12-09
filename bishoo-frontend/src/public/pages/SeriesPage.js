@@ -158,7 +158,7 @@ export default function SeriesPage({ seriesId, onNavigate, isLoggedIn }) {
             const hasAccess = s.access.youHaveAccess !== false;
             const lockedCount = s.episodeList.filter((e) => e.locked).length;
             return (
-              <section data-testid="series-access" style={{ margin: '14px 16px 4px', padding: 16, borderRadius: 16, border: `1px solid ${LINE}`, background: 'linear-gradient(180deg,#f8faff,#ffffff)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <section data-testid="series-access" style={{ margin: '14px 16px 4px', padding: 16, borderRadius: 16, border: `1px solid ${LINE}`, background: '#fff', boxShadow: '0 1px 2px rgba(15,20,25,0.04)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.06em', color: BLUE }}>KITABU CHA KIDIJITALI</span>
                 <b data-testid="series-access-title" style={{ fontSize: 18, lineHeight: '23px', color: INK, overflowWrap: 'anywhere' }}>{formatTitle(s.access.productTitle || 'Kitabu')}</b>
                 <span style={{ fontSize: 14, color: MUTED }}>
@@ -166,12 +166,12 @@ export default function SeriesPage({ seriesId, onNavigate, isLoggedIn }) {
                 </span>
                 {hasAccess ? (
                   <button type="button" data-testid="series-download" disabled={downloading} onClick={download}
-                    style={{ height: 42, borderRadius: 21, border: 'none', background: INK, color: '#fff', fontWeight: 800, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit', opacity: downloading ? 0.6 : 1 }}>
+                    style={{ height: 40, borderRadius: 20, border: 'none', background: INK, color: '#fff', fontWeight: 800, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit', opacity: downloading ? 0.6 : 1 }}>
                     {downloading ? 'Inaandaa...' : 'Pakua kitabu'}
                   </button>
                 ) : (
                   <button type="button" data-testid="series-buy" onClick={openProduct}
-                    style={{ height: 42, borderRadius: 21, border: 'none', background: INK, color: '#fff', fontWeight: 800, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    style={{ height: 40, borderRadius: 20, border: 'none', background: INK, color: '#fff', fontWeight: 800, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
                     Nunua kitabu ili kufungua sehemu zote
                   </button>
                 )}
