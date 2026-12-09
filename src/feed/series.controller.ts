@@ -51,14 +51,14 @@ export class SeriesController {
   @UseGuards(JwtAuthGuard)
   @Get('my/:id/sales')
   mySales(@Param('id', ParseIntPipe) id: number, @Request() req: any) {
-    return this.series.sales(req.user.id, id);
+    return this.series.sales(req.user, id);
   }
 
   /** Link (productId) or unlink (null) one of the creator's digital products; freeCount = episodes that stay open. */
   @UseGuards(JwtAuthGuard)
   @Put('my/:id/access')
   myAccess(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req: any) {
-    return this.series.setAccess(req.user.id, id, body);
+    return this.series.setAccess(req.user, id, body);
   }
 
   @UseGuards(JwtAuthGuard)

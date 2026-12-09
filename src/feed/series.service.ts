@@ -6,6 +6,8 @@ import { ActivityCategory } from '../activity/entities/activity-event.entity';
 import { InAppNotificationService } from '../notifications/in-app-notification.service';
 import { CREATOR_MAX_SERIES, CREATOR_MIN_POSTS, SERIES_STATUSES, SERIES_TEXT, SeriesStatus, cleanTitle, neighbours, numberVisible, seriesPath, validOrder } from './series-rules';
 import { stripArticle } from './article-text';
+import { SellerScopeService, SellerPermission } from '../business/seller-scope.service';
+import { User } from '../users/entities/user.entity';
 
 /**
  * Mfululizo (Topic Series, issue #410, owner approved 2026-11-17): ordered episodes ("Sehemu")
@@ -35,6 +37,7 @@ export class SeriesService {
     private readonly db: DataSource,
     @Optional() private readonly activityEvents?: ActivityEventService,
     @Optional() private readonly notifications?: InAppNotificationService,
+    @Optional() private readonly sellerScope?: SellerScopeService,
   ) {}
 
   async ready(): Promise<boolean> {
@@ -416,45 +419,60 @@ export class SeriesService {
 
   // ── Digital product link (owner-approved design: series linked to a digital product) ──
   /**
-   * The creator links one of THEIR digital products to their series (productId), or unlinks it (productId null),
-   * and says how many episodes stay free: the first `freeCount` by place. Other episodes are locked to buyers
-   * of the product. Only a digital product the creator sells can be linked.
+   * The creator links one of their seller business's digital products to the series (productId), or unlinks it
+   * (productId null), and says how many episodes stay free: the first `freeCount` by place. Other episodes are
+   * locked to buyers of the product. Seller authority comes from the active role context and the canManageProducts
+   * permission (SellerScopeService), never from the bare user id, and the product must belong to that business.
    */
-  async setAccess(userId: number, seriesId: number, body: any) {
+  async setAccess(user: User, seriesId: number, body: any) {
     if (!(await this.ready())) throw new NotFoundException(SERIES_TEXT.missing);
+    const sellerId = await this.resolveSeller(user, 'canManageProducts');
     const unlink = body?.productId === null || body?.productId === '';
     let productId: number | null = null;
     if (!unlink) {
       productId = Number(body?.productId);
       if (!Number.isInteger(productId) || productId <= 0) throw new BadRequestException(SERIES_TEXT.product);
       const [p] = await this.db.query(`SELECT id, "productType", "sellerId" FROM public.product WHERE id = $1::int`, [productId]);
-      if (!p || Number(p.sellerId) !== Number(userId)) throw new BadRequestException(SERIES_TEXT.productNotYours);
+      if (!p || Number(p.sellerId) !== sellerId) throw new BadRequestException(SERIES_TEXT.productNotYours);
       if (p.productType !== 'digital') throw new BadRequestException(SERIES_TEXT.productNotDigital);
     }
     const freeCount = body?.freeCount === undefined ? null : Math.floor(Number(body.freeCount));
     if (freeCount !== null && (!Number.isFinite(freeCount) || freeCount < 0)) throw new BadRequestException(SERIES_TEXT.freeCount);
     await this.db.transaction(async (m) => {
       const [s] = await m.query(`SELECT id, "ownerUserId" FROM public.content_series WHERE id = $1::int FOR UPDATE`, [seriesId]);
-      if (!s || Number(s.ownerUserId) !== Number(userId)) throw new NotFoundException(SERIES_TEXT.missing);
+      if (!s || Number(s.ownerUserId) !== Number(user.id)) throw new NotFoundException(SERIES_TEXT.missing);
       await m.query(`UPDATE public.content_series SET "productId" = $2::int, "updatedAt" = now() WHERE id = $1::int`, [seriesId, productId]);
       if (productId != null && freeCount !== null) {
         await m.query(`UPDATE public.content_series_episode e SET "isFree" = (e.position <= $2::int) WHERE e."seriesId" = $1::int`, [seriesId, freeCount]);
       }
     });
-    this.event('SERIES_PRODUCT_LINKED', userId, seriesId, { productId, freeCount });
-    return this.get(seriesId, { id: userId, isAdmin: false });
+    this.event('SERIES_PRODUCT_LINKED', user.id, seriesId, { productId, freeCount, sellerId });
+    return this.get(seriesId, { id: user.id, isAdmin: false });
   }
 
-  /** The creator's sales for the linked product: paid or completed orders only. */
-  async sales(userId: number, seriesId: number) {
+  /** The seller business's sales for the linked product: paid or completed orders only. Needs canViewRevenue. */
+  async sales(user: User, seriesId: number) {
     if (!(await this.ready())) throw new NotFoundException(SERIES_TEXT.missing);
+    const sellerId = await this.resolveSeller(user, 'canViewRevenue');
     const [s] = await this.db.query(`SELECT id, "ownerUserId", "productId" FROM public.content_series WHERE id = $1::int`, [seriesId]);
-    if (!s || Number(s.ownerUserId) !== Number(userId)) throw new NotFoundException(SERIES_TEXT.missing);
+    if (!s || Number(s.ownerUserId) !== Number(user.id)) throw new NotFoundException(SERIES_TEXT.missing);
     if (s.productId == null) return { linked: false, productId: null, orders: 0, buyers: 0, gross: 0, earned: 0 };
+    const [own] = await this.db.query(`SELECT 1 AS ok FROM public.product WHERE id = $1::int AND "sellerId" = $2::int`, [Number(s.productId), sellerId]);
+    if (!own) throw new NotFoundException(SERIES_TEXT.missing);
     const [r] = await this.db.query(`SELECT COUNT(*)::int AS orders, COUNT(DISTINCT "buyerId")::int AS buyers,
         COALESCE(SUM("totalAmount"), 0)::float AS gross, COALESCE(SUM("sellerAmount"), 0)::float AS earned
       FROM public."order" WHERE "productId" = $1::int AND status::text IN ('paid', 'completed')`, [Number(s.productId)]);
     return { linked: true, productId: Number(s.productId), orders: Number(r.orders), buyers: Number(r.buyers), gross: Number(r.gross), earned: Number(r.earned) };
+  }
+
+  /** Fails closed: without the seller scope service, or without the seller role and permission, nothing happens. */
+  private async resolveSeller(user: User, permission: SellerPermission): Promise<number> {
+    if (!this.sellerScope) throw new ForbiddenException(SERIES_TEXT.notSeller);
+    try {
+      return await this.sellerScope.resolve(user, permission);
+    } catch {
+      throw new ForbiddenException(SERIES_TEXT.notSeller);
+    }
   }
 
   /**

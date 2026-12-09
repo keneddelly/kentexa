@@ -4,6 +4,7 @@
  */
 import { Module } from '@nestjs/common';
 import { RoleContextModule } from '../role-context/role-context.module';
+import { BusinessModule } from '../business/business.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BusinessFeedItem } from '../business/entities/business-feed-item.entity';
 import { Business } from '../business/entities/business.entity';
@@ -60,6 +61,7 @@ import { TopicsAdminController } from './topics-admin.controller';
 @Module({
   imports: [
     RoleContextModule,
+    BusinessModule,
     TypeOrmModule.forFeature([
       BusinessFeedItem,
       Business,

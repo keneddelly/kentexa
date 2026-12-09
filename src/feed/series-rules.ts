@@ -22,6 +22,7 @@ export const SERIES_TEXT = {
   product: 'Chagua bidhaa ya kidijitali unayoiuza.',
   productNotYours: 'Unaweza kuunganisha bidhaa zako mwenyewe tu.',
   productNotDigital: 'Ni bidhaa za kidijitali (kitabu, faili) tu zinazoweza kuunganishwa na mfululizo.',
+  notSeller: 'Ili kuunganisha bidhaa, fungua akaunti yako ya muuzaji na uwe na ruhusa ya kusimamia bidhaa.',
   freeCount: 'Idadi ya sehemu za bure lazima iwe namba 0 au zaidi.',
 } as const;
 
