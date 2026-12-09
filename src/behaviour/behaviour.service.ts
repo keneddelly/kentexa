@@ -41,12 +41,19 @@ export class BehaviourService {
    */
   async claimVisitor(userId: number, visitorId: string): Promise<number> {
     if (!userId || !VISITOR_RE.test(visitorId ?? '')) return 0;
-    const res = await this.repo.createQueryBuilder()
-      .update(BehaviourEvent)
-      .set({ userId, visitorId: null })
-      .where('"visitorId" = :visitorId AND "userId" IS NULL', { visitorId })
-      .execute();
-    return res.affected ?? 0;
+    try {
+      const res = await this.repo.createQueryBuilder()
+        .update(BehaviourEvent)
+        .set({ userId, visitorId: null })
+        .where('"visitorId" = :visitorId AND "userId" IS NULL', { visitorId })
+        .execute();
+      return res.affected ?? 0;
+    } catch (err) {
+      // Guest history is optional: if the behaviour table is not migrated yet, the sign-in
+      // flow must not fail. Logged once per call so it stays visible in the logs.
+      this.logger.warn(`guest history not claimed: ${(err as Error)?.message ?? err}`);
+      return 0;
+    }
   }
 
   private write(data: Partial<BehaviourEvent>, req: any): void {
