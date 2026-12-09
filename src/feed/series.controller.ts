@@ -43,6 +43,12 @@ export class SeriesController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
+  @Get('my/posts')
+  myPosts(@Request() req: any) {
+    return this.series.myPosts(req.user.id);
+  }
+
   @Get('my/:id')
   myGet(@Param('id', ParseIntPipe) id: number, @Request() req: any) {
     return this.series.get(id, { id: req.user.id, isAdmin: false });
