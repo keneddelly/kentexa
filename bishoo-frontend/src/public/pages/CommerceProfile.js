@@ -616,6 +616,17 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
     finally { setFollowBusy(false); }
   };
 
+  // A personal profile with a published series also gets "Kazi zangu", even without makala.
+  const [hasSeries, setHasSeries] = useState(false);
+  useEffect(() => {
+    if (!activeProfile?.id || activeProfile.type !== 'personal') { setHasSeries(false); return undefined; }
+    let alive = true;
+    Promise.resolve().then(() => api.get('/series', { params: { profileId: activeProfile.id } }))
+      .then((r) => { if (alive) setHasSeries(Array.isArray(r?.data) && r.data.some((x) => x && x.id && x.title && Number(x.episodes) > 0)); })
+      .catch(() => { if (alive) setHasSeries(false); });
+    return () => { alive = false; };
+  }, [activeProfile?.id, activeProfile?.type]);
+
   if (loading) return (
     <div style={{ minHeight:'100vh', backgroundColor:'#f8fafc',
       display:'flex', alignItems:'center', justifyContent:'center',
@@ -670,7 +681,7 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
   const isBrandPage = activeProfile.type === 'business' && storeChoice === 'brand';
   // Personal brand page (owner approved 2026-11-18): automatic once the person has a Makala, or
   // chosen by the owner ("Panga ukurasa"). Opens on "Kazi zangu".
-  const isCreator = activeProfile.type === 'personal' && storeChoice !== 'basic' && (storeChoice === 'creator' || Number(talk?.articleCount) > 0);
+  const isCreator = activeProfile.type === 'personal' && ((storeChoice !== 'basic' && (storeChoice === 'creator' || Number(talk?.articleCount) > 0)) || hasSeries);
   // Services page: Huduma first, then the portfolio and the rest in their usual order.
   const servicesFirst = [...plainTabs.filter((x) => x.key === 'services_pub'), ...plainTabs.filter((x) => x.key !== 'services_pub')];
   const profileTabs = isStore

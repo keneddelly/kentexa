@@ -70,7 +70,12 @@ export class SeriesService {
     if (opts.topic) { params.push(String(opts.topic)); where += ` AND EXISTS (SELECT 1 FROM public.content_series_topic st WHERE st."seriesId" = s.id AND st."topicKey" = $${params.length}::varchar)`; }
     if (opts.communityId) { params.push(Number(opts.communityId)); where += ` AND s."communityId" = $${params.length}::int`; }
     // Personal brand page (owner 2026-11-18): one profile's own series.
-    if (opts.profileId) { params.push(Number(opts.profileId)); where += ` AND s."commerceProfileId" = $${params.length}::int`; }
+    // A profile shows its own series, plus the owner's series that are not linked to any profile yet.
+    if (opts.profileId) {
+      params.push(Number(opts.profileId));
+      const p = params.length;
+      where += ` AND (s."commerceProfileId" = $${p}::int OR (s."commerceProfileId" IS NULL AND s."ownerUserId" = (SELECT cp."ownerId" FROM public.commerce_profile cp WHERE cp.id = $${p}::int)))`;
+    }
     const rows: any[] = await this.db.query(`
       SELECT s.id, s.title, s.description, s."coverUrl", s."publishedAt", s."communityId",
              COALESCE(cp."displayName", u.name) AS publisher, COALESCE(cp."photoUrl", u."avatarUrl") AS "publisherPhoto",
@@ -79,6 +84,7 @@ export class SeriesService {
              (SELECT MAX(e."createdAt") FROM public.content_series_episode e JOIN public.business_feed_item x ON x.id = e."postId"
                WHERE e."seriesId" = s.id AND ${PUBLIC_TO_GUESTS('x')}) AS "latestAt",
              (SELECT COUNT(*)::int FROM public.content_series_follow f WHERE f."seriesId" = s.id) AS followers,
+             (SELECT COALESCE(SUM(x.views), 0)::int FROM public.content_series_episode e JOIN public.business_feed_item x ON x.id = e."postId" WHERE e."seriesId" = s.id AND ${PUBLIC_TO_GUESTS('x')}) AS views,
              COALESCE((SELECT array_agg(st."topicKey" ORDER BY st."topicKey") FROM public.content_series_topic st WHERE st."seriesId" = s.id), '{}') AS topics
         FROM public.content_series s
         LEFT JOIN public.commerce_profile cp ON cp.id = s."commerceProfileId"
@@ -95,7 +101,7 @@ export class SeriesService {
     return {
       id, title: r.title, description: r.description, coverUrl: r.coverUrl, path: seriesPath(id, r.title),
       publisher: r.publisher || 'KenteXa', publisherPhoto: r.publisherPhoto || null, communityId: r.communityId == null ? null : Number(r.communityId),
-      topics: Array.isArray(r.topics) ? r.topics : [], episodes: Number(r.episodes || 0), followers: Number(r.followers || 0),
+      topics: Array.isArray(r.topics) ? r.topics : [], episodes: Number(r.episodes || 0), followers: Number(r.followers || 0), views: Number(r.views || 0),
       latestAt: r.latestAt || null, publishedAt: r.publishedAt || null, following: followed.has(id),
     };
   }
@@ -113,6 +119,7 @@ export class SeriesService {
       SELECT s.*, COALESCE(cp."displayName", u.name) AS publisher, COALESCE(cp."photoUrl", u."avatarUrl") AS "publisherPhoto",
              c.name AS "communityName",
              (SELECT COUNT(*)::int FROM public.content_series_follow f WHERE f."seriesId" = s.id) AS followers,
+             (SELECT COALESCE(SUM(x.views), 0)::int FROM public.content_series_episode e JOIN public.business_feed_item x ON x.id = e."postId" WHERE e."seriesId" = s.id AND ${PUBLIC_TO_GUESTS('x')}) AS views,
              COALESCE((SELECT array_agg(st."topicKey" ORDER BY st."topicKey") FROM public.content_series_topic st WHERE st."seriesId" = s.id), '{}') AS topics
         FROM public.content_series s
         LEFT JOIN public.commerce_profile cp ON cp.id = s."commerceProfileId"

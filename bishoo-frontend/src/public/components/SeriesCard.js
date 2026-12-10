@@ -21,7 +21,7 @@ export const SeriesCard = ({ s, onNavigate, width = 240 }) => (
     </span>
     <span style={{ padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
       <b style={{ fontSize: 14, lineHeight: '19px', color: INK, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{formatTitle(s.title)}</b>
-      <span style={{ fontSize: 12, color: MUTED }}>{formatName(s.publisher)}{s.followers ? ` · wafuasi ${s.followers}` : ''}</span>
+      <span style={{ fontSize: 12, color: MUTED }}>{formatName(s.publisher)}{s.followers ? ` · wafuasi ${s.followers}` : ''}{s.views != null ? ` · wasomaji ${Number(s.views).toLocaleString('en-US')}` : ''}</span>
     </span>
   </button>
 );
