@@ -1,0 +1,12 @@
+import React from 'react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { SeriesRow } from './SeriesCard';
+
+test('a profile series row shows its title, episode count and opens the series', () => {
+  const onNavigate = jest.fn();
+  render(<SeriesRow s={{ id: 9, title: 'Fedha za duka', episodes: 5, coverUrl: 'color:#14532d' }} onNavigate={onNavigate} />);
+  expect(screen.getByText('Fedha za duka')).toBeInTheDocument();
+  expect(screen.getByText('Sehemu 5')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('series-row-9'));
+  expect(onNavigate).toHaveBeenCalledWith('Series-9');
+});

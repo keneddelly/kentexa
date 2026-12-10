@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import api from '../../api/api';
-import { SeriesCard, seriesRows } from './SeriesCard';
+import { SeriesRow, seriesRows } from './SeriesCard';
 import { readMinutes, stripArticle } from '../utils/articleText';
 
 const INK = '#0f1419';
@@ -82,8 +82,8 @@ export default function CreatorWork({ profileId, pinnedPostId, feed = [], onNavi
       {series.length > 0 && (
         <section>
           <b style={{ display: 'block', fontSize: 18, fontWeight: 800, color: INK, marginBottom: 10 }}>Mfululizo</b>
-          <div style={{ display: 'flex', gap: 10, overflowX: 'auto', scrollbarWidth: 'none' }}>
-            {series.map((s) => <SeriesCard key={s.id} s={s} onNavigate={onNavigate} />)}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {series.map((s) => <SeriesRow key={s.id} s={s} onNavigate={onNavigate} />)}
           </div>
         </section>
       )}
