@@ -157,6 +157,15 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
   }, [isLoggedIn, classifiedId]);
 
 
+  const [publicViews, setPublicViews] = useState(null);
+  useEffect(() => {
+    if (!classified?.id) return undefined;
+    let live = true;
+    Promise.resolve().then(() => api.get(`/listing-stats/classified/${classified.id}/views`))
+      .then((r) => { if (live && Number.isFinite(Number(r?.data?.views))) setPublicViews(Number(r.data.views)); })
+      .catch(() => { if (live) setPublicViews(null); });
+    return () => { live = false; };
+  }, [classified?.id]);
   const goBack = () => onNavigate('back');
   const backBar = (
     <div style={{ height:52, display:'flex', alignItems:'center', padding:'0 8px', backgroundColor:WH, borderBottom:`1px solid ${LINE}` }}>
@@ -215,14 +224,6 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
   // Having the seller role alone is not verification.
   const isVerifiedSeller = !!(classified.commerceProfile?.isVerified || classified.seller?.isOfficialStore);
   const openSeller = () => classified.seller?.id && onNavigate(`CommerceProfile-${classified.seller.id}`, sellerNavParams);
-  const [publicViews, setPublicViews] = useState(null);
-  useEffect(() => {
-    let live = true;
-    Promise.resolve().then(() => api.get(`/listing-stats/classified/${classified.id}/views`))
-      .then((r) => { if (live && Number.isFinite(Number(r?.data?.views))) setPublicViews(Number(r.data.views)); })
-      .catch(() => { if (live) setPublicViews(null); });
-    return () => { live = false; };
-  }, []);
   const isOwner = isLoggedIn && currentUser?.id === classified.seller?.id;
   const flashOn = classified.isFlashSale && classified.flashSalePrice;
   const flashEnds = classified.isFlashSale && classified.flashSaleEndsAt && new Date(classified.flashSaleEndsAt) > new Date();
