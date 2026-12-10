@@ -70,7 +70,12 @@ export class SeriesService {
     if (opts.topic) { params.push(String(opts.topic)); where += ` AND EXISTS (SELECT 1 FROM public.content_series_topic st WHERE st."seriesId" = s.id AND st."topicKey" = $${params.length}::varchar)`; }
     if (opts.communityId) { params.push(Number(opts.communityId)); where += ` AND s."communityId" = $${params.length}::int`; }
     // Personal brand page (owner 2026-11-18): one profile's own series.
-    if (opts.profileId) { params.push(Number(opts.profileId)); where += ` AND s."commerceProfileId" = $${params.length}::int`; }
+    // A profile shows its own series, plus the owner's series that are not linked to any profile yet.
+    if (opts.profileId) {
+      params.push(Number(opts.profileId));
+      const p = params.length;
+      where += ` AND (s."commerceProfileId" = $${p}::int OR (s."commerceProfileId" IS NULL AND s."ownerUserId" = (SELECT cp."ownerId" FROM public.commerce_profile cp WHERE cp.id = $${p}::int)))`;
+    }
     const rows: any[] = await this.db.query(`
       SELECT s.id, s.title, s.description, s."coverUrl", s."publishedAt", s."communityId",
              COALESCE(cp."displayName", u.name) AS publisher, COALESCE(cp."photoUrl", u."avatarUrl") AS "publisherPhoto",
