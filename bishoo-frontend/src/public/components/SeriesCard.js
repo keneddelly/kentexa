@@ -37,6 +37,7 @@ export const SeriesRow = ({ s, onNavigate }) => (
     <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <b style={{ fontFamily: '"Playfair Display",Georgia,serif', fontSize: 17, lineHeight: '22px', color: INK, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{formatTitle(s.title)}</b>
       <span style={{ fontSize: 12, color: MUTED }}>Sehemu {s.episodes}</span>
+      {s.price != null && <span data-testid="series-row-price" style={{ fontSize: 15, fontWeight: 800, color: INK }}>TZS {Number(s.price).toLocaleString('en-US')}</span>}
       <span style={{ marginTop: 'auto', alignSelf: 'flex-start', height: 30, padding: '0 13px', borderRadius: 15, background: INK, color: '#fff', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}>Soma mfululizo</span>
     </span>
   </button>
