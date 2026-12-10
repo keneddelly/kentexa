@@ -26,6 +26,14 @@ const words = (r: { title?: string | null; body?: string | null; intent?: string
   if (title && title !== 'Moment') return title;
   return stripArticle(String(r.body || '')).split('\n').join(' ').trim();
 };
+/** A series cover is an image URL (uploaded, or episode 1's picture) or a plain colour: `color:#rrggbb`. */
+const cleanCover = (v: any): string | null => {
+  const t = String(v ?? '').trim().slice(0, 500);
+  if (!t) return null;
+  if (/^color:#[0-9a-f]{6}$/i.test(t)) return t.toLowerCase();
+  if (/^(https?:\/\/|\/)/i.test(t)) return t;
+  return null;
+};
 const cover = (r: any) => (Array.isArray(r.media) && r.media[0]?.url) || r.imageUrl || null;
 
 @Injectable()
@@ -85,6 +93,7 @@ export class SeriesService {
                WHERE e."seriesId" = s.id AND ${PUBLIC_TO_GUESTS('x')}) AS "latestAt",
              (SELECT COUNT(*)::int FROM public.content_series_follow f WHERE f."seriesId" = s.id) AS followers,
              (SELECT COALESCE(SUM(x.views), 0)::int FROM public.content_series_episode e JOIN public.business_feed_item x ON x.id = e."postId" WHERE e."seriesId" = s.id AND ${PUBLIC_TO_GUESTS('x')}) AS views,
+             (SELECT p."displayPrice" FROM public.product p WHERE p.id = s."productId") AS price,
              COALESCE((SELECT array_agg(st."topicKey" ORDER BY st."topicKey") FROM public.content_series_topic st WHERE st."seriesId" = s.id), '{}') AS topics
         FROM public.content_series s
         LEFT JOIN public.commerce_profile cp ON cp.id = s."commerceProfileId"
@@ -100,6 +109,7 @@ export class SeriesService {
     const id = Number(r.id);
     return {
       id, title: r.title, description: r.description, coverUrl: r.coverUrl, path: seriesPath(id, r.title),
+      price: r.price == null ? null : Number(r.price),
       publisher: r.publisher || 'KenteXa', publisherPhoto: r.publisherPhoto || null, communityId: r.communityId == null ? null : Number(r.communityId),
       topics: Array.isArray(r.topics) ? r.topics : [], episodes: Number(r.episodes || 0), followers: Number(r.followers || 0), views: Number(r.views || 0),
       latestAt: r.latestAt || null, publishedAt: r.publishedAt || null, following: followed.has(id),
@@ -310,7 +320,7 @@ export class SeriesService {
     const id = await this.db.transaction(async (m) => {
       const [row] = await m.query(`INSERT INTO public.content_series (title, description, "coverUrl", "ownerUserId", "commerceProfileId", "communityId", status, "createdByUserId")
         VALUES ($1::varchar, $2::text, $3::varchar, $4::int, $5::int, $6::int, 'draft', $4::int) RETURNING id`,
-        [title, String(body?.description ?? '').trim().slice(0, 2000) || null, String(body?.coverUrl ?? '').trim().slice(0, 500) || null,
+        [title, String(body?.description ?? '').trim().slice(0, 2000) || null, cleanCover(body?.coverUrl),
           adminUserId, Number.isInteger(Number(body?.commerceProfileId)) && Number(body?.commerceProfileId) > 0 ? Number(body.commerceProfileId) : null, communityId]);
       for (const k of topics) await m.query(`INSERT INTO public.content_series_topic ("seriesId", "topicKey") VALUES ($1::int, $2::varchar)`, [row.id, k]);
       return Number(row.id);
@@ -328,7 +338,7 @@ export class SeriesService {
     const put = (col: string, val: any, cast: string) => { params.push(val); sets.push(`"${col}" = $${params.length}::${cast}`); };
     if (body?.title !== undefined) { const t = cleanTitle(body.title); if (!t) throw new BadRequestException(SERIES_TEXT.title); put('title', t, 'varchar'); }
     if (body?.description !== undefined) put('description', String(body.description ?? '').trim().slice(0, 2000) || null, 'text');
-    if (body?.coverUrl !== undefined) put('coverUrl', String(body.coverUrl ?? '').trim().slice(0, 500) || null, 'varchar');
+    if (body?.coverUrl !== undefined) put('coverUrl', cleanCover(body.coverUrl), 'varchar');
     const community = await this.cleanCommunity(body?.communityId);
     if (community !== undefined) put('communityId', community, 'int');
     if (body?.status !== undefined) {

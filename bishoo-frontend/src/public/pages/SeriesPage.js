@@ -10,6 +10,7 @@ import api from '../../api/api';
 import GetAppStrip from '../components/GetAppStrip';
 import { SeriesMark } from '../components/SeriesBar';
 import { formatName, formatTitle } from '../utils/kentexaText';
+import { coverImage, coverFallback } from '../utils/seriesCover';
 
 const INK = '#0f1419';
 const MUTED = '#536471';
@@ -121,9 +122,9 @@ export default function SeriesPage({ seriesId, onNavigate, isLoggedIn }) {
 
       {state === 'ready' && s && (
         <>
-          {s.coverUrl
-            ? <img src={s.coverUrl} alt="" data-testid="series-cover" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', display: 'block', background: '#f1f5f9' }} />
-            : <div aria-hidden="true" style={{ height: 120, background: 'linear-gradient(135deg,#0b1224,#13205a 55%,#1d4ed8)' }} />}
+          {coverImage(s.coverUrl)
+            ? <img src={coverImage(s.coverUrl)} alt="" data-testid="series-cover" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', display: 'block', background: '#f1f5f9' }} />
+            : <div aria-hidden="true" data-testid="series-cover" style={{ height: 120, background: coverFallback(s.coverUrl) }} />}
           <section style={{ padding: '16px 16px 18px', display: 'flex', flexDirection: 'column', gap: 10, borderBottom: `1px solid ${LINE}` }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, letterSpacing: '0.06em', color: BLUE }}>
               <SeriesMark size={13} />MFULULIZO

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import api from '../../api/api';
 import SeriesProductAccess from '../../public/components/SeriesProductAccess';
+import { COVER_COLORS, coverImage, coverFallback } from '../../public/utils/seriesCover';
 
 /**
  * Admin: Mfululizo na Mada (Topic Series #410 phase 3, owner approved 2026-11-17).
@@ -98,6 +99,7 @@ export function SeriesEditor({ id, topics, onBack, mine = false, onNavigate }) {
   const addMine = async (postId) => {
     await run(() => api.post(`${base}/episodes`, { post: postId, title: epTitle || undefined }), 'Sehemu imeongezwa');
   };
+  const firstCover = coverImage(s?.episodes?.[0]?.cover) || null;
   const uploadCover = async (file) => {
     if (!file) return;
     setBusy(true); setMsg('');
@@ -126,9 +128,23 @@ export function SeriesEditor({ id, topics, onBack, mine = false, onNavigate }) {
             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={120} style={input} data-testid="series-edit-title" />
             <Label>Maelezo</Label>
             <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} maxLength={2000} style={{ ...input, resize: 'vertical' }} />
-            <Label>Picha ya juu</Label>
-            {form.coverUrl && <img src={form.coverUrl} alt="" style={{ width: 240, maxWidth: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 10 }} />}
-            <input type="file" accept="image/*" onChange={(e) => uploadCover(e.target.files?.[0])} style={{ fontSize: 14 }} />
+            <Label>Jalada</Label>
+            <div data-testid="cover-preview" style={{ width: 240, maxWidth: '100%', aspectRatio: '16 / 9', borderRadius: 10, overflow: 'hidden', background: coverFallback(form.coverUrl) }}>
+              {coverImage(form.coverUrl) && <img src={coverImage(form.coverUrl)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label style={{ ...btn(false, busy), display: 'inline-flex', alignItems: 'center' }}>
+                Pakia picha
+                <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => uploadCover(e.target.files?.[0])} data-testid="cover-upload" />
+              </label>
+              <button type="button" disabled={busy || !firstCover} onClick={() => setForm((f) => ({ ...f, coverUrl: firstCover }))} style={btn(false, busy || !firstCover)} data-testid="cover-use-episode">Tumia picha ya sehemu ya 1</button>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} aria-label="Rangi ya jalada">
+              {COVER_COLORS.map((c) => (
+                <button key={c} type="button" aria-label={`Rangi ${c}`} aria-pressed={form.coverUrl === `color:${c}`} onClick={() => setForm((f) => ({ ...f, coverUrl: `color:${c}` }))}
+                  style={{ width: 30, height: 30, borderRadius: 15, background: c, cursor: 'pointer', padding: 0, border: form.coverUrl === `color:${c}` ? '3px solid #0f1419' : '1px solid #cfd9de' }} />
+              ))}
+            </div>
             <Label>Mada</Label>
             <TopicChips topics={topics} value={form.topics} onChange={(v) => setForm({ ...form, topics: v })} />
             {!mine && <Label>Jumuiya (namba, si lazima)</Label>}
