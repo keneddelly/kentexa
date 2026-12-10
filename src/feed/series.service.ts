@@ -79,6 +79,7 @@ export class SeriesService {
              (SELECT MAX(e."createdAt") FROM public.content_series_episode e JOIN public.business_feed_item x ON x.id = e."postId"
                WHERE e."seriesId" = s.id AND ${PUBLIC_TO_GUESTS('x')}) AS "latestAt",
              (SELECT COUNT(*)::int FROM public.content_series_follow f WHERE f."seriesId" = s.id) AS followers,
+             (SELECT COALESCE(SUM(x.views), 0)::int FROM public.content_series_episode e JOIN public.business_feed_item x ON x.id = e."postId" WHERE e."seriesId" = s.id AND ${PUBLIC_TO_GUESTS('x')}) AS views,
              COALESCE((SELECT array_agg(st."topicKey" ORDER BY st."topicKey") FROM public.content_series_topic st WHERE st."seriesId" = s.id), '{}') AS topics
         FROM public.content_series s
         LEFT JOIN public.commerce_profile cp ON cp.id = s."commerceProfileId"
@@ -95,7 +96,7 @@ export class SeriesService {
     return {
       id, title: r.title, description: r.description, coverUrl: r.coverUrl, path: seriesPath(id, r.title),
       publisher: r.publisher || 'KenteXa', publisherPhoto: r.publisherPhoto || null, communityId: r.communityId == null ? null : Number(r.communityId),
-      topics: Array.isArray(r.topics) ? r.topics : [], episodes: Number(r.episodes || 0), followers: Number(r.followers || 0),
+      topics: Array.isArray(r.topics) ? r.topics : [], episodes: Number(r.episodes || 0), followers: Number(r.followers || 0), views: Number(r.views || 0),
       latestAt: r.latestAt || null, publishedAt: r.publishedAt || null, following: followed.has(id),
     };
   }
@@ -113,6 +114,7 @@ export class SeriesService {
       SELECT s.*, COALESCE(cp."displayName", u.name) AS publisher, COALESCE(cp."photoUrl", u."avatarUrl") AS "publisherPhoto",
              c.name AS "communityName",
              (SELECT COUNT(*)::int FROM public.content_series_follow f WHERE f."seriesId" = s.id) AS followers,
+             (SELECT COALESCE(SUM(x.views), 0)::int FROM public.content_series_episode e JOIN public.business_feed_item x ON x.id = e."postId" WHERE e."seriesId" = s.id AND ${PUBLIC_TO_GUESTS('x')}) AS views,
              COALESCE((SELECT array_agg(st."topicKey" ORDER BY st."topicKey") FROM public.content_series_topic st WHERE st."seriesId" = s.id), '{}') AS topics
         FROM public.content_series s
         LEFT JOIN public.commerce_profile cp ON cp.id = s."commerceProfileId"

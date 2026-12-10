@@ -215,6 +215,14 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
   // Having the seller role alone is not verification.
   const isVerifiedSeller = !!(classified.commerceProfile?.isVerified || classified.seller?.isOfficialStore);
   const openSeller = () => classified.seller?.id && onNavigate(`CommerceProfile-${classified.seller.id}`, sellerNavParams);
+  const [publicViews, setPublicViews] = useState(null);
+  useEffect(() => {
+    let live = true;
+    Promise.resolve().then(() => api.get(`/listing-stats/classified/${classified.id}/views`))
+      .then((r) => { if (live && Number.isFinite(Number(r?.data?.views))) setPublicViews(Number(r.data.views)); })
+      .catch(() => { if (live) setPublicViews(null); });
+    return () => { live = false; };
+  }, []);
   const isOwner = isLoggedIn && currentUser?.id === classified.seller?.id;
   const flashOn = classified.isFlashSale && classified.flashSalePrice;
   const flashEnds = classified.isFlashSale && classified.flashSaleEndsAt && new Date(classified.flashSaleEndsAt) > new Date();
@@ -263,6 +271,7 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
       <div className="cd-root">
         <div className="cd-grid">
 
+          {publicViews != null && <p data-testid="listing-views" style={{ margin: '8px 16px 0', fontSize: 13, color: '#536471' }}>{t('service_detail.views_count', { count: publicViews })}</p>}
           {isOwner && <ListingStatsCard listingType="classified" listingId={classified.id} />}
           {/* ── Photos ── */}
           <div className="cd-media" style={{ position:'relative', backgroundColor:'#f7f9f9' }}>

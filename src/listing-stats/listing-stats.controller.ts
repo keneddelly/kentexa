@@ -19,6 +19,12 @@ const parseDays = (raw?: string): number => {
 export class ListingStatsController {
   constructor(private readonly stats: ListingStatsService) {}
 
+  /** Public, no login: the all-time number of views of one classified or service (a count only, no people). */
+  @Get(':type/:id/views')
+  publicViews(@Param('type') type: string, @Param('id', ParseIntPipe) id: number) {
+    return this.stats.publicViews(parseType(type), id);
+  }
+
   // Declared first so ':type/:id' does not swallow it.
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
