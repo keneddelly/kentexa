@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -33,6 +33,9 @@ export class GrowthController {
   score(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req: any) {
     return this.growth.scoreLeadById(id, req.user.id, body?.dimensions ?? {});
   }
+
+  @Get('drafts')
+  drafts(@Query('status') status?: string) { return this.growth.listDrafts(status); }
 
   @Post('leads/:id/drafts')
   draft(@Param('id', ParseIntPipe) id: number, @Body() body: any, @Request() req: any) {

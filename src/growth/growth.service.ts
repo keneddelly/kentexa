@@ -40,6 +40,22 @@ export class GrowthService {
          FROM public.growth_leads WHERE ${where} ORDER BY COALESCE(score, -1) DESC, id DESC LIMIT 200`, params);
   }
 
+  /** Drafts waiting for approval, or approved and not yet sent by hand. */
+  async listDrafts(status?: string) {
+    const allowed = ['draft', 'pending_approval', 'approved', 'rejected'];
+    if (status && !allowed.includes(status)) throw new BadRequestException('status');
+    const params: any[] = [];
+    let where = '1=1';
+    if (status) { params.push(status); where += ' AND d.status = $1'; }
+    return this.db.query(
+      `SELECT d.id, d."leadId", l.name AS "leadName", d.platform, d.recipient, d.action, d.language, d."featureKey",
+              d.body, d."contentHash", d.status, d."createdAt",
+              (SELECT a."expiresAt" FROM public.growth_approvals a WHERE a."draftId" = d.id AND NOT a.revoked ORDER BY a.id DESC LIMIT 1) AS "approvedUntil",
+              EXISTS (SELECT 1 FROM public.growth_actions x WHERE x."draftId" = d.id) AS "sentByHand"
+         FROM public.growth_drafts d JOIN public.growth_leads l ON l.id = d."leadId"
+        WHERE ${where} ORDER BY d.id DESC LIMIT 200`, params);
+  }
+
   async addLead(userId: number, body: any) {
     const name = String(body?.name ?? '').trim().slice(0, 160);
     const platform = String(body?.platform ?? '');
