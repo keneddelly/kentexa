@@ -87,6 +87,15 @@ const ServiceDetail = ({ onNavigate, isLoggedIn, serviceId, currentUser, onOpenM
     commentsRef.current.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }, [openComments, ad]);
 
+  const [publicViews, setPublicViews] = useState(null);
+  useEffect(() => {
+    if (!ad?.id) return undefined;
+    let live = true;
+    Promise.resolve().then(() => api.get(`/listing-stats/service/${ad.id}/views`))
+      .then((r) => { if (live && Number.isFinite(Number(r?.data?.views))) setPublicViews(Number(r.data.views)); })
+      .catch(() => { if (live) setPublicViews(null); });
+    return () => { live = false; };
+  }, [ad?.id]);
   const back = () => onNavigate('back');
   const title = t('service_detail.page_title');
 
@@ -123,14 +132,6 @@ const ServiceDetail = ({ onNavigate, isLoggedIn, serviceId, currentUser, onOpenM
   const providerPhoto = ad.commerceProfile?.photoUrl;
   const profileParams = ad.commerceProfile?.id ? { commerceProfileId: ad.commerceProfile.id } : undefined;
   const openProvider = () => ad.provider?.id && onNavigate(`CommerceProfile-${ad.provider.id}`, profileParams);
-  const [publicViews, setPublicViews] = useState(null);
-  useEffect(() => {
-    let live = true;
-    Promise.resolve().then(() => api.get(`/listing-stats/service/${ad.id}/views`))
-      .then((r) => { if (live && Number.isFinite(Number(r?.data?.views))) setPublicViews(Number(r.data.views)); })
-      .catch(() => { if (live) setPublicViews(null); });
-    return () => { live = false; };
-  }, []);
   const isOwner = isLoggedIn && currentUser?.id === ad.provider?.id;
 
   const share = () => {
