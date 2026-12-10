@@ -191,6 +191,7 @@ const QuoteInbox = lazyPage(() => import('./public/pages/QuoteInbox'));
 const AdminAdvertisers = lazyPage(() => import('./admin/pages/AdminAdvertisers'));
 const AdminKentexaFees = lazyPage(() => import('./admin/pages/AdminKentexaFees'));
 const AdminSeries = lazyPage(() => import('./admin/pages/AdminSeries'));
+const AdminGrowth = lazyPage(() => import('./admin/pages/AdminGrowth'));
 const AdminWriters = lazyPage(() => import('./admin/pages/AdminWriters'));
 const AdminShippingCheck = lazyPage(() => import('./admin/pages/AdminShippingCheck'));
 const AdminActivity = lazyPage(() => import('./admin/pages/AdminActivity'));
@@ -1234,6 +1235,8 @@ function App() {
       case 'AdminStaff': return requireAdmin(<AdminStaff activePage={page} {...adminProps} />);
       // Mfululizo na Mada (#410 phase 3).
       case 'AdminSeries': return requireAdmin(<AdminSeries activePage={page} {...adminProps} />);
+      // Kentexa Growth (issue #510, phase 1): admin only; nothing is sent by the system.
+      case 'AdminGrowth': return requireAdmin(<AdminGrowth activePage={page} {...adminProps} />);
       case 'AdminWriters': return requireAdmin(<AdminWriters activePage={page} {...adminProps} />);
       case 'Payments':    return requireAdmin(<Payments activePage={page} {...adminProps} />);
       case 'Sellers':     return requireAdmin(<Sellers activePage={page} {...adminProps} />);
