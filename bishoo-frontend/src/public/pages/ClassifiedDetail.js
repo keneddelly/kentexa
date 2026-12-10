@@ -157,6 +157,15 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
   }, [isLoggedIn, classifiedId]);
 
 
+  const [publicViews, setPublicViews] = useState(null);
+  useEffect(() => {
+    if (!classified?.id) return undefined;
+    let live = true;
+    Promise.resolve().then(() => api.get(`/listing-stats/classified/${classified.id}/views`))
+      .then((r) => { if (live && Number.isFinite(Number(r?.data?.views))) setPublicViews(Number(r.data.views)); })
+      .catch(() => { if (live) setPublicViews(null); });
+    return () => { live = false; };
+  }, [classified?.id]);
   const goBack = () => onNavigate('back');
   const backBar = (
     <div style={{ height:52, display:'flex', alignItems:'center', padding:'0 8px', backgroundColor:WH, borderBottom:`1px solid ${LINE}` }}>
@@ -263,6 +272,7 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
       <div className="cd-root">
         <div className="cd-grid">
 
+          {publicViews != null && <p data-testid="listing-views" style={{ margin: '8px 16px 0', fontSize: 13, color: '#536471' }}>{t('service_detail.views_count', { count: publicViews })}</p>}
           {isOwner && <ListingStatsCard listingType="classified" listingId={classified.id} />}
           {/* ── Photos ── */}
           <div className="cd-media" style={{ position:'relative', backgroundColor:'#f7f9f9' }}>

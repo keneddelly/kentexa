@@ -130,7 +130,7 @@ export default function SeriesPage({ seriesId, onNavigate, isLoggedIn }) {
             </span>
             <h1 data-testid="series-title" style={{ margin: 0, fontSize: 26, lineHeight: '31px', fontWeight: 900, color: INK, overflowWrap: 'anywhere' }}>{formatTitle(s.title)}</h1>
             <span style={{ fontSize: 14, color: MUTED }}>
-              {formatName(s.publisher)} · <b style={{ color: INK }}>Sehemu {s.episodes}</b> · wafuasi {Number(s.followers || 0).toLocaleString('en-US')}
+              {formatName(s.publisher)} · <b style={{ color: INK }}>Sehemu {s.episodes}</b> · wafuasi {Number(s.followers || 0).toLocaleString('en-US')}{s.views != null ? <> · wasomaji {Number(s.views).toLocaleString('en-US')}</> : null}
             </span>
             {s.topics?.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>

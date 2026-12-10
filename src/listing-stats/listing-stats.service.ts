@@ -70,6 +70,15 @@ export class ListingStatsService {
   }
 
   /** Totals and daily history for one listing. Owner or admin only. */
+  /** Public count of views for one listing: a number, nothing about who viewed it. */
+  async publicViews(type: ListingType, id: number): Promise<{ views: number }> {
+    const [r] = await this.ds.query(
+      `SELECT COALESCE(SUM(views), 0)::int AS views FROM listing_daily_stat WHERE "listingType" = $1 AND "listingId" = $2`,
+      [type, id],
+    );
+    return { views: Number(r?.views || 0) };
+  }
+
   async detail(user: { id: number; role?: string }, listingType: ListingType, listingId: number, days: number) {
     const owner = await this.ownerOf(listingType, listingId);
     const isAdmin = user.role === 'admin';

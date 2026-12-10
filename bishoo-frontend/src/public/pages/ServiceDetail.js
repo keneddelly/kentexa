@@ -87,6 +87,15 @@ const ServiceDetail = ({ onNavigate, isLoggedIn, serviceId, currentUser, onOpenM
     commentsRef.current.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }, [openComments, ad]);
 
+  const [publicViews, setPublicViews] = useState(null);
+  useEffect(() => {
+    if (!ad?.id) return undefined;
+    let live = true;
+    Promise.resolve().then(() => api.get(`/listing-stats/service/${ad.id}/views`))
+      .then((r) => { if (live && Number.isFinite(Number(r?.data?.views))) setPublicViews(Number(r.data.views)); })
+      .catch(() => { if (live) setPublicViews(null); });
+    return () => { live = false; };
+  }, [ad?.id]);
   const back = () => onNavigate('back');
   const title = t('service_detail.page_title');
 
@@ -245,6 +254,7 @@ const ServiceDetail = ({ onNavigate, isLoggedIn, serviceId, currentUser, onOpenM
         {Number.isFinite(Number(ad.views)) && <p style={{ margin: '12px 0 0', fontSize: 13, color: GR }}>{t('service_detail.views_count', { count: Number(ad.views) + 1 })}</p>}
       </section>
 
+      {publicViews != null && <p data-testid="listing-views" style={{ margin: '8px 16px 0', fontSize: 13, color: '#536471' }}>{t('service_detail.views_count', { count: publicViews })}</p>}
       {isOwner && <ListingStatsCard listingType="service" listingId={ad.id} />}
       <style>{`.sd-actions{bottom:0}.sd-actions-nav{bottom:calc(60px + env(safe-area-inset-bottom, 0px))}@media (min-width:1024px){.sd-actions-nav{bottom:0}}`}</style>
       {!sent && !isOwner && (
