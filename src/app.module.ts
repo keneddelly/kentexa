@@ -61,6 +61,7 @@ import { SchedulingCheckModule } from './scheduling/scheduling-check.module';
 import { BrandsModule } from './brands/brands.module';
 import { WarrantyModule } from './warranty/warranty.module';
 import { AuditLogModule } from './audit-log/audit-log.module';
+import { GrowthModule } from './growth/growth.module';
 import { ActivityModule } from './activity/activity.module';
 import { BehaviourModule } from './behaviour/behaviour.module';
 import { ListingStatsModule } from './listing-stats/listing-stats.module';
@@ -166,6 +167,7 @@ export const allowDevelopmentSchemaSync =
     ShipmentsModule,
     DispatchRemindersModule,
     AuditLogModule,
+    GrowthModule,
     ActivityModule,
     BehaviourModule,
     ListingStatsModule,
