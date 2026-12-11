@@ -1,7 +1,7 @@
 import { pickSuggestion, Summary, TOPIC_THRESHOLD } from './suggestion-rules';
 
 const base = (over: Partial<Summary> = {}): Summary => ({
-  topics: [], topicLabels: { crypto: 'Crypto' }, communities: [], postsWithPhoto: 1, postsTotal: 1, ...over,
+  topics: [], topicLabels: { crypto: 'Crypto' }, communities: [], seriesTopics: [], postsWithPhoto: 1, postsTotal: 1, ...over,
 });
 
 describe('pickSuggestion', () => {
@@ -37,5 +37,23 @@ describe('pickSuggestion', () => {
 
   it('returns nothing for a new account', () => {
     expect(pickSuggestion(base({ postsTotal: 0, postsWithPhoto: 0 }), new Set())).toBeNull();
+  });
+
+  it('suggests a series after the threshold when no series covers the topic', () => {
+    const s = pickSuggestion(base({
+      topics: [{ topic: 'crypto', posts: TOPIC_THRESHOLD }],
+      communities: [{ id: 9, name: 'Crypto TZ', topicKey: 'crypto' }],
+    }), new Set(['topic_community:crypto']));
+    expect(s?.ruleKey).toBe('series_from_topic');
+    expect(s?.action.page).toBe('MySeries');
+  });
+
+  it('does not suggest a series when one already covers the topic', () => {
+    const s = pickSuggestion(base({
+      topics: [{ topic: 'crypto', posts: 5 }],
+      communities: [{ id: 9, name: 'Crypto TZ', topicKey: 'crypto' }],
+      seriesTopics: ['crypto'],
+    }), new Set(['topic_community:crypto']));
+    expect(s).toBeNull();
   });
 });

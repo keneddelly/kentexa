@@ -4,7 +4,7 @@
  */
 
 /** Rules that may run. Disabling a rule here turns it off without a deploy. */
-export const ENABLED_RULES = ['topic_community', 'first_photo'] as const;
+export const ENABLED_RULES = ['topic_community', 'series_from_topic', 'first_photo'] as const;
 export type RuleKey = (typeof ENABLED_RULES)[number];
 
 export const TOPIC_THRESHOLD = 3; // posts on one topic in the window before we suggest a community
@@ -25,6 +25,7 @@ export interface Summary {
   topics: TopicCount[];
   topicLabels: Record<string, string>;
   communities: CommunityRef[];
+  seriesTopics: string[]; // topics already covered by one of the person's series
   postsWithPhoto: number;
   postsTotal: number;
 }
@@ -55,6 +56,20 @@ export function pickSuggestion(summary: Summary, dismissed: Set<string>): Sugges
           action: { label: 'Unda jumuiya', page: 'CreateCommunity', params: { topicKey: t.topic } },
         });
       }
+    }
+  }
+
+  if (ENABLED.has('series_from_topic')) {
+    const covered = new Set(summary.seriesTopics);
+    const top = [...summary.topics].filter((t) => t.posts >= TOPIC_THRESHOLD && !covered.has(t.topic)).sort((a, b) => b.posts - a.posts);
+    for (const t of top) {
+      const label = summary.topicLabels[t.topic] || t.topic;
+      candidates.push({
+        ruleKey: 'series_from_topic', scopeId: t.topic,
+        title: `Panga machapisho ya ${label} kama mfululizo`,
+        body: `Umeandika kuhusu ${label} mara ${t.posts} katika siku ${WINDOW_DAYS} zilizopita. Mfululizo unawasaidia wasomaji kufuata hatua kwa hatua.`,
+        action: { label: 'Anzisha mfululizo', page: 'MySeries', params: { topicKey: t.topic } },
+      });
     }
   }
 
