@@ -6,6 +6,7 @@ jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(),
 const mockT = key => key;
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: mockT }) }));
 jest.mock('../components/BackBar', () => () => null);
+jest.mock('../components/LocationPicker', () => () => null);
 beforeEach(() => jest.clearAllMocks());
 test('business public edits save to the requested profile without changing its owner account', async () => {
   api.get.mockResolvedValue({ data: { id: 26, ownerId: 7, type: 'business', displayName: 'BiS', username: 'bishoo' } });
