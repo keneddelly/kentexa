@@ -80,6 +80,14 @@ export class SuggestionsService {
           [topicKeys],
         )
       : [];
+    const seriesRows = topicKeys.length
+      ? await this.db.query(
+          `SELECT DISTINCT st."topicKey" FROM public.content_series_topic st
+             JOIN public.content_series s ON s.id = st."seriesId"
+            WHERE s."ownerUserId" = $1 AND st."topicKey" = ANY($2)`,
+          [userId, topicKeys],
+        )
+      : [];
     const [counts] = await this.db.query(
       `SELECT COUNT(*)::int AS total,
               COUNT(*) FILTER (WHERE (jsonb_typeof(x.media) = 'array' AND jsonb_array_length(x.media) > 0) OR x."imageUrl" IS NOT NULL)::int AS "withPhoto"
@@ -91,6 +99,7 @@ export class SuggestionsService {
       topics: topics.map((t: any) => ({ topic: t.topic, posts: Number(t.posts) })),
       topicLabels: Object.fromEntries(labelRows.map((r: any) => [r.key, r.label])),
       communities: communities.map((c: any) => ({ id: c.id, name: c.name, topicKey: c.topicKey })),
+      seriesTopics: seriesRows.map((r: any) => r.topicKey),
       postsWithPhoto: Number(counts?.withPhoto || 0),
       postsTotal: Number(counts?.total || 0),
     };
