@@ -350,6 +350,7 @@ export class ShareController {
     const db = this.db;
     const base = FRONTEND_URL.endsWith('/') ? FRONTEND_URL.slice(0, -1) : FRONTEND_URL;
     const image = (u: unknown) => absoluteImage(u as string) || null;
+    const firstImage = (imgs: unknown) => (Array.isArray(imgs) ? imgs[0] : String(imgs || '').split(',')[0]) || null;
 
     if (type === 'u') {
       const handle = String(ref || '').replace(/^@/, '').toLowerCase();
@@ -406,7 +407,7 @@ export class ShareController {
             AND (x."commerceProfileId" IS NULL OR (cp.status::text = 'active' AND cp."hiddenFromPublic" = false))`, [id]);
       if (!r) return null;
       const url = `${base}/product/${id}-${slugify(r.name)}`;
-      const img = image(Array.isArray(r.images) ? r.images[0] : null);
+      const img = image(firstImage(r.images));
       return {
         title: `${r.name} · KenteXa`,
         description: [r.owner, r.description].filter(Boolean).join(' · '),
@@ -438,7 +439,7 @@ export class ShareController {
               OR EXISTS (SELECT 1 FROM public.identity_profile ip WHERE ip."userId" = x."providerId" AND ip.status::text = 'verified'))`, [id]);
       if (!r) return null;
       const url = `${base}/service/${id}-${slugify(r.title)}`;
-      const img = image(Array.isArray(r.images) ? r.images[0] : null);
+      const img = image(firstImage(r.images));
       return {
         title: `${r.title} · KenteXa`,
         description: [r.owner, r.description].filter(Boolean).join(' · '),
@@ -465,7 +466,7 @@ export class ShareController {
       const preview = postPreview(r);
       const url = `${base}/post/${id}`;
       const media = Array.isArray(r.media) ? r.media : [];
-      const img = image(r.imageUrl || media[0]?.url);
+      const img = image(r.imageUrl || media[0]?.url) || `${BACKEND_URL}/share/card/post/${id}.png`;
       return {
         title: preview.title,
         description: preview.description,
