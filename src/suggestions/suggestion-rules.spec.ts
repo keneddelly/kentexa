@@ -88,4 +88,16 @@ describe('pickSuggestion', () => {
     expect(s?.ruleKey).toBe('service_price');
     expect(s?.action.page).toBe('MyServices');
   });
+
+  it('asks the seller to reply to a customer who has waited too long', () => {
+    const s = pickSuggestion(base({ unanswered: [{ conversationId: 12 }] }), new Set());
+    expect(s?.ruleKey).toBe('unanswered_customer');
+    expect(s?.scopeId).toBe('conversation-12');
+    expect(s?.action.page).toBe('SellerInbox');
+  });
+
+  it('skips a dismissed conversation and moves to the next', () => {
+    const summary = base({ unanswered: [{ conversationId: 12 }, { conversationId: 13 }] });
+    expect(pickSuggestion(summary, new Set(['unanswered_customer:conversation-12']))?.scopeId).toBe('conversation-13');
+  });
 });

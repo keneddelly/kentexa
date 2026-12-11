@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import { ActivityEventService } from '../activity/activity-event.service';
 import { ActivityCategory } from '../activity/entities/activity-event.entity';
 import {
-  ENABLED_RULES, RuleKey, Suggestion, Summary, WINDOW_DAYS, SUGGESTION_COOLDOWN_DAYS, pickSuggestion,
+  ENABLED_RULES, RuleKey, Suggestion, Summary, WINDOW_DAYS, SUGGESTION_COOLDOWN_DAYS, UNANSWERED_HOURS, pickSuggestion,
 } from './suggestion-rules';
 
 const SURFACES = new Set(['workspace']);
@@ -100,6 +100,33 @@ export class SuggestionsService {
     };
   }
 
+  /** Open conversations where the customer wrote last and nobody has replied for UNANSWERED_HOURS. */
+  private async unansweredSummary(userId: number): Promise<{ unanswered: { conversationId: number }[] }> {
+    const convs = await this.db.query(
+      `SELECT c.id FROM public.conversation c
+        WHERE c."sellerId" = $1 AND c.status::text IN ('open', 'pending')
+          AND c."lastMessageAt" IS NOT NULL
+          AND c."lastMessageAt" < NOW() - ($2::int * INTERVAL '1 hour')
+        ORDER BY c."lastMessageAt" ASC LIMIT 20`,
+      [userId, UNANSWERED_HOURS],
+    ).catch(() => []);
+    if (!convs.length) return { unanswered: [] };
+    const ids = convs.map((c: any) => Number(c.id));
+    // Only ids, sender type and time are read here, never the message text.
+    const last = await this.db.query(
+      `SELECT DISTINCT ON (m."conversationId") m."conversationId" AS "conversationId", m."senderType"::text AS "senderType", m."createdAt"
+         FROM public.conversation_message m WHERE m."conversationId" = ANY($1)
+        ORDER BY m."conversationId", m."createdAt" DESC, m.id DESC`,
+      [ids],
+    ).catch(() => []);
+    const cutoff = Date.now() - UNANSWERED_HOURS * 3600_000;
+    const unanswered = last
+      .filter((m: any) => m.senderType === 'customer' && new Date(m.createdAt).getTime() < cutoff)
+      .map((m: any) => ({ conversationId: Number(m.conversationId) }))
+      .slice(0, 5);
+    return { unanswered };
+  }
+
   private async summary(userId: number): Promise<Summary> {
     const topics = await this.db.query(
       `SELECT x.topic, COUNT(*)::int AS posts FROM public.business_feed_item x
@@ -134,8 +161,10 @@ export class SuggestionsService {
       [userId],
     );
     const commerce = await this.commerceSummary(userId);
+    const messaging = await this.unansweredSummary(userId);
     return {
       ...commerce,
+      ...messaging,
       topics: topics.map((t: any) => ({ topic: t.topic, posts: Number(t.posts) })),
       topicLabels: Object.fromEntries(labelRows.map((r: any) => [r.key, r.label])),
       communities: communities.map((c: any) => ({ id: c.id, name: c.name, topicKey: c.topicKey })),
