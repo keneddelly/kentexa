@@ -4,7 +4,9 @@
  */
 
 /** Rules that may run. Disabling a rule here turns it off without a deploy. */
-export const ENABLED_RULES = ['topic_community', 'series_from_topic', 'store_profile', 'product_details', 'service_price', 'low_stock', 'first_photo'] as const;
+export const ENABLED_RULES = ['topic_community', 'series_from_topic', 'unanswered_customer', 'store_profile', 'product_details', 'service_price', 'low_stock', 'first_photo'] as const;
+
+export const UNANSWERED_HOURS = 4; // customer waiting this long without a reply gets a card
 export type RuleKey = (typeof ENABLED_RULES)[number];
 
 export const TOPIC_THRESHOLD = 3; // posts on one topic in the window before we suggest a community
@@ -33,6 +35,8 @@ export interface Summary {
   productsNeedingDetails?: { id: number; name: string; noPrice: boolean; noPhoto: boolean }[];
   servicesNeedingPrice?: { id: number; title: string }[];
   lowStock?: { id: number; name: string; stock: number }[];
+  // Conversations whose latest message is from the customer and is older than UNANSWERED_HOURS. Ids only, never content.
+  unanswered?: { conversationId: number }[];
 }
 
 const ENABLED = new Set<string>(ENABLED_RULES);
@@ -74,6 +78,17 @@ export function pickSuggestion(summary: Summary, dismissed: Set<string>): Sugges
         title: `Panga machapisho ya ${label} kama mfululizo`,
         body: `Umeandika kuhusu ${label} mara ${t.posts} katika siku ${WINDOW_DAYS} zilizopita. Mfululizo unawasaidia wasomaji kufuata hatua kwa hatua.`,
         action: { label: 'Anzisha mfululizo', page: 'MySeries', params: { topicKey: t.topic } },
+      });
+    }
+  }
+
+  if (ENABLED.has('unanswered_customer')) {
+    for (const u of summary.unanswered || []) {
+      candidates.push({
+        ruleKey: 'unanswered_customer', scopeId: `conversation-${u.conversationId}`,
+        title: 'Mteja anasubiri jibu',
+        body: `Mazungumzo yamekaa zaidi ya saa ${UNANSWERED_HOURS} bila jibu. Jibu mapema ili usipoteze mteja.`,
+        action: { label: 'Fungua kikasha', page: 'SellerInbox' },
       });
     }
   }
