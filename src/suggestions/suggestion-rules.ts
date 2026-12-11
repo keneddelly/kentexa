@@ -4,7 +4,7 @@
  */
 
 /** Rules that may run. Disabling a rule here turns it off without a deploy. */
-export const ENABLED_RULES = ['topic_community', 'series_from_topic', 'first_photo'] as const;
+export const ENABLED_RULES = ['topic_community', 'series_from_topic', 'store_profile', 'product_details', 'service_price', 'low_stock', 'first_photo'] as const;
 export type RuleKey = (typeof ENABLED_RULES)[number];
 
 export const TOPIC_THRESHOLD = 3; // posts on one topic in the window before we suggest a community
@@ -28,6 +28,11 @@ export interface Summary {
   seriesTopics: string[]; // topics already covered by one of the person's series
   postsWithPhoto: number;
   postsTotal: number;
+  // Phase 2 (commerce). Optional: absent means "nothing to check" for this person.
+  commerce?: { products: number; services: number; hasStoreWhatsApp: boolean; hasStoreLocation: boolean };
+  productsNeedingDetails?: { id: number; name: string; noPrice: boolean; noPhoto: boolean }[];
+  servicesNeedingPrice?: { id: number; title: string }[];
+  lowStock?: { id: number; name: string; stock: number }[];
 }
 
 const ENABLED = new Set<string>(ENABLED_RULES);
@@ -69,6 +74,51 @@ export function pickSuggestion(summary: Summary, dismissed: Set<string>): Sugges
         title: `Panga machapisho ya ${label} kama mfululizo`,
         body: `Umeandika kuhusu ${label} mara ${t.posts} katika siku ${WINDOW_DAYS} zilizopita. Mfululizo unawasaidia wasomaji kufuata hatua kwa hatua.`,
         action: { label: 'Anzisha mfululizo', page: 'MySeries', params: { topicKey: t.topic } },
+      });
+    }
+  }
+
+  const c = summary.commerce;
+  if (ENABLED.has('store_profile') && c && c.products + c.services > 0 && (!c.hasStoreWhatsApp || !c.hasStoreLocation)) {
+    const missing = [!c.hasStoreWhatsApp && 'namba ya WhatsApp', !c.hasStoreLocation && 'eneo la biashara'].filter(Boolean).join(' na ');
+    candidates.push({
+      ruleKey: 'store_profile', scopeId: 'store',
+      title: 'Kamilisha wasifu wa duka lako',
+      body: `Duka lako halina ${missing}. Wateja wanahitaji kujua wapi pa kukupata na jinsi ya kuwasiliana nawe.`,
+      action: { label: 'Fungua mipangilio ya duka', page: 'StoreSettings' },
+    });
+  }
+
+  if (ENABLED.has('product_details')) {
+    for (const p of summary.productsNeedingDetails || []) {
+      const what = [p.noPrice && 'bei', p.noPhoto && 'picha'].filter(Boolean).join(' na ');
+      candidates.push({
+        ruleKey: 'product_details', scopeId: `product-${p.id}`,
+        title: `Ongeza ${what} kwa ${p.name}`,
+        body: 'Bidhaa yenye bei na picha inaonekana zaidi na wateja wanaiamini zaidi.',
+        action: { label: 'Hariri bidhaa', page: `EditProduct-${p.id}` },
+      });
+    }
+  }
+
+  if (ENABLED.has('service_price')) {
+    for (const sv of summary.servicesNeedingPrice || []) {
+      candidates.push({
+        ruleKey: 'service_price', scopeId: `service-${sv.id}`,
+        title: `Weka bei ya ${sv.title}`,
+        body: 'Huduma yenye bei inaeleweka haraka, na wateja wanaiuliza kidogo.',
+        action: { label: 'Fungua huduma zangu', page: 'MyServices' },
+      });
+    }
+  }
+
+  if (ENABLED.has('low_stock')) {
+    for (const p of summary.lowStock || []) {
+      candidates.push({
+        ruleKey: 'low_stock', scopeId: `stock-${p.id}`,
+        title: `Stoki ya ${p.name} inaisha`,
+        body: `Imebaki ${p.stock}. Ongeza stoki kabla wateja hawajakosa.`,
+        action: { label: 'Hariri bidhaa', page: `EditProduct-${p.id}` },
       });
     }
   }

@@ -56,4 +56,36 @@ describe('pickSuggestion', () => {
     }), new Set(['topic_community:crypto']));
     expect(s).toBeNull();
   });
+
+  it('asks a store with products to add its WhatsApp and location', () => {
+    const s = pickSuggestion(base({ commerce: { products: 2, services: 0, hasStoreWhatsApp: false, hasStoreLocation: true } }), new Set());
+    expect(s?.ruleKey).toBe('store_profile');
+    expect(s?.action.page).toBe('StoreSettings');
+  });
+
+  it('does not ask a person with no products or services about the store', () => {
+    const s = pickSuggestion(base({ commerce: { products: 0, services: 0, hasStoreWhatsApp: false, hasStoreLocation: false } }), new Set());
+    expect(s).toBeNull();
+  });
+
+  it('points at the product that needs a price or photo, and skips dismissed ones', () => {
+    const summary = base({
+      commerce: { products: 2, services: 0, hasStoreWhatsApp: true, hasStoreLocation: true },
+      productsNeedingDetails: [{ id: 5, name: 'Kamera', noPrice: true, noPhoto: false }, { id: 6, name: 'Simu', noPrice: false, noPhoto: true }],
+    });
+    expect(pickSuggestion(summary, new Set())?.action.page).toBe('EditProduct-5');
+    expect(pickSuggestion(summary, new Set(['product_details:product-5']))?.action.page).toBe('EditProduct-6');
+  });
+
+  it('warns about low stock', () => {
+    const s = pickSuggestion(base({ lowStock: [{ id: 7, name: 'Betri', stock: 1 }] }), new Set());
+    expect(s?.ruleKey).toBe('low_stock');
+    expect(s?.title).toContain('Betri');
+  });
+
+  it('asks for a price on a service without one', () => {
+    const s = pickSuggestion(base({ servicesNeedingPrice: [{ id: 3, title: 'Fundi wa umeme' }] }), new Set());
+    expect(s?.ruleKey).toBe('service_price');
+    expect(s?.action.page).toBe('MyServices');
+  });
 });

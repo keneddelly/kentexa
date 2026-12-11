@@ -62,6 +62,44 @@ export class SuggestionsService {
     });
   }
 
+  private async commerceSummary(userId: number): Promise<Partial<Summary>> {
+    const [u] = await this.db.query(
+      `SELECT "storeWhatsApp", "businessLocation",
+              (SELECT COUNT(*)::int FROM public.product p WHERE p."sellerId" = $1 AND p."isActive" = true) AS products,
+              (SELECT COUNT(*)::int FROM public.service_ad sa WHERE sa."providerId" = $1 AND sa.status::text = 'active') AS services
+         FROM public."user" WHERE id = $1`, [userId]).catch(() => []);
+    const products = await this.db.query(
+      `SELECT id, name, "basePrice", images, stock FROM public.product
+        WHERE "sellerId" = $1 AND "isActive" = true ORDER BY "updatedAt" DESC LIMIT 50`, [userId]).catch(() => []);
+    const services = await this.db.query(
+      `SELECT id, title, price, "priceType"::text AS "priceType" FROM public.service_ad
+        WHERE "providerId" = $1 AND status::text = 'active' ORDER BY "updatedAt" DESC LIMIT 50`, [userId]).catch(() => []);
+    // Checked in code, not SQL, so the image column type does not matter.
+    const productsNeedingDetails = products
+      .map((p: any) => ({ id: Number(p.id), name: String(p.name || 'bidhaa'), noPrice: !(Number(p.basePrice) > 0), noPhoto: !(Array.isArray(p.images) && p.images.length > 0) }))
+      .filter((p) => p.noPrice || p.noPhoto)
+      .slice(0, 5);
+    const lowStock = products
+      .map((p: any) => ({ id: Number(p.id), name: String(p.name || 'bidhaa'), stock: Number(p.stock) }))
+      .filter((p) => p.stock >= 1 && p.stock <= 2)
+      .slice(0, 5);
+    const servicesNeedingPrice = services
+      .filter((sv: any) => ['per_hour', 'per_job', 'per_day'].includes(sv.priceType) && !(Number(sv.price) > 0))
+      .map((sv: any) => ({ id: Number(sv.id), title: String(sv.title || 'huduma') }))
+      .slice(0, 5);
+    return {
+      commerce: {
+        products: Number(u?.products || 0),
+        services: Number(u?.services || 0),
+        hasStoreWhatsApp: !!String(u?.storeWhatsApp || '').trim(),
+        hasStoreLocation: !!String(u?.businessLocation || '').trim(),
+      },
+      productsNeedingDetails,
+      lowStock,
+      servicesNeedingPrice,
+    };
+  }
+
   private async summary(userId: number): Promise<Summary> {
     const topics = await this.db.query(
       `SELECT x.topic, COUNT(*)::int AS posts FROM public.business_feed_item x
@@ -95,7 +133,9 @@ export class SuggestionsService {
         WHERE x."businessId" = $1 AND x.status::text = 'published'`,
       [userId],
     );
+    const commerce = await this.commerceSummary(userId);
     return {
+      ...commerce,
       topics: topics.map((t: any) => ({ topic: t.topic, posts: Number(t.posts) })),
       topicLabels: Object.fromEntries(labelRows.map((r: any) => [r.key, r.label])),
       communities: communities.map((c: any) => ({ id: c.id, name: c.name, topicKey: c.topicKey })),
