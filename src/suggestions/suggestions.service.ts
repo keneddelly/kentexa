@@ -35,8 +35,8 @@ export class SuggestionsService {
       if (suggestion) {
         await this.activity?.record({
           eventType: 'SUGGESTION_SHOWN', category: ActivityCategory.SOCIAL,
-          actorId: userId, targetType: 'suggestion', targetId: suggestion.ruleKey,
-          metadata: { scopeId: suggestion.scopeId, surface },
+          actorId: userId, targetType: 'suggestion',
+          metadata: { ruleKey: suggestion.ruleKey, scopeId: suggestion.scopeId, surface },
         });
       }
       return suggestion;
@@ -57,8 +57,8 @@ export class SuggestionsService {
     );
     await this.activity?.record({
       eventType: 'SUGGESTION_DISMISSED', category: ActivityCategory.SOCIAL,
-      actorId: userId, targetType: 'suggestion', targetId: ruleKey,
-      metadata: { scopeId: scope },
+      actorId: userId, targetType: 'suggestion',
+      metadata: { ruleKey, scopeId: scope },
     });
   }
 
