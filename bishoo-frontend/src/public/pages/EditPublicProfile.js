@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import BackBar from '../components/BackBar';
+import LocationPicker from '../components/LocationPicker';
 import api from '../../api/api';
 
 const inputStyle = { width: '100%', boxSizing: 'border-box', padding: 12, fontSize: 16, border: '1px solid #cbd5e1', borderRadius: 10, fontFamily: 'inherit' };
@@ -13,6 +14,8 @@ const EditPublicProfile = ({ commerceProfileId, activeProfileId, currentUser, on
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState('');
   const [error, setError] = useState('');
+  // Structured location (Mkoa / Wilaya / Kata). The saved text is built from it, so profiles keep one format.
+  const [place, setPlace] = useState({ regionId: null, regionName: '', districtId: null, districtName: '', wardId: null, wardName: '' });
   useEffect(() => {
     let cancelled = false;
     setLoading(true); setError('');
@@ -72,7 +75,18 @@ const EditPublicProfile = ({ commerceProfileId, activeProfileId, currentUser, on
               {uploading === field && <p role="status">{t('register.photo_uploading')}</p>}
             </div>
           ))}
-          {['displayName','username','location','bio'].map(field => (
+          <div style={{ marginBottom: 20 }}>
+            <label style={{ display: 'block', fontSize: 16, fontWeight: 700, marginBottom: 8 }}>{t('profile_editor.location')}</label>
+            <LocationPicker
+              value={place}
+              onChange={next => {
+                setPlace(next);
+                setForm(prev => ({ ...prev, location: [next.wardName, next.districtName, next.regionName].filter(Boolean).join(', ') }));
+              }}
+            />
+            {form.location && <p style={{ fontSize: 14, color: '#64748b', margin: '8px 0 0' }}>{form.location}</p>}
+          </div>
+          {['displayName','username','bio'].map(field => (
             <div key={field} style={{ marginBottom: 20 }}>
               <label htmlFor={field} style={{ display: 'block', fontSize: 16, fontWeight: 700, marginBottom: 8 }}>{t('profile_editor.' + field)}</label>
               {field === 'bio' ? <textarea id={field} rows={5} value={form[field]} disabled={saving} onChange={e => setForm({ ...form, [field]: e.target.value })} style={inputStyle} /> :
