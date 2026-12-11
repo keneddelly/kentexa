@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { IdentityPill } from '../components/BottomNav';
 import GoalsCard from '../components/GoalsCard';
+import SuggestionCard from '../components/SuggestionCard';
 import api from '../../api/api';
 import TeamWork from '../components/TeamWork';
 import { getMyBusinesses } from '../../api/business';
@@ -181,6 +182,7 @@ export default function Workspace({ onNavigate, isLoggedIn, currentUser, activeC
         {error && <div role="alert" style={{ background: '#fef2f2', color: '#b91c1c', borderRadius: 12, padding: '10px 14px', fontSize: 14 }}>{error}</div>}
 
         {/* What the person said at the welcome they want to do, not finished yet (owner 2026-11-09). */}
+        <SuggestionCard onNavigate={onNavigate} />
         <GoalsCard currentUser={currentUser} roleOptions={roleOptions} businesses={businesses} onNavigate={onNavigate} />
 
         {/* Invitations to a business's team and the businesses I work for (owner 2026-11-03). */}

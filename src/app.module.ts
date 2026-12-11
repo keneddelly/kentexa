@@ -62,6 +62,7 @@ import { BrandsModule } from './brands/brands.module';
 import { WarrantyModule } from './warranty/warranty.module';
 import { AuditLogModule } from './audit-log/audit-log.module';
 import { GrowthModule } from './growth/growth.module';
+import { SuggestionsModule } from './suggestions/suggestions.module';
 import { ActivityModule } from './activity/activity.module';
 import { BehaviourModule } from './behaviour/behaviour.module';
 import { ListingStatsModule } from './listing-stats/listing-stats.module';
@@ -168,6 +169,7 @@ export const allowDevelopmentSchemaSync =
     DispatchRemindersModule,
     AuditLogModule,
     GrowthModule,
+    SuggestionsModule,
     ActivityModule,
     BehaviourModule,
     ListingStatsModule,

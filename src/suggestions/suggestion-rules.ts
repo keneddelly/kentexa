@@ -1,0 +1,71 @@
+/**
+ * Suggestions engine, phase 1 (docs/KENTEXA_SUGGESTIONS_ENGINE.md, approved 2026-12-11).
+ * Pure rules: deterministic, no AI, no database. Input is the person's own activity summary.
+ */
+
+/** Rules that may run. Disabling a rule here turns it off without a deploy. */
+export const ENABLED_RULES = ['topic_community', 'first_photo'] as const;
+export type RuleKey = (typeof ENABLED_RULES)[number];
+
+export const TOPIC_THRESHOLD = 3; // posts on one topic in the window before we suggest a community
+export const WINDOW_DAYS = 30;
+export const SUGGESTION_COOLDOWN_DAYS = 30;
+
+export interface Suggestion {
+  ruleKey: RuleKey;
+  scopeId: string; // what the suggestion is about, e.g. the topic key
+  title: string;
+  body: string;
+  action: { label: string; page: string; params?: Record<string, unknown> };
+}
+
+export interface TopicCount { topic: string; posts: number }
+export interface CommunityRef { id: number; name: string; topicKey: string }
+export interface Summary {
+  topics: TopicCount[];
+  topicLabels: Record<string, string>;
+  communities: CommunityRef[];
+  postsWithPhoto: number;
+  postsTotal: number;
+}
+
+const ENABLED = new Set<string>(ENABLED_RULES);
+
+/** Pick at most one suggestion for the workspace, skipping dismissed ones. */
+export function pickSuggestion(summary: Summary, dismissed: Set<string>): Suggestion | null {
+  const candidates: Suggestion[] = [];
+
+  if (ENABLED.has('topic_community')) {
+    const top = [...summary.topics].filter((t) => t.posts >= TOPIC_THRESHOLD).sort((a, b) => b.posts - a.posts);
+    for (const t of top) {
+      const label = summary.topicLabels[t.topic] || t.topic;
+      const existing = summary.communities.find((c) => c.topicKey === t.topic);
+      if (existing) {
+        candidates.push({
+          ruleKey: 'topic_community', scopeId: t.topic,
+          title: `Jiunge na jumuiya ya ${label}`,
+          body: `Umeandika kuhusu ${label} mara ${t.posts} katika siku ${WINDOW_DAYS} zilizopita. Jumuiya hii inakusanya watu wenye mada hiyo.`,
+          action: { label: 'Fungua jumuiya', page: `Community-${existing.id}` },
+        });
+      } else {
+        candidates.push({
+          ruleKey: 'topic_community', scopeId: t.topic,
+          title: `Unda jumuiya ya ${label}?`,
+          body: `Umeandika kuhusu ${label} mara ${t.posts} katika siku ${WINDOW_DAYS} zilizopita. Jumuiya inakusanya watu wote wenye mada hiyo.`,
+          action: { label: 'Unda jumuiya', page: 'CreateCommunity', params: { topicKey: t.topic } },
+        });
+      }
+    }
+  }
+
+  if (ENABLED.has('first_photo') && summary.postsTotal > 0 && summary.postsWithPhoto === 0) {
+    candidates.push({
+      ruleKey: 'first_photo', scopeId: 'account',
+      title: 'Ongeza picha kwenye machapisho yako',
+      body: 'Machapisho yenye picha yanaonekana zaidi na watu wanashirikiana nayo zaidi.',
+      action: { label: 'Andika chapisho', page: 'Composer' },
+    });
+  }
+
+  return candidates.find((c) => !dismissed.has(`${c.ruleKey}:${c.scopeId}`)) ?? null;
+}
