@@ -148,7 +148,10 @@ export class ShareController {
     };
     try {
       // Each section fails alone: one bad query is logged and leaves the rest of the sitemap in place.
+      // If every section fails (database down), the request still becomes a 503, never an empty 200.
+      let failedSections = 0;
       const safe = (q: any) => Promise.resolve(q).catch((err) => {
+        failedSections += 1;
         this.logger.error(`sitemap section failed: ${err?.message || err}`, err?.stack);
         return [];
       });
@@ -195,6 +198,7 @@ export class ShareController {
       add(communities, (r) => '/community/' + r.id);
       add(seriesRows, (r) => `/series/${r.id}${slugify(r.title) ? `-${slugify(r.title)}` : ''}`);
       add(topicRows, (r) => '/topic/' + r.key);
+      if (failedSections >= 8) throw new Error('every sitemap section failed');
       // Soko (the marketplace page) is one fixed public page, kentexa.com/soko.
       rows.push({ loc: base + '/soko' });
       const body = rows.map((r) => `<url><loc>${xml(r.loc)}</loc>${r.lastmod ? `<lastmod>${new Date(r.lastmod).toISOString()}</lastmod>` : ''}</url>`).join('');
