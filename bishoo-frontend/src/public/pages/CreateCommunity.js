@@ -14,9 +14,10 @@ const field = { width: '100%', boxSizing: 'border-box', border: `1px solid ${LIN
 const pill = (on) => ({ padding: '6px 12px', borderRadius: 16, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700,
   border: `1px solid ${on ? INK : LINE}`, background: '#fff', color: on ? INK : MUTED });
 
-export default function CreateCommunity({ onNavigate, isLoggedIn }) {
+export default function CreateCommunity({ onNavigate, isLoggedIn, topicKey }) {
   const [topics, setTopics] = useState([]);
-  const [form, setForm] = useState({ name: '', purpose: '', topicKey: '', rules: '', joinPolicy: 'open' });
+  // topicKey arrives from a suggestion ("Unda jumuiya ya ...") and pre-selects the topic.
+  const [form, setForm] = useState({ name: '', purpose: '', topicKey: topicKey || '', rules: '', joinPolicy: 'open' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
