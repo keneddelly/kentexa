@@ -13,6 +13,7 @@ import { CommerceProfileType } from '../commerce-profiles/entities/commerce-prof
 import { FRONTEND_URL, BACKEND_URL } from '../config/urls.config';
 import { nameStyle } from './cards/share-cards.controller';
 import { stripArticle } from '../feed/article-text';
+import { renderCrawlerPage, profileLd, serviceLd, creativeWorkLd, CrawlerPageInput } from './crawler-page';
 
 // Social/search crawlers never execute JavaScript, so a pure client-side
 // React fix can't give shared links a rich preview card — this route is the
@@ -325,6 +326,191 @@ export class ShareController {
       // Viral engine A3: an open community shows its KenteXa card; a request-only one the general card.
       return { ...communityPreview(r), image: r.joinPolicy === 'open' ? `${BACKEND_URL}/share/card/community/${id}.png` : null, path };
     }
+    return null;
+  }
+
+  /**
+   * SEO step 3: real, readable HTML for crawlers that never run JavaScript (ChatGPT, Perplexity,
+   * search bots). Public data only, with the same visibility rules as the sitemap. Humans are
+   * sent to the app; this page is for machines.
+   */
+  @Get('page/:type/:ref')
+  async crawlerPage(@Param('type') type: string, @Param('ref') ref: string, @Res() res: Response) {
+    const input = await this.crawlerInput(type, ref).catch((err) => {
+      this.logger.error(`crawler page failed: ${err?.message || err}`, err?.stack);
+      return null;
+    });
+    if (!input) return res.status(404).type('text').send('Not found');
+    res.set('Cache-Control', 'public, max-age=300');
+    return res.type('html').send(renderCrawlerPage(input));
+  }
+
+  private async crawlerInput(type: string, ref: string): Promise<CrawlerPageInput | null> {
+    if (!this.db) return null;
+    const db = this.db;
+    const base = FRONTEND_URL.endsWith('/') ? FRONTEND_URL.slice(0, -1) : FRONTEND_URL;
+    const image = (u: unknown) => absoluteImage(u as string) || null;
+
+    if (type === 'u') {
+      const handle = String(ref || '').replace(/^@/, '').toLowerCase();
+      if (!/^[a-z0-9_]{2,40}$/.test(handle)) return null;
+      const [p] = await db.query(
+        `SELECT cp.id, cp.username, cp."displayName", cp.bio, cp.location, cp.type::text AS type,
+                cp."photoUrl", cp."coverImage"
+           FROM public.commerce_profile cp
+          WHERE lower(cp.username) = $1::varchar AND cp.status::text = 'active' AND cp."hiddenFromPublic" = false
+          LIMIT 1`, [handle]);
+      if (!p) return null;
+      const products = await db.query(
+        `SELECT x.name FROM public.product x
+          WHERE x."commerceProfileId" = $1 AND x."isActive" = true AND x."isAvailable" = true
+            AND x."availableOnline" = true AND x.stock > 0
+          ORDER BY x."updatedAt" DESC LIMIT 12`, [p.id]).catch(() => []);
+      const services = await db.query(
+        `SELECT x.title FROM public.service_ad x
+          WHERE x."commerceProfileId" = $1 AND x.status::text = 'active'
+          ORDER BY x."updatedAt" DESC LIMIT 12`, [p.id]).catch(() => []);
+      const url = `${base}/@${p.username}`;
+      const isBusiness = p.type === 'business';
+      const offers = [
+        ...products.map((r: any) => r.name),
+        ...services.map((r: any) => r.title),
+      ].filter(Boolean);
+      return {
+        title: `${p.displayName} (@${p.username}) | KenteXa`,
+        description: [p.bio, p.location].filter(Boolean).join(' · ') || `${p.displayName} kwenye KenteXa`,
+        url,
+        image: image(p.photoUrl || p.coverImage),
+        heading: p.displayName,
+        paragraphs: [p.bio || ''],
+        facts: [
+          { label: 'Aina', value: isBusiness ? 'Biashara' : 'Mtu binafsi' },
+          { label: 'Mahali', value: p.location || '' },
+          { label: 'Bidhaa na huduma', value: offers.join(', ') },
+        ],
+        jsonLd: [profileLd({ name: p.displayName, url, description: p.bio, image: image(p.photoUrl || p.coverImage), isBusiness, location: p.location })],
+      };
+    }
+
+    const id = parseRef(ref);
+    if (!id) return null;
+    const cpName = `COALESCE(cp."displayName", u.name)`;
+
+    if (type === 'product') {
+      const [r] = await db.query(
+        `SELECT x.name, x.description, x."basePrice" AS price, x.images, ${cpName} AS owner, cp.username
+           FROM public.product x
+           LEFT JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
+           LEFT JOIN public."user" u ON u.id = x."sellerId"
+          WHERE x.id = $1 AND x."isActive" = true AND x."isAvailable" = true AND x."availableOnline" = true AND x.stock > 0
+            AND (x."commerceProfileId" IS NULL OR (cp.status::text = 'active' AND cp."hiddenFromPublic" = false))`, [id]);
+      if (!r) return null;
+      const url = `${base}/product/${id}-${slugify(r.name)}`;
+      const img = image(Array.isArray(r.images) ? r.images[0] : null);
+      return {
+        title: `${r.name} · KenteXa`,
+        description: [r.owner, r.description].filter(Boolean).join(' · '),
+        url, image: img, heading: r.name,
+        paragraphs: [r.description || ''],
+        facts: [
+          { label: 'Bei', value: Number(r.price) > 0 ? `TZS ${Math.round(Number(r.price)).toLocaleString('en-US')}` : '' },
+          { label: 'Muuzaji', value: r.owner || '' },
+        ],
+        jsonLd: [{
+          '@context': 'https://schema.org', '@type': 'Product', name: r.name, url,
+          ...(r.description ? { description: r.description } : {}),
+          ...(img ? { image: img } : {}),
+          brand: { '@type': 'Organization', name: r.owner || 'KenteXa' },
+          ...(Number(r.price) > 0 ? { offers: { '@type': 'Offer', price: Math.round(Number(r.price)), priceCurrency: 'TZS', url, availability: 'https://schema.org/InStock' } } : {}),
+        }],
+      };
+    }
+
+    if (type === 'service') {
+      const [r] = await db.query(
+        `SELECT x.title, x.description, x.price, x.images, ${cpName} AS owner, cp.username
+           FROM public.service_ad x
+           LEFT JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
+           LEFT JOIN public."user" u ON u.id = x."providerId"
+          WHERE x.id = $1 AND x.status::text = 'active'
+            AND (x."commerceProfileId" IS NULL OR (cp.status::text = 'active' AND cp."hiddenFromPublic" = false))
+            AND (x."createdAt" < TIMESTAMPTZ '2026-10-14T00:00:00+03:00'
+              OR EXISTS (SELECT 1 FROM public.identity_profile ip WHERE ip."userId" = x."providerId" AND ip.status::text = 'verified'))`, [id]);
+      if (!r) return null;
+      const url = `${base}/service/${id}-${slugify(r.title)}`;
+      const img = image(Array.isArray(r.images) ? r.images[0] : null);
+      return {
+        title: `${r.title} · KenteXa`,
+        description: [r.owner, r.description].filter(Boolean).join(' · '),
+        url, image: img, heading: r.title,
+        paragraphs: [r.description || ''],
+        facts: [
+          { label: 'Bei', value: Number(r.price) > 0 ? `TZS ${Math.round(Number(r.price)).toLocaleString('en-US')}` : '' },
+          { label: 'Mtoa huduma', value: r.owner || '' },
+        ],
+        jsonLd: [serviceLd({ name: r.title, url, description: r.description, provider: r.owner || 'KenteXa', providerUrl: r.username ? `${base}/@${r.username}` : undefined, price: Number(r.price), image: img })],
+      };
+    }
+
+    if (type === 'post') {
+      const [r] = await db.query(
+        `SELECT x.title, x.body, x."imageUrl", x.media, x.intent::text AS intent, x."createdAt", ${cpName} AS owner, cp.username,
+                c.name AS community
+           FROM public.business_feed_item x
+           LEFT JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
+           LEFT JOIN public."user" u ON u.id = x."businessId"
+           LEFT JOIN public.community c ON c.id = x."communityId"
+          WHERE x.id = $1 AND ${PUBLIC_TO_GUESTS('x')}`, [id]);
+      if (!r) return null;
+      const preview = postPreview(r);
+      const url = `${base}/post/${id}`;
+      const media = Array.isArray(r.media) ? r.media : [];
+      const img = image(r.imageUrl || media[0]?.url);
+      return {
+        title: preview.title,
+        description: preview.description,
+        url, image: img, heading: preview.title,
+        paragraphs: [r.intent === 'article' ? stripArticle(r.body) : (r.body || '')],
+        facts: [
+          { label: 'Mwandishi', value: r.owner || '' },
+          { label: 'Jumuiya', value: r.community || '' },
+        ],
+        jsonLd: [creativeWorkLd({ name: preview.title, url, description: preview.description, author: r.owner || 'KenteXa', authorUrl: r.username ? `${base}/@${r.username}` : undefined, image: img, datePublished: r.createdAt ? new Date(r.createdAt).toISOString() : null })],
+      };
+    }
+
+    if (type === 'series') {
+      const [r] = await db.query(
+        `SELECT s.title, s.description, s."coverUrl", ${cpName} AS owner, cp.username,
+            (SELECT COUNT(*)::int FROM public.content_series_episode e JOIN public.business_feed_item x ON x.id = e."postId"
+              WHERE e."seriesId" = s.id AND ${PUBLIC_TO_GUESTS('x')}) AS episodes
+           FROM public.content_series s
+           LEFT JOIN public.commerce_profile cp ON cp.id = s."commerceProfileId"
+           LEFT JOIN public."user" u ON u.id = s."ownerUserId"
+          WHERE s.id = $1 AND s.status = 'published'`, [id]);
+      if (!r) return null;
+      const episodes = await db.query(
+        `SELECT x.title FROM public.content_series_episode e
+           JOIN public.business_feed_item x ON x.id = e."postId"
+          WHERE e."seriesId" = $1 AND ${PUBLIC_TO_GUESTS('x')}
+          ORDER BY e."position" ASC NULLS LAST LIMIT 30`, [id]).catch(() => []);
+      const url = `${base}/series/${id}${slugify(r.title) ? `-${slugify(r.title)}` : ''}`;
+      const img = image(r.coverUrl);
+      const count = Number(r.episodes || 0);
+      return {
+        title: `${r.title} · Mfululizo kwenye KenteXa`,
+        description: [`Sehemu ${count}`, r.owner, r.description].filter(Boolean).join(' · '),
+        url, image: img, heading: r.title,
+        paragraphs: [r.description || ''],
+        facts: [
+          { label: 'Mtayarishaji', value: r.owner || '' },
+          { label: 'Sehemu', value: String(count) },
+          { label: 'Vipindi', value: episodes.map((e: any) => e.title).filter(Boolean).join(', ') },
+        ],
+        jsonLd: [creativeWorkLd({ name: r.title, url, description: r.description, author: r.owner || 'KenteXa', authorUrl: r.username ? `${base}/@${r.username}` : undefined, image: img, isSeries: true })],
+      };
+    }
+
     return null;
   }
 
