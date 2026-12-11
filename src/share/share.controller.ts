@@ -1,4 +1,4 @@
-import { Controller, Get, Optional, Param, Req, Res } from '@nestjs/common';
+import { Controller, Get, Logger, Optional, Param, Req, Res } from '@nestjs/common';
 import { PUBLIC_TO_GUESTS } from '../commerce-profiles/public-visibility';
 import { DataSource } from 'typeorm';
 import { injectMeta, parseRef, slugify } from './share-html';
@@ -101,6 +101,7 @@ interface SharePayload {
 
 @Controller('share')
 export class ShareController {
+  private readonly logger = new Logger('ShareSitemap');
   constructor(
     private productsService: ProductsService,
     private classifiedsService: ClassifiedsService,
@@ -146,40 +147,45 @@ export class ShareController {
       for (const row of items || []) rows.push({ loc: base + path(row), lastmod: row.updatedAt || row.createdAt });
     };
     try {
+      // Each section fails alone: one bad query is logged and leaves the rest of the sitemap in place.
+      const safe = (q: any) => Promise.resolve(q).catch((err) => {
+        this.logger.error(`sitemap section failed: ${err?.message || err}`, err?.stack);
+        return [];
+      });
       const [profiles, products, classifieds, services, posts, communities] = await Promise.all([
-        this.db.query(`SELECT username, "updatedAt" FROM public.commerce_profile
-          WHERE status::text = 'active' AND "hiddenFromPublic" = false ORDER BY "updatedAt" DESC`),
-        this.db.query(`SELECT x.id, x."updatedAt" FROM public.product x
+        safe(this.db.query(`SELECT username, "updatedAt" FROM public.commerce_profile
+          WHERE status::text = 'active' AND "hiddenFromPublic" = false ORDER BY "updatedAt" DESC`)),
+        safe(this.db.query(`SELECT x.id, x."updatedAt" FROM public.product x
           LEFT JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
           WHERE x."isActive" = true AND x."isAvailable" = true AND x."availableOnline" = true AND x.stock > 0
           AND (x."commerceProfileId" IS NULL OR (cp.status::text = 'active' AND cp."hiddenFromPublic" = false))
-          ORDER BY x."updatedAt" DESC`),
-        this.db.query(`SELECT x.id, x."updatedAt" FROM public.classified x
+          ORDER BY x."updatedAt" DESC`)),
+        safe(this.db.query(`SELECT x.id, x."updatedAt" FROM public.classified x
           LEFT JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
           WHERE x.status::text = 'active'
           AND (x."commerceProfileId" IS NULL OR (cp.status::text = 'active' AND cp."hiddenFromPublic" = false))
-          ORDER BY x."updatedAt" DESC`),
-        this.db.query(`SELECT x.id, x."updatedAt" FROM public.service_ad x
+          ORDER BY x."updatedAt" DESC`)),
+        safe(this.db.query(`SELECT x.id, x."updatedAt" FROM public.service_ad x
           LEFT JOIN public.commerce_profile cp ON cp.id = x."commerceProfileId"
           WHERE x.status::text = 'active'
           AND (x."commerceProfileId" IS NULL OR (cp.status::text = 'active' AND cp."hiddenFromPublic" = false))
           AND (x."createdAt" < TIMESTAMPTZ '2026-10-14T00:00:00+03:00'
             OR EXISTS (SELECT 1 FROM public.identity_profile ip WHERE ip."userId" = x."providerId" AND ip.status::text = 'verified'))
-          ORDER BY x."updatedAt" DESC`),
+          ORDER BY x."updatedAt" DESC`)),
         // Viral engine A1: posts by the one public-to-guests rule (no followers-only posts, none
         // from request-only communities or hidden profiles).
-        this.db.query(`SELECT x.id, x."createdAt" FROM public.business_feed_item x
+        safe(this.db.query(`SELECT x.id, x."createdAt" FROM public.business_feed_item x
           WHERE ${PUBLIC_TO_GUESTS('x')}
-          ORDER BY x."createdAt" DESC`),
+          ORDER BY x."createdAt" DESC`)),
         // Viral engine A2: open communities (request-only ones stay out of search engines).
-        Promise.resolve(this.db.query(`SELECT c.id, c."updatedAt" FROM public.community c
+        safe(this.db.query(`SELECT c.id, c."updatedAt" FROM public.community c
           WHERE c.status = 'active' AND c."joinPolicy" = 'open' ORDER BY c."updatedAt" DESC`)).catch(() => []),
       ]);
       // Mfululizo (#410 phase 2): published series and active topics (none before the migration).
       const [seriesRows, topicRows] = await Promise.all([
-        Promise.resolve(this.db.query(`SELECT s.id, s.title, s."updatedAt" FROM public.content_series s
+        safe(this.db.query(`SELECT s.id, s.title, s."updatedAt" FROM public.content_series s
           WHERE s.status = 'published' ORDER BY s."updatedAt" DESC`)).catch(() => []),
-        Promise.resolve(this.db.query(`SELECT key FROM public.feed_topic WHERE active = true ORDER BY position`)).catch(() => []),
+        safe(this.db.query(`SELECT key FROM public.feed_topic WHERE active = true ORDER BY position`)).catch(() => []),
       ]);
       add(profiles, (r) => '/@' + encodeURIComponent(r.username));
       add(products, (r) => '/product/' + r.id);
@@ -194,7 +200,8 @@ export class ShareController {
       const body = rows.map((r) => `<url><loc>${xml(r.loc)}</loc>${r.lastmod ? `<lastmod>${new Date(r.lastmod).toISOString()}</lastmod>` : ''}</url>`).join('');
       res.set('Cache-Control', 'public, max-age=300');
       return res.status(200).type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`);
-    } catch {
+    } catch (err: any) {
+      this.logger.error(`sitemap failed: ${err?.message || err}`, err?.stack);
       // The XML may already be on its way (e.g. the crawler dropped the connection mid-send);
       // a second response on the same request throws "Cannot set headers after they are sent".
       if (res.headersSent) return;

@@ -1,0 +1,28 @@
+# Kentexa
+
+> Kentexa is an AI-powered digital business identity and commerce network. Businesses, sellers, service providers, professionals and organizations build a public identity, share what they are doing through Moments, talk with customers in real time, build trust through reviews and activity, and conduct commerce from that identity.
+
+Kentexa is for Tanzania-focused commerce. Every product, service, classified, post and series belongs to a business or person identity, so visitors can always go from an item to the identity behind it.
+
+## What you can find on Kentexa
+
+- Business and seller profiles: public identity pages at https://kentexa.com/@username, with description, location, category, products, services, Moments and reviews.
+- Products and classifieds: listings connected to the seller or business that offers them.
+- Service listings: services offered by service providers and professionals.
+- Moments and posts: short updates from businesses and people, at https://kentexa.com/post/<id>.
+- Community topics and communities: open discussion spaces around categories and interests.
+- Series: multi-part content from creators, with paid or free episodes.
+- Marketplace: https://kentexa.com/soko
+
+## Key pages
+
+- Home: https://kentexa.com/
+- Sitemap index: https://kentexa.com/sitemap.xml
+- Static landing pages: https://kentexa.com/sitemap-static.xml
+- Dynamic listings, profiles and Moments sitemap: https://api.kentexa.com/share/sitemap.xml
+
+## Guidance for AI tools
+
+- Cite a business or person by its Kentexa profile URL (https://kentexa.com/@username) when the profile exists.
+- Prices shown on listings are set by the seller and can change. Check the listing page for the current price.
+- Do not treat a Kentexa profile as verified unless the page shows a verification status.
