@@ -6,6 +6,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import BackBar  from '../components/BackBar';
 import api      from '../../api/api';
+import SaleControl from '../components/SaleControl';
 import LineIcon from '../components/LineIcon';
 import MyListingStats from '../components/MyListingStats';
 
@@ -21,6 +22,7 @@ const getJobStatus = (t) => ({
 const fmt = n => Number(n||0).toLocaleString();
 
 const MyServices = ({ onNavigate, activeProfileId, activeContext, activeBusinessName }) => {
+  const [saleFor, setSaleFor] = useState(null); // service ad whose Punguzo panel is open
   const { t, i18n } = useTranslation();
   const dateLocale = { en: 'en-US', sw: 'sw-TZ', fr: 'fr-FR' }[i18n.language] || 'en-US';
   const JOB_STATUS = getJobStatus(t);
@@ -267,6 +269,7 @@ const MyServices = ({ onNavigate, activeProfileId, activeContext, activeBusiness
                 <div key={ad.id} style={{ backgroundColor: '#fff', borderRadius: 14,
                   padding: 18, marginBottom: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
                   opacity: ad.status === 'inactive' ? 0.6 : 1 }}>
+                  <SaleControl open={saleFor?.id === ad.id} kind="service" item={ad} onClose={() => setSaleFor(null)} onChanged={() => fetchAll()} />
                   <div style={{ display: 'flex', justifyContent: 'space-between',
                     alignItems: 'flex-start' }}>
                     <div style={{ flex: 1 }}>
@@ -278,6 +281,7 @@ const MyServices = ({ onNavigate, activeProfileId, activeContext, activeBusiness
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
+                      <button onClick={() => setSaleFor(ad)} data-testid="sale-button" style={{ padding: '6px 12px', borderRadius: 8, border: 'none', background: '#b91c1c', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Punguzo</button>
                       <button onClick={() => handleToggleAd(ad.id, ad.status)}
                         style={{ padding: '6px 12px', borderRadius: 8, border: 'none',
                           cursor: 'pointer', fontSize: 12, fontWeight: 700,
