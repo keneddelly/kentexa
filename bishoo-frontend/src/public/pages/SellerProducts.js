@@ -2,6 +2,7 @@ import { LineIcon } from '../components/LineIcon';
 import React, { useEffect, useRef, useState } from 'react';
 import BackBar from '../components/BackBar';
 import api from '../../api/api';
+import SaleControl from '../components/SaleControl';
 import { getAccessToken } from '../../api/tokenStore';
 import { useTranslation } from 'react-i18next';
 import PlaceSearchField, { placeLabel } from '../components/PlaceSearchField';
@@ -54,6 +55,7 @@ const SellerProducts = ({ onNavigate, editProductId, activeProfileId }) => {
   const [error, setError]             = useState('');
   const [message, setMessage]         = useState('');
   const [showVerifyIdentity, setShowVerifyIdentity] = useState(false);
+  const [saleFor, setSaleFor] = useState(null); // product whose Punguzo panel is open
   const [showForm, setShowForm]       = useState(false);
   const [editProduct, setEditProduct] = useState(null);
   const [uploading, setUploading]     = useState(false);
@@ -777,6 +779,7 @@ const SellerProducts = ({ onNavigate, editProductId, activeProfileId }) => {
           // Hide/Show and Delete without needing a full card's worth of
           // inline buttons per product.
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 2 }}>
+            <SaleControl open={!!saleFor} kind="product" item={saleFor} onClose={() => setSaleFor(null)} onChanged={() => fetchMyProducts()} />
             {products.map(product => {
               const lowStock = product.minStockThreshold > 0 && product.stock <= product.minStockThreshold;
               return (
@@ -794,6 +797,8 @@ const SellerProducts = ({ onNavigate, editProductId, activeProfileId }) => {
                   </div>
                 )}
 
+                <button type="button" data-testid="sale-button" onClick={(e) => { e.stopPropagation(); setSaleFor(product); }}
+                  style={{ position: 'absolute', top: 4, right: 4, padding: '3px 8px', borderRadius: 8, border: 'none', background: '#b91c1c', color: '#fff', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>Punguzo</button>
                 <div style={{ position: 'absolute', bottom: 4, left: 4, fontSize: 12, fontWeight: 800, color: '#fff',
                   backgroundColor: 'rgba(15,23,42,0.65)', padding: '2px 6px', borderRadius: 6, maxWidth: 'calc(100% - 30px)',
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

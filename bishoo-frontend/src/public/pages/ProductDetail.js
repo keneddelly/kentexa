@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { buildProductMomentPayload } from '../utils/publicActor';
 import api from '../../api/api';
+import { saleLive } from '../utils/salePrice';
 import { trackProductView, trackAddToCart } from '../hooks/useAnalytics';
 import { useCart } from '../../context/CartContext';
 import WishlistHeart from '../components/WishlistHeart';
@@ -339,7 +340,9 @@ const ProductDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, productId, 
   );
 
   // Only real numbers: no invented "was" price, rating or free delivery (CLAUDE.md: never invent activity).
-  const displayPrice  = offer ? Number(offer.price) : Number(product.displayPrice || product.basePrice || product.price || 0);
+  // A live sale (owner approved 2026-12-12) is what the buyer pays, so it is shown and charged.
+  const onSale       = !offer && saleLive({ ...product, basePrice: product.basePrice });
+  const displayPrice  = offer ? Number(offer.price) : onSale ? Number(product.salePrice) : Number(product.displayPrice || product.basePrice || product.price || 0);
   const hasSpecs      = product.specs && Object.keys(product.specs).length > 0;
 
   // Orders/labels the specs using the category's AttributeDef schema
@@ -498,6 +501,11 @@ const ProductDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, productId, 
             <section style={{ padding:16, borderBottom:`1px solid ${LINE}`, display:'flex', flexDirection:'column', gap:8 }}>
               <div data-testid="pd-price" style={{ fontSize:28, fontWeight:800, letterSpacing:-0.3 }}>TZS {displayPrice.toLocaleString('en-US')}
                 {/* Duka page (owner 2026-11-18): the shop's old price, only when above the price and not a reseller's price. */}
+                {onSale && Number(product.basePrice) > displayPrice && (
+                  <span data-testid="pd-sale-old-price" style={{ fontSize:16, fontWeight:500, color:'#8b98a5', textDecoration:'line-through', marginLeft:8 }}>
+                    {Math.round(Number(product.basePrice)).toLocaleString('en-US')}
+                  </span>
+                )}
                 {!offer && Number(product.compareAtPrice) > displayPrice && (
                   <span data-testid="pd-old-price" style={{ fontSize:16, fontWeight:500, color:'#8b98a5', textDecoration:'line-through', marginLeft:8 }}>
                     {Math.round(Number(product.compareAtPrice)).toLocaleString('en-US')}
