@@ -1,4 +1,5 @@
 import { cleanCompareAt } from '../storefront/storefront-rules';
+import { validateSale } from '../sales/sale-price';
 import {
   Injectable,
   NotFoundException,
@@ -855,6 +856,36 @@ export class ProductsService {
       return product.workspaceId === scope.workspaceId;
     }
     return !!product.seller && product.seller.id === actorId;
+  }
+
+  /** Sets a sale on a product (owner approved 2026-12-12): the customer pays salePrice until saleEndsAt. */
+  async setSale(id: number, sale: { salePrice: number; saleEndsAt?: string | null }, user: User, isActiveAdmin = false, scope?: SellerScope): Promise<Product> {
+    const product = await this.findOne(id);
+    if (!isActiveAdmin) {
+      assertResourceInBusinessScope(scope, product.workspaceId);
+      if (!this.isAuthorizedForProductOwnership(product, user.id, scope)) {
+        throw new ForbiddenException('You can only edit your own products');
+      }
+    }
+    const err = validateSale(product.basePrice, { salePrice: sale.salePrice, saleEndsAt: sale.saleEndsAt ?? null });
+    if (err) throw new BadRequestException(err);
+    product.salePrice = Number(sale.salePrice);
+    product.saleEndsAt = sale.saleEndsAt ? new Date(sale.saleEndsAt) : null;
+    return this.repo.save(product);
+  }
+
+  /** Ends a product's sale now; the regular price applies again at once. */
+  async endSale(id: number, user: User, isActiveAdmin = false, scope?: SellerScope): Promise<Product> {
+    const product = await this.findOne(id);
+    if (!isActiveAdmin) {
+      assertResourceInBusinessScope(scope, product.workspaceId);
+      if (!this.isAuthorizedForProductOwnership(product, user.id, scope)) {
+        throw new ForbiddenException('You can only edit your own products');
+      }
+    }
+    product.salePrice = null;
+    product.saleEndsAt = null;
+    return this.repo.save(product);
   }
 
   async update(

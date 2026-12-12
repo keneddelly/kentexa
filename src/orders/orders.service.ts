@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { withSale } from '../sales/sale-price';
 import { FEE_LOCKED_TEXT, lockedAccounts } from '../kentexa-fee/paid-up-gate';
 import { agentHoldsDelivery, completeSettledSellerShipments, recordSellerCodReceived } from './order-delivery-sync';
 import { Cron } from '@nestjs/schedule';
@@ -100,6 +101,7 @@ import { LIPA_PROOF_REF, signedLipaProofUrl } from './lipa-proof';
 import { cleanSource, resaleForOrder, resellerProfit } from '../resale/resale-rules';
 // Timed jobs run on Tanzania time (owner 2026-11-09; the server runs on UTC).
 import { TANZANIA_TZ } from '../dispatch-reminders/dispatch-reminders.config';
+
 
 // Ada ya KenteXa (owner approved 2026-11-03): a marketplace order pays 2% of the product
 // price, nothing else (no TZS 1,000 tracking fee, no category %). The seller is billed by
@@ -419,7 +421,7 @@ export class OrdersService {
     // supplier's own order; the buyer pays the reseller's price, checked again here.
     const resale = await resaleForOrder((sql, params) => this.repo.manager.query(sql, params),
       dto.resaleOfferId, product.id, user?.id ?? null);
-    const pricedProduct = resale ? { ...product, basePrice: resale.resaleUnitPrice } : product;
+    const pricedProduct = resale ? { ...product, basePrice: resale.resaleUnitPrice } : withSale(product);
 
     const {
       direct, chosenMethod, needsCollection, isRuralCollection, collectionFee, totalAmount,
@@ -910,7 +912,7 @@ export class OrdersService {
       const resale = await resaleForOrder((sql, params) => this.repo.manager.query(sql, params),
         item.resaleOfferId, product.id, _user?.id ?? null);
       const price = await this.priceOrder(
-        resale ? { ...product, basePrice: resale.resaleUnitPrice } : product,
+        resale ? { ...product, basePrice: resale.resaleUnitPrice } : withSale(product),
         { ...shared, productId: item.productId, quantity: item.quantity } as CreateOrderDto,
         { quote: true, place },
       );
@@ -3650,7 +3652,7 @@ export class OrdersService {
   }
 
   async getDeliveryMethods(buyerAddress: string, productId: number, opts: DeliveryMethodsOptions = {}) {
-    const product = await this.productsService.findOne(productId);
+    const product = withSale(await this.productsService.findOne(productId));
     const quantity = Math.max(1, Math.floor(Number(opts.quantity) || 1));
 
     const DAR_KEYWORDS = [
@@ -3842,7 +3844,7 @@ export class OrdersService {
     },
     scope?: SellerScope,
   ) {
-    const product = await this.productsService.findOne(dto.productId);
+    const product = withSale(await this.productsService.findOne(dto.productId));
     if (!product) throw new NotFoundException('Product not found');
     if (product.seller?.id !== seller.id)
       throw new ForbiddenException('Not your product');

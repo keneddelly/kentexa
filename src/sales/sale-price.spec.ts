@@ -1,4 +1,4 @@
-import { effectivePrice, validateSale } from './sale-price';
+import { effectivePrice, validateSale, withSale } from './sale-price';
 
 const now = new Date('2026-12-12T08:00:00Z');
 const later = new Date('2026-12-20T08:00:00Z');
@@ -42,5 +42,14 @@ describe('validateSale', () => {
   it('rejects an end date in the past or an invalid one', () => {
     expect(validateSale(10000, { salePrice: 8000, saleEndsAt: earlier }, now)).not.toBeNull();
     expect(validateSale(10000, { salePrice: 8000, saleEndsAt: 'nope' }, now)).not.toBeNull();
+  });
+});
+
+describe('withSale', () => {
+  it('replaces basePrice only while a sale is live', () => {
+    const live = { basePrice: 10000, salePrice: 8000, saleEndsAt: later };
+    expect(withSale(live, now)?.basePrice).toBe(8000);
+    expect(withSale({ ...live, saleEndsAt: earlier }, now)?.basePrice).toBe(10000);
+    expect(withSale(null)).toBeNull();
   });
 });

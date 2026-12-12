@@ -43,3 +43,11 @@ export function validateSale(regular: unknown, sale: SaleFields, now: Date = new
   }
   return null;
 }
+
+/** A product's price while its sale runs (owner approved 2026-12-12): the sale price replaces the
+ * regular basePrice for the order, exactly as a resale price does. Expired or invalid sales are ignored. */
+export function withSale<T extends { basePrice?: unknown } & SaleFields>(product: T | null | undefined, now: Date = new Date()): T | null | undefined {
+  if (!product) return product;
+  const e = effectivePrice(product.basePrice, product, now);
+  return e.onSale ? { ...product, basePrice: e.price } : product;
+}
