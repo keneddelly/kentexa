@@ -4,6 +4,7 @@ import {
   Post,
   Patch,
   Delete,
+  Put,
   Body,
   Param,
   Query,
@@ -339,6 +340,31 @@ export class ProductsController {
     await this.verification.requireFeature(sellerId, Feature.CREATE_PRODUCT);
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, roleContext);
     return this.service.create(dto, { id: sellerId } as User, scope);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Put(':id/sale')
+  async setSale(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { salePrice: number; saleEndsAt?: string | null },
+    @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    const sellerId = await this.sellerScope.resolve(req.user, 'canManageProducts');
+    const scope = await this.sellerScope.resolveScope(sellerId, req.user, roleContext);
+    return this.service.setSale(id, body, { id: sellerId } as User, roleContext?.roleType === AccountRoleType.ADMIN, scope);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Delete(':id/sale')
+  async endSale(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    const sellerId = await this.sellerScope.resolve(req.user, 'canManageProducts');
+    const scope = await this.sellerScope.resolveScope(sellerId, req.user, roleContext);
+    return this.service.endSale(id, { id: sellerId } as User, roleContext?.roleType === AccountRoleType.ADMIN, scope);
   }
 
   @UseGuards(JwtAuthGuard, RoleContextGuard)
