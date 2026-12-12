@@ -19,7 +19,7 @@ describe('Makala', () => {
     const photos = (n: number) => Array.from({ length: n }, (_, i) => ({ url: `p${i}.jpg` }));
     expect(() => assertPublishInput({ ...article, media: photos(5) })).not.toThrow();
     expect(() => assertPublishInput({ ...article, media: photos(6) })).toThrow(BadRequestException);
-    expect(() => assertMedia(photos(5))).toThrow(BadRequestException); // a normal post keeps 4
+    expect(() => assertMedia(photos(6))).toThrow(BadRequestException); // a normal post keeps 5
   });
 
   it('plain words and reading time come from the text without its layout marks', () => {

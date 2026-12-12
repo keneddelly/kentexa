@@ -13,9 +13,9 @@ import {
 export const PUBLISH_LIMITS = Object.freeze({ title: 300, body: 5000, category: 120, label: 200 });
 
 /** Home Feed phase D (owner approved 2026-11-02): what a person writes in the composer. */
-// Owner 2026-11-16: a post's text up to 3,000 characters (was 500). A Moment repeats its text as
+// Moments: up to 5 photos (swipeable carousel). Owner 2026-11-16: a post's text up to 3,000 characters (was 500). A Moment repeats its text as
 // its title, so a Moment's title follows the same limit.
-export const COMPOSER_LIMITS = Object.freeze({ text: 3000, photos: 4, editMinutes: 15 });
+export const COMPOSER_LIMITS = Object.freeze({ text: 3000, photos: 5, editMinutes: 15 });
 // Makala (owner approved 2026-11-16): a title of its own up to 150, the text up to 20,000, a cover
 // and up to 4 photos inside (5 in all).
 export const ARTICLE_LIMITS = Object.freeze({ title: 150, text: 20000, photos: 5 });
@@ -86,7 +86,7 @@ export function assertTrustedMediaUrl(raw: string): void {
   }
 }
 
-/** Phase D: up to 4 photos (a Makala: a cover and 4 inside), each a URL with an optional width and height. */
+/** Phase D: up to 5 photos (a Makala: a cover and 5 inside), each a URL with an optional width and height. */
 export function assertMedia(media: unknown, max: number = COMPOSER_LIMITS.photos): void {
   if (media === undefined || media === null) return;
   if (!Array.isArray(media)) throw new BadRequestException('Picha hazikutumwa vizuri.');
