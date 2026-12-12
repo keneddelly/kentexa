@@ -2,6 +2,7 @@
  * ServicesService — Service marketplace business logic
  * Place at: src/services/services.service.ts
  */
+import { validateSale } from '../pricing/sale-price';
 import {
   Injectable,
   NotFoundException,
@@ -332,6 +333,28 @@ export class ServicesService {
       .upsert('service', saved.id, [saved.title, saved.description, saved.category, saved.coverageCity].filter(Boolean).join(' \n '))
       .catch(() => {});
     return saved;
+  }
+
+  /** Sets a sale on a service ad (owner approved 2026-12-12): the customer pays salePrice until saleEndsAt. */
+  async setSale(userId: number, adId: number, sale: { salePrice: number; saleEndsAt?: string | null }) {
+    const ad = await this.adRepo.findOne({ where: { id: adId, providerId: userId } });
+    if (!ad) throw new NotFoundException('Tangazo halijapatikana');
+    const err = validateSale(ad.price, { salePrice: sale.salePrice, saleEndsAt: sale.saleEndsAt ?? null });
+    if (err) throw new BadRequestException(err);
+    await this.adRepo.manager.query(
+      `INSERT INTO public.service_sale ("serviceAdId", "salePrice", "saleEndsAt", "updatedAt") VALUES ($1, $2, $3, now())
+       ON CONFLICT ("serviceAdId") DO UPDATE SET "salePrice" = EXCLUDED."salePrice", "saleEndsAt" = EXCLUDED."saleEndsAt", "updatedAt" = now()`,
+      [adId, Number(sale.salePrice), sale.saleEndsAt ?? null],
+    );
+    return { adId, salePrice: Number(sale.salePrice), saleEndsAt: sale.saleEndsAt ?? null };
+  }
+
+  /** Ends a service ad's sale now. */
+  async endSale(userId: number, adId: number) {
+    const ad = await this.adRepo.findOne({ where: { id: adId, providerId: userId } });
+    if (!ad) throw new NotFoundException('Tangazo halijapatikana');
+    await this.adRepo.manager.query(`DELETE FROM public.service_sale WHERE "serviceAdId" = $1`, [adId]);
+    return { adId, salePrice: null, saleEndsAt: null };
   }
 
   async deleteAd(userId: number, adId: number): Promise<void> {

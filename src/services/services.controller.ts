@@ -8,6 +8,7 @@ import {
   Post,
   Patch,
   Delete,
+  Put,
   Param,
   Body,
   Query,
@@ -185,6 +186,18 @@ export class ServicesController {
     @Body() dto: UpdateServiceAdDto,
   ) {
     return this.svc.updateAd(req.user.id, id, dto);
+  }
+
+  @Put('my/ads/:id/sale')
+  @UseGuards(JwtAuthGuard)
+  setSale(@Request() req, @Param('id', ParseIntPipe) id: number, @Body() body: { salePrice: number; saleEndsAt?: string | null }) {
+    return this.svc.setSale(req.user.id, id, body);
+  }
+
+  @Delete('my/ads/:id/sale')
+  @UseGuards(JwtAuthGuard)
+  endSale(@Request() req, @Param('id', ParseIntPipe) id: number) {
+    return this.svc.endSale(req.user.id, id);
   }
 
   @Delete('my/ads/:id')
