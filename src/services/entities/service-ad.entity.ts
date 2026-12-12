@@ -100,13 +100,6 @@ export class ServiceAd {
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
   price: number; // 0 if free_quote or negotiate
 
-  // Sale (owner approved 2026-12-12): while live, the customer pays salePrice until saleEndsAt.
-  @Column('decimal', { precision: 10, scale: 2, nullable: true })
-  salePrice: number | null;
-
-  @Column({ type: 'timestamptz', nullable: true })
-  saleEndsAt: Date | null;
-
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   priceMax: number | null; // for ranges e.g. 5,000 – 15,000
 
