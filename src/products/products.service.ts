@@ -1,5 +1,5 @@
 import { cleanCompareAt } from '../storefront/storefront-rules';
-import { validateSale } from '../sales/sale-price';
+import { validateSale } from '../pricing/sale-price';
 import {
   Injectable,
   NotFoundException,

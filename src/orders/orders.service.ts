@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import { withSale } from '../sales/sale-price';
+import { withSale } from '../pricing/sale-price';
 import { FEE_LOCKED_TEXT, lockedAccounts } from '../kentexa-fee/paid-up-gate';
 import { agentHoldsDelivery, completeSettledSellerShipments, recordSellerCodReceived } from './order-delivery-sync';
 import { Cron } from '@nestjs/schedule';
