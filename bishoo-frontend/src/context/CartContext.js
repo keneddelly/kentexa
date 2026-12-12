@@ -1,3 +1,4 @@
+import { unitPrice } from '../public/utils/salePrice';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { getAccessToken } from '../api/tokenStore';
 
@@ -139,7 +140,7 @@ export const CartProvider = ({ children }) => {
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const cartTotal = cart.reduce(
-    (sum, item) => sum + Number(item.displayPrice || item.basePrice || item.price || 0) * item.quantity, 0
+    (sum, item) => sum + unitPrice(item) * item.quantity, 0
   );
 
   return (

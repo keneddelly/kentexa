@@ -1,3 +1,4 @@
+import { unitPrice } from '../utils/salePrice';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCart } from '../../context/CartContext';
@@ -6,7 +7,7 @@ const Cart = ({ onNavigate, isLoggedIn, onLogout, userRole }) => {
   const { t } = useTranslation();
   const { cart, removeFromCart, updateQuantity, clearCart } = useCart();
 
-  const getItemPrice = (item) => Number(item.displayPrice || item.basePrice || item.price || 0);
+  const getItemPrice = (item) => unitPrice(item);
   const getItemTotal = (item) => getItemPrice(item) * item.quantity;
   const total = cart.reduce((sum, item) => sum + getItemTotal(item), 0);
 

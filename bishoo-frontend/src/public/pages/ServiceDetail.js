@@ -122,7 +122,9 @@ const ServiceDetail = ({ onNavigate, isLoggedIn, serviceId, currentUser, onOpenM
   }
 
   const quote = ad.priceType === 'negotiate' || ad.priceType === 'free_quote';
-  const priceText = quote ? PRICE_LABELS[ad.priceType] : `TZS ${fmt(ad.price)}${ad.priceMax > 0 ? ` – ${fmt(ad.priceMax)}` : ''}`;
+  // A live sale (server-checked, owner approved 2026-12-12) is the customer price; the old price is crossed out.
+  const onSale = !quote && Number(ad.salePrice) > 0 && Number(ad.regularPrice) > Number(ad.salePrice);
+  const priceText = quote ? PRICE_LABELS[ad.priceType] : onSale ? `TZS ${fmt(ad.salePrice)}` : `TZS ${fmt(ad.price)}${ad.priceMax > 0 ? ` – ${fmt(ad.priceMax)}` : ''}`;
   const whatsapp = ad.whatsappPhone || ad.provider?.phone || '';
   const waHref = listingWhatsAppHref({
     phone: whatsapp, kind: 'service', title: ad.title, price: ad.price,
@@ -185,6 +187,7 @@ const ServiceDetail = ({ onNavigate, isLoggedIn, serviceId, currentUser, onOpenM
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, lineHeight: 1.25 }}>{formatTitle(ad.title)}</h1>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
           <span data-testid="service-price" style={{ fontSize: 24, fontWeight: 800 }}>{priceText}</span>
+          {onSale && <span data-testid="service-old-price" style={{ fontSize: 15, color: '#8b98a5', textDecoration: 'line-through' }}>TZS {fmt(ad.regularPrice)}</span>}
           {!quote && PRICE_LABELS[ad.priceType] && <span style={{ fontSize: 15, color: GR }}>{PRICE_LABELS[ad.priceType]}</span>}
         </div>
         {ad.totalJobs > 0 && (
