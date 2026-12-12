@@ -11,3 +11,14 @@ export const saleLive = (item, now = Date.now()) => {
   if (!item.saleEndsAt) return true;
   return new Date(item.saleEndsAt).getTime() > now;
 };
+
+/**
+ * The per-unit price the buyer pays for one line (owner approved 2026-12-12).
+ * Matches the server: the live sale price, else the item's basePrice (what priceOrder charges).
+ * The seller's delivery fee is never part of it: delivery is priced by the shipment engine at checkout.
+ */
+export const unitPrice = (item, now = Date.now()) => {
+  if (!item) return 0;
+  if (saleLive(item, now)) return Number(item.salePrice);
+  return Number(item.basePrice || item.price || 0);
+};

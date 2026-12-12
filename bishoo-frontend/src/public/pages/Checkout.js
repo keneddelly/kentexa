@@ -1,3 +1,4 @@
+import { unitPrice } from '../utils/salePrice';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -47,7 +48,7 @@ const Checkout = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser }) =
   const { t } = useTranslation();
   const { cart, clearCart, removeFromCart, updateQuantity, syncStock } = useCart();
 
-  const getItemPrice = (item) => Number(item.displayPrice || item.basePrice || item.price || 0);
+  const getItemPrice = (item) => unitPrice(item);
   const cartTotal    = cart.reduce((sum, item) => sum + getItemPrice(item) * item.quantity, 0);
 
   // A cart mixing physical + digital items still needs an address for the

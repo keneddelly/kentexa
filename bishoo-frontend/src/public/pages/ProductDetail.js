@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { buildProductMomentPayload } from '../utils/publicActor';
 import api from '../../api/api';
-import { saleLive } from '../utils/salePrice';
+import { saleLive, unitPrice } from '../utils/salePrice';
 import { trackProductView, trackAddToCart } from '../hooks/useAnalytics';
 import { useCart } from '../../context/CartContext';
 import WishlistHeart from '../components/WishlistHeart';
@@ -170,7 +170,7 @@ const ProductDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, productId, 
       .replace(/\s+/g, ' ').slice(0, 160);
     const canonical = `${window.location.origin}${window.location.pathname}`;
     const image = absoluteImageUrl(product.images?.[0]);
-    const price = Number(product.displayPrice ?? product.basePrice ?? product.price);
+    const price = unitPrice(product);
     const jsonLd = {
       '@context': 'https://schema.org',
       '@type': 'Product',
@@ -342,7 +342,7 @@ const ProductDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, productId, 
   // Only real numbers: no invented "was" price, rating or free delivery (CLAUDE.md: never invent activity).
   // A live sale (owner approved 2026-12-12) is what the buyer pays, so it is shown and charged.
   const onSale       = !offer && saleLive({ ...product, basePrice: product.basePrice });
-  const displayPrice  = offer ? Number(offer.price) : onSale ? Number(product.salePrice) : Number(product.displayPrice || product.basePrice || product.price || 0);
+  const displayPrice  = offer ? Number(offer.price) : unitPrice(product);
   const hasSpecs      = product.specs && Object.keys(product.specs).length > 0;
 
   // Orders/labels the specs using the category's AttributeDef schema

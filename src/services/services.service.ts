@@ -25,6 +25,7 @@ import { SearchIndexService } from '../search/search-index.service';
 import { normalizeSearchQuery } from '../search/search-term-normalizer.util';
 import { buildMultiTermLikeClause } from '../search/search-query.util';
 import { PUBLIC_SERVICE_AD, publicServiceAdWhere } from './service-ad-visibility';
+import { effectivePrice } from '../pricing/sale-price';
 
 // B6D-P0 — minimal public projections. Never the raw User/CommerceProfile
 // entity: only the fields actually consumed by public Service UI
@@ -506,7 +507,22 @@ export class ServicesService {
     await this.adRepo.update(id, { views: () => 'views + 1' });
 
     const [withIdentity] = await this.attachPublicIdentity([ad]);
-    return withIdentity;
+    return this.attachLiveSale(withIdentity);
+  }
+
+  // Owner-approved (2026-12-12): a service's live sale is shown as its customer price.
+  // Services are not charged in-app (quotes go through quote-requests/WhatsApp), so this
+  // only marks the advertised price; the regular price stays in "price" for the crossed-out display.
+  private async attachLiveSale(ad: any): Promise<any> {
+    if (!ad) return ad;
+    const rows = await this.adRepo.manager.query(
+      'SELECT "salePrice", "saleEndsAt" FROM service_sale WHERE "serviceAdId" = $1', [ad.id],
+    ).catch(() => []);
+    const row = rows?.[0];
+    if (!row) return ad;
+    const live = effectivePrice(ad.price, { salePrice: row.salePrice, saleEndsAt: row.saleEndsAt }, new Date());
+    if (!live.onSale) return ad;
+    return { ...ad, regularPrice: live.regularPrice, salePrice: live.price, saleEndsAt: row.saleEndsAt ? new Date(row.saleEndsAt).toISOString() : null };
   }
 
   async getFeatured(limit = 8): Promise<any[]> {
