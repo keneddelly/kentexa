@@ -25,7 +25,7 @@ export default function PostPhotos({ photos = [], price = 0, priceLabel = '', ti
 
   const indexFromScroll = (el) => (el && el.clientWidth ? Math.round(el.scrollLeft / el.clientWidth) : 0);
   const onTrackScroll = (e) => setIndex(Math.min(list.length - 1, Math.max(0, indexFromScroll(e.currentTarget))));
-  const goTo = (el, i) => { if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' }); };
+  const goTo = (el, i) => { if (el) el.scrollLeft = i * el.clientWidth; };
 
   // Open the viewer at the tapped photo.
   useEffect(() => {
@@ -37,8 +37,8 @@ export default function PostPhotos({ photos = [], price = 0, priceLabel = '', ti
     if (open === null) return undefined;
     const onKey = (e) => {
       if (e.key === 'Escape') setOpen(null);
-      if (e.key === 'ArrowRight') goTo(viewerRef.current, Math.min(list.length - 1, indexFromScroll(viewerRef.current) + 1));
-      if (e.key === 'ArrowLeft') goTo(viewerRef.current, Math.max(0, indexFromScroll(viewerRef.current) - 1));
+      if (e.key === 'ArrowRight') { const n = Math.min(list.length - 1, indexFromScroll(viewerRef.current) + 1); goTo(viewerRef.current, n); setOpen(n); }
+      if (e.key === 'ArrowLeft') { const n = Math.max(0, indexFromScroll(viewerRef.current) - 1); goTo(viewerRef.current, n); setOpen(n); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -94,11 +94,11 @@ export default function PostPhotos({ photos = [], price = 0, priceLabel = '', ti
           <button type="button" aria-label="Funga" onClick={() => setOpen(null)}
             style={{ position: 'absolute', top: 'max(8px, env(safe-area-inset-top))', right: 8, width: 40, height: 40, borderRadius: 20, border: 'none', background: 'rgba(255,255,255,0.14)', color: WH, fontSize: 22, cursor: 'pointer' }}>×</button>
           {open > 0 && (
-            <button type="button" aria-label="Picha iliyotangulia" onClick={(e) => { e.stopPropagation(); goTo(viewerRef.current, open - 1); }}
+            <button type="button" aria-label="Picha iliyotangulia" onClick={(e) => { e.stopPropagation(); goTo(viewerRef.current, open - 1); setOpen(open - 1); }}
               style={{ ...navBtn, left: 8 }}>‹</button>
           )}
           {open < list.length - 1 && (
-            <button type="button" aria-label="Picha inayofuata" onClick={(e) => { e.stopPropagation(); goTo(viewerRef.current, open + 1); }}
+            <button type="button" aria-label="Picha inayofuata" onClick={(e) => { e.stopPropagation(); goTo(viewerRef.current, open + 1); setOpen(open + 1); }}
               style={{ ...navBtn, right: 8 }}>›</button>
           )}
         </div>
