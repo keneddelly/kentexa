@@ -10,10 +10,21 @@ export class AddProductServiceSales1799000000000 implements MigrationInterface {
   name = 'AddProductServiceSales1799000000000';
 
   public async up(q: QueryRunner): Promise<void> {
-    await q.query(`ALTER TABLE public.product ADD COLUMN IF NOT EXISTS "salePrice" numeric(10,2) NULL`);
-    await q.query(`ALTER TABLE public.product ADD COLUMN IF NOT EXISTS "saleEndsAt" timestamptz NULL`);
-    await q.query(`ALTER TABLE public.service_ad ADD COLUMN IF NOT EXISTS "salePrice" numeric(10,2) NULL`);
-    await q.query(`ALTER TABLE public.service_ad ADD COLUMN IF NOT EXISTS "saleEndsAt" timestamptz NULL`);
+    // The product and service_ad tables come from the baseline/sync, not from migrations, so each
+    // ALTER is guarded: a database without the table is skipped, never failed.
+    await this.addIfTable(q, 'product', 'salePrice', 'numeric(10,2) NULL');
+    await this.addIfTable(q, 'product', 'saleEndsAt', 'timestamptz NULL');
+    await this.addIfTable(q, 'service_ad', 'salePrice', 'numeric(10,2) NULL');
+    await this.addIfTable(q, 'service_ad', 'saleEndsAt', 'timestamptz NULL');
+  }
+
+  private async addIfTable(q: QueryRunner, table: string, column: string, type: string): Promise<void> {
+    await q.query(`
+      DO $$ BEGIN
+        IF to_regclass('public.${table}') IS NOT NULL THEN
+          ALTER TABLE public.${table} ADD COLUMN IF NOT EXISTS "${column}" ${type};
+        END IF;
+      END $$;`);
   }
 
   public async down(): Promise<void> {
