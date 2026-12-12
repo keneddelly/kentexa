@@ -31,6 +31,7 @@ import { isReturningVisitor } from '../../utils/visits';
 import LeoKwako from '../components/LeoKwako';
 import NewcomerNudge from '../components/NewcomerNudge';
 import ResaleStartCard from '../components/ResaleStartCard';
+import SalesTray from '../components/SalesTray';
 import CommunitiesPanel from '../components/CommunitiesPanel';
 import SuggestedCommunities from '../components/SuggestedCommunities';
 import KentexaDirectory, { DIRECTORY_KINDS } from '../components/KentexaDirectory';
@@ -2343,6 +2344,8 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
 
       {/* Mwandishi wa Wiki (owner approved 2026-11-16): the gold card at the top of For You, for everyone. */}
       {filter === 'for_you' && !topic && <WriterOfWeek onNavigate={onNavigate} isLoggedIn={isLoggedIn} currentUser={currentUser} />}
+      {/* Ofa (owner approved 2026-12-12): live sales on products, services and classified flash sales. */}
+      {filter === 'for_you' && !topic && <SalesTray onNavigate={onNavigate} />}
       {/* Social Home part 2: "Leo kwako" opens For You (only real activity; empty = nothing). */}
       {isLoggedIn && filter === 'for_you' && !topic && (
         <>
