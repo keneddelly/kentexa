@@ -37,7 +37,7 @@ export const postShareUrl = (post, entityType, entityId) => {
 
 // Owner 2026-11-16: posts carry up to 3,000 characters (a real discussion or experience); the feed
 // shows the start with "Soma zaidi". Long articles are the Makala kind (utils/articleText.js).
-export const COMPOSER = Object.freeze({ text: 3000, photos: 4, editMinutes: 15 });
+export const COMPOSER = Object.freeze({ text: 3000, photos: 5, editMinutes: 15 });
 
 /** The kinds of post the composer offers (Kura added in phase E, 2026-11-02). */
 export const POST_KINDS = Object.freeze([

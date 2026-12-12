@@ -5,7 +5,7 @@
  * post's own edit button within 15 minutes of publishing.
  *
  *  - Kinds: Moment, Swali, Mjadala, Onyesha bidhaa, Ofa, Kura (phase E), Natafuta.
- *  - Up to 4 photos, each keeping its own width and height; 3,000 characters of text (owner 2026-11-16).
+ *  - Up to 5 photos, each keeping its own width and height; 3,000 characters of text (owner 2026-11-16).
  *  - Onyesha bidhaa and Ofa link one of the person's real products, listings or services;
  *    the price comes from that record, never typed.
  *  - Audience: Wote or Wanaofuata. The server decides who sees what.
@@ -597,7 +597,7 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
             </div>
           )}
 
-          {/* Up to 4 photos */}
+          {/* Up to 5 photos */}
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={handlePickFiles} data-testid="photo-input" />
           <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:6 }}>
             {photos.map((p, i) => (

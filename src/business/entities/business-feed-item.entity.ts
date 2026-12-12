@@ -133,7 +133,7 @@ export class BusinessFeedItem {
   @Column({ type: 'varchar', nullable: true })
   imageUrl: string | null;
 
-  // Phase D: up to 4 photos. imageUrl keeps the first one for older app versions;
+  // Up to 5 photos (carousel). imageUrl keeps the first one for older app versions;
   // NULL on every post made before phase D (the card then uses imageUrl alone).
   @Column({ type: 'jsonb', nullable: true })
   media: FeedMediaItem[] | null;

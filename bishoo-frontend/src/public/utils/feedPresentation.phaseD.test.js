@@ -4,7 +4,7 @@ describe('phase D presentation (owner approved 2026-11-02)', () => {
   it('a post made before phase D shows its single photo; a new one its list, at most 4', () => {
     expect(postPhotos({ imageUrl: 'a.jpg' })).toEqual([{ url: 'a.jpg', width: null, height: null }]);
     expect(postPhotos({ imageUrl: 'a.jpg', media: [{ url: 'a.jpg', width: 4, height: 3 }, { url: 'b.jpg' }] }).map((p) => p.url)).toEqual(['a.jpg', 'b.jpg']);
-    expect(postPhotos({ media: [1, 2, 3, 4, 5].map((n) => ({ url: `${n}.jpg` })) })).toHaveLength(4);
+    expect(postPhotos({ media: [1, 2, 3, 4, 5, 6].map((n) => ({ url: `${n}.jpg` })) })).toHaveLength(5);
     expect(postPhotos({})).toEqual([]);
   });
   it('question, discussion and offer show a tag; a plain Moment none', () => {
