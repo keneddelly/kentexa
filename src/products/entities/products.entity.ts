@@ -73,6 +73,14 @@ export class Product {
   @Column('decimal', { precision: 10, scale: 2, nullable: true })
   compareAtPrice: number | null;
 
+  // Sale (owner approved 2026-12-12): while live, customers pay salePrice; ends at saleEndsAt
+  // (null = open-ended). Migration 1799000000000. The regular price above is never changed.
+  @Column('decimal', { precision: 10, scale: 2, nullable: true })
+  salePrice: number | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  saleEndsAt: Date | null;
+
   @Column({ type: 'int', default: 0 })
   stock: number; // the one shared inventory count — every sales channel
 
