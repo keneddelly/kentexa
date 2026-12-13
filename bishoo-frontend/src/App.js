@@ -268,17 +268,8 @@ function App() {
     canInstall, hasPrompt, environment, playOffer } = usePWA();
   const [showPostModal, setShowPostModal] = useState(false);
   const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
-  // Add-email prompt (owner approved 2026-12-13): after a comment or reply, and weekly on Home.
+  // Add-email prompt state (owner approved 2026-12-13): shown after a comment or reply, and weekly on Home.
   const [showEmailPrompt, setShowEmailPrompt] = useState(false);
-  useEffect(() => {
-    const onParticipated = () => { if (isLoggedIn && shouldAskForEmail(currentUser)) setShowEmailPrompt(true); };
-    window.addEventListener('kx:participated', onParticipated);
-    return () => window.removeEventListener('kx:participated', onParticipated);
-  }, [isLoggedIn, currentUser]);
-  useEffect(() => {
-    // Weekly reminder on Home: showing it snoozes it for 7 days, so it does not return on every visit.
-    if (isLoggedIn && page === 'Home' && shouldAskForEmail(currentUser)) { snoozeEmailPrompt(); setShowEmailPrompt(true); }
-  }, [isLoggedIn, page, currentUser]);
   const [showMomentModal, setShowMomentModal] = useState(false);
   const [momentModalMode, setMomentModalMode] = useState('selling');
   // Social Home part 3: the community the composer opens in (from a community page), or null.
@@ -388,6 +379,16 @@ function App() {
   const [navHistory, setNavHistory] = useState([]);
   // Show language picker only on first visit
   const [showLangPicker, setShowLangPicker] = useState(() => !localStorage.getItem('kentexa_lang'));
+
+  useEffect(() => {
+    const onParticipated = () => { if (isLoggedIn && shouldAskForEmail(currentUser)) setShowEmailPrompt(true); };
+    window.addEventListener('kx:participated', onParticipated);
+    return () => window.removeEventListener('kx:participated', onParticipated);
+  }, [isLoggedIn, currentUser]);
+  useEffect(() => {
+    // Weekly reminder on Home: showing it snoozes it for 7 days, so it does not return on every visit.
+    if (isLoggedIn && page === 'Home' && shouldAskForEmail(currentUser)) { snoozeEmailPrompt(); setShowEmailPrompt(true); }
+  }, [isLoggedIn, page, currentUser]);
 
   // Landing Localization L1 (§11-12): ?intent= capture itself lives in
   // utils/campaignIntent.js, executed synchronously at module load — same
