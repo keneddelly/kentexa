@@ -233,6 +233,8 @@ export class InAppNotificationService {
     classificationStatus?: string;
     // Owner approved 2026-12-13: also send this one in the daily social email digest.
     emailDigest?: boolean;
+    // Owner approved 2026-12-13: send this one email within about 5 minutes (new messages).
+    emailInstant?: boolean;
   }): Promise<Notification> {
     const notif = await this.repo.save(
       this.repo.create({
@@ -260,12 +262,12 @@ export class InAppNotificationService {
     );
 
     // Social email digest (owner approved 2026-12-13): queue the event for the person's daily email.
-    if (params.emailDigest || isDigestType(params.type)) {
+    if (params.emailInstant || params.emailDigest || isDigestType(params.type)) {
       this.repo.manager.query(
-        `INSERT INTO public.notification_email_queue ("userId", title, body, "actionUrl")
-         SELECT u.id, $2, $3, $4 FROM public."user" u
+        `INSERT INTO public.notification_email_queue ("userId", title, body, "actionUrl", instant)
+         SELECT u.id, $2, $3, $4, $5 FROM public."user" u
           WHERE u.id = $1 AND u.email IS NOT NULL AND u."emailVerifiedAt" IS NOT NULL AND u."emailDigestOff" = false`,
-        [params.userId, params.title.slice(0, 200), excerpt(params.body, NOTIFICATION_BODY_MAX), `${process.env.FRONTEND_URL || 'https://kentexa.com'}/?notificationId=${notif.id}`],
+        [params.userId, params.title.slice(0, 200), excerpt(params.body, NOTIFICATION_BODY_MAX), `${process.env.FRONTEND_URL || 'https://kentexa.com'}/?notificationId=${notif.id}`, params.emailInstant === true],
       ).catch(() => undefined);
     }
 

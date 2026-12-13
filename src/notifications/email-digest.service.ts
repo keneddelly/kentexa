@@ -29,7 +29,17 @@ export class EmailDigestService {
     await this.runOnce();
   }
 
+  /** Instant emails (new messages): every 5 minutes, one email per person per run. */
+  @Cron('*/5 * * * *', { name: 'instant-email' })
+  async runInstant(): Promise<void> {
+    await this.sendQueued(true);
+  }
+
   async runOnce(): Promise<{ sent: number; skipped: number; failed: number }> {
+    return this.sendQueued(false);
+  }
+
+  private async sendQueued(instant: boolean): Promise<{ sent: number; skipped: number; failed: number }> {
     const result = { sent: 0, skipped: 0, failed: 0 };
     if (!this.enabled() || this.running) return result;
     const secret = process.env.JWT_SECRET || '';
@@ -43,17 +53,17 @@ export class EmailDigestService {
         `SELECT DISTINCT u.id, u.email
            FROM public.notification_email_queue q
            JOIN public."user" u ON u.id = q."userId"
-          WHERE q."sentAt" IS NULL
+          WHERE q."sentAt" IS NULL AND q.instant = $2
             AND u.email IS NOT NULL AND u."emailVerifiedAt" IS NOT NULL AND u."emailDigestOff" = false
           LIMIT $1`,
-        [MAX_USERS_PER_RUN],
+        [MAX_USERS_PER_RUN, instant],
       );
       for (const u of users) {
         try {
           const rows: Array<DigestRow & { id: number }> = await this.db.query(
             `SELECT id, title, body, "actionUrl", "createdAt" FROM public.notification_email_queue
-              WHERE "userId" = $1 AND "sentAt" IS NULL ORDER BY "createdAt" ASC LIMIT $2`,
-            [u.id, MAX_ROWS_PER_EMAIL],
+              WHERE "userId" = $1 AND "sentAt" IS NULL AND instant = $3 ORDER BY "createdAt" ASC LIMIT $2`,
+            [u.id, MAX_ROWS_PER_EMAIL, instant],
           );
           if (!rows.length) { result.skipped += 1; continue; }
           // One post can reach a person through a followed business and a community: show it once.
