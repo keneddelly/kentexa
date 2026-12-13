@@ -3,6 +3,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import PostDetail from './PostDetail';
 import api from '../../api/api';
 
+jest.mock('react-i18next', () => {
+  const texts = require('../../locales/sw.json');
+  return { useTranslation: () => ({ t: (key) => key.split('.').reduce((o, k) => (o ? o[k] : undefined), texts) ?? key }) };
+});
 jest.mock('../../api/api', () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock('../components/RelatedDiscussions', () => ({
   __esModule: true,

@@ -447,25 +447,25 @@ const CommentSection = ({ post, isLoggedIn, onNavigate, currentUser, activeProfi
         </div>
         <div style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', gap:3, paddingBottom:8 }}>
           <div style={{ fontSize:14, color:MUTED_TX, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
-            <b style={{ color:INK_TX }}>{name}</b>{isAuthor ? ' · mwandishi' : ''} · {ago(c.createdAt)}
+            <b style={{ color:INK_TX }}>{name}</b>{isAuthor ? ` · ${t('home_feed.author_tag')}` : ''} · {ago(c.createdAt)}
           </div>
           <div style={{ fontSize:15, lineHeight:'21px', color: c.isDeleted ? MUTED_TX : INK_TX, fontStyle: c.isDeleted ? 'italic' : 'normal',
             whiteSpace:'pre-wrap', overflowWrap:'anywhere' }}>
-            {c.isDeleted ? 'Jibu hili limefutwa' : <HashtagText text={c.body} onTag={onNavigate ? (key) => onNavigate(`Tag-${key}`) : null} />}
+            {c.isDeleted ? t('home_feed.reply_deleted') : <HashtagText text={c.body} onTag={onNavigate ? (key) => onNavigate(`Tag-${key}`) : null} />}
           </div>
           {renderOffer(c)}
           {!c.isDeleted && (
             <div style={{ display:'flex', gap:8, paddingTop:6, flexWrap:'wrap' }}>
               {!locked && (
                 <button type="button" data-testid="comment-reply-btn" onClick={() => startReply(c, root)} style={chip()}>
-                  {chipIcon(BUBBLE)}Jibu
+                  {chipIcon(BUBBLE)}{t('home_feed.reply_action')}
                 </button>
               )}
               {!isReply && canChooseBest && (
                 <button type="button" data-testid={Number(bestId) === Number(c.id) ? 'comment-unbest' : 'comment-best'}
                   onClick={() => chooseBest(Number(bestId) === Number(c.id) ? null : c.id)}
                   style={chip({ borderColor:'#1d6b39', background:'#f2fbf5', color:'#1d6b39', fontWeight:700 })}>
-                  {chipIcon('M5 12l5 5L20 7')}{Number(bestId) === Number(c.id) ? 'Ondoa jibu bora' : 'Jibu bora'}
+                  {chipIcon('M5 12l5 5L20 7')}{Number(bestId) === Number(c.id) ? t('home_feed.remove_best') : t('home_feed.best_answer')}
                 </button>
               )}
               <button type="button" data-testid="comment-like" aria-pressed={like.liked}
@@ -508,7 +508,7 @@ const CommentSection = ({ post, isLoggedIn, onNavigate, currentUser, activeProfi
       Majibu ya chapisho hili yamefungwa na msimamizi.
     </div>
   );
-  const placeholder = replyTo ? `Jibu kwa ${replyTo.name}…` : 'Andika jibu lako…'; // guests too: write first, join after
+  const placeholder = replyTo ? `${t('home_feed.reply_to')} ${replyTo.name}…` : t('home_feed.write_reply'); // guests too: write first, join after
   const myInitial = (currentUser?.name || 'U').charAt(0).toUpperCase();
 
   const replyBar = (
@@ -521,24 +521,24 @@ const CommentSection = ({ post, isLoggedIn, onNavigate, currentUser, activeProfi
         : { borderTop:`1px solid ${LINE_TX}` }}>
       <div style={{ maxWidth: detail ? 600 : undefined, margin:'0 auto', padding:'8px 12px', display:'flex', flexDirection:'column', gap:6 }}>
         {restored && body.trim() && (
-          <div data-testid="reply-restored" role="status" style={{ fontSize:13, color:'#1d6b39' }}>Jibu lako liko tayari. Bonyeza Tuma kulituma.</div>
+          <div data-testid="reply-restored" role="status" style={{ fontSize:13, color:'#1d6b39' }}>{t('home_feed.reply_restored')}</div>
         )}
         {replyTo && (
           <div style={{ display:'flex', alignItems:'center', gap:8, fontSize:13, color:MUTED_TX }}>
-            <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>Unajibu <b style={{ color:INK_TX }}>{replyTo.name}</b></span>
-            <button type="button" onClick={() => setReplyTo(null)} aria-label="Acha kujibu"
-              style={chip({ minHeight:28, padding:'0 10px', marginLeft:'auto' })}>Acha</button>
+            <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t('home_feed.replying_to')} <b style={{ color:INK_TX }}>{replyTo.name}</b></span>
+            <button type="button" onClick={() => setReplyTo(null)} aria-label={t('home_feed.stop_reply_label')}
+              style={chip({ minHeight:28, padding:'0 10px', marginLeft:'auto' })}>{t('home_feed.stop_reply')}</button>
           </div>
         )}
         <div style={{ display:'flex', gap:8, alignItems:'center' }}>
-          <label htmlFor={`reply-${post.id}`} style={{ position:'absolute', left:-9999 }}>Andika jibu</label>
+          <label htmlFor={`reply-${post.id}`} style={{ position:'absolute', left:-9999 }}>{t('home_feed.write_reply_label')}</label>
           <input id={`reply-${post.id}`} ref={inputRef} value={body} data-testid="reply-input"
             onChange={e => setBody(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && !e.shiftKey && handleSend()}
             placeholder={placeholder}
             style={{ flex:1, minWidth:0, height:40, borderRadius:20, border:`1px solid ${LINE_BTN}`, background:'#f7f9f9',
               padding:'0 14px', fontSize:16, color:INK_TX, fontFamily:'inherit', outline:'none' }} />
-          <button type="button" onClick={handleSend} disabled={sending || !body.trim()} aria-label="Tuma jibu" data-testid="reply-send"
+          <button type="button" onClick={handleSend} disabled={sending || !body.trim()} aria-label={t('home_feed.send_reply_label')} data-testid="reply-send"
             style={{ width:40, height:40, borderRadius:'50%', border:'none', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center',
               background: body.trim() ? '#1d9bf0' : '#8ecdf8', cursor: body.trim() ? 'pointer' : 'default' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={WH} strokeWidth="2.2" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z" /></svg>
@@ -554,7 +554,7 @@ const CommentSection = ({ post, isLoggedIn, onNavigate, currentUser, activeProfi
       {detail && <style>{`.kx-reply-bar{bottom:calc(60px + env(safe-area-inset-bottom, 0px))}@media ${DESKTOP_QUERY}{.kx-reply-bar{bottom:0}}`}</style>}
       {locked && lockedNote}
       {bestNudge && (
-        <ShareNudge testid="best-nudge" title="Jibu bora limechaguliwa" text="Shiriki mjadala huu ili wengine wanufaike na jibu hili."
+        <ShareNudge testid="best-nudge" title={t('home_feed.best_chosen_title')} text={t('home_feed.best_chosen_text')}
           onShare={() => { markNudge(`best-${post.id}`); setBestNudge(false); onShare(); }} onDismiss={() => { markNudge(`best-${post.id}`); setBestNudge(false); }} />
       )}
       {detail && !locked && (
@@ -563,8 +563,8 @@ const CommentSection = ({ post, isLoggedIn, onNavigate, currentUser, activeProfi
             background:'none', cursor:'pointer', fontFamily:'inherit', textAlign:'left' }}>
           <span style={{ width:32, height:32, borderRadius:'50%', background:'#d6e4f0', display:'flex', alignItems:'center', justifyContent:'center',
             fontWeight:700, fontSize:13, color:INK_TX, flexShrink:0 }}>{myInitial}</span>
-          <span style={{ flex:1, fontSize:15, color:MUTED_TX }}>Andika jibu lako…</span>
-          <span style={{ background:'#1d9bf0', color:WH, borderRadius:999, padding:'6px 14px', fontWeight:700, fontSize:14 }}>Jibu</span>
+          <span style={{ flex:1, fontSize:15, color:MUTED_TX }}>{t('home_feed.write_reply')}</span>
+          <span style={{ background:'#1d9bf0', color:WH, borderRadius:999, padding:'6px 14px', fontWeight:700, fontSize:14 }}>{t('home_feed.reply_action')}</span>
         </button>
       )}
       {!detail && !locked && replyBar}
@@ -576,7 +576,7 @@ const CommentSection = ({ post, isLoggedIn, onNavigate, currentUser, activeProfi
             : <>
                 {best && (
                   <div data-testid="best-answer" style={{ margin:'10px 0 4px', border:'1px solid #b7e1c4', background:'#f2fbf5', borderRadius:12, padding:'2px 12px 4px' }}>
-                    <div style={{ fontSize:12, fontWeight:700, color:'#1d6b39', paddingTop:8 }}>Jibu bora</div>
+                    <div style={{ fontSize:12, fontWeight:700, color:'#1d6b39', paddingTop:8 }}>{t('home_feed.best_answer')}</div>
                     {renderComment(best, best, false, false)}
                   </div>
                 )}
@@ -587,7 +587,7 @@ const CommentSection = ({ post, isLoggedIn, onNavigate, currentUser, activeProfi
         <button type="button" data-testid="comments-all" onClick={() => onNavigate(`PostDetail-${post.id}-comments`)}
           style={{ margin:'10px 0', display:'flex', alignItems:'center', gap:6, minHeight:36, padding:'0 16px', borderRadius:999,
             border:'none', background:'#e8f5fd', color:'#1a6fb0', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
-          {`Ona maoni yote ${comments.length}`}
+          {`${t('home_feed.see_all_comments')} ${comments.length}`}
         </button>
       )}
       {isLookingFor && (
@@ -1121,11 +1121,11 @@ export const PostCard = ({ post: postProp, isLoggedIn, onNavigate, currentUser, 
             {icon('M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 00-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 000-7.8z', liked ? '#c4123c' : null)}
             {counts.likes > 0 && counts.likes}
           </button>
-          <button type="button" onClick={handleShare} aria-label="Shiriki" data-testid="post-share" style={act()}
+          <button type="button" onClick={handleShare} aria-label={t('home_feed.share_label')} data-testid="post-share" style={act()}
 >
             {icon('M4 12v8h16v-8M16 6l-4-4-4 4M12 2v13')}{counts.shares > 0 && counts.shares}
           </button>
-          <button type="button" onClick={handleSave} aria-label="Hifadhi" aria-pressed={saved} data-testid="post-save" style={act(saved, B, '#e8f0fe')}>
+          <button type="button" onClick={handleSave} aria-label={t('home_feed.save_label')} aria-pressed={saved} data-testid="post-save" style={act(saved, B, '#e8f0fe')}>
             {icon('M6 3h12v18l-6-4-6 4z', saved ? B : null)}
           </button>
           {/* Readers, like Reels views (owner 2026-11-16); the writer taps for their numbers. */}
