@@ -6412,5 +6412,18 @@
     "followers": "abonnés",
     "readers": "lecteurs",
     "read_series": "Lire la série"
+  },
+  "live": {
+    "tray_title": "Discussions en direct",
+    "tray_sub": "En cours et à venir",
+    "live": "EN DIRECT",
+    "upcoming": "À venir",
+    "join": "Rejoindre",
+    "cat_football": "Football",
+    "cat_entertainment": "Divertissement",
+    "cat_relationships": "Relations",
+    "cat_campus": "Campus",
+    "cat_business": "Entreprise",
+    "cat_general": "Général"
   }
 }

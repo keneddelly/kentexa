@@ -6489,5 +6489,18 @@
     "followers": "followers",
     "readers": "readers",
     "read_series": "Read the series"
+  },
+  "live": {
+    "tray_title": "Live discussions",
+    "tray_sub": "Happening now and coming up",
+    "live": "LIVE",
+    "upcoming": "Coming up",
+    "join": "Join",
+    "cat_football": "Football",
+    "cat_entertainment": "Entertainment",
+    "cat_relationships": "Relationships",
+    "cat_campus": "Campus",
+    "cat_business": "Business",
+    "cat_general": "General"
   }
 }

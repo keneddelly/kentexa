@@ -6419,5 +6419,18 @@
     "followers": "wafuasi",
     "readers": "wasomaji",
     "read_series": "Soma mfululizo"
+  },
+  "live": {
+    "tray_title": "Mijadala ya Moja kwa Moja",
+    "tray_sub": "Sasa hivi na zinazokuja",
+    "live": "LIVE",
+    "upcoming": "Inakuja",
+    "join": "Ingia",
+    "cat_football": "Soka",
+    "cat_entertainment": "Burudani",
+    "cat_relationships": "Mahusiano",
+    "cat_campus": "Chuo",
+    "cat_business": "Biashara",
+    "cat_general": "Jumla"
   }
 }
