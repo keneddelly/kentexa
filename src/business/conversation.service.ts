@@ -1615,6 +1615,7 @@ export class ConversationService {
           title: `💬 ${senderProfile?.displayName || sender.storeName || sender.name || 'Muuzaji'}`,
           body: dto.content?.slice(0, 80) || 'Picha',
           icon: '💬',
+          emailInstant: true,
           actionPage: 'MessageSeller',
           actionParam: String(sellerId),
           ...(this.flags.isEnabled('SCOPED_NOTIFICATION_DUAL_WRITE') && buyerRecipientRole
