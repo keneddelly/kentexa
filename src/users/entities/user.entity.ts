@@ -63,6 +63,13 @@ export class User {
   @Column({ type: 'boolean', default: false })
   isVerified: boolean;
 
+  // Social email digest (owner approved 2026-12-13): only a proven address gets email.
+  @Column({ type: 'timestamptz', nullable: true })
+  emailVerifiedAt: Date | null;
+
+  @Column({ type: 'boolean', default: false })
+  emailDigestOff: boolean;
+
   @Exclude()
   @Column({ type: 'int', default: 0 })
   otpAttempts: number;
