@@ -19,9 +19,17 @@ export class AddAdminMessageEmail1799400000000 implements MigrationInterface {
           ALTER TABLE public.announcements ADD COLUMN IF NOT EXISTS "sendEmail" boolean NOT NULL DEFAULT false;
         END IF;
         IF to_regclass('public."user"') IS NOT NULL THEN
-          UPDATE public."user"
-             SET "emailVerifiedAt" = COALESCE("updatedAt", "createdAt", now())
-           WHERE email IS NOT NULL AND "isVerified" = true AND "emailVerifiedAt" IS NULL;
+          -- "user" has createdAt but no updatedAt: use createdAt when it exists, else now().
+          IF EXISTS (SELECT 1 FROM information_schema.columns
+                      WHERE table_schema = 'public' AND table_name = 'user' AND column_name = 'createdAt') THEN
+            UPDATE public."user"
+               SET "emailVerifiedAt" = COALESCE("createdAt", now())
+             WHERE email IS NOT NULL AND "isVerified" = true AND "emailVerifiedAt" IS NULL;
+          ELSE
+            UPDATE public."user"
+               SET "emailVerifiedAt" = now()
+             WHERE email IS NOT NULL AND "isVerified" = true AND "emailVerifiedAt" IS NULL;
+          END IF;
         END IF;
       END $$;
     `);
