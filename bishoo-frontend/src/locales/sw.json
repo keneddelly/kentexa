@@ -6392,5 +6392,14 @@
     "discover_businesses": "Gundua biashara",
     "discover_communities": "Tembelea Jumuiya",
     "discover_home": "Mwanzo wa Kentexa"
+  },
+  "series": {
+    "tray_title": "Mfululizo",
+    "tray_sub": "Fuata mazungumzo yanayoendelea, sehemu kwa sehemu",
+    "episode_badge": "SEHEMU",
+    "episode": "Sehemu",
+    "followers": "wafuasi",
+    "readers": "wasomaji",
+    "read_series": "Soma mfululizo"
   }
 }

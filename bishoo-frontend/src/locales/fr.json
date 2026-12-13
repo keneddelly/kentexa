@@ -6385,5 +6385,14 @@
     "discover_businesses": "Explorer les entreprises",
     "discover_communities": "Visiter les communautés",
     "discover_home": "Accueil Kentexa"
+  },
+  "series": {
+    "tray_title": "Séries",
+    "tray_sub": "Suivez les conversations en cours, épisode après épisode",
+    "episode_badge": "ÉPISODE",
+    "episode": "Épisode",
+    "followers": "abonnés",
+    "readers": "lecteurs",
+    "read_series": "Lire la série"
   }
 }

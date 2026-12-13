@@ -6462,5 +6462,14 @@
     "discover_businesses": "Explore businesses",
     "discover_communities": "Visit communities",
     "discover_home": "Kentexa home"
+  },
+  "series": {
+    "tray_title": "Series",
+    "tray_sub": "Follow ongoing conversations, one episode at a time",
+    "episode_badge": "EPISODE",
+    "episode": "Episode",
+    "followers": "followers",
+    "readers": "readers",
+    "read_series": "Read the series"
   }
 }

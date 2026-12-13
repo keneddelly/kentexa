@@ -6,6 +6,7 @@
  *  - ArticleTray, QuestionTray, PollTray, HashtagTray: the conversation trays.
  */
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { formatName, formatText, formatTitle } from '../utils/kentexaText';
 import { pollTimeLeft } from '../utils/feedPresentation';
 import { PlayButton, showGetApp } from './GetAppStrip';
@@ -149,9 +150,10 @@ export const HashtagTray = ({ items, onNavigate }) => {
 
 /** Mfululizo (#410 phase 4): published series, the one with the newest episode first. */
 export const SeriesTray = ({ items, onNavigate }) => {
+  const { t } = useTranslation();
   if (!items?.length) return null;
   return (
-    <Shell testid="tray-series" title="Mfululizo" sub="Fuata mazungumzo yanayoendelea, sehemu kwa sehemu">
+    <Shell testid="tray-series" title={t('series.tray_title')} sub={t('series.tray_sub')}>
       {items.map((s) => <SeriesCard key={s.id} s={s} onNavigate={onNavigate} />)}
     </Shell>
   );
