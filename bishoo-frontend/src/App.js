@@ -21,7 +21,7 @@ import SlowNetworkNotice from './public/components/SlowNetworkNotice';
 import { contextTransitionState } from './context/contextTransition';
 import { getAccessToken } from './api/tokenStore';
 import AddEmailSheet from './public/components/AddEmailSheet';
-import { shouldAskForEmail, snoozeEmailPrompt } from './public/utils/emailPrompt';
+import { shouldAskForEmail } from './public/utils/emailPrompt';
 import useNavigationShell from './navigation/NavigationShell';
 import { homeForRole } from './navigation/navigationRegistry';
 import { activeBusinessNameFor } from './context/businessGrouping';
@@ -385,9 +385,14 @@ function App() {
     window.addEventListener('kx:participated', onParticipated);
     return () => window.removeEventListener('kx:participated', onParticipated);
   }, [isLoggedIn, currentUser]);
+  // Home reminder: shown once per page load. Only "Sio sasa" snoozes it for 7 days (AddEmailSheet),
+  // so closing it another way no longer hides it for a week.
+  const homeEmailPromptShown = React.useRef(false);
   useEffect(() => {
-    // Weekly reminder on Home: showing it snoozes it for 7 days, so it does not return on every visit.
-    if (isLoggedIn && page === 'Home' && shouldAskForEmail(currentUser)) { snoozeEmailPrompt(); setShowEmailPrompt(true); }
+    if (isLoggedIn && page === 'Home' && !homeEmailPromptShown.current && shouldAskForEmail(currentUser)) {
+      homeEmailPromptShown.current = true;
+      setShowEmailPrompt(true);
+    }
   }, [isLoggedIn, page, currentUser]);
 
   // Landing Localization L1 (§11-12): ?intent= capture itself lives in
