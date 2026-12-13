@@ -73,3 +73,9 @@ export const neighbours = <T extends { postId: number }>(list: T[], postId: numb
   if (i < 0) return null;
   return { index: i, prev: i > 0 ? list[i - 1] : null, next: i < list.length - 1 ? list[i + 1] : null };
 };
+
+/** The episodes that come after a post, in order: the next `count` (none at the end, or when absent). */
+export const upcoming = <T extends { postId: number }>(list: T[], postId: number, count = 2): T[] => {
+  const at = neighbours(list, postId);
+  return at ? list.slice(at.index + 1, at.index + 1 + count) : [];
+};

@@ -86,3 +86,30 @@ test('renders related classified ads, products and services from the discovery A
   fireEvent.click(screen.getByTestId('related-product-12'));
   expect(onNavigate).toHaveBeenCalledWith('ProductDetail-12');
 });
+
+test('the next episodes of the series come first, above other recommendations', async () => {
+  api.get.mockResolvedValue({ data: {
+    series: { id: 7, title: 'Biashara mtandaoni', number: 1, total: 5, path: '/series/7',
+      next: [{ postId: 201, number: 2, title: 'Sehemu ya pili', locked: false, isFree: true, cover: null, intent: 'article' }] },
+    discussions: [{ id: 300, title: 'Mjadala mwingine' }],
+    businesses: [{ id: 9, displayName: 'BIS', ownerId: 4, category: 'Usalama' }],
+  } });
+  const onNavigate = jest.fn();
+  await act(async () => { render(<RelatedDiscussions postId={200} onNavigate={onNavigate} />); });
+
+  const series = screen.getByTestId('related-series');
+  expect(series).toHaveTextContent('Sehemu 1 kati ya 5');
+  // The series block comes before the business recommendations in the page order.
+  expect(series.compareDocumentPosition(screen.getByTestId('related-business-9')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(screen.getByTestId('related-series-next-201'));
+  expect(onNavigate).toHaveBeenCalledWith('PostDetail-201');
+  fireEvent.click(screen.getByTestId('related-series-all'));
+  expect(onNavigate).toHaveBeenCalledWith('Series-7');
+});
+
+test('no series block when the post is the last episode', async () => {
+  api.get.mockResolvedValue({ data: { series: { id: 7, title: 'X', number: 5, total: 5, next: [] } } });
+  await act(async () => { render(<RelatedDiscussions postId={205} onNavigate={jest.fn()} />); });
+  expect(screen.queryByTestId('related-series')).toBeNull();
+  expect(screen.getByTestId('discovery-fallback')).toBeInTheDocument();
+});
