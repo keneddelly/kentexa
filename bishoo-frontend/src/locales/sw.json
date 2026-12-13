@@ -6362,5 +6362,35 @@
       "phone_desc": "Umeingia na {{who}}. Weka namba yako ya simu mara moja tu: tutakutumia namba ya siri kwa SMS. Simu inahitajika kwa malipo na usafirishaji.",
       "link_note": "Namba hii tayari ina akaunti ya KenteXa. Ukiandika namba ya siri, akaunti yako ya {{who}} itaunganishwa nayo."
     }
+  },
+  "related": {
+    "series_heading": "Endelea na mfululizo",
+    "episode": "Sehemu",
+    "of": "kati ya",
+    "locked": "Sehemu hii imefungwa",
+    "open_locked": "Fungua",
+    "open": "Soma",
+    "series_all": "Tazama mfululizo wote",
+    "mijadala": "Mijadala zaidi",
+    "matangazo_title": "Matangazo yanayohusiana",
+    "matangazo_note": "Matangazo kutoka biashara zinazolingana na mada hii.",
+    "bidhaa_title": "Bidhaa zinazohusiana",
+    "bidhaa_note": "Bidhaa zinazopatikana sasa kutoka biashara zinazolingana na mada hii.",
+    "huduma_title": "Huduma zinazohusiana",
+    "huduma_note": "Huduma kutoka biashara zinazolingana na mada hii.",
+    "biashara_title": "Biashara zinazohusiana na mada hii",
+    "biashara_note": "Biashara zilizolinganishwa na mada hii kwa kutumia taarifa zao za umma.",
+    "biashara_default": "Biashara kwenye Kentexa",
+    "verified": "Imethibitishwa",
+    "jumuiya_title": "Jumuiya zinazofanana",
+    "members": "wanachama",
+    "view": "Tazama",
+    "discover_title": "Endelea kugundua Kentexa",
+    "discover_more": "Chunguza biashara, huduma na mijadala mingine ndani ya mtandao wa Kentexa.",
+    "discover_none": "Bado hatujapata mapendekezo yanayolingana moja kwa moja na chapisho hili. Unaweza kuendelea kugundua biashara na jumuiya nyingine.",
+    "discover_loading": "Tunatafuta mijadala, biashara na jumuiya zinazohusiana na chapisho hili.",
+    "discover_businesses": "Gundua biashara",
+    "discover_communities": "Tembelea Jumuiya",
+    "discover_home": "Mwanzo wa Kentexa"
   }
 }

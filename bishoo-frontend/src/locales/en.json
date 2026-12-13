@@ -6432,5 +6432,35 @@
       "phone_desc": "You signed in with {{who}}. Add your phone number once: we will send a code by SMS. A phone is needed for payments and delivery.",
       "link_note": "This number already has a KenteXa account. After the code, your {{who}} account will be linked to it."
     }
+  },
+  "related": {
+    "series_heading": "Continue the series",
+    "episode": "Episode",
+    "of": "of",
+    "locked": "This episode is locked",
+    "open_locked": "Unlock",
+    "open": "Read",
+    "series_all": "See the whole series",
+    "mijadala": "More discussions",
+    "matangazo_title": "Related listings",
+    "matangazo_note": "Listings from businesses related to this topic.",
+    "bidhaa_title": "Related products",
+    "bidhaa_note": "Products available now from businesses related to this topic.",
+    "huduma_title": "Related services",
+    "huduma_note": "Services from businesses related to this topic.",
+    "biashara_title": "Businesses related to this topic",
+    "biashara_note": "Businesses matched to this topic using their public information.",
+    "biashara_default": "Business on Kentexa",
+    "verified": "Verified",
+    "jumuiya_title": "Similar communities",
+    "members": "members",
+    "view": "View",
+    "discover_title": "Keep exploring Kentexa",
+    "discover_more": "Explore businesses, services and other discussions on the Kentexa network.",
+    "discover_none": "We don't have recommendations that match this post directly yet. You can keep exploring other businesses and communities.",
+    "discover_loading": "Looking for discussions, businesses and communities related to this post.",
+    "discover_businesses": "Explore businesses",
+    "discover_communities": "Visit communities",
+    "discover_home": "Kentexa home"
   }
 }

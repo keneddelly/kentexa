@@ -6355,5 +6355,35 @@
       "phone_desc": "Vous êtes connecté avec {{who}}. Ajoutez votre numéro une seule fois : nous enverrons un code par SMS. Le téléphone sert aux paiements et à la livraison.",
       "link_note": "Ce numéro a déjà un compte KenteXa. Après le code, votre compte {{who}} y sera lié."
     }
+  },
+  "related": {
+    "series_heading": "Continuer la série",
+    "episode": "Épisode",
+    "of": "sur",
+    "locked": "Cet épisode est verrouillé",
+    "open_locked": "Débloquer",
+    "open": "Lire",
+    "series_all": "Voir toute la série",
+    "mijadala": "Discussions similaires",
+    "matangazo_title": "Annonces similaires",
+    "matangazo_note": "Annonces d'entreprises liées à ce sujet.",
+    "bidhaa_title": "Produits similaires",
+    "bidhaa_note": "Produits disponibles maintenant chez des entreprises liées à ce sujet.",
+    "huduma_title": "Services similaires",
+    "huduma_note": "Services d'entreprises liées à ce sujet.",
+    "biashara_title": "Entreprises liées à ce sujet",
+    "biashara_note": "Entreprises associées à ce sujet grâce à leurs informations publiques.",
+    "biashara_default": "Entreprise sur Kentexa",
+    "verified": "Vérifié",
+    "jumuiya_title": "Communautés similaires",
+    "members": "membres",
+    "view": "Voir",
+    "discover_title": "Continuer à explorer Kentexa",
+    "discover_more": "Explorez les entreprises, services et autres discussions du réseau Kentexa.",
+    "discover_none": "Nous n'avons pas encore de recommandations directement liées à cette publication. Vous pouvez continuer à explorer d'autres entreprises et communautés.",
+    "discover_loading": "Nous recherchons des discussions, entreprises et communautés liées à cette publication.",
+    "discover_businesses": "Explorer les entreprises",
+    "discover_communities": "Visiter les communautés",
+    "discover_home": "Accueil Kentexa"
   }
 }
