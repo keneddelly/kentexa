@@ -60,6 +60,10 @@ export function SeriesEditor({ id, topics, onBack, mine = false, onNavigate }) {
   const [post, setPost] = useState('');
   const [epTitle, setEpTitle] = useState('');
   const [myPosts, setMyPosts] = useState([]);
+  // Creators work through four steps (Jina, Jalada, Sehemu, Chapisha); admins keep the full page.
+  const [step, setStep] = useState(1);
+  const stepped = mine;
+  const show = (n) => !stepped || step === n;
 
   // Creators pick from their own posts instead of copying links.
   useEffect(() => {
@@ -100,6 +104,7 @@ export function SeriesEditor({ id, topics, onBack, mine = false, onNavigate }) {
     await run(() => api.post(`${base}/episodes`, { post: postId, title: epTitle || undefined }), 'Sehemu imeongezwa');
   };
   const firstCover = coverImage(s?.episodes?.[0]?.cover) || null;
+  const shownCount = s?.episodeList ? s.episodeList.filter((e) => e.visible).length : 0;
   const uploadCover = async (file) => {
     if (!file) return;
     setBusy(true); setMsg('');
@@ -117,17 +122,29 @@ export function SeriesEditor({ id, topics, onBack, mine = false, onNavigate }) {
     <div data-testid="series-editor" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <button type="button" onClick={onBack} style={{ ...btn(false), alignSelf: 'flex-start' }}>← Mfululizo yote</button>
       {msg && <div role="status" style={{ fontSize: 14 }}>{msg}</div>}
+      {stepped && s && (
+        <div data-testid="series-steps" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {['Jina', 'Jalada', 'Sehemu', 'Chapisha'].map((label, i) => (
+            <button key={label} type="button" data-testid={`series-step-${i + 1}`} onClick={() => setStep(i + 1)}
+              style={{ ...btn(step === i + 1), height: 34, padding: '0 12px', fontSize: 13 }}>{i + 1}. {label}</button>
+          ))}
+        </div>
+      )}
       {!s && !msg && <div>Inapakia…</div>}
       {s && form && (
         <>
+          {(!stepped || step <= 2) && (
           <div style={card}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <b style={{ fontSize: 18 }}>{s.title}</b><Tag s={s.status} />
             </div>
+            {show(1) && (<>
             <Label>Jina</Label>
             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={120} style={input} data-testid="series-edit-title" />
             <Label>Maelezo</Label>
             <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} maxLength={2000} style={{ ...input, resize: 'vertical' }} />
+            </>)}
+            {show(2) && (<>
             <Label>Jalada</Label>
             <div data-testid="cover-preview" style={{ width: 240, maxWidth: '100%', aspectRatio: '16 / 9', borderRadius: 10, overflow: 'hidden', background: coverFallback(form.coverUrl) }}>
               {coverImage(form.coverUrl) && <img src={coverImage(form.coverUrl)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
@@ -149,15 +166,21 @@ export function SeriesEditor({ id, topics, onBack, mine = false, onNavigate }) {
             <TopicChips topics={topics} value={form.topics} onChange={(v) => setForm({ ...form, topics: v })} />
             {!mine && <Label>Jumuiya (namba, si lazima)</Label>}
             {!mine && <input value={form.communityId} onChange={(e) => setForm({ ...form, communityId: e.target.value.replace(/\D/g, '') })} inputMode="numeric" style={{ ...input, width: 160 }} />}
+            </>)}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" disabled={busy} onClick={save} style={btn(true, busy)} data-testid="series-save">Hifadhi</button>
-              {s.status !== 'published' && <button type="button" disabled={busy} onClick={() => setStatus('published')} style={btn(false, busy)} data-testid="series-publish">Chapisha</button>}
-              {s.status === 'published' && <button type="button" disabled={busy} onClick={() => setStatus('draft')} style={btn(false, busy)}>Rudisha rasimu</button>}
-              {s.status !== 'archived' && <button type="button" disabled={busy} onClick={() => setStatus('archived')} style={btn(false, busy)}>Hifadhi kumbukumbu</button>}
-              {s.status === 'published' && <a href={s.path} target="_blank" rel="noreferrer" style={{ alignSelf: 'center', color: '#1d9bf0', fontWeight: 700, fontSize: 14 }}>Fungua ukurasa</a>}
+              {!stepped && (<>
+                {s.status !== 'published' && <button type="button" disabled={busy} onClick={() => setStatus('published')} style={btn(false, busy)} data-testid="series-publish">Chapisha</button>}
+                {s.status === 'published' && <button type="button" disabled={busy} onClick={() => setStatus('draft')} style={btn(false, busy)}>Rudisha rasimu</button>}
+                {s.status !== 'archived' && <button type="button" disabled={busy} onClick={() => setStatus('archived')} style={btn(false, busy)}>Hifadhi kumbukumbu</button>}
+                {s.status === 'published' && <a href={s.path} target="_blank" rel="noreferrer" style={{ alignSelf: 'center', color: '#1d9bf0', fontWeight: 700, fontSize: 14 }}>Fungua ukurasa</a>}
+              </>)}
+              {stepped && step > 1 && <button type="button" onClick={() => setStep(step - 1)} style={btn(false)}>← Rudi</button>}
+              {stepped && step < 3 && <button type="button" onClick={() => setStep(step + 1)} style={btn(true)} data-testid="series-next">Endelea →</button>}
             </div>
           </div>
-
+          )}
+          {show(3) && (
           <div style={card}>
             <b>Sehemu ({s.episodeList.length})</b>
             {s.episodeList.length === 0 && <span style={{ fontSize: 14, color: MUTED }}>Bado hakuna sehemu. Ongeza chapisho la wazi hapa chini.</span>}
@@ -194,12 +217,44 @@ export function SeriesEditor({ id, topics, onBack, mine = false, onNavigate }) {
               <input value={epTitle} onChange={(e) => setEpTitle(e.target.value)} placeholder="Jina la sehemu (si lazima)" maxLength={120} style={{ ...input, flex: 1, minWidth: 160 }} />
               <button type="button" disabled={busy || !post.trim()} onClick={add} style={btn(true, busy)} data-testid="series-add">Ongeza sehemu</button>
             </div>
+            {stepped && (
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', borderTop: `1px solid ${LINE}`, paddingTop: 12 }}>
+                <button type="button" onClick={() => setStep(2)} style={btn(false)}>← Rudi</button>
+                <button type="button" onClick={() => setStep(4)} style={btn(true)} data-testid="series-next">Endelea →</button>
+              </div>
+            )}
           </div>
+          )}
+          {stepped && step === 4 && (
+          <div style={card} data-testid="series-publish-step">
+            <b style={{ fontSize: 16 }}>Hakiki na uchapishe</b>
+            <Check ok={s.title.trim().length >= 3} text="Jina limeandikwa" />
+            <Check ok={!!s.coverUrl} text="Jalada limechaguliwa (si lazima)" />
+            <Check ok={shownCount >= 2} text={`Sehemu angalau 2 (una ${shownCount})`} />
+            {s.status !== 'published' && shownCount < 2 && (
+              <div style={{ fontSize: 14, color: '#92400e' }}>Ongeza sehemu angalau 2 kabla ya kuchapisha.</div>
+            )}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => setStep(3)} style={btn(false)}>← Rudi</button>
+              {s.status !== 'published' && <button type="button" disabled={busy || shownCount < 2} onClick={() => setStatus('published')} style={btn(true, busy || shownCount < 2)} data-testid="series-publish">Chapisha</button>}
+              {s.status === 'published' && <button type="button" disabled={busy} onClick={() => setStatus('draft')} style={btn(false, busy)}>Rudisha rasimu</button>}
+              {s.status !== 'archived' && <button type="button" disabled={busy} onClick={() => setStatus('archived')} style={btn(false, busy)}>Hifadhi kumbukumbu</button>}
+              {s.status === 'published' && <a href={s.path} target="_blank" rel="noreferrer" style={{ alignSelf: 'center', color: '#1d9bf0', fontWeight: 700, fontSize: 14 }}>Fungua ukurasa</a>}
+            </div>
+          </div>
+          )}
         </>
       )}
     </div>
   );
 }
+
+const Check = ({ ok, text }) => (
+  <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
+    <span aria-hidden="true" style={{ color: ok ? '#166534' : MUTED, fontWeight: 800 }}>{ok ? '✓' : '○'}</span>
+    <span>{text}</span>
+  </div>
+);
 
 function SeriesList({ topics }) {
   const [rows, setRows] = useState(null);
