@@ -20,6 +20,8 @@ import PageErrorBoundary from './public/components/PageErrorBoundary';
 import SlowNetworkNotice from './public/components/SlowNetworkNotice';
 import { contextTransitionState } from './context/contextTransition';
 import { getAccessToken } from './api/tokenStore';
+import AddEmailSheet from './public/components/AddEmailSheet';
+import { shouldAskForEmail, snoozeEmailPrompt } from './public/utils/emailPrompt';
 import useNavigationShell from './navigation/NavigationShell';
 import { homeForRole } from './navigation/navigationRegistry';
 import { activeBusinessNameFor } from './context/businessGrouping';
@@ -266,6 +268,17 @@ function App() {
     canInstall, hasPrompt, environment, playOffer } = usePWA();
   const [showPostModal, setShowPostModal] = useState(false);
   const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
+  // Add-email prompt (owner approved 2026-12-13): after a comment or reply, and weekly on Home.
+  const [showEmailPrompt, setShowEmailPrompt] = useState(false);
+  useEffect(() => {
+    const onParticipated = () => { if (isLoggedIn && shouldAskForEmail(currentUser)) setShowEmailPrompt(true); };
+    window.addEventListener('kx:participated', onParticipated);
+    return () => window.removeEventListener('kx:participated', onParticipated);
+  }, [isLoggedIn, currentUser]);
+  useEffect(() => {
+    // Weekly reminder on Home: showing it snoozes it for 7 days, so it does not return on every visit.
+    if (isLoggedIn && page === 'Home' && shouldAskForEmail(currentUser)) { snoozeEmailPrompt(); setShowEmailPrompt(true); }
+  }, [isLoggedIn, page, currentUser]);
   const [showMomentModal, setShowMomentModal] = useState(false);
   const [momentModalMode, setMomentModalMode] = useState('selling');
   // Social Home part 3: the community the composer opens in (from a community page), or null.
@@ -1455,6 +1468,13 @@ function App() {
             // The writer lands on the new Makala, ready to share it.
             if (created?.id) { handleNavigate(`PostDetail-${created.id}`); setPostedNudge(created); }
           }}
+        />
+      )}
+
+      {showEmailPrompt && isLoggedIn && (currentUser && !currentUser.emailVerifiedAt) && (
+        <AddEmailSheet
+          onClose={() => setShowEmailPrompt(false)}
+          onDone={(user) => { if (user) { setCurrentUser(user); try { localStorage.setItem('kentexa_user', JSON.stringify(user)); } catch { /* storage off */ } } setShowEmailPrompt(false); }}
         />
       )}
 
