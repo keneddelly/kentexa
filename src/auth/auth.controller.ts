@@ -173,6 +173,21 @@ export class AuthController {
     return this.authService.addPhoneConfirm(req.user.id, body || {});
   }
 
+  // Add an email later (owner approved 2026-12-13): a verified address gets the notifications.
+  @UseGuards(JwtAuthGuard, ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 3600000 } })
+  @Post('email/start')
+  addEmailStart(@Request() req: any, @Body('email') email: unknown) {
+    return this.authService.addEmailStart(req.user.id, email);
+  }
+
+  @UseGuards(JwtAuthGuard, ThrottlerGuard)
+  @Throttle({ default: { limit: 15, ttl: 3600000 } })
+  @Post('email/confirm')
+  addEmailConfirm(@Request() req: any, @Body() body: any) {
+    return this.authService.addEmailConfirm(req.user.id, body || {});
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post('city')
   setCity(@Request() req: any, @Body('city') city: unknown) {

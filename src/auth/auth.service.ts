@@ -783,6 +783,48 @@ export class AuthService {
     return { user: this.serializeUser(fresh as User) };
   }
 
+  // ── Add an email later (owner approved 2026-12-13): people who joined by phone, or who started
+  // taking part without one, add a verified email. Same two steps as the phone.
+  async addEmailStart(userId: number, rawEmail: unknown) {
+    const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+    if (email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      throw authError(BadRequestException, 'EMAIL_INVALID', 'Weka barua pepe sahihi (mf. jina@mfano.com).');
+    }
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) throw authError(BadRequestException, 'ACCOUNT_NOT_FOUND', 'Account not found');
+    if (user.emailVerifiedAt) throw authError(BadRequestException, 'EMAIL_ALREADY_SET', 'Akaunti yako tayari ina barua pepe iliyothibitishwa.');
+    const [taken] = await this.userRepo.manager.query(`SELECT id FROM public."user" WHERE LOWER(email) = $1::varchar AND id <> $2::int LIMIT 1`, [email, userId]);
+    if (taken) throw authError(ConflictException, 'EMAIL_TAKEN', 'Barua pepe hii tayari inatumiwa na akaunti nyingine.');
+    const otp = this.smsService.generateOtp();
+    await this.userRepo.update(userId, { otp, otpExpiry: new Date(Date.now() + 10 * 60 * 1000), otpAttempts: 0 } as any);
+    const sent = await this.mailService.sendOtp(email, otp, user.name || undefined);
+    this.journey('OTP_SENT', userId, { purpose: 'add_email', channel: 'email', delivered: !!sent });
+    const ticket = this.jwtService.sign({ purpose: 'add_email', uid: userId, email }, { secret: this.phoneSecret(), expiresIn: '15m' });
+    return { ticket, email, otpSent: !!sent, ...(process.env.NODE_ENV !== 'production' ? { devOtp: otp } : {}) };
+  }
+
+  async addEmailConfirm(userId: number, body: { ticket?: unknown; otp?: unknown }) {
+    let t: any;
+    try { t = this.jwtService.verify(String(body?.ticket || ''), { secret: this.phoneSecret() }); } catch { t = null; }
+    if (!t || t.purpose !== 'add_email' || Number(t.uid) !== Number(userId)) throw authError(BadRequestException, 'OTP_EXPIRED', 'Muda umeisha. Omba msimbo mpya.');
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) throw authError(BadRequestException, 'ACCOUNT_NOT_FOUND', 'Account not found');
+    const otp = typeof body?.otp === 'string' ? body.otp.trim() : '';
+    if ((user.otpAttempts ?? 0) >= 5) throw authError(BadRequestException, 'OTP_TOO_MANY', 'Too many attempts. Request a new OTP.');
+    if (!user.otp || !user.otpExpiry || new Date() > user.otpExpiry) throw authError(BadRequestException, 'OTP_EXPIRED', 'OTP expired. Request a new one.');
+    if (user.otp !== otp) {
+      await this.userRepo.update(userId, { otpAttempts: (user.otpAttempts ?? 0) + 1 } as any);
+      const remaining = 5 - ((user.otpAttempts ?? 0) + 1);
+      throw authError(BadRequestException, 'OTP_WRONG', `Incorrect OTP. ${remaining} attempts remaining.`, { remaining });
+    }
+    const [taken] = await this.userRepo.manager.query(`SELECT id FROM public."user" WHERE LOWER(email) = $1::varchar AND id <> $2::int LIMIT 1`, [t.email, userId]);
+    if (taken) throw authError(ConflictException, 'EMAIL_TAKEN', 'Barua pepe hii tayari inatumiwa na akaunti nyingine.');
+    await this.userRepo.update(userId, { email: t.email, emailVerifiedAt: new Date(), otp: null, otpExpiry: null, otpAttempts: 0 } as any);
+    this.journey('EMAIL_ADDED', userId, {});
+    const fresh = await this.userRepo.findOne({ where: { id: userId } });
+    return { user: this.serializeUser(fresh as User) };
+  }
+
   /** The town only (the person already has a phone). */
   async setCity(userId: number, raw: unknown) {
     const city = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
