@@ -59,6 +59,10 @@ export class Announcement {
   @Column({ type: 'boolean', default: false })
   sendSms: boolean;
 
+  // Owner approved 2026-12-13: also send by email to verified addresses (through the email queue).
+  @Column({ type: 'boolean', default: false })
+  sendEmail: boolean;
+
   @Column({ type: 'boolean', default: false })
   smsSent: boolean;
 
