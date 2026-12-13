@@ -1,0 +1,139 @@
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { ActivityEventService } from '../activity/activity-event.service';
+import { ActivityCategory } from '../activity/entities/activity-event.entity';
+import { LiveStatus, canMoveStatus, cleanLiveDescription, cleanLiveTitle, isLiveStatus, validEventTimes } from './live-discussion-rules';
+
+export interface CreateLiveInput {
+  postId: number;
+  title: unknown;
+  description?: unknown;
+  categorySlug: unknown;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  communityId?: number | null;
+  eventDetails?: Record<string, unknown> | null;
+}
+
+/**
+ * Live Discussions (owner approved 2026-12-13). A discussion wraps an existing published public post;
+ * its comments, reactions and polls stay on that post. Only published, public posts are ever shown.
+ * Lifecycle is set by people; nothing is fetched from outside.
+ */
+@Injectable()
+export class LiveDiscussionsService {
+  constructor(
+    private readonly db: DataSource,
+    @Optional() private readonly activityEvents?: ActivityEventService,
+  ) {}
+
+  private event(eventType: string, actorId: number | null, targetId: number, metadata: Record<string, unknown> = {}) {
+    try {
+      this.activityEvents?.record({
+        eventType, category: ActivityCategory.CONTENT, actorId, actorType: actorId ? 'user' : 'system',
+        targetType: 'live_discussion', targetId, metadata, visibility: 'system', severity: 'info',
+      } as any)?.catch?.(() => undefined);
+    } catch { /* recording never blocks the action */ }
+  }
+
+  async categories() {
+    return this.db.query(
+      `SELECT slug, label_en AS "labelEn", label_sw AS "labelSw", label_fr AS "labelFr"
+         FROM public.live_discussion_category WHERE is_active = true ORDER BY sort_order, slug`);
+  }
+
+  /** Public list, newest first. Guests see only published, public posts. Archived hidden unless asked. */
+  async list(opts: { status?: string; category?: string; cursor?: number; limit?: number } = {}) {
+    const limit = Math.min(Math.max(Number(opts.limit) || 20, 1), 50);
+    const params: unknown[] = [];
+    const where: string[] = [
+      `p.status = 'published'`, `p.visibility = 'public'`,
+    ];
+    if (opts.status) {
+      if (!isLiveStatus(opts.status)) throw new BadRequestException('BAD_STATUS');
+      params.push(opts.status);
+      where.push(`d.status = $${params.length}`);
+    } else {
+      where.push(`d.status <> 'archived'`);
+    }
+    if (opts.category) {
+      params.push(opts.category);
+      where.push(`d."categorySlug" = $${params.length}`);
+    }
+    if (opts.cursor) {
+      params.push(Number(opts.cursor));
+      where.push(`d.id < $${params.length}`);
+    }
+    params.push(limit);
+    return this.db.query(
+      `SELECT d.id, d.title, d.description, d."categorySlug", d.status, d."startsAt", d."endsAt",
+              d."communityId", d."eventDetails", d."isLocked", d."postId"
+         FROM public.live_discussion d
+         JOIN public.business_feed_item p ON p.id = d."postId"
+        WHERE ${where.join(' AND ')}
+        ORDER BY d.id DESC
+        LIMIT $${params.length}`,
+      params);
+  }
+
+  async get(id: number) {
+    const [row] = await this.db.query(
+      `SELECT d.id, d.title, d.description, d."categorySlug", d.status, d."startsAt", d."endsAt",
+              d."communityId", d."eventDetails", d."isLocked", d."postId"
+         FROM public.live_discussion d
+         JOIN public.business_feed_item p ON p.id = d."postId"
+        WHERE d.id = $1 AND p.status = 'published' AND p.visibility = 'public'`, [id]);
+    if (!row) throw new NotFoundException('LIVE_NOT_FOUND');
+    return row;
+  }
+
+  async create(input: CreateLiveInput, actorId: number) {
+    const title = cleanLiveTitle(input.title);
+    const description = cleanLiveDescription(input.description);
+    const categorySlug = typeof input.categorySlug === 'string' ? input.categorySlug : '';
+    const [category] = await this.db.query(
+      `SELECT slug FROM public.live_discussion_category WHERE slug = $1 AND is_active = true`, [categorySlug]);
+    if (!category) throw new BadRequestException('BAD_CATEGORY');
+
+    const [post] = await this.db.query(
+      `SELECT id FROM public.business_feed_item WHERE id = $1 AND status = 'published'`, [input.postId]);
+    if (!post) throw new NotFoundException('POST_NOT_FOUND');
+
+    const startsAt = input.startsAt ? new Date(input.startsAt) : null;
+    const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+    if ((startsAt && isNaN(startsAt.getTime())) || (endsAt && isNaN(endsAt.getTime()))) throw new BadRequestException('BAD_TIME');
+    if (!validEventTimes(startsAt, endsAt)) throw new BadRequestException('BAD_TIME_ORDER');
+
+    const [row] = await this.db.query(
+      `INSERT INTO public.live_discussion
+         ("postId", "organiserUserId", title, description, "categorySlug", status, "startsAt", "endsAt", "communityId", "eventDetails")
+       VALUES ($1, $2, $3, $4, $5, 'upcoming', $6, $7, $8, $9)
+       RETURNING id`,
+      [input.postId, actorId, title, description, categorySlug, startsAt, endsAt,
+        input.communityId ?? null, input.eventDetails ? JSON.stringify(input.eventDetails) : null]);
+    this.event('LIVE_DISCUSSION_CREATED', actorId, row.id, { postId: input.postId, categorySlug });
+    return this.get(row.id);
+  }
+
+  async setStatus(id: number, to: unknown, actorId: number) {
+    if (!isLiveStatus(to)) throw new BadRequestException('BAD_STATUS');
+    const [row] = await this.db.query(`SELECT status FROM public.live_discussion WHERE id = $1`, [id]);
+    if (!row) throw new NotFoundException('LIVE_NOT_FOUND');
+    const from = row.status as LiveStatus;
+    if (!canMoveStatus(from, to)) throw new BadRequestException('BAD_TRANSITION');
+    await this.db.query(
+      `UPDATE public.live_discussion SET status = $2, "updatedAt" = now() WHERE id = $1`, [id, to]);
+    this.event('LIVE_DISCUSSION_STATUS', actorId, id, { from, to });
+    return this.get(id);
+  }
+
+  async setLock(id: number, locked: boolean, actorId: number) {
+    const result = await this.db.query(
+      `UPDATE public.live_discussion
+          SET "isLocked" = $2, "lockedByUserId" = $3, "updatedAt" = now()
+        WHERE id = $1 RETURNING id`, [id, locked, locked ? actorId : null]);
+    if (!result.length) throw new NotFoundException('LIVE_NOT_FOUND');
+    this.event(locked ? 'LIVE_DISCUSSION_LOCKED' : 'LIVE_DISCUSSION_UNLOCKED', actorId, id, {});
+    return this.get(id);
+  }
+}

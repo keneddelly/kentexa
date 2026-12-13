@@ -1,0 +1,52 @@
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { UserRole } from '../users/entities/user.entity';
+import { LiveDiscussionsService, CreateLiveInput } from './live-discussions.service';
+
+/**
+ * Live Discussions. Public reads (guests too). Creating, changing status and locking are for
+ * admins and managers in this first version; moderator roles can be added later.
+ */
+@Controller('live-discussions')
+export class LiveDiscussionsController {
+  constructor(private readonly live: LiveDiscussionsService) {}
+
+  @Get('categories')
+  categories() {
+    return this.live.categories();
+  }
+
+  @Get()
+  list(@Query('status') status?: string, @Query('category') category?: string,
+    @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+    return this.live.list({ status, category, cursor: cursor ? Number(cursor) : undefined, limit: limit ? Number(limit) : undefined });
+  }
+
+  @Get(':id')
+  get(@Param('id', ParseIntPipe) id: number) {
+    return this.live.get(id);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Post()
+  create(@Body() body: CreateLiveInput, @Request() req: any) {
+    return this.live.create(body, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Patch(':id/status')
+  status(@Param('id', ParseIntPipe) id: number, @Body() body: { status: unknown }, @Request() req: any) {
+    return this.live.setStatus(id, body?.status, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Patch(':id/lock')
+  lock(@Param('id', ParseIntPipe) id: number, @Body() body: { locked: boolean }, @Request() req: any) {
+    return this.live.setLock(id, body?.locked === true, req.user.id);
+  }
+}

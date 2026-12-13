@@ -40,6 +40,7 @@ import { SuperAgentCommissionModule } from './super-agent-commission/super-agent
 import { ReputationModule } from './reputation/reputation.module';
 import { WalletModule } from './wallet/wallet.module';
 import { FeedModule } from './feed/feed.module';
+import { LiveDiscussionsModule } from './live-discussions/live-discussions.module';
 import { OffersModule } from './offers/offers.module';
 import { PickupPointsModule } from './pickup-points/pickup-points.module';
 import { ServicesModule } from './services/services.module';
@@ -148,6 +149,7 @@ export const allowDevelopmentSchemaSync =
     ReputationModule,
     WalletModule,
     FeedModule,
+    LiveDiscussionsModule,
     OffersModule,
     PickupPointsModule,
     ServicesModule,
