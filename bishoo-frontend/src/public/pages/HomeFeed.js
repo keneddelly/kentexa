@@ -43,6 +43,7 @@ import ProductTrail from '../components/ProductTrail';
 import { buildTrailPool, createTrailRotation } from '../utils/productTrail';
 import { TRAY_TABS, traySlots } from '../utils/feedTrays';
 import { ArticleTray, HashtagTray, ListTray, PollTray, QuestionTray, SeriesTray } from '../components/FeedTray';
+import LiveDiscussionsTray from '../components/LiveDiscussionsTray';
 import { useCart } from '../../context/CartContext';
 import CommerceCommentSection from '../components/CommerceCommentSection';
 import AiSearchBar from '../components/AiSearchBar';
@@ -2452,6 +2453,7 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
         </>
       ) : (
         <>
+          {filter === 'for_you' && !topic && <LiveDiscussionsTray onNavigate={onNavigate} />}
           {posts.map((post, i) => {
             // Feed trays (owner approved 2026-11-16): one tray after every 2 posts, in the approved
             // order, skipping trays with nothing to show. See utils/feedTrays.js.
