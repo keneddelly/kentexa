@@ -25,6 +25,7 @@ test('an eligible writer creates a series and edits it with the creator routes',
   await act(async () => { fireEvent.click(screen.getByTestId('my-series-create')); });
   expect(api.post).toHaveBeenCalledWith('/series/my', { title: 'Biashara Ndogo' });
   expect(api.get).toHaveBeenCalledWith('/series/my/31');
+  fireEvent.click(screen.getByTestId('series-step-3')); // episodes are on step 3 now
   fireEvent.change(screen.getByTestId('series-add-post'), { target: { value: 'kentexa.com/post/5' } });
   await act(async () => { fireEvent.click(screen.getByTestId('series-add')); });
   expect(api.post).toHaveBeenCalledWith('/series/my/31/episodes', { post: 'kentexa.com/post/5', title: undefined });
