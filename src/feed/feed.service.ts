@@ -512,6 +512,20 @@ export class FeedService {
       );
     }
 
+    // Owner approved 2026-12-13: members of the community get the new post in their daily email.
+    // Capped at 500 per post; the author is not emailed about their own post.
+    if (item.communityId) {
+      const postUrl = `${process.env.FRONTEND_URL || 'https://kentexa.com'}/post/${item.id}`;
+      await this.feedRepo.manager.query(
+        `INSERT INTO public.notification_email_queue ("userId", title, body, "actionUrl")
+         SELECT u.id, $2, $3, $4 FROM public.community_member m JOIN public."user" u ON u.id = m."userId"
+          WHERE m."communityId" = $1 AND m.status = 'active' AND m."userId" <> $5
+            AND u.email IS NOT NULL AND u."emailVerifiedAt" IS NOT NULL AND u."emailDigestOff" = false
+          ORDER BY m."createdAt" DESC LIMIT 500`,
+        [item.communityId, `Chapisho jipya kwenye jumuiya: ${String(item.title || '').slice(0, 150)}`, String(item.body || '').slice(0, 200), postUrl, sellerId],
+      ).catch((err) => this.logger.warn('Community email queue skipped: ' + err));
+    }
+
     return item;
   }
 

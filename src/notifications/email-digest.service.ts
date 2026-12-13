@@ -56,11 +56,19 @@ export class EmailDigestService {
             [u.id, MAX_ROWS_PER_EMAIL],
           );
           if (!rows.length) { result.skipped += 1; continue; }
+          // One post can reach a person through a followed business and a community: show it once.
+          const seen = new Set<string>();
+          const unique = rows.filter((r) => {
+            const key = `${r.actionUrl || ''}|${r.title}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
           const unsubscribeUrl = `${BACKEND_URL}/notifications/email-digest/unsubscribe?token=${encodeURIComponent(emailDigestToken(u.id, secret))}`;
           const ok = await this.mail.sendPostDigest(
             u.email,
-            digestSubjectFor(rows.length),
-            digestHtml(rows, FRONTEND_URL, unsubscribeUrl),
+            digestSubjectFor(unique.length),
+            digestHtml(unique, FRONTEND_URL, unsubscribeUrl),
             unsubscribeUrl,
           );
           if (!ok) { result.failed += 1; continue; }

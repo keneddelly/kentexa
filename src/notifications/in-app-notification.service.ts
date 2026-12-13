@@ -231,6 +231,8 @@ export class InAppNotificationService {
     actionRouteKey?: string;
     actionParams?: Record<string, any>;
     classificationStatus?: string;
+    // Owner approved 2026-12-13: also send this one in the daily social email digest.
+    emailDigest?: boolean;
   }): Promise<Notification> {
     const notif = await this.repo.save(
       this.repo.create({
@@ -258,7 +260,7 @@ export class InAppNotificationService {
     );
 
     // Social email digest (owner approved 2026-12-13): queue the event for the person's daily email.
-    if (isDigestType(params.type)) {
+    if (params.emailDigest || isDigestType(params.type)) {
       this.repo.manager.query(
         `INSERT INTO public.notification_email_queue ("userId", title, body, "actionUrl")
          SELECT u.id, $2, $3, $4 FROM public."user" u
@@ -542,6 +544,7 @@ export class InAppNotificationService {
       actionParam: feedPostId ? `${sellerId}-feed-${feedPostId}` : String(sellerId),
       actionCommerceProfileId: commerceProfileId || undefined,
       icon: '📢',
+      emailDigest: true,
     });
   }
 
