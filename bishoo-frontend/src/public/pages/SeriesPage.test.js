@@ -6,6 +6,10 @@ import TopicPage from './TopicPage';
 import api from '../../api/api';
 import { pageToAddress, pathToPage } from '../../utils/urlSync';
 
+jest.mock('react-i18next', () => {
+  const texts = require('../../locales/sw.json');
+  return { useTranslation: () => ({ t: (key) => key.split('.').reduce((o, k) => (o ? o[k] : undefined), texts) ?? key }) };
+});
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), delete: jest.fn() } }));
 jest.mock('./HomeFeed', () => ({ PostCard: ({ post }) => <div data-testid={`post-${post.id}`}>{post.body}</div> }));
 
