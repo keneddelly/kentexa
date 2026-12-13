@@ -445,6 +445,8 @@ export class AuthService {
       otp: null,
       otpExpiry: null,
       otpAttempts: 0,
+      // Email code proved this address (owner approved 2026-12-13: only proven addresses get email).
+      ...(isEmail ? { emailVerifiedAt: new Date() } : {}),
     });
 
     // Welcome email only — an SMS welcome message here meant every phone
@@ -632,6 +634,9 @@ export class AuthService {
       const byEmail = await this.userRepo.createQueryBuilder('u').where('LOWER(u.email) = :e', { e: p.email }).getOne();
       if (byEmail && byEmail.name !== DELETED_NAME) {
         // Google proved this email: an account that never typed its email code is verified now.
+        if (!byEmail.emailVerifiedAt) {
+          await this.userRepo.update(byEmail.id, { emailVerifiedAt: new Date() } as any);
+        }
         if (!byEmail.isVerified) {
           await this.userRepo.update(byEmail.id, { isVerified: true, otp: null, otpExpiry: null, otpAttempts: 0 } as any);
           byEmail.isVerified = true;
@@ -667,6 +672,7 @@ export class AuthService {
       phone: null, email, name: (p.name || '').trim().slice(0, 100) || 'Mtumiaji wa KenteXa',
       password: await bcrypt.hash(randomBytes(24).toString('hex'), 10),
       avatarUrl: p.picture || null, isVerified: true, otp: null, otpExpiry: null, otpAttempts: 0,
+      emailVerifiedAt: p.emailVerified ? new Date() : null,
       ...terms,
     } as any) as unknown as User;
     await this.userRepo.save(user);

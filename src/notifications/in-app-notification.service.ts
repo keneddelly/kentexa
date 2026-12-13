@@ -14,6 +14,7 @@ import { Notification, NotificationAudienceScope, NotificationType } from './ent
 import { PushService } from './push.service';
 import { CommunicationFeatureFlagsService } from '../communication/communication-feature-flags.service';
 import { RoleContext } from '../role-context/role-context.types';
+import { isDigestType } from './email-digest';
 import { AccountRole, AccountRoleStatus, AccountRoleType, RoleProfileType } from '../role-context/entities/account-role.entity';
 
 export interface NotifyTarget {
@@ -230,6 +231,8 @@ export class InAppNotificationService {
     actionRouteKey?: string;
     actionParams?: Record<string, any>;
     classificationStatus?: string;
+    // Owner approved 2026-12-13: also send this one in the daily social email digest.
+    emailDigest?: boolean;
   }): Promise<Notification> {
     const notif = await this.repo.save(
       this.repo.create({
@@ -255,6 +258,16 @@ export class InAppNotificationService {
         classificationStatus: params.classificationStatus || (params.recipientAccountRoleId ? 'resolved' : 'legacy_unscoped'),
       }),
     );
+
+    // Social email digest (owner approved 2026-12-13): queue the event for the person's daily email.
+    if (params.emailDigest || isDigestType(params.type)) {
+      this.repo.manager.query(
+        `INSERT INTO public.notification_email_queue ("userId", title, body, "actionUrl")
+         SELECT u.id, $2, $3, $4 FROM public."user" u
+          WHERE u.id = $1 AND u.email IS NOT NULL AND u."emailVerifiedAt" IS NOT NULL AND u."emailDigestOff" = false`,
+        [params.userId, params.title.slice(0, 200), excerpt(params.body, NOTIFICATION_BODY_MAX), `${process.env.FRONTEND_URL || 'https://kentexa.com'}/?notificationId=${notif.id}`],
+      ).catch(() => undefined);
+    }
 
     // Fire push — non-blocking, never throws
     this.push
@@ -531,6 +544,7 @@ export class InAppNotificationService {
       actionParam: feedPostId ? `${sellerId}-feed-${feedPostId}` : String(sellerId),
       actionCommerceProfileId: commerceProfileId || undefined,
       icon: '📢',
+      emailDigest: true,
     });
   }
 

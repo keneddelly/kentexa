@@ -38,8 +38,10 @@ export class FollowerDigestService {
     private readonly mail: MailService,
   ) {}
 
+  // Retired 2026-12-13 (owner approved): followed-business posts now go into the one daily social
+  // email digest (src/notifications/email-digest.service.ts). This job no longer sends.
   private enabled(): boolean {
-    return process.env.FOLLOWER_DIGEST_ENABLED === 'true';
+    return false;
   }
 
   private secret(): string {

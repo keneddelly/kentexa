@@ -9,6 +9,8 @@ import { PushSubscription } from './entities/push-subscription.entity';
 import { DevicePushToken } from './entities/device-push-token.entity';
 import { MailModule } from '../mail/mail.module';
 import { SmsModule } from '../sms/sms.module';
+import { EmailDigestService } from './email-digest.service';
+import { EmailDigestController } from './email-digest.controller';
 
 @Module({
   imports: [
@@ -16,8 +18,8 @@ import { SmsModule } from '../sms/sms.module';
     MailModule,
     SmsModule,
   ],
-  controllers: [NotificationController],
-  providers: [NotificationsService, InAppNotificationService, PushService],
+  controllers: [NotificationController, EmailDigestController],
+  providers: [NotificationsService, InAppNotificationService, PushService, EmailDigestService],
   exports: [NotificationsService, InAppNotificationService, PushService],
 })
 export class NotificationsModule {}
