@@ -36,7 +36,7 @@ const btn = (primary) => ({ border: primary ? 'none' : `1px solid ${LINE}`, back
 const when = (d) => (d ? new Date(d).toLocaleString('sw-TZ', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 const tzs = (n) => `TZS ${Number(n || 0).toLocaleString('en-US')}`;
 
-const empty = { mode: 'group', audience: 'all', targetUserId: null, targetName: '', title: '', message: '', link: 'none', param: '', linkUrl: '', sendSms: false, later: false, scheduledAt: '' };
+const empty = { mode: 'group', audience: 'all', targetUserId: null, targetName: '', title: '', message: '', link: 'none', param: '', linkUrl: '', sendSms: false, sendEmail: false, later: false, scheduledAt: '' };
 
 export default function Announcements({ activePage, onNavigate, onLogout, targetUserId, targetName }) {
   const rc = useOptionalRoleContext();
@@ -65,6 +65,7 @@ export default function Announcements({ activePage, onNavigate, onLogout, target
     actionParam: chosen.param ? form.param.trim() || undefined : undefined,
     linkUrl: chosen.key === 'external' ? form.linkUrl.trim() || undefined : undefined,
     sendSms: form.sendSms,
+    sendEmail: form.sendEmail,
     scheduledAt: form.later && form.scheduledAt ? new Date(form.scheduledAt).toISOString() : undefined,
   }), [form, chosen]);
 
@@ -190,6 +191,9 @@ export default function Announcements({ activePage, onNavigate, onLogout, target
               <span style={{ color: MUTED }}>Taarifa kwenye app na kwenye simu (push) — kila mara, bila gharama.</span>
               <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
                 <input type="checkbox" checked={form.sendSms} onChange={(e) => set({ sendSms: e.target.checked })} /> Tuma pia SMS (ina gharama)
+              </label>
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }} data-testid="send-email-toggle">
+                <input type="checkbox" checked={!!form.sendEmail} onChange={(e) => set({ sendEmail: e.target.checked })} /> Tuma pia barua pepe (kwa akaunti zilizothibitishwa)
               </label>
             </div>
 

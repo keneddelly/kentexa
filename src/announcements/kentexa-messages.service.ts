@@ -55,6 +55,7 @@ export interface MessageDraft {
   linkUrl?: string | null;
   linkLabel?: string | null;
   sendSms?: boolean;
+  sendEmail?: boolean;
   scheduledAt?: string | null;
   priority?: string;
 }
@@ -162,13 +163,13 @@ export class KentexaMessagesService {
       thresholdAmount: clean.targetUserId ? null : clean.thresholdAmount ?? null,
       actionPage: clean.actionPage || null, actionParam: clean.actionParam || null,
       linkUrl: clean.linkUrl || null, linkLabel: clean.linkLabel || null,
-      sendSms: !!clean.sendSms, smsSent: false,
+      sendSms: !!clean.sendSms, smsSent: false, sendEmail: !!clean.sendEmail,
       scheduledAt: clean.scheduledAt ? new Date(clean.scheduledAt) : null,
       isActive: true, readByUserIds: [], createdBy: sender, createdByRole: roleType,
       recipientCount: list.length,
       status: 'scheduled',
     });
-    if (this.needsApproval(roleType, list.length, !!clean.sendSms)) {
+    if (this.needsApproval(roleType, list.length, !!clean.sendSms || !!clean.sendEmail)) {
       a.status = 'pending_approval';
       const saved = await this.repo.save(a);
       await this.tellAdmins(saved, sender);
@@ -248,6 +249,7 @@ export class KentexaMessagesService {
       await this.repo.update(a.id, { status: 'sent', sentAt: now, recipientCount: list.length });
       this.pushAll(a, delivered).catch((e) => this.logger.warn(`push for message ${a.id}: ${e?.message}`));
       if (a.sendSms) this.smsAll(a, list).catch((e) => this.logger.error(`SMS for message ${a.id}: ${e?.message}`));
+      if (a.sendEmail) this.emailAll(a, list).catch((e) => this.logger.error(`Email for message ${a.id}: ${e?.message}`));
     } catch (e) {
       await this.repo.update(a.id, { status: 'scheduled' });
       throw e;
@@ -340,6 +342,18 @@ export class KentexaMessagesService {
       const url = r.notificationId ? `/?notificationId=${r.notificationId}` : '/';
       await this.push.sendToUser(r.userId, { title: a.title, body: a.message, url, tag: `${MESSAGE_SOURCE}-${a.id}` }).catch(() => undefined);
     }
+  }
+
+  // Owner approved 2026-12-13: queue one email per verified recipient; sent within about 5 minutes.
+  private async emailAll(a: Announcement, list: Recipient[]) {
+    const ids = list.map((r) => r.id);
+    const link = a.linkUrl || (a.actionPage ? `${process.env.FRONTEND_URL || 'https://kentexa.com'}/` : null);
+    await this.repo.manager.query(
+      `INSERT INTO public.notification_email_queue ("userId", title, body, "actionUrl", instant)
+       SELECT u.id, $2, $3, $4, true FROM public."user" u
+        WHERE u.id = ANY($1::int[]) AND u.email IS NOT NULL AND u."emailVerifiedAt" IS NOT NULL AND u."emailDigestOff" = false`,
+      [ids, String(a.title || '').slice(0, 200), String(a.message || '').slice(0, 500), link],
+    );
   }
 
   private async smsAll(a: Announcement, list: Recipient[]) {
