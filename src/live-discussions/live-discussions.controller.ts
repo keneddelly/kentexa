@@ -3,7 +3,8 @@ import { JwtAuthGuard } from '../auth/auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '../users/entities/user.entity';
-import { LiveDiscussionsService, CreateLiveInput } from './live-discussions.service';
+import { LiveDiscussionsService } from './live-discussions.service';
+import type { CreateLiveInput } from './live-discussions.service';
 
 /**
  * Live Discussions. Public reads (guests too). Creating, changing status and locking are for
