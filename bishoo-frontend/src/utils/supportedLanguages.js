@@ -32,20 +32,17 @@ export const normalizeLanguageCode = (raw) => {
   return SUPPORTED_LANGUAGE_CODES.includes(base) ? base : null;
 };
 
-// Precedence: explicit URL lang param > saved device preference >
-// browser/device language > safe default. No geolocation/country input
-// anywhere in this chain, by design.
-export const resolveLanguage = ({ urlLang, savedLang, browserLanguages = [] } = {}) => {
+// Precedence: explicit URL lang param > the user's saved choice > English.
+// English is the default for everyone who has not chosen a language, even when
+// the device is set to Swahili or French. The browser's language is deliberately
+// not used (owner decision, 2026-12-13). No geolocation/country input anywhere.
+// browserLanguages is still accepted so existing callers keep working, but ignored.
+export const resolveLanguage = ({ urlLang, savedLang } = {}) => {
   const fromUrl = normalizeLanguageCode(urlLang);
   if (fromUrl) return fromUrl;
 
   const fromSaved = normalizeLanguageCode(savedLang);
   if (fromSaved) return fromSaved;
-
-  for (const candidate of browserLanguages) {
-    const normalized = normalizeLanguageCode(candidate);
-    if (normalized) return normalized;
-  }
 
   return DEFAULT_LANGUAGE;
 };

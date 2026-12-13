@@ -31,11 +31,11 @@ describe('resolveLanguage precedence', () => {
   test('saved preference outranks browser language when URL is absent', () => {
     expect(resolveLanguage({ urlLang: null, savedLang: 'fr', browserLanguages: ['en-US'] })).toBe('fr');
   });
-  test('browser language used when neither URL nor saved preference exist', () => {
-    expect(resolveLanguage({ urlLang: null, savedLang: null, browserLanguages: ['sw-TZ', 'en-US'] })).toBe('sw');
+  test('English is the default when no URL or saved choice exists, even if the device is Swahili', () => {
+    expect(resolveLanguage({ urlLang: null, savedLang: null, browserLanguages: ['sw-TZ', 'en-US'] })).toBe('en');
   });
-  test('falls back through browserLanguages list to find a supported one', () => {
-    expect(resolveLanguage({ urlLang: null, savedLang: null, browserLanguages: ['de-DE', 'fr-FR'] })).toBe('fr');
+  test('the browser language list is ignored when nothing is chosen', () => {
+    expect(resolveLanguage({ urlLang: null, savedLang: null, browserLanguages: ['de-DE', 'fr-FR'] })).toBe('en');
   });
   test('unsupported browser locale falls through to default en', () => {
     expect(resolveLanguage({ urlLang: null, savedLang: null, browserLanguages: ['de-DE'] })).toBe('en');
@@ -46,7 +46,7 @@ describe('resolveLanguage precedence', () => {
   });
   test('an invalid URL lang value is ignored, resolution falls through', () => {
     expect(resolveLanguage({ urlLang: 'xx', savedLang: 'fr', browserLanguages: [] })).toBe('fr');
-    expect(resolveLanguage({ urlLang: 'xx', savedLang: null, browserLanguages: ['sw'] })).toBe('sw');
+    expect(resolveLanguage({ urlLang: 'xx', savedLang: null, browserLanguages: ['sw'] })).toBe('en');
   });
 });
 
