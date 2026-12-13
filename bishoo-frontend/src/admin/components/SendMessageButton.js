@@ -24,6 +24,7 @@ export default function SendMessageButton({ userId, name, label = 'Tuma taarifa'
   const [param, setParam] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const [sendSms, setSendSms] = useState(false);
+  const [sendEmail, setSendEmail] = useState(false);
   const [cost, setCost] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
@@ -35,6 +36,7 @@ export default function SendMessageButton({ userId, name, label = 'Tuma taarifa'
     actionParam: chosen.param ? param.trim() || undefined : undefined,
     linkUrl: chosen.key === 'external' ? linkUrl.trim() || undefined : undefined,
     sendSms,
+    sendEmail,
   };
   const ready = !!(userId && title.trim() && message.trim());
 
@@ -50,7 +52,7 @@ export default function SendMessageButton({ userId, name, label = 'Tuma taarifa'
   if (!userId) return null;
 
   const close = () => { setOpen(false); setNote(null); };
-  const reset = () => { setTitle(''); setMessage(''); setLink('none'); setParam(''); setLinkUrl(''); setSendSms(false); setCost(null); };
+  const reset = () => { setTitle(''); setMessage(''); setLink('none'); setParam(''); setLinkUrl(''); setSendSms(false); setSendEmail(false); setCost(null); };
   const send = async () => {
     setBusy(true); setNote(null);
     try {
@@ -88,6 +90,9 @@ export default function SendMessageButton({ userId, name, label = 'Tuma taarifa'
             <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, cursor: 'pointer' }}>
               <input type="checkbox" checked={sendSms} onChange={(e) => setSendSms(e.target.checked)} /> Tuma pia SMS
               {cost && <span style={{ color: MUTED }}>· TZS {Number(cost.smsCostTzs || 0).toLocaleString('en-US')}{cost.withPhone === 0 ? ' (hana simu)' : ''}</span>}
+            </label>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, cursor: 'pointer' }} data-testid="send-email-toggle">
+              <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} /> Tuma pia barua pepe (kwa akaunti zilizothibitishwa)
             </label>
             {cost?.needsApproval && <div style={{ fontSize: 13, color: '#92400e' }}>SMS inasubiri idhini ya admin kabla ya kutumwa.</div>}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
