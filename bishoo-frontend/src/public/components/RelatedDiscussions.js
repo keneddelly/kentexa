@@ -40,6 +40,42 @@ function RelatedItemsSection({ testId, label, heading, note, items, prefix, rout
   );
 }
 
+/** "Endelea na mfululizo": the next episodes of the series this post belongs to, shown first. */
+function SeriesNext({ series, onNavigate }) {
+  const next = Array.isArray(series?.next) ? series.next : [];
+  if (!next.length) return null;
+  return (
+    <section aria-label="Endelea na mfululizo" data-testid="related-series"
+      style={{ background: '#fff', borderBottom: `8px solid ${LINE}` }}>
+      <h2 style={{ margin: 0, padding: '14px 16px 4px', fontSize: 17, fontWeight: 800, color: INK }}>Endelea na mfululizo</h2>
+      <p style={{ margin: '0 16px 8px', color: MUTED, fontSize: 13 }}>
+        {formatName(series.title || '')} · Sehemu {series.number} kati ya {series.total}
+      </p>
+      {next.map((ep) => (
+        <button key={ep.postId} type="button" data-testid={`related-series-next-${ep.postId}`}
+          onClick={() => onNavigate(`PostDetail-${ep.postId}`)}
+          style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', border: 'none', borderBottom: `1px solid ${LINE}`,
+            background: '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
+          {ep.cover ? <img src={ep.cover} alt="" loading="lazy" style={{ width: 46, height: 46, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }} /> :
+            <span aria-hidden="true" style={{ width: 46, height: 46, borderRadius: 12, background: '#eef2ff', color: '#1d4ed8', display: 'grid', placeItems: 'center', fontWeight: 800, flexShrink: 0 }}>{ep.number}</span>}
+          <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 2 }}>
+            <span style={{ fontSize: 12, color: MUTED }}>Sehemu {ep.number}</span>
+            <b style={{ fontSize: 15, color: INK, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ep.title || `Sehemu ${ep.number}`}</b>
+            {ep.locked && <span style={{ fontSize: 13, color: MUTED }}>Sehemu hii imefungwa</span>}
+          </span>
+          <span style={{ marginLeft: 'auto', fontSize: 14, fontWeight: 700, color: INK, border: '1px solid #cfd9de', borderRadius: 999, padding: '6px 14px', flexShrink: 0 }}>
+            {ep.locked ? 'Fungua' : 'Soma'}
+          </span>
+        </button>
+      ))}
+      {series.path && (
+        <button type="button" data-testid="related-series-all" onClick={() => onNavigate(`Series-${series.id}`)}
+          style={{ ...buttonStyle, margin: '10px 16px 14px' }}>Tazama mfululizo wote</button>
+      )}
+    </section>
+  );
+}
+
 export default function RelatedDiscussions({ postId, onNavigate }) {
   const [data, setData] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -61,10 +97,12 @@ export default function RelatedDiscussions({ postId, onNavigate }) {
   const ads = Array.isArray(data?.ads) ? data.ads : [];
   const products = Array.isArray(data?.products) ? data.products : [];
   const services = Array.isArray(data?.services) ? data.services : [];
-  const hasRecommendations = discussions.length > 0 || communities.length > 0 || businesses.length > 0 || ads.length > 0 || products.length > 0 || services.length > 0;
+  const series = data?.series && Array.isArray(data.series.next) && data.series.next.length ? data.series : null;
+  const hasRecommendations = Boolean(series) || discussions.length > 0 || communities.length > 0 || businesses.length > 0 || ads.length > 0 || products.length > 0 || services.length > 0;
   const h = { margin: 0, padding: '14px 16px 6px', fontSize: 17, fontWeight: 800, color: INK };
   return (
     <div data-testid="related" style={{ borderTop: `8px solid ${LINE}`, background: '#fff' }}>
+      <SeriesNext series={series} onNavigate={onNavigate} />
       {discussions.length > 0 && (
         <section aria-label="Mijadala zaidi">
           <h2 style={{ ...h, background: '#eef1f4', paddingBottom: 10 }}>Mijadala zaidi</h2>

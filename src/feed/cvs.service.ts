@@ -48,6 +48,7 @@ import { WriterWeekService } from './writer-week.service';
 import { PostViewsService } from './post-views.service';
 import { EntityOwnerResolver } from './engagements.controller';
 import { PurchaseVerificationService } from './comment-support.service';
+import { SeriesService } from './series.service';
 import { CommerceProfilesService } from '../commerce-profiles/commerce-profiles.service';
 import { ActivityEventService } from '../activity/activity-event.service';
 import { ActivityCategory } from '../activity/entities/activity-event.entity';
@@ -101,6 +102,8 @@ export class CvsService {
     @Optional() private readonly writerWeek?: WriterWeekService,
     // Post views (owner 2026-11-16): guests are added to the signed-in readers.
     @Optional() private readonly postViews?: PostViewsService,
+    // "Endelea na mfululizo": the next episodes of the series this post belongs to. Optional; missing = no series block.
+    @Optional() private readonly series?: SeriesService,
   ) {}
 
   /** A post the viewer may not see answers "not found" (phase A: followers-only posts). */
@@ -2103,14 +2106,21 @@ export class CvsService {
    * topic, newest activity first, under the feed's visibility rules for this viewer. "Jumuiya
    * zinazofanana": up to 3 open communities on the same topic, largest first.
    */
-  async getRelated(postId: number, viewerId: number | null): Promise<{ discussions: any[]; communities: any[]; businesses: any[]; ads: any[]; products: any[]; services: any[] }> {
+  async getRelated(postId: number, viewerId: number | null): Promise<{ series?: any; discussions: any[]; communities: any[]; businesses: any[]; ads: any[]; products: any[]; services: any[] }> {
     await this.assertCanSeePost(postId, viewerId);
+    // Series first: the next episode is what a reader on this post should take up next.
+    const series = this.series
+      ? await this.series.nextForPost(postId, viewerId).catch((err) => {
+        this.logger.warn(`Related series lookup failed for post ${postId}: ${err?.message || err}`);
+        return null;
+      })
+      : null;
     const [p] = await this.feedRepo.query(
       `SELECT "communityId", topic, title, body, category FROM public.business_feed_item WHERE id = $1`, [postId]).catch((err) => {
         this.logger.warn(`Related discovery post lookup failed for post ${postId}: ${err?.message || err}`);
         return [];
       });
-    if (!p) return { discussions: [], communities: [], businesses: [], ads: [], products: [], services: [] };
+    if (!p) return { ...(series ? { series } : {}), discussions: [], communities: [], businesses: [], ads: [], products: [], services: [] };
     const qb = this.feedRepo.createQueryBuilder('f')
       .leftJoin('f.business', 'b')
       .addSelect(['b.id', 'b.name', 'b.storeName', 'b.logo', 'b.businessLocation', 'b.isVerified', 'b.role'])
@@ -2229,6 +2239,7 @@ export class CvsService {
     const services = pickRelatedAds(p.title, p.body, p.category, serviceCandidates)
       .map((a: any) => ({ ...a, images: firstImages(a.images) }));
     return {
+      ...(series ? { series } : {}),
       discussions: discussions.map((d) => ({ ...d, replyCount: Number(byId.get(d.id)?.n || 0), lastReplyAt: byId.get(d.id)?.last || null })),
       communities,
       businesses,

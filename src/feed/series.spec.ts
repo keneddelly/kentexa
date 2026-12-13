@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { neighbours, numberVisible, seriesIdFromRef, seriesPath, validOrder, cleanTitle } from './series-rules';
+import { neighbours, numberVisible, seriesIdFromRef, seriesPath, upcoming, validOrder, cleanTitle } from './series-rules';
 import { SeriesService } from './series.service';
 
 // Mfululizo (Topic Series, issue #410, owner approved 2026-11-17).
@@ -33,6 +33,14 @@ describe('Mfululizo: rules', () => {
     expect(neighbours(shown, 3)).toMatchObject({ index: 1, prev: { postId: 1 }, next: null });
     expect(neighbours(shown, 1)).toMatchObject({ prev: null, next: { postId: 3 } });
     expect(neighbours(shown, 2)).toBeNull();
+  });
+
+  it('endelea na mfululizo: the next episodes come first, in order, and nothing at the end', () => {
+    const list = [{ postId: 1 }, { postId: 2 }, { postId: 3 }, { postId: 4 }];
+    expect(upcoming(list, 1).map((e) => e.postId)).toEqual([2, 3]);   // next two
+    expect(upcoming(list, 3).map((e) => e.postId)).toEqual([4]);      // only one left
+    expect(upcoming(list, 4)).toEqual([]);                            // last episode
+    expect(upcoming(list, 9)).toEqual([]);                            // not in the series
   });
 
   it('titles and post links', () => {

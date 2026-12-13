@@ -4,7 +4,7 @@ import { PUBLIC_TO_GUESTS } from '../commerce-profiles/public-visibility';
 import { ActivityEventService } from '../activity/activity-event.service';
 import { ActivityCategory } from '../activity/entities/activity-event.entity';
 import { InAppNotificationService } from '../notifications/in-app-notification.service';
-import { CREATOR_MAX_SERIES, CREATOR_MIN_POSTS, SERIES_STATUSES, SERIES_TEXT, SeriesStatus, cleanTitle, neighbours, numberVisible, seriesPath, validOrder } from './series-rules';
+import { CREATOR_MAX_SERIES, CREATOR_MIN_POSTS, SERIES_STATUSES, SERIES_TEXT, SeriesStatus, cleanTitle, neighbours, numberVisible, seriesPath, upcoming, validOrder } from './series-rules';
 import { stripArticle } from './article-text';
 import { SellerScopeService, SellerPermission } from '../business/seller-scope.service';
 import { User } from '../users/entities/user.entity';
@@ -224,6 +224,34 @@ export class SeriesService {
       out.push({ id: Number(s.id), title: s.title, path: seriesPath(Number(s.id), s.title), number: list[at.index].number, total: list.length, prev: brief(at.prev), next: brief(at.next) });
     }
     return out;
+  }
+
+  /**
+   * "Endelea na mfululizo": the next episodes after a post, from the first published series it belongs to.
+   * Same visibility as the series itself; a locked episode (linked product not bought) keeps only its title and place.
+   */
+  async nextForPost(postId: number, viewerId: number | null, count = 2) {
+    if (!(await this.ready())) return null;
+    const [s] = await this.db.query(`
+      SELECT s.id, s.title, s."productId" FROM public.content_series s
+        JOIN public.content_series_episode e ON e."seriesId" = s.id
+       WHERE e."postId" = $1::int AND s.status = 'published'
+       ORDER BY s.id LIMIT 1`, [postId]);
+    if (!s) return null;
+    const linked = s.productId != null ? Number(s.productId) : null;
+    const gated = linked != null && !(await this.viewerBuys(viewerId, linked));
+    const list = (await this.episodes(Number(s.id), gated)).filter((e) => e.visible);
+    const at = neighbours(list, postId);
+    const next = upcoming(list, postId, count);
+    if (!at || !next.length) return null;
+    return {
+      id: Number(s.id), title: s.title, path: seriesPath(Number(s.id), s.title),
+      number: list[at.index].number, total: list.length,
+      next: next.map((e) => ({
+        postId: e.postId, number: e.number, title: e.title, locked: e.locked, isFree: e.isFree,
+        cover: e.cover, intent: e.intent,
+      })),
+    };
   }
 
   // ── Following ──────────────────────────────────────────────────────────
