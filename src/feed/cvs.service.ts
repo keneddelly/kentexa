@@ -2106,7 +2106,7 @@ export class CvsService {
    * topic, newest activity first, under the feed's visibility rules for this viewer. "Jumuiya
    * zinazofanana": up to 3 open communities on the same topic, largest first.
    */
-  async getRelated(postId: number, viewerId: number | null): Promise<{ series: any | null; discussions: any[]; communities: any[]; businesses: any[]; ads: any[]; products: any[]; services: any[] }> {
+  async getRelated(postId: number, viewerId: number | null): Promise<{ series?: any; discussions: any[]; communities: any[]; businesses: any[]; ads: any[]; products: any[]; services: any[] }> {
     await this.assertCanSeePost(postId, viewerId);
     // Series first: the next episode is what a reader on this post should take up next.
     const series = this.series
@@ -2120,7 +2120,7 @@ export class CvsService {
         this.logger.warn(`Related discovery post lookup failed for post ${postId}: ${err?.message || err}`);
         return [];
       });
-    if (!p) return { series, discussions: [], communities: [], businesses: [], ads: [], products: [], services: [] };
+    if (!p) return { ...(series ? { series } : {}), discussions: [], communities: [], businesses: [], ads: [], products: [], services: [] };
     const qb = this.feedRepo.createQueryBuilder('f')
       .leftJoin('f.business', 'b')
       .addSelect(['b.id', 'b.name', 'b.storeName', 'b.logo', 'b.businessLocation', 'b.isVerified', 'b.role'])
@@ -2239,7 +2239,7 @@ export class CvsService {
     const services = pickRelatedAds(p.title, p.body, p.category, serviceCandidates)
       .map((a: any) => ({ ...a, images: firstImages(a.images) }));
     return {
-      series,
+      ...(series ? { series } : {}),
       discussions: discussions.map((d) => ({ ...d, replyCount: Number(byId.get(d.id)?.n || 0), lastReplyAt: byId.get(d.id)?.last || null })),
       communities,
       businesses,

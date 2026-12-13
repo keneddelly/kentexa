@@ -32,6 +32,7 @@ describe('Mfululizo: rules', () => {
     expect(shown.map((r) => [r.postId, r.number])).toEqual([[1, 1], [3, 2]]);
     expect(neighbours(shown, 3)).toMatchObject({ index: 1, prev: { postId: 1 }, next: null });
     expect(neighbours(shown, 1)).toMatchObject({ prev: null, next: { postId: 3 } });
+    expect(neighbours(shown, 2)).toBeNull();
   });
 
   it('endelea na mfululizo: the next episodes come first, in order, and nothing at the end', () => {
@@ -40,7 +41,6 @@ describe('Mfululizo: rules', () => {
     expect(upcoming(list, 3).map((e) => e.postId)).toEqual([4]);      // only one left
     expect(upcoming(list, 4)).toEqual([]);                            // last episode
     expect(upcoming(list, 9)).toEqual([]);                            // not in the series
-    expect(neighbours(shown, 2)).toBeNull();
   });
 
   it('titles and post links', () => {
