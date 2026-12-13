@@ -48,6 +48,7 @@ import CommerceCommentSection from '../components/CommerceCommentSection';
 import AiSearchBar from '../components/AiSearchBar';
 import WhoToFollow from '../components/WhoToFollow';
 import api             from '../../api/api';
+import { announceParticipation } from '../utils/emailPrompt';
 import FeatureTour from '../../onboarding/FeatureTour';
 import TourTrigger from '../../onboarding/TourTrigger';
 import { listingUrl, listingWhatsAppHref } from '../utils/listingWhatsApp';
@@ -271,6 +272,7 @@ const CommentSection = ({ post, isLoggedIn, onNavigate, currentUser, activeProfi
         : { body: body.trim(), entityType: post.entityType,
             entityId: post.entityId, parentId: replyTo?.id || undefined };
       const res = await api.post(postCommentUrl, payload);
+      announceParticipation();
       const newComment = { ...res.data, replies: [] };
       if (replyTo) {
         setComments(prev => prev.map(c =>
