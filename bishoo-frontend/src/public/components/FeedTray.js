@@ -123,7 +123,7 @@ export const QuestionTray = ({ items, onNavigate }) => {
 export const PollTray = ({ items, onNavigate }) => {
   if (!items?.length) return null;
   return (
-    <Shell testid="tray-polls" title="Kura zinazoendelea" sub="Toa maoni yako kwa kubonyeza mara moja">
+    <Shell testid="tray-polls" title="Kura zinazoendelea" sub="Bonyeza kufungua kura na upige kura yako">
       {items.map((p) => (
         <TalkCard key={p.id} testid={`tray-poll-${p.id}`} words={p.words} owner={p.owner} community={p.community}
           footer={`kura ${p.votes} · ${pollTimeLeft(p.closesAt)}`} action="Piga kura" color="#c2410c" onOpen={() => onNavigate(`PostDetail-${p.id}`)} />
