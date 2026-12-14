@@ -16,9 +16,9 @@ describe('@mentions in the composer', () => {
   });
 
   test('a mention moves when text is typed before it, and is dropped when the writer edits it', () => {
-    const mention = { kind: 'product', entityId: 9, startOffset: 6, endOffset: 12, matchedText: '@Simu' };
+    const mention = { kind: 'product', entityId: 9, startOffset: 3, endOffset: 8, matchedText: '@Simu' };
     const before = 'Hi @Simu ya';
-    expect(shiftMentions(before, 'Hi kwa rafiki @Simu ya', [mention])).toEqual([{ ...mention, startOffset: 15, endOffset: 21 }]);
+    expect(shiftMentions(before, 'Hi kwa rafiki @Simu ya', [mention])).toEqual([{ ...mention, startOffset: 14, endOffset: 19 }]);
     expect(shiftMentions(before, 'Hi @Simi ya', [mention])).toEqual([]);
   });
 
