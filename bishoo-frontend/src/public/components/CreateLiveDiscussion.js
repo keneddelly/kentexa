@@ -48,9 +48,9 @@ export default function CreateLiveDiscussion({ onClose, onCreated }) {
 
   return (
     <div data-testid="live-create" role="dialog" aria-modal="true" aria-label={t('live.create_button')}
-      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15,20,25,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15,20,25,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))', boxSizing: 'border-box' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{ width: '100%', maxWidth: 520, maxHeight: '85vh', overflowY: 'auto', background: '#fff', borderRadius: '18px 18px 0 0', padding: '14px 16px 20px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100vh - 160px)', overflowY: 'auto', background: '#fff', borderRadius: '18px 18px 0 0', padding: '14px 16px 20px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <b style={{ fontSize: 17, color: INK }}>{t('live.create_button')}</b>
           <button type="button" onClick={onClose} aria-label={t('live.room_close')}
