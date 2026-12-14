@@ -318,7 +318,7 @@ const SellerProducts = ({ onNavigate, editProductId, activeProfileId }) => {
       setForm(prev => ({ ...prev, images: [...prev.images, ...urls] }));
       setImagePreviews(prev => [...prev, ...urls]);
     } catch (err) { setError(normalizeListingError(err, t('seller_products.image_upload_failed'))); }
-    finally { setUploading(false); }
+    finally { setUploading(false); e.target.value = ''; }
   };
 
   // Digital products (Layer 1 seller verification) — uploads to the

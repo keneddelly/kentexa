@@ -219,7 +219,7 @@ const SellerClassifieds = ({ onNavigate, isLoggedIn, onLogout, userRole, current
       setForm(prev => ({ ...prev, images: [...prev.images, ...urls] }));
       setImagePreviews(prev => [...prev, ...urls]);
     } catch (err) { setError(normalizeListingError(err, t('seller_classifieds.image_upload_failed'))); }
-    finally { setUploading(false); }
+    finally { setUploading(false); e.target.value = ''; }
   };
 
   const removeImage = (i) => {

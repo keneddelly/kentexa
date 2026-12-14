@@ -52,7 +52,7 @@ test('cancelling a photo keeps the original and moves on', async () => {
   fireEvent.click(screen.getByText('cancel'));
   expect(screen.getByText('2/2')).toBeInTheDocument();
   fireEvent.click(screen.getByText('save-close'));
-  await waitFor(() => expect(result).toEqual(['edited-1.jpg']));
+  await waitFor(() => expect(result).toEqual(['a.jpg', 'edited-1.jpg']));
 });
 
 test('closing on a middle photo finishes the batch and keeps the rest as picked', async () => {
