@@ -29,12 +29,21 @@ describe('LiveDiscussionsTray', () => {
     expect(screen.getByText('Inakuja')).toBeTruthy();
   });
 
-  it('opens the discussion through its post comments', async () => {
-    api.get.mockResolvedValue({ data: rows });
-    const onNavigate = jest.fn();
-    render(<LiveDiscussionsTray onNavigate={onNavigate} />);
+  it('opens the comments room for the discussion', async () => {
+    api.get.mockImplementation((url) => (url === '/feed/10/comments' ? Promise.resolve({ data: [] }) : Promise.resolve({ data: rows })));
+    render(<LiveDiscussionsTray onNavigate={() => {}} />);
     fireEvent.click(await screen.findByTestId('live-join-1'));
-    expect(onNavigate).toHaveBeenCalledWith('PostDetail-10-comments');
+    expect(await screen.findByTestId('live-room')).toBeTruthy();
+  });
+
+  it('shows the start button only to logged-in people', async () => {
+    api.get.mockResolvedValue({ data: rows });
+    const { queryByTestId, unmount } = render(<LiveDiscussionsTray onNavigate={() => {}} isLoggedIn={false} />);
+    await screen.findByTestId('tray-live');
+    expect(queryByTestId('live-create-open')).toBeNull();
+    unmount();
+    render(<LiveDiscussionsTray onNavigate={() => {}} isLoggedIn />);
+    expect(await screen.findByTestId('live-create-open')).toBeTruthy();
   });
 
   it('renders nothing when there is nothing live or upcoming', async () => {

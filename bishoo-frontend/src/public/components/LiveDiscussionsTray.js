@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/api';
+import LiveDiscussionRoom from './LiveDiscussionRoom';
+import CreateLiveDiscussion from './CreateLiveDiscussion';
 
 // Live Discussions tray on Home (owner approved the look 2026-12-13). Shows active and upcoming
 // discussions from GET /live-discussions. Shows nothing when there are none or the list fails,
@@ -11,9 +13,12 @@ const LINE = '#e1e8ed';
 const BLUE = '#1d4ed8';
 const RED = '#dc2626';
 
-export default function LiveDiscussionsTray({ onNavigate }) {
+export default function LiveDiscussionsTray({ onNavigate, isLoggedIn = false }) {
   const { t } = useTranslation();
   const [items, setItems] = useState([]);
+  const [open, setOpen] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -25,9 +30,9 @@ export default function LiveDiscussionsTray({ onNavigate }) {
       })
       .catch(() => { if (alive) setItems([]); });
     return () => { alive = false; };
-  }, []);
+  }, [reload]);
 
-  if (!items.length) return null;
+  if (!items.length && !isLoggedIn) return null;
 
   return (
     <section data-testid="tray-live" aria-label={t('live.tray_title')}
@@ -37,6 +42,12 @@ export default function LiveDiscussionsTray({ onNavigate }) {
           <b style={{ fontSize: 17, color: INK }}>{t('live.tray_title')}</b>
           <span style={{ fontSize: 13, color: MUTED }}>{t('live.tray_sub')}</span>
         </span>
+        {isLoggedIn && (
+          <button type="button" data-testid="live-create-open" onClick={() => setCreating(true)}
+            style={{ background: '#fff', color: BLUE, border: `1px solid ${BLUE}`, borderRadius: 999, padding: '6px 12px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit' }}>
+            {t('live.create_button')}
+          </button>
+        )}
       </div>
       <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 16px', scrollbarWidth: 'none' }}>
         {items.map((d) => {
@@ -59,7 +70,7 @@ export default function LiveDiscussionsTray({ onNavigate }) {
                 <b style={{ fontSize: 15, lineHeight: '20px', color: INK, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{d.title}</b>
                 <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
                   <button type="button" data-testid={`live-join-${d.id}`}
-                    onClick={() => onNavigate && onNavigate(`PostDetail-${d.postId}-comments`)}
+                    onClick={() => setOpen(d)}
                     style={{ background: BLUE, color: '#fff', border: 'none', fontSize: 13, fontWeight: 700, padding: '7px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit' }}>
                     {t('live.join')}
                   </button>
@@ -69,6 +80,12 @@ export default function LiveDiscussionsTray({ onNavigate }) {
           );
         })}
       </div>
+      {open && (
+        <LiveDiscussionRoom discussion={open} isLoggedIn={isLoggedIn} onNavigate={onNavigate} onClose={() => setOpen(null)} />
+      )}
+      {creating && (
+        <CreateLiveDiscussion onClose={() => setCreating(false)} onCreated={() => setReload((n) => n + 1)} />
+      )}
     </section>
   );
 }

@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ActivityEventService } from '../activity/activity-event.service';
 import { ActivityCategory } from '../activity/entities/activity-event.entity';
 import { LiveStatus, canMoveStatus, cleanLiveDescription, cleanLiveTitle, isLiveStatus, validEventTimes } from './live-discussion-rules';
+import { CREATOR_MIN_POSTS } from '../feed/series-rules';
 
 export interface CreateLiveInput {
   postId: number;
@@ -113,6 +114,26 @@ export class LiveDiscussionsService {
         input.communityId ?? null, input.eventDetails ? JSON.stringify(input.eventDetails) : null]);
     this.event('LIVE_DISCUSSION_CREATED', actorId, row.id, { postId: input.postId, categorySlug });
     return this.get(row.id);
+  }
+
+  /**
+   * A creator starts a discussion on one of their OWN published posts. Eligibility is the same as
+   * series creators: a verified identity, or at least CREATOR_MIN_POSTS public published posts.
+   * A creator's discussion starts as upcoming; admins move its status for now.
+   */
+  async createAsCreator(input: CreateLiveInput, actorId: number) {
+    const [verified] = await this.db.query(
+      `SELECT 1 AS ok FROM public.identity_profile WHERE "userId" = $1::int AND status::text = 'verified' LIMIT 1`, [actorId])
+      .catch(() => [null]);
+    const [counted] = await this.db.query(
+      `SELECT COUNT(*)::int AS n FROM public.business_feed_item x
+        WHERE x."businessId" = $1::int AND x.status = 'published' AND x.visibility = 'public'`, [actorId])
+      .catch(() => [{ n: 0 }]);
+    if (!verified && Number(counted?.n || 0) < CREATOR_MIN_POSTS) throw new ForbiddenException('NOT_ELIGIBLE');
+    const [own] = await this.db.query(
+      `SELECT id FROM public.business_feed_item WHERE id = $1 AND "businessId" = $2::int`, [input.postId, actorId]);
+    if (!own) throw new ForbiddenException('NOT_YOUR_POST');
+    return this.create(input, actorId);
   }
 
   async setStatus(id: number, to: unknown, actorId: number) {

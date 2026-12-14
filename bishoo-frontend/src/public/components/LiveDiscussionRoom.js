@@ -1,0 +1,146 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import api from '../../api/api';
+import { commenterIdentity } from '../utils/publicActor';
+import { formatName } from '../utils/kentexaText';
+
+// TikTok-style comments sheet for a live discussion. It slides up over the feed, keeps the
+// input pinned at the bottom, and checks for new comments every 15 seconds only while the sheet
+// is open and the tab is visible. If the reader has scrolled down, new comments wait behind a
+// pill instead of jumping onto the screen. Replies open the full post.
+const INK = '#0f1419';
+const MUTED = '#536471';
+const BLUE = '#1d4ed8';
+const POLL_MS = 15000;
+
+const ago = (iso, t) => {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return t('live.room_ago_now');
+  if (s < 3600) return `${Math.floor(s / 60)} ${t('live.room_ago_min')}`;
+  return `${Math.floor(s / 3600)} ${t('live.room_ago_hr')}`;
+};
+
+export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, onNavigate }) {
+  const { t } = useTranslation();
+  const postId = discussion.postId;
+  const [comments, setComments] = useState([]);
+  const [pending, setPending] = useState([]);
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const listRef = useRef(null);
+  const atTop = () => (listRef.current ? listRef.current.scrollTop < 40 : true);
+
+  const load = async ({ silent = false } = {}) => {
+    try {
+      const r = await api.get(`/feed/${postId}/comments`);
+      const fresh = Array.isArray(r?.data) ? r.data : [];
+      if (!silent || atTop()) { setComments(fresh); setPending([]); return; }
+      const shown = new Set(comments.map((c) => c.id));
+      setPending(fresh.filter((c) => !shown.has(c.id)));
+    } catch {
+      if (!silent) setComments([]);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      load({ silent: true });
+    }, POLL_MS);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postId]);
+
+  const showPending = () => {
+    setComments((cur) => [...pending, ...cur]);
+    setPending([]);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  };
+
+  const send = async () => {
+    const body = text.trim();
+    if (!body || sending) return;
+    setSending(true); setError('');
+    try {
+      await api.post(`/feed/${postId}/comments`, { body });
+      setText('');
+      await load();
+      if (listRef.current) listRef.current.scrollTop = 0;
+    } catch (err) {
+      setError(err?.response?.data?.message || t('live.create_error'));
+    } finally { setSending(false); }
+  };
+
+  return (
+    <div data-testid="live-room" role="dialog" aria-modal="true" aria-label={discussion.title}
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15,20,25,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div style={{ width: '100%', maxWidth: 520, height: '78vh', background: '#fff', borderRadius: '18px 18px 0 0', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0 4px' }}>
+          <span style={{ width: 40, height: 4, borderRadius: 2, background: '#cfd9de' }} />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 16px 10px', borderBottom: '1px solid #eff3f4' }}>
+          <b style={{ fontSize: 15, color: INK, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {t('live.room_title')} · {comments.length}
+          </b>
+          <button type="button" onClick={onClose} aria-label={t('live.room_close')}
+            style={{ background: 'none', border: 'none', fontSize: 22, color: MUTED, cursor: 'pointer', lineHeight: 1, padding: 4 }}>×</button>
+        </div>
+
+        {pending.length > 0 && (
+          <button type="button" data-testid="live-room-new" onClick={showPending}
+            style={{ alignSelf: 'center', margin: '8px 0 0', background: BLUE, color: '#fff', border: 'none', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+            {pending.length} {t('live.room_new')}
+          </button>
+        )}
+
+        <div ref={listRef} data-testid="live-room-list" style={{ flex: 1, overflowY: 'auto', padding: '8px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {comments.length === 0 && (
+            <div style={{ fontSize: 14, color: MUTED, padding: '24px 0', textAlign: 'center' }}>{t('live.room_empty')}</div>
+          )}
+          {comments.map((c) => {
+            const who = commenterIdentity(c);
+            const name = formatName(who?.name) || '';
+            return (
+              <div key={c.id} data-testid={`live-comment-${c.id}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: '50%', background: '#d6e4f0', color: INK, fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 32px' }}>
+                  {(name || '?').charAt(0).toUpperCase()}
+                </span>
+                <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 13, color: MUTED }}>
+                    <b style={{ color: INK }}>{name}</b> · {ago(c.createdAt, t)}
+                  </span>
+                  <span style={{ fontSize: 14, color: INK, lineHeight: '20px', overflowWrap: 'anywhere' }}>
+                    {c.isDeleted ? '' : c.body}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div style={{ borderTop: '1px solid #eff3f4', padding: '10px 16px calc(10px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {error && <span role="alert" style={{ fontSize: 13, color: '#dc2626' }}>{error}</span>}
+          {isLoggedIn ? (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input data-testid="live-room-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('live.room_placeholder')}
+                maxLength={1000} onKeyDown={(e) => { if (e.key === 'Enter') send(); }}
+                style={{ flex: 1, minWidth: 0, border: '1px solid #cfd9de', borderRadius: 999, padding: '10px 14px', fontSize: 14, fontFamily: 'inherit' }} />
+              <button type="button" data-testid="live-room-send" onClick={send} disabled={sending || !text.trim()}
+                style={{ background: BLUE, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: sending || !text.trim() ? 0.6 : 1, fontFamily: 'inherit' }}>
+                {t('live.room_send')}
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => onNavigate && onNavigate('PublicLogin')}
+              style={{ background: BLUE, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+              {t('live.room_join')}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

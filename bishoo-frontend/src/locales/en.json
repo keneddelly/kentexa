@@ -6501,6 +6501,23 @@
     "cat_relationships": "Relationships",
     "cat_campus": "Campus",
     "cat_business": "Business",
-    "cat_general": "General"
+    "cat_general": "General",
+    "room_title": "Comments",
+    "room_placeholder": "Add a comment...",
+    "room_send": "Send",
+    "room_join": "Log in to comment",
+    "room_new": "new comments",
+    "room_empty": "No comments yet. Be the first!",
+    "room_close": "Close",
+    "create_button": "Start a discussion",
+    "create_title_label": "Discussion title",
+    "create_desc_label": "Description",
+    "create_category_label": "Category",
+    "create_submit": "Publish discussion",
+    "create_done": "Discussion sent. It appears once an admin starts it.",
+    "create_error": "Could not save. Try again.",
+    "room_ago_now": "now",
+    "room_ago_min": "min ago",
+    "room_ago_hr": "h ago"
   }
 }
