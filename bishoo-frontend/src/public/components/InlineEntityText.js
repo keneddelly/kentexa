@@ -16,7 +16,7 @@ const InlineEntityText = ({ text, references = [], onReferenceClick, onHashtagCl
     <span className={className} data-testid={testId} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', ...style }}>
       {segments.map((segment, index) => {
         if (segment.kind === 'reference') {
-          if (!onReferenceClick) return <React.Fragment key={`ref-text-${index}`}>{segment.text}</React.Fragment>;
+          if (!onReferenceClick) return <span key={`ref-text-${index}`} style={LINK_STYLE}>{segment.text}</span>;
           return (
             <button key={`ref-${index}`} type="button" onClick={(event) => { event.stopPropagation(); onReferenceClick?.(segment); }}
               aria-label={segment.entityType === 'business' ? `Biashara: ${segment.matchedText}` : segment.matchedText}

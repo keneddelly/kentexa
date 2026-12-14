@@ -1,7 +1,7 @@
 const SOURCE_PRIORITY = Object.freeze({ mention: 4, manual: 3, hashtag: 2, automatic: 1 });
 
 export const INLINE_ENTITY_TYPES = Object.freeze([
-  'user', 'business', 'product', 'listing', 'service', 'topic',
+  'user', 'business', 'product', 'listing', 'service', 'topic', 'series', 'post', 'community',
 ]);
 
 /** Offsets use JavaScript UTF-16 code units, the same indexing used by String.slice. */

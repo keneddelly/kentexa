@@ -755,6 +755,9 @@ export const PostCard = ({ post: postProp, isLoggedIn, onNavigate, currentUser, 
     else if (reference.entityType === 'service') onNavigate(`ServiceDetail-${id}`);
     else if (reference.entityType === 'listing' || reference.entityType === 'classified') onNavigate(`ClassifiedDetail-${id}`);
     else if (reference.entityType === 'business') onNavigate(`CommerceProfile-${reference.navigationOwnerId || id}`, { commerceProfileId: id });
+    else if (reference.entityType === 'series') onNavigate(`Series-${id}`);
+    else if (reference.entityType === 'post') onNavigate(`PostDetail-${id}`);
+    else if (reference.entityType === 'community') onNavigate(`Community-${id}`);
   };
   // Badge: real, unambiguous post types (Moment, Looking For, Discount...)
   // always win over the entityType inference above, which is really about

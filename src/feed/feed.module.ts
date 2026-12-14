@@ -47,6 +47,8 @@ import { SearchModule } from '../search/search.module';
 import { PostSuggestService } from './post-suggest.service';
 import { HashtagService } from './hashtag.service';
 import { HashtagsController } from './hashtags.controller';
+import { MentionsController } from './mentions.controller';
+import { MentionsService } from './mentions.service';
 import { WriterWeekService } from './writer-week.service';
 import { TraysService } from './trays.service';
 import { PostViewsService } from './post-views.service';
@@ -83,7 +85,7 @@ import { TopicsAdminController } from './topics-admin.controller';
     ActivityModule,
     SearchModule,
   ],
-  controllers: [FollowerDigestController, FeedController, EngagementsController, CommentsController, CommunitiesController, HashtagsController, WriterWeekController, FeedTraysController, PostViewsController, SeriesController, TopicsAdminController, WriterOutreachController],
+  controllers: [FollowerDigestController, FeedController, EngagementsController, CommentsController, CommunitiesController, HashtagsController, MentionsController, WriterWeekController, FeedTraysController, PostViewsController, SeriesController, TopicsAdminController, WriterOutreachController],
   providers: [
     SeriesService,
     FollowerDigestService,
@@ -97,6 +99,7 @@ import { TopicsAdminController } from './topics-admin.controller';
     CommunitiesService,
     PostSuggestService,
     HashtagService,
+    MentionsService,
     WriterWeekService,
     TraysService,
     PostViewsService,

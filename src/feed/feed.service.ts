@@ -25,6 +25,8 @@ import { InAppNotificationService } from '../notifications/in-app-notification.s
 import { User } from '../users/entities/user.entity';
 import { Business } from '../business/entities/business.entity';
 import { Classified } from '../classifieds/entities/classified.entity';
+import { MentionsService } from './mentions.service';
+import { mergeInlineReferences } from './mentions';
 import { ServiceAd, ServiceStatus } from '../services/entities/service-ad.entity';
 import { PUBLIC_SERVICE_AD } from '../services/service-ad-visibility';
 import { Product } from '../products/entities/products.entity';
@@ -119,43 +121,36 @@ export class FeedService {
     @Optional() private readonly postViews?: PostViewsService,
     @Optional() @InjectRepository(Business) private readonly businessRepo?: Repository<Business>,
     @Optional() private readonly topics?: TopicsService,
+    // @mentions (owner approved 2026-12-14): checks what the writer tagged.
+    @Optional() private readonly mentionsService?: MentionsService,
   ) {}
 
   private async resolveExplicitMentions(text: string, mentions: any[] = []): Promise<Record<string, any>[]> {
-    if (!text || !Array.isArray(mentions) || !mentions.length) return [];
-    const resolved: Record<string, any>[] = [];
-    for (const mention of mentions.slice(0, 20)) {
-      if (!mention || !Number.isInteger(Number(mention.profileId))) continue;
-      const startOffset = Number(mention.startOffset);
-      const endOffset = Number(mention.endOffset);
-      const matchedText = mention.matchedText;
-      if (!Number.isInteger(startOffset) || !Number.isInteger(endOffset) || startOffset < 0
-        || endOffset <= startOffset || endOffset > text.length || typeof matchedText !== 'string'
-        || text.slice(startOffset, endOffset) !== matchedText || !matchedText.startsWith('@')) continue;
-      const profile = await this.commerceProfileRepo.findOne({ where: { id: Number(mention.profileId) } });
-      if (!profile || profile.status !== 'active' || profile.hiddenFromPublic
-        || ![CommerceProfileType.PERSONAL, CommerceProfileType.BUSINESS].includes(profile.type)
-        || matchedText !== `@${profile.username}`) continue;
-      resolved.push({
-        entityType: profile.type === CommerceProfileType.PERSONAL ? 'user' : 'business',
-        entityId: profile.type === CommerceProfileType.PERSONAL ? profile.ownerId : profile.id,
-        navigationOwnerId: profile.ownerId,
-        profileId: profile.id,
-        matchedText,
-        startOffset,
-        endOffset,
-        source: 'mention',
-        confidence: 1,
+    if (!text || !Array.isArray(mentions) || !mentions.length || !this.mentionsService) return [];
+    return this.mentionsService.resolve(text, mentions);
+  }
+
+  /** Explicit @mentions first; automatic name recognition fills in around them. */
+  private async buildInlineReferences(text: string, dto: any, linked: { type?: string | null; id?: number | null }): Promise<Record<string, any>[]> {
+    const explicit = await this.resolveExplicitMentions(text, dto.mentions)
+      .catch((error) => { this.logger?.warn?.('Mentions skipped: ' + error); return []; });
+    const automatic = await this.resolveInlineReferences(text)
+      .catch((error) => { this.logger?.warn?.('Inline recognition skipped: ' + error); return []; })
+      .then((refs: Record<string, any>[]) => {
+        if (!linked.type || !linked.id) return refs;
+        return refs.filter((r) => {
+          const sameType = r.entityType === linked.type || (r.entityType === 'listing' && linked.type === 'classified');
+          return !(sameType && Number(r.entityId) === Number(linked.id));
+        });
       });
-    }
-    return resolved;
+    return mergeInlineReferences(explicit, automatic);
   }
 
   private notifyExplicitMentions(item: BusinessFeedItem, references: Record<string, any>[]): void {
     if (!isPublicPost(item)) return; // followers-only mention delivery requires a verified follower check
     const recipients = new Map<number, number>();
     for (const reference of references) {
-      if (reference.source !== 'mention' || !reference.navigationOwnerId || !reference.profileId) continue;
+      if (reference.source !== 'mention' || !reference.navigationOwnerId) continue;
       const recipientId = Number(reference.navigationOwnerId);
       if (!recipientId || recipientId === Number(item.businessId)) continue;
       recipients.set(recipientId, Number(reference.profileId));
@@ -434,16 +429,7 @@ export class FeedService {
         imageUrl: cleanMedia(dto.media)?.[0]?.url || dto.imageUrl || null,
         linkedEntityType: dto.linkedEntityType || null,
         linkedEntityId: dto.linkedEntityId || null,
-        inlineReferences: await this.resolveInlineReferences((dto.body || dto.title || '').trim())
-          .catch((error) => { this.logger?.warn?.('Inline recognition skipped: ' + error); return []; })
-          .then((refs: Record<string, any>[]) => {
-            if (!dto.linkedEntityType || !dto.linkedEntityId) return refs;
-            return refs.filter((r) => {
-              const sameType = r.entityType === dto.linkedEntityType
-                || (r.entityType === 'listing' && dto.linkedEntityType === 'classified');
-              return !(sameType && Number(r.entityId) === Number(dto.linkedEntityId));
-            });
-          }),
+        inlineReferences: await this.buildInlineReferences((dto.body || dto.title || '').trim(), dto, { type: dto.linkedEntityType, id: dto.linkedEntityId }),
         ctaLabel: dto.ctaLabel || null,
         category: dto.category || null,
         price: dto.price || null,
@@ -1451,16 +1437,7 @@ export class FeedService {
     }
     if (dto.body !== undefined) {
       changes.body = dto.body || null;
-      changes.inlineReferences = await this.resolveInlineReferences((dto.body || dto.title || '').trim())
-        .catch((error) => { this.logger?.warn?.('Inline recognition skipped during edit: ' + error); return []; })
-        .then((refs: Record<string, any>[]) => {
-          if (!post.linkedEntityType || !post.linkedEntityId) return refs;
-          return refs.filter((r) => {
-            const sameType = r.entityType === post.linkedEntityType
-              || (r.entityType === 'listing' && post.linkedEntityType === 'classified');
-            return !(sameType && Number(r.entityId) === Number(post.linkedEntityId));
-          });
-        });
+      changes.inlineReferences = await this.buildInlineReferences((dto.body || dto.title || '').trim(), dto, { type: post.linkedEntityType, id: post.linkedEntityId });
     }
     if (dto.media !== undefined) {
       changes.media = cleanMedia(dto.media);
