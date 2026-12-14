@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import PostService from './PostService';
 import api from '../../api/api';
 import sw from '../../locales/sw.json';
+// The studio is covered by StudioQueue.test.js; here the photos pass straight through.
+jest.mock('../components/StudioQueue', () => ({ useStudioQueue: () => ({ pickWithStudio: async (files) => files, studioNode: null }) }));
 
 jest.mock('react-i18next', () => {
   const texts = require('../../locales/sw.json');

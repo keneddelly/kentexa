@@ -6,6 +6,7 @@ import PlaceSearchField, { placeLabel } from '../components/PlaceSearchField';
 import VerifyIdentityModal from '../components/VerifyIdentityModal';
 import { createSubmissionLock, emptyLocation, locationFromText, normalizeListingError, runOnce, validateClassifiedListing, validateImageSelection } from '../utils/listingForm';
 import MyListingStats from '../components/MyListingStats';
+import { useStudioQueue } from '../components/StudioQueue';
 
 // Categories fetched from GET /categories (src/categories/categories.data.ts
 // — the single source of truth). This used to be its own independently-
@@ -196,15 +197,17 @@ const SellerClassifieds = ({ onNavigate, isLoggedIn, onLogout, userRole, current
     finally { setLoading(false); }
   };
 
+  const { pickWithStudio, studioNode } = useStudioQueue();
   const handleImageUpload = async (e) => {
-    const files = Array.from(e.target.files);
-    if (!files.length) return;
-    const selectionError = validateImageSelection(files, mediaRules.maxImages - form.images.length);
+    const picked = Array.from(e.target.files);
+    e.target.value = '';
+    if (!picked.length) return;
+    const selectionError = validateImageSelection(picked, mediaRules.maxImages - form.images.length);
     if (selectionError) {
       setError(t(`listing_validation.${selectionError}`, { count: mediaRules.maxImages }));
-      e.target.value = '';
       return;
     }
+    const files = await pickWithStudio(picked);
     try {
       setUploading(true);
       setError('');
@@ -541,6 +544,7 @@ const SellerClassifieds = ({ onNavigate, isLoggedIn, onLogout, userRole, current
               {imagePreviews.length < mediaRules.maxImages && (
                 <div style={{ border: '2px dashed #e2e8f0', borderRadius: 8, padding: 12, textAlign: 'center', backgroundColor: '#f8fafc' }}>
                   <input type="file" accept="image/*" multiple disabled={uploading || saving} onChange={handleImageUpload} style={{ display: 'none' }} id="classifiedImages" />
+                  {studioNode}
                   <label htmlFor="classifiedImages" style={{ background: '#0f1419', color: '#fff', padding: '7px 14px', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
                     {uploading ? t('seller_classifieds.uploading') : t('seller_classifieds.choose_photos')}
                   </label>

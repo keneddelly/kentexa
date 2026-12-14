@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import PlaceSearchField, { placeLabel } from '../components/PlaceSearchField';
 import VerifyIdentityModal from '../components/VerifyIdentityModal';
 import { createSubmissionLock, emptyLocation, locationFromText, normalizeListingError, runOnce, validateImageSelection, validateProductListing } from '../utils/listingForm';
+import { useStudioQueue } from '../components/StudioQueue';
 
 const TZ_CITIES = [
   'Dar es Salaam','Mwanza','Arusha','Dodoma','Mbeya','Tanga','Zanzibar',
@@ -295,15 +296,17 @@ const SellerProducts = ({ onNavigate, editProductId, activeProfileId }) => {
     finally { setLoading(false); }
   };
 
+  const { pickWithStudio, studioNode } = useStudioQueue();
   const handleImageUpload = async (e) => {
-    const files = Array.from(e.target.files);
-    if (!files.length) return;
-    const selectionError = validateImageSelection(files, mediaRules.maxImages - form.images.length);
+    const picked = Array.from(e.target.files);
+    e.target.value = '';
+    if (!picked.length) return;
+    const selectionError = validateImageSelection(picked, mediaRules.maxImages - form.images.length);
     if (selectionError) {
       setError(t(`listing_validation.${selectionError}`, { count: mediaRules.maxImages }));
-      e.target.value = '';
       return;
     }
+    const files = await pickWithStudio(picked);
     try {
       setUploading(true);
       setError('');
@@ -920,6 +923,7 @@ const SellerProducts = ({ onNavigate, editProductId, activeProfileId }) => {
               {imagePreviews.length < mediaRules.maxImages && (
                 <div style={{ border: '2px dashed #e2e8f0', borderRadius: 8, padding: 12, textAlign: 'center', backgroundColor: '#f8fafc' }}>
                   <input type="file" accept="image/*" multiple disabled={uploading || saving} onChange={handleImageUpload} style={{ display: 'none' }} id="productImages" />
+                  {studioNode}
                   <label htmlFor="productImages" style={{ background: '#0f1419', color: '#fff', padding: '7px 14px', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
                     {uploading ? `${t('seller_products.uploading')}` : `${t('seller_products.choose_images')}`}
                   </label>

@@ -20,6 +20,7 @@ import api      from '../../api/api';
 import PlaceSearchField, { placeLabel } from '../components/PlaceSearchField';
 import { identityState, needsIdentityStep, afterIdentitySent } from '../../utils/identityState';
 import useIdentityRefresh from '../../utils/useIdentityRefresh';
+import { useStudioQueue } from '../components/StudioQueue';
 
 const getCategories = (t) => [
   { value: 'ufundi',       label: t('post_service.cat_ufundi') },
@@ -100,10 +101,14 @@ const PostService = ({ onNavigate, isLoggedIn = true, currentUser, activeProfile
   const accountPhone = currentUser?.phone || '';
   const idWaiting = identityState(identityStatus) === 'waiting';
 
+  const { pickWithStudio, studioNode } = useStudioQueue();
   const handleImageUpload = async (e) => {
-    const files = Array.from(e.target.files);
+    const picked = Array.from(e.target.files);
+    e.target.value = '';
+    if (!picked.length) return;
+    if (form.images.length + picked.length > 5) { setError(t('post_service.max_images')); return; }
+    const files = await pickWithStudio(picked);
     if (!files.length) return;
-    if (form.images.length + files.length > 5) { setError(t('post_service.max_images')); return; }
     files.forEach((file) => {
       const reader = new FileReader();
       reader.onloadend = () => setImagePreviews((prev) => [...prev, reader.result]);
@@ -237,6 +242,7 @@ const PostService = ({ onNavigate, isLoggedIn = true, currentUser, activeProfile
               justifyContent: 'center', cursor: 'pointer', color: '#94a3b8', fontSize: 24 }}>
               {uploading ? '…' : '+'}
               <input type="file" accept="image/*" multiple onChange={handleImageUpload} disabled={uploading} style={{ display: 'none' }} data-testid="service-photo-input" />
+              {studioNode}
             </label>
           )}
         </div>
