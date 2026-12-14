@@ -71,7 +71,7 @@ test('editing keeps the photos, changes the text and audience, and sends no new 
   expect(screen.getAllByTestId('composer-photo')).toHaveLength(1);
   type('Taa mpya');
   await act(async () => { fireEvent.click(screen.getByText('Hifadhi mabadiliko')); });
-  expect(api.patch).toHaveBeenCalledWith('/feed/9', { title: 'Taa mpya', body: 'Taa mpya', media: [{ url: 'a.jpg', width: 4, height: 3 }], visibility: 'public' });
+  expect(api.patch).toHaveBeenCalledWith('/feed/9', { title: 'Taa mpya', body: 'Taa mpya', media: [{ url: 'a.jpg', width: 4, height: 3 }], visibility: 'public', mentions: [] });
   expect(published()).toBe(false);
   await waitFor(() => expect(onEdited).toHaveBeenCalledWith(expect.objectContaining({ id: 9 })));
   expect(onClose).toHaveBeenCalled();

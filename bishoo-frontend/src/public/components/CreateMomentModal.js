@@ -23,6 +23,8 @@ import { COMPOSER, POST_KINDS, POLL, postPhotos, formatTag, photoAspect } from '
 import ImageStudio from './ImageStudio';
 import SeriesPicker, { attachToSeries } from './SeriesPicker';
 import HashtagSuggestions from './HashtagSuggestions';
+import MentionSuggestions from './MentionSuggestions';
+import { MAX_MENTIONS, insertMention, mentionsForPayload, mentionsFromReferences, shiftMentions } from '../utils/mentions';
 
 const B  = '#2563EB';
 const DK = '#0F1419';
@@ -149,6 +151,20 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
   const captionRef = useRef(null);
   const [caret, setCaret] = useState(null);
   const trackCaret = (e) => setCaret(e.target.selectionStart);
+  // @mentions (owner approved 2026-12-14): kept in step with the text on every edit.
+  const [mentions, setMentions] = useState(() => (isEdit ? mentionsFromReferences(editPost.inlineReferences) : []));
+  const updateCaption = (next) => {
+    setMentions((prev) => shiftMentions(caption, next, prev));
+    setCaption(next.slice(0, COMPOSER.text));
+  };
+  const pickMention = (item, typed) => {
+    const r = insertMention(caption, typed, item, caret);
+    setMentions((prev) => [...shiftMentions(caption, r.text, prev), r.mention].slice(0, MAX_MENTIONS));
+    setCaption(r.text.slice(0, COMPOSER.text));
+    setCaret(r.caret);
+    const el = captionRef.current;
+    if (el) requestAnimationFrame(() => { try { el.focus(); el.setSelectionRange(r.caret, r.caret); } catch { /* older browser */ } });
+  };
   // Smart Post: 'write' then 'preview'. Editing and "Endelea kama tangazo" skip the preview.
   const [step, setStep] = useState('write');
   const postedRef = useRef(false);
@@ -359,6 +375,7 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
           body: text || null,
           media,
           visibility: audience,
+          mentions: mentionsForPayload(mentions),
         });
         onEdited?.(res?.data);
         onClose();
@@ -395,6 +412,7 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
           communityId: communityId || undefined,
           visibility: audience,
           commerceProfileId: activeProfileId || undefined,
+          mentions: mentionsForPayload(mentions),
         });
       } else {
         await api.post('/feed/publish', {
@@ -493,7 +511,7 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
           {/* Text, with its character count (3,000) */}
           <div>
             <textarea ref={captionRef} value={caption}
-              onChange={e => { setCaption(e.target.value.slice(0, COMPOSER.text)); trackCaret(e); }}
+              onChange={e => { updateCaption(e.target.value); trackCaret(e); }}
               onSelect={trackCaret} onKeyUp={trackCaret} onClick={trackCaret}
               placeholder={mode === 'moment' ? (PLACEHOLDER[kind] || PLACEHOLDER.moment) : t('create_moment_modal.placeholder_looking_for')}
               maxLength={COMPOSER.text} aria-label="Maandishi"
@@ -512,11 +530,12 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
             </div>
             <HashtagSuggestions text={caption} caret={caret}
               onPick={(next, at) => {
-                setCaption(next.slice(0, COMPOSER.text));
+                updateCaption(next);
                 setCaret(at);
                 const el = captionRef.current;
                 if (el) requestAnimationFrame(() => { try { el.focus(); el.setSelectionRange(at, at); } catch { /* older browser */ } });
               }} />
+            <MentionSuggestions text={caption} caret={caret} disabled={mentions.length >= MAX_MENTIONS} onPick={pickMention} />
             {suggestNote && !suggestion && <div role="status" style={{ fontSize:13, color:GR, marginTop:4 }}>{suggestNote}</div>}
             {suggestion && (
               <div data-testid="suggestion" style={{ marginTop:8, padding:12, borderRadius:12, border:`1px solid ${B}`, background:'#eff6ff', display:'flex', flexDirection:'column', gap:6 }}>
