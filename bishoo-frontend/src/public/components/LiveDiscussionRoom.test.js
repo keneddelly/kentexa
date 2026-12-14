@@ -35,4 +35,12 @@ describe('LiveDiscussionRoom', () => {
     expect(screen.queryByTestId('live-room-input')).toBeNull();
     expect(screen.getByText('Ingia ili kutoa maoni')).toBeTruthy();
   });
+
+  it('a locked discussion shows that comments are closed and takes no input', async () => {
+    api.get.mockResolvedValue({ data: comments });
+    render(<LiveDiscussionRoom discussion={{ ...discussion, isLocked: true }} isLoggedIn onClose={() => {}} onNavigate={() => {}} />);
+    expect(await screen.findByTestId('live-comment-5')).toBeTruthy();
+    expect(screen.getByTestId('live-room-locked')).toBeTruthy();
+    expect(screen.queryByTestId('live-room-input')).toBeNull();
+  });
 });

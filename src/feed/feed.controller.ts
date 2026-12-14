@@ -16,8 +16,10 @@ import {
   UseGuards,
   ParseIntPipe,
   BadRequestException,
+  ForbiddenException,
   Optional,
 } from '@nestjs/common';
+import { LiveDiscussionsService } from '../live-discussions/live-discussions.service';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { RoleContextGuard } from '../role-context/role-context.guard';
 import { resolveCommentActorProfileId } from './comment-actor';
@@ -42,6 +44,8 @@ export class FeedController {
     private readonly cvs: CvsService,
     // Phase E (Kura). Optional so hand-built test controllers keep constructing.
     @Optional() private readonly polls?: PollService,
+    // Live discussions: a locked discussion takes no new comments (owner approved 2026-12-14).
+    @Optional() private readonly liveDiscussions?: LiveDiscussionsService,
     // Phase F (report, mute). Optional for the same reason.
     @Optional() private readonly safety?: SocialSafetyService,
     // Social Home: topics. Optional for the same reason.
@@ -248,7 +252,7 @@ export class FeedController {
 
   @Post(':id/comments')
   @UseGuards(JwtAuthGuard, RoleContextGuard)
-  addComment(
+  async addComment(
     @Request() req,
     @Param('id', ParseIntPipe) id: number,
     @Body('body') body: string,
@@ -261,6 +265,9 @@ export class FeedController {
     // IGNORED (I2F): the stored actor is the server RoleContext's, never client input.
     @Body('commerceProfileId') _ignoredClientProfileId?: number,
   ) {
+    if (this.liveDiscussions && await this.liveDiscussions.isPostLocked(id)) {
+      throw new ForbiddenException('Mjadala umefungwa. Maoni hayawezi kuongezwa.');
+    }
     const commerceProfileId = resolveCommentActorProfileId(req.roleContext) ?? undefined;
     return this.cvs.addComment(
       req.user.id,

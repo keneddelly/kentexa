@@ -6506,6 +6506,7 @@
     "room_placeholder": "Add a comment...",
     "room_send": "Send",
     "room_join": "Log in to comment",
+    "room_locked": "This discussion is locked. Comments are closed.",
     "room_new": "new comments",
     "room_empty": "No comments yet. Be the first!",
     "room_close": "Close",
