@@ -75,9 +75,9 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
 
   return (
     <div data-testid="live-room" role="dialog" aria-modal="true" aria-label={discussion.title}
-      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15,20,25,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15,20,25,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))', boxSizing: 'border-box' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{ width: '100%', maxWidth: 520, height: '78vh', background: '#fff', borderRadius: '18px 18px 0 0', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ width: '100%', maxWidth: 520, height: 'min(78vh, calc(100vh - 160px))', background: '#fff', borderRadius: '18px 18px 0 0', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0 4px' }}>
           <span style={{ width: 40, height: 4, borderRadius: 2, background: '#cfd9de' }} />
         </div>
