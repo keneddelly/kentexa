@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -42,6 +42,20 @@ export class LiveDiscussionsController {
   @Post('creator')
   createAsCreator(@Body() body: CreateLiveInput, @Request() req: any) {
     return this.live.createAsCreator(body, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Post('creators/:userId/approve')
+  approveCreator(@Param('userId', ParseIntPipe) userId: number, @Request() req: any) {
+    return this.live.setCreatorApproval(userId, true, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Delete('creators/:userId/approve')
+  revokeCreator(@Param('userId', ParseIntPipe) userId: number, @Request() req: any) {
+    return this.live.setCreatorApproval(userId, false, req.user.id);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

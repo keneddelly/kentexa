@@ -1,4 +1,4 @@
-import { canMoveStatus, cleanLiveDescription, cleanLiveTitle, isLiveStatus, validEventTimes, LIVE_TITLE_MAX } from './live-discussion-rules';
+import { canGoLive, canMoveStatus, cleanLiveDescription, cleanLiveTitle, isLiveStatus, validEventTimes, LIVE_TITLE_MAX } from './live-discussion-rules';
 
 describe('live discussion rules', () => {
   it('moves forward through upcoming, active, ended, archived', () => {
@@ -39,5 +39,12 @@ describe('live discussion rules', () => {
     expect(validEventTimes(a, b)).toBe(true);
     expect(validEventTimes(b, a)).toBe(false);
     expect(validEventTimes(null, a)).toBe(true);
+  });
+
+  it('lets a verified creator go live with 500 followers or admin approval only', () => {
+    expect(canGoLive({ verified: true, followers: 500, approved: false })).toBe(true);
+    expect(canGoLive({ verified: true, followers: 499, approved: false })).toBe(false);
+    expect(canGoLive({ verified: true, followers: 3, approved: true })).toBe(true);
+    expect(canGoLive({ verified: false, followers: 5000, approved: true })).toBe(false);
   });
 });
