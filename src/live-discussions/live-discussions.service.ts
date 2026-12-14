@@ -27,6 +27,19 @@ export class LiveDiscussionsService {
     @Optional() private readonly activityEvents?: ActivityEventService,
   ) {}
 
+  /**
+   * A locked live discussion takes no new comments (owner approved 2026-12-14). Fails open on a
+   * read error, so a database hiccup never blocks comments on ordinary posts.
+   */
+  async isPostLocked(postId: number): Promise<boolean> {
+    try {
+      const rows = await this.db.query(`SELECT "isLocked" FROM public.live_discussion WHERE "postId" = $1 LIMIT 1`, [postId]);
+      return rows[0]?.isLocked === true;
+    } catch {
+      return false;
+    }
+  }
+
   private event(eventType: string, actorId: number | null, targetId: number, metadata: Record<string, unknown> = {}) {
     try {
       this.activityEvents?.record({

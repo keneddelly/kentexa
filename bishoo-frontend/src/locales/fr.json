@@ -6429,6 +6429,7 @@
     "room_placeholder": "Ajouter un commentaire...",
     "room_send": "Envoyer",
     "room_join": "Connectez-vous pour commenter",
+    "room_locked": "Cette discussion est verrouillée. Les commentaires sont fermés.",
     "room_new": "nouveaux commentaires",
     "room_empty": "Pas encore de commentaires. Soyez le premier !",
     "room_close": "Fermer",

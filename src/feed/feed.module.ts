@@ -48,6 +48,7 @@ import { PostSuggestService } from './post-suggest.service';
 import { HashtagService } from './hashtag.service';
 import { HashtagsController } from './hashtags.controller';
 import { MentionsController } from './mentions.controller';
+import { LiveDiscussionsModule } from '../live-discussions/live-discussions.module';
 import { MentionsService } from './mentions.service';
 import { WriterWeekService } from './writer-week.service';
 import { TraysService } from './trays.service';
@@ -63,6 +64,7 @@ import { TopicsAdminController } from './topics-admin.controller';
 @Module({
   imports: [
     RoleContextModule,
+    LiveDiscussionsModule,
     BusinessModule,
     TypeOrmModule.forFeature([
       BusinessFeedItem,

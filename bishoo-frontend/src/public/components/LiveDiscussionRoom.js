@@ -23,6 +23,8 @@ const ago = (iso, t) => {
 export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, onNavigate }) {
   const { t } = useTranslation();
   const postId = discussion.postId;
+  // Locked by the organiser or Kentexa: no new comments (owner approved 2026-12-14).
+  const locked = discussion.isLocked === true;
   const [comments, setComments] = useState([]);
   const [pending, setPending] = useState([]);
   const [text, setText] = useState('');
@@ -61,7 +63,7 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
 
   const send = async () => {
     const body = text.trim();
-    if (!body || sending) return;
+    if (!body || sending || locked) return;
     setSending(true); setError('');
     try {
       await api.post(`/feed/${postId}/comments`, { body });
@@ -123,13 +125,15 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
 
         <div style={{ borderTop: '1px solid #eff3f4', padding: '10px 16px calc(10px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {error && <span role="alert" style={{ fontSize: 13, color: '#dc2626' }}>{error}</span>}
-          {isLoggedIn ? (
+          {locked ? (
+            <span data-testid="live-room-locked" style={{ fontSize: 14, fontWeight: 700, color: MUTED, textAlign: 'center', padding: '6px 0' }}>{t('live.room_locked')}</span>
+          ) : isLoggedIn ? (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input data-testid="live-room-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('live.room_placeholder')}
+              <input data-testid="live-room-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('live.room_placeholder')} disabled={sending}
                 maxLength={1000} onKeyDown={(e) => { if (e.key === 'Enter') send(); }}
                 style={{ flex: 1, minWidth: 0, border: '1px solid #cfd9de', borderRadius: 999, padding: '10px 14px', fontSize: 14, fontFamily: 'inherit' }} />
-              <button type="button" data-testid="live-room-send" onClick={send} disabled={sending || !text.trim()}
-                style={{ background: BLUE, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: sending || !text.trim() ? 0.6 : 1, fontFamily: 'inherit' }}>
+              <button type="button" data-testid="live-room-send" onClick={send} disabled={sending || !text.trim() || locked}
+                style={{ background: BLUE, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: sending || !text.trim() || locked ? 0.6 : 1, fontFamily: 'inherit' }}>
                 {t('live.room_send')}
               </button>
             </div>
