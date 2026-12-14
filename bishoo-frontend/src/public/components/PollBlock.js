@@ -56,9 +56,9 @@ export default function PollBlock({ postId, isLoggedIn, onNavigate }) {
           <span style={{ position: 'relative', fontVariantNumeric: 'tabular-nums' }}>{o.percent}%</span>
         </div>
       ) : (
-        <button key={o.id} type="button" data-testid={`poll-vote-${o.id}`} disabled={sending || poll.closed} onClick={() => vote(o.id)}
+        <button key={o.id} type="button" data-testid={`poll-vote-${o.id}`} disabled={sending || poll.closed} aria-busy={sending} onClick={() => vote(o.id)}
           style={{ minHeight: 36, padding: '6px 12px', borderRadius: 18, border: `1px solid ${BLUE}`, background: '#fff', color: BLUE,
-            fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', overflowWrap: 'anywhere' }}>
+            fontSize: 14, fontWeight: 700, cursor: sending ? 'wait' : 'pointer', opacity: sending ? 0.6 : 1, fontFamily: 'inherit', overflowWrap: 'anywhere' }}>
           {o.label}
         </button>
       )))}
