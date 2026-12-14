@@ -30,7 +30,8 @@ export class MentionsService {
     const term = String(query || '').trim().replace(/[%_\\]/g, (c) => `\\${c}`).slice(0, 60);
     if (!term) return [];
     const pattern = `%${term}%`;
-    const safe = <T>(p: Promise<T[]>): Promise<T[]> => p.catch(() => [] as T[]);
+    // Raw SQL rows are untyped; each part is checked by its own query.
+    const safe = (p: Promise<any>): Promise<any[]> => p.catch(() => []);
     const [profiles, products, services, classifieds, series, posts, communities] = await Promise.all([
       safe(this.profiles.createQueryBuilder('cp')
         .where('(cp."displayName" ILIKE :p OR cp.username ILIKE :p)', { p: pattern })

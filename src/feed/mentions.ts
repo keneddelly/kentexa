@@ -42,6 +42,6 @@ export const rangesOverlap = (a: { startOffset: number; endOffset: number }, b: 
 
 /** Explicit mentions win over automatic name recognition wherever they overlap. */
 export function mergeInlineReferences(explicit: Record<string, any>[], automatic: Record<string, any>[]): Record<string, any>[] {
-  const kept = automatic.filter((a) => !explicit.some((e) => rangesOverlap(e, a)));
+  const kept = automatic.filter((a) => !explicit.some((e) => rangesOverlap(e as any, a as any)));
   return [...explicit, ...kept].sort((a, b) => a.startOffset - b.startOffset);
 }
