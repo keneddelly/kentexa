@@ -18,7 +18,11 @@ const BACKGROUNDS = [
   { key: 'dark', label: 'Nyeusi', color: '#111827' },
 ];
 
-export default function ImageStudio({ photo, onClose, onSave }) {
+/**
+ * position: { index, total } shows "n of N"; hasNext adds "Save and next", which calls
+ * onSave(result, { next: true }) so the caller can open the following photo.
+ */
+export default function ImageStudio({ photo, onClose, onSave, position, hasNext = false }) {
   const canvasRef = useRef(null);
   const imageRef = useRef(null);
   const dragRef = useRef(null);
@@ -127,7 +131,7 @@ export default function ImageStudio({ photo, onClose, onSave }) {
   };
   const pointerUp = () => { dragRef.current = null; };
 
-  const save = () => {
+  const save = (next = false) => {
     if (!canvasRef.current || saving) return;
     setSaving(true);
     try {
@@ -142,7 +146,7 @@ export default function ImageStudio({ photo, onClose, onSave }) {
         const baseName = (photo.file?.name || 'kentexa-image').replace(/\.[^.]+$/, '');
         const file = new File([blob], baseName + '-kentexa.jpg', { type: 'image/jpeg', lastModified: Date.now() });
         const preview = URL.createObjectURL(file);
-        onSave({ file, preview, width: output.width, height: output.height });
+        onSave({ file, preview, width: output.width, height: output.height }, { next });
       }, 'image/jpeg', 0.92);
     } catch {
       setError('Imeshindikana kuhariri picha hii. Jaribu picha nyingine.');
@@ -164,7 +168,7 @@ export default function ImageStudio({ photo, onClose, onSave }) {
         <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <div>
             <div style={{ fontSize: 18, fontWeight: 800 }}>Image Studio</div>
-            <div style={{ fontSize: 12, color: '#64748b' }}>Tengeneza picha ionekane vizuri kabla ya kuchapisha</div>
+            <div style={{ fontSize: 12, color: '#64748b' }}>Tengeneza picha ionekane vizuri kabla ya kuchapisha{position ? ` · Picha ${position.index + 1} kati ya ${position.total}` : ''}</div>
           </div>
           <button type="button" onClick={onClose} aria-label="Funga Image Studio"
             style={{ width: 40, height: 40, border: 0, borderRadius: 20, background: '#f1f5f9', fontSize: 24, cursor: 'pointer' }}>×</button>
@@ -206,10 +210,16 @@ export default function ImageStudio({ photo, onClose, onSave }) {
         {error && <div role="alert" style={{ color: '#b91c1c', fontSize: 13, marginBottom: 10 }}>{error}</div>}
         <footer style={{ display: 'flex', gap: 10 }}>
           <button type="button" onClick={onClose} style={{ ...buttonStyle(false), flex: 1 }}>Ghairi</button>
-          <button type="button" onClick={save} disabled={!ready || saving} data-testid="image-studio-save"
-            style={{ ...buttonStyle(true), flex: 2, background: '#2563eb', color: '#fff', opacity: !ready || saving ? .55 : 1 }}>
+          <button type="button" onClick={() => save(false)} disabled={!ready || saving} data-testid="image-studio-save"
+            style={{ ...buttonStyle(hasNext ? false : true), flex: 2, background: hasNext ? '#fff' : '#2563eb', color: hasNext ? '#1d4ed8' : '#fff', opacity: !ready || saving ? .55 : 1 }}>
             {saving ? 'Inaandaa…' : 'Tumia picha hii'}
           </button>
+          {hasNext && (
+            <button type="button" onClick={() => save(true)} disabled={!ready || saving} data-testid="image-studio-save-next"
+              style={{ ...buttonStyle(true), flex: 2, background: '#2563eb', color: '#fff', opacity: !ready || saving ? .55 : 1 }}>
+              {saving ? 'Inaandaa…' : 'Tumia na inayofuata ›'}
+            </button>
+          )}
         </footer>
       </section>
     </div>

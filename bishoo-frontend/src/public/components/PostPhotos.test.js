@@ -22,9 +22,9 @@ test('a Moment can hold five photos', () => {
   expect(screen.getByTestId('photo-counter')).toHaveTextContent('1/5');
 });
 
-test('more than five photos shows only the first five', () => {
-  render(<PostPhotos photos={photos(7)} />);
-  expect(screen.getAllByTestId('post-photo-cell')).toHaveLength(5);
+test('more than ten photos shows only the first ten', () => {
+  render(<PostPhotos photos={photos(12)} />);
+  expect(screen.getAllByTestId('post-photo-cell')).toHaveLength(10);
 });
 
 test('a tap opens the viewer at that photo and the arrows move between them', () => {

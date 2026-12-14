@@ -280,13 +280,15 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
     if (removed?.preview?.startsWith('blob:')) URL.revokeObjectURL(removed.preview);
     return prev.filter((_, j) => j !== i);
   });
-  const saveEditedPhoto = (edited) => {
+  const saveEditedPhoto = (edited, { next = false } = {}) => {
+    const current = editingPhotoIndex;
     setPhotos((prev) => prev.map((photo, index) => {
-      if (index !== editingPhotoIndex) return photo;
+      if (index !== current) return photo;
       if (photo.preview?.startsWith('blob:')) URL.revokeObjectURL(photo.preview);
       return edited;
     }));
-    setEditingPhotoIndex(null);
+    // "Tumia na inayofuata" walks on to the next photo, so every photo gets framed in turn.
+    setEditingPhotoIndex(next && current < photos.length - 1 ? current + 1 : null);
     setError('');
   };
 
@@ -745,7 +747,8 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
         )}
       </div>
       {editingPhotoIndex !== null && photos[editingPhotoIndex] && (
-        <ImageStudio photo={photos[editingPhotoIndex]} onClose={() => setEditingPhotoIndex(null)} onSave={saveEditedPhoto} />
+        <ImageStudio photo={photos[editingPhotoIndex]} onClose={() => setEditingPhotoIndex(null)} onSave={saveEditedPhoto}
+          position={{ index: editingPhotoIndex, total: photos.length }} hasNext={editingPhotoIndex < photos.length - 1} />
       )}
     </div>
   );
