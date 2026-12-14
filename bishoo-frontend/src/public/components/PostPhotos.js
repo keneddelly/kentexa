@@ -1,5 +1,5 @@
 /**
- * PostPhotos.js — a Moment with 2 to 5 photos, shown as a swipeable carousel
+ * PostPhotos.js — a Moment with 2 to 10 photos, shown as a swipeable carousel
  * (Instagram/TikTok style, not a mosaic). Swiping uses native horizontal scrolling
  * with snap-to-photo, so no library is needed. Each photo keeps its own shape in a
  * 4:5 frame and is never cropped. A "n/N" counter sits top right, dots sit under the
@@ -10,7 +10,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 const WH = '#FFFFFF';
-const MAX = 5;
+const MAX = 10;
 const imgStyle = { width: '100%', height: '100%', objectFit: 'contain', display: 'block', background: '#f1f5f9' };
 const track = { display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', overscrollBehaviorX: 'contain' };
 const slide = { flex: '0 0 100%', scrollSnapAlign: 'start', scrollSnapStop: 'always', position: 'relative', padding: 0, margin: 0, border: 'none', cursor: 'pointer', background: '#f1f5f9', minWidth: 0 };

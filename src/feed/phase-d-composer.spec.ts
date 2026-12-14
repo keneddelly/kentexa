@@ -7,9 +7,10 @@ describe('composer input', () => {
   // Photos come from Kentexa's Cloudinary uploads (see trusted-media.spec.ts).
   const photo = (n: number) => ({ url: `https://res.cloudinary.com/kentexa/image/upload/x${n}.jpg`, width: 1200, height: 900 });
 
-  it('takes up to 5 photos, never 6; each needs its address', () => {
-    expect(() => assertMedia([photo(1), photo(2), photo(3), photo(4), photo(5)])).not.toThrow();
-    expect(() => assertMedia([photo(1), photo(2), photo(3), photo(4), photo(5), photo(6)])).toThrow(BadRequestException);
+  it('takes up to 10 photos, never 11; each needs its address', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => photo(i + 1));
+    expect(() => assertMedia(many(10))).not.toThrow();
+    expect(() => assertMedia(many(11))).toThrow(BadRequestException);
     expect(() => assertMedia([{ url: '' }])).toThrow(BadRequestException);
     expect(() => assertMedia('x.jpg')).toThrow(BadRequestException);
     expect(() => assertPublishInput({ type: 'moment', title: 'Taa', media: [photo(1), { width: 2 }] })).toThrow(BadRequestException);
