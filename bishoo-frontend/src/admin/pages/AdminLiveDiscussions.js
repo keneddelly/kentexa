@@ -18,13 +18,18 @@ function DiscussionList({ categories }) {
   const [status, setStatus] = useState('active');
   const [rows, setRows] = useState([]);
   const [msg, setMsg] = useState('');
-  const load = () => Promise.resolve().then(() => api.get('/live-discussions', { params: { status, limit: 50 } }))
-    .then((r) => setRows(Array.isArray(r?.data) ? r.data : [])).catch(() => setRows([]));
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [status]);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    Promise.resolve().then(() => api.get('/live-discussions', { params: { status, limit: 50 } }))
+      .then((r) => { if (alive) setRows(Array.isArray(r?.data) ? r.data : []); })
+      .catch(() => { if (alive) setRows([]); });
+    return () => { alive = false; };
+  }, [status, version]);
 
   const act = async (fn) => {
     setMsg('');
-    try { await fn(); await load(); } catch (e) { setMsg(e?.response?.data?.message || 'Imeshindikana. Jaribu tena.'); }
+    try { await fn(); setVersion((v) => v + 1); } catch (e) { setMsg(e?.response?.data?.message || 'Imeshindikana. Jaribu tena.'); }
   };
 
   return (
