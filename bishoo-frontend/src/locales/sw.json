@@ -6431,6 +6431,23 @@
     "cat_relationships": "Mahusiano",
     "cat_campus": "Chuo",
     "cat_business": "Biashara",
-    "cat_general": "Jumla"
+    "cat_general": "Jumla",
+    "room_title": "Maoni",
+    "room_placeholder": "Andika maoni yako...",
+    "room_send": "Tuma",
+    "room_join": "Ingia ili kutoa maoni",
+    "room_new": "maoni mapya",
+    "room_empty": "Bado hakuna maoni. Kuwa wa kwanza!",
+    "room_close": "Funga",
+    "create_button": "Anzisha mjadala",
+    "create_title_label": "Kichwa cha mjadala",
+    "create_desc_label": "Maelezo",
+    "create_category_label": "Kategoria",
+    "create_submit": "Chapisha mjadala",
+    "create_done": "Mjadala umetumwa. Utaonekana admin akiuanzisha.",
+    "create_error": "Imeshindikana. Jaribu tena.",
+    "room_ago_now": "sasa",
+    "room_ago_min": "dakika zilizopita",
+    "room_ago_hr": "saa zilizopita"
   }
 }

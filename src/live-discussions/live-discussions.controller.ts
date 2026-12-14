@@ -37,6 +37,13 @@ export class LiveDiscussionsController {
     return this.live.create(body, req.user.id);
   }
 
+  /** Creators start a discussion on their own post (eligibility checked in the service). */
+  @UseGuards(JwtAuthGuard)
+  @Post('creator')
+  createAsCreator(@Body() body: CreateLiveInput, @Request() req: any) {
+    return this.live.createAsCreator(body, req.user.id);
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Patch(':id/status')
