@@ -43,3 +43,11 @@ export function validEventTimes(startsAt: Date | null, endsAt: Date | null): boo
   if (startsAt && endsAt) return endsAt.getTime() > startsAt.getTime();
   return true;
 }
+
+/** Owner decision 2026-12-14: a verified creator may go live with this many followers, or when an admin approves them. */
+export const LIVE_CREATOR_MIN_FOLLOWERS = 500;
+
+export function canGoLive(input: { verified: boolean; followers: number; approved: boolean }): boolean {
+  if (!input.verified) return false;
+  return input.approved || input.followers >= LIVE_CREATOR_MIN_FOLLOWERS;
+}

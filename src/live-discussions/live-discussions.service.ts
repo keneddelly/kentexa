@@ -2,8 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException,
 import { DataSource } from 'typeorm';
 import { ActivityEventService } from '../activity/activity-event.service';
 import { ActivityCategory } from '../activity/entities/activity-event.entity';
-import { LiveStatus, canMoveStatus, cleanLiveDescription, cleanLiveTitle, isLiveStatus, validEventTimes } from './live-discussion-rules';
-import { CREATOR_MIN_POSTS } from '../feed/series-rules';
+import { LiveStatus, canGoLive, canMoveStatus, cleanLiveDescription, cleanLiveTitle, isLiveStatus, validEventTimes } from './live-discussion-rules';
 
 export interface CreateLiveInput {
   postId: number;
@@ -117,23 +116,40 @@ export class LiveDiscussionsService {
   }
 
   /**
-   * A creator starts a discussion on one of their OWN published posts. Eligibility is the same as
-   * series creators: a verified identity, or at least CREATOR_MIN_POSTS public published posts.
-   * A creator's discussion starts as upcoming; admins move its status for now.
+   * A creator starts a discussion on one of their OWN posts. Rule (owner 2026-12-14): verified, and
+   * either 500 followers or approved by a Kentexa admin. A creator's discussion starts as upcoming;
+   * admins move its status for now. Any lookup that fails counts as not allowed.
    */
   async createAsCreator(input: CreateLiveInput, actorId: number) {
     const [verified] = await this.db.query(
       `SELECT 1 AS ok FROM public.identity_profile WHERE "userId" = $1::int AND status::text = 'verified' LIMIT 1`, [actorId])
       .catch(() => [null]);
-    const [counted] = await this.db.query(
-      `SELECT COUNT(*)::int AS n FROM public.business_feed_item x
-        WHERE x."businessId" = $1::int AND x.status = 'published' AND x.visibility = 'public'`, [actorId])
-      .catch(() => [{ n: 0 }]);
-    if (!verified && Number(counted?.n || 0) < CREATOR_MIN_POSTS) throw new ForbiddenException('NOT_ELIGIBLE');
+    const [fol] = await this.db.query(
+      `SELECT COUNT(*)::int AS n FROM public.follow WHERE "sellerId" = $1::int`, [actorId]).catch(() => [{ n: 0 }]);
+    const [appr] = await this.db.query(
+      `SELECT 1 AS ok FROM public.live_creator_approval WHERE "userId" = $1::int`, [actorId]).catch(() => [null]);
+    if (!canGoLive({ verified: Boolean(verified), followers: Number(fol?.n || 0), approved: Boolean(appr) })) {
+      throw new ForbiddenException('NOT_ELIGIBLE');
+    }
     const [own] = await this.db.query(
       `SELECT id FROM public.business_feed_item WHERE id = $1 AND "businessId" = $2::int`, [input.postId, actorId]);
     if (!own) throw new ForbiddenException('NOT_YOUR_POST');
     return this.create(input, actorId);
+  }
+
+  /** Admins approve or revoke a creator to go live (owner decision 2026-12-14). */
+  async setCreatorApproval(userId: number, approved: boolean, actorId: number) {
+    if (approved) {
+      await this.db.query(
+        `INSERT INTO public.live_creator_approval ("userId", "approvedByUserId", "approvedAt")
+         VALUES ($1::int, $2::int, now())
+         ON CONFLICT ("userId") DO UPDATE SET "approvedByUserId" = EXCLUDED."approvedByUserId", "approvedAt" = now()`,
+        [userId, actorId]);
+    } else {
+      await this.db.query(`DELETE FROM public.live_creator_approval WHERE "userId" = $1::int`, [userId]);
+    }
+    this.event(approved ? 'LIVE_CREATOR_APPROVED' : 'LIVE_CREATOR_REVOKED', actorId, userId, {});
+    return { userId, approved };
   }
 
   async setStatus(id: number, to: unknown, actorId: number) {
