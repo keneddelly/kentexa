@@ -20,6 +20,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { LiveDiscussionsService } from '../live-discussions/live-discussions.service';
+import { LiveRoomGateway } from '../live-discussions/live-room.gateway';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { RoleContextGuard } from '../role-context/role-context.guard';
 import { resolveCommentActorProfileId } from './comment-actor';
@@ -46,6 +47,7 @@ export class FeedController {
     @Optional() private readonly polls?: PollService,
     // Live discussions: a locked discussion takes no new comments (owner approved 2026-12-14).
     @Optional() private readonly liveDiscussions?: LiveDiscussionsService,
+    @Optional() private readonly liveRoom?: LiveRoomGateway,
     // Phase F (report, mute). Optional for the same reason.
     @Optional() private readonly safety?: SocialSafetyService,
     // Social Home: topics. Optional for the same reason.
@@ -246,8 +248,18 @@ export class FeedController {
   // ── Comments ──────────────────────────────────────────────────────────────
   @UseGuards(OptionalJwtAuthGuard)
   @Get(':id/comments')
-  getComments(@Param('id', ParseIntPipe) id: number, @Request() req?) {
-    return this.cvs.getComments(id, req?.user?.id || null);
+  getComments(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req?,
+    @Query('limit') limit?: string,
+    @Query('before') before?: string,
+  ) {
+    const n = Number(limit);
+    const b = Number(before);
+    return this.cvs.getComments(id, req?.user?.id || null, {
+      limit: Number.isInteger(n) && n > 0 ? n : undefined,
+      before: Number.isInteger(b) && b > 0 ? b : undefined,
+    });
   }
 
   @Post(':id/comments')
@@ -269,7 +281,7 @@ export class FeedController {
       throw new ForbiddenException('Mjadala umefungwa. Maoni hayawezi kuongezwa.');
     }
     const commerceProfileId = resolveCommentActorProfileId(req.roleContext) ?? undefined;
-    return this.cvs.addComment(
+    const saved = await this.cvs.addComment(
       req.user.id,
       id,
       body,
@@ -283,6 +295,9 @@ export class FeedController {
       },
       commerceProfileId,
     );
+    // Open live rooms on this post refresh (owner approved 2026-12-14). Ping only; no content.
+    this.liveRoom?.announceComment(id);
+    return saved;
   }
 
   @Delete('comments/:id')

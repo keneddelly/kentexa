@@ -7,7 +7,7 @@
  */
 import { Injectable, Logger, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull, In, Brackets } from 'typeorm';
+import { Repository, IsNull, In, Brackets, LessThan } from 'typeorm';
 import { BusinessFeedItem } from '../business/entities/business-feed-item.entity';
 import {
   PostEngagement,
@@ -489,7 +489,7 @@ export class CvsService {
   // Unified: a Moment tagged to a real entity reads that entity's own
   // thread — same reviews/questions/comments a product/listing/service
   // page shows, not a separate Moment-only list.
-  async getComments(postId: number, viewerId?: number | null): Promise<any[]> {
+  async getComments(postId: number, viewerId?: number | null, page?: { limit?: number; before?: number }): Promise<any[]> {
     await this.assertCanSeePost(postId, viewerId);
     const post = await this.feedRepo.findOne({ where: { id: postId } });
     const linked =
@@ -499,18 +499,20 @@ export class CvsService {
         ? { entityType: post.linkedEntityType, entityId: post.linkedEntityId }
         : null;
 
-    const comments = await this.commentRepo.find({
-      where: linked
-        ? {
-            entityType: linked.entityType,
-            entityId: linked.entityId,
-            parentId: IsNull(),
-            isDeleted: false,
-          }
-        : { postId, parentId: IsNull(), isDeleted: false },
-      relations: { author: true, replies: { author: true, replies: { author: true } } },
-      order: { createdAt: 'ASC' },
-    });
+    const baseWhere = linked
+      ? { entityType: linked.entityType, entityId: linked.entityId, parentId: IsNull(), isDeleted: false }
+      : { postId, parentId: IsNull(), isDeleted: false };
+    const relations = { author: true, replies: { author: true, replies: { author: true } } };
+    // Live discussions (owner approved 2026-12-14): the newest `limit` top-level comments, or the
+    // `limit` before comment `before`, still oldest first. Without `limit` the whole list, as before.
+    const comments = page?.limit
+      ? (await this.commentRepo.find({
+          where: page.before ? { ...baseWhere, id: LessThan(page.before) } : baseWhere,
+          relations,
+          order: { id: 'DESC' },
+          take: Math.min(Math.max(1, page.limit), 100),
+        })).reverse()
+      : await this.commentRepo.find({ where: baseWhere, relations, order: { createdAt: 'ASC' } });
     // #374 C: one level of replies under each comment. A reply to a reply (older clients) is
     // shown in its comment's thread instead of being lost, in time order.
     comments.forEach((c) => {
