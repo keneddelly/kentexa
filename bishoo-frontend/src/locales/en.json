@@ -6526,6 +6526,18 @@
     "create_error": "Could not save. Try again.",
     "room_ago_now": "now",
     "room_ago_min": "min ago",
-    "room_ago_hr": "h ago"
+    "room_ago_hr": "h ago",
+    "room_live": "LIVE",
+    "room_about": "What this discussion is about",
+    "room_edit": "Edit",
+    "room_cover": "Cover photo",
+    "room_home": "Home team",
+    "room_away": "Away team",
+    "room_minute": "Minute, e.g. 34'",
+    "room_note": "Latest update, e.g. Goal: Chama",
+    "room_save": "Save",
+    "room_saving": "Saving…",
+    "room_cancel_edit": "Cancel",
+    "room_save_error": "Could not save. Try again."
   }
 }

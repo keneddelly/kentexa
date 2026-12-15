@@ -91,4 +91,26 @@ describe('LiveDiscussionRoom', () => {
     await waitFor(() => expect(screen.getByTestId('live-room-people')).toBeTruthy());
     expect(screen.getByTestId('live-room-people').textContent).toContain('3');
   });
+
+  it('shows the cover headline, the summary and the score at the top of the room', async () => {
+    api.get.mockResolvedValue({ data: comments });
+    const details = { summary: 'Simba wanaongoza', score: { homeName: 'Simba', awayName: 'Yanga', home: 1, away: 0, minute: "34'", note: 'Goli: Chama' } };
+    render(<LiveDiscussionRoom discussion={{ ...discussion, status: 'active', eventDetails: details }} isLoggedIn onClose={() => {}} onNavigate={() => {}} />);
+    expect(await screen.findByTestId('live-room-hero')).toBeTruthy();
+    expect(screen.getByTestId('live-room-live')).toBeTruthy();
+    expect(screen.getByTestId('live-room-summary').textContent).toBe('Simba wanaongoza');
+    expect(screen.getByTestId('live-room-score').textContent).toContain('1');
+    expect(screen.getByTestId('live-comment-5')).toBeTruthy();
+  });
+
+  it('only the organiser sees the edit button', async () => {
+    api.get.mockResolvedValue({ data: [] });
+    const d = { ...discussion, organiserUserId: 42 };
+    const { unmount } = render(<LiveDiscussionRoom discussion={d} isLoggedIn currentUser={{ id: 7 }} onClose={() => {}} onNavigate={() => {}} />);
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(screen.queryByTestId('live-room-edit')).toBeNull();
+    unmount();
+    render(<LiveDiscussionRoom discussion={d} isLoggedIn currentUser={{ id: 42 }} onClose={() => {}} onNavigate={() => {}} />);
+    expect(await screen.findByTestId('live-room-edit')).toBeTruthy();
+  });
 });

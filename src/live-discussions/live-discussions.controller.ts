@@ -30,6 +30,12 @@ export class LiveDiscussionsController {
     return this.live.get(id);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/details')
+  updateDetails(@Param('id', ParseIntPipe) id: number, @Body() body: Record<string, unknown>, @Request() req: any) {
+    return this.live.updateDetails(id, body || {}, req.user.id, req.user.role === UserRole.ADMIN);
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Post()

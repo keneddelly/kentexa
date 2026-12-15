@@ -6449,6 +6449,18 @@
     "create_error": "Échec. Réessayez.",
     "room_ago_now": "maintenant",
     "room_ago_min": "min",
-    "room_ago_hr": "h"
+    "room_ago_hr": "h",
+    "room_live": "EN DIRECT",
+    "room_about": "De quoi parle cette discussion",
+    "room_edit": "Modifier",
+    "room_cover": "Photo de couverture",
+    "room_home": "Équipe à domicile",
+    "room_away": "Équipe à l'extérieur",
+    "room_minute": "Minute, ex. 34'",
+    "room_note": "Dernier événement, ex. But : Chama",
+    "room_save": "Enregistrer",
+    "room_saving": "Enregistrement…",
+    "room_cancel_edit": "Annuler",
+    "room_save_error": "Échec de l'enregistrement. Réessayez."
   }
 }

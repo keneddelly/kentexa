@@ -13,7 +13,7 @@ const LINE = '#e1e8ed';
 const BLUE = '#1d4ed8';
 const RED = '#dc2626';
 
-export default function LiveDiscussionsTray({ onNavigate, isLoggedIn = false }) {
+export default function LiveDiscussionsTray({ onNavigate, isLoggedIn = false, currentUser = null }) {
   const { t } = useTranslation();
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(null);
@@ -81,7 +81,7 @@ export default function LiveDiscussionsTray({ onNavigate, isLoggedIn = false }) 
         })}
       </div>
       {open && (
-        <LiveDiscussionRoom discussion={open} isLoggedIn={isLoggedIn} onNavigate={onNavigate} onClose={() => setOpen(null)} />
+        <LiveDiscussionRoom discussion={open} isLoggedIn={isLoggedIn} currentUser={currentUser} onNavigate={onNavigate} onClose={() => setOpen(null)} />
       )}
       {creating && (
         <CreateLiveDiscussion onClose={() => setCreating(false)} onCreated={() => setReload((n) => n + 1)} />

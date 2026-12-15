@@ -5,6 +5,7 @@ import api from '../../api/api';
 import { API_BASE_URL } from '../../api/baseUrl';
 import { commenterIdentity } from '../utils/publicActor';
 import { formatName } from '../utils/kentexaText';
+import ImageStudio from './ImageStudio';
 
 // TikTok-style comments sheet for a live discussion. It slides up over the feed, keeps the
 // input pinned at the bottom, and checks for new comments every 15 seconds only while the sheet
@@ -22,7 +23,7 @@ const ago = (iso, t) => {
   return `${Math.floor(s / 3600)} ${t('live.room_ago_hr')}`;
 };
 
-export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, onNavigate }) {
+export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, onNavigate, currentUser = null }) {
   const { t } = useTranslation();
   const postId = discussion.postId;
   // Locked by the organiser or Kentexa: no new comments (owner approved 2026-12-14).
@@ -32,6 +33,46 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  // Top of the room: cover, headline, summary and score. Only the organiser (or an admin) edits them.
+  const [details, setDetails] = useState(discussion.eventDetails || {});
+  useEffect(() => { setDetails(discussion.eventDetails || {}); }, [discussion.id, discussion.eventDetails]);
+  const isOrganiser = !!currentUser?.id && Number(currentUser.id) === Number(discussion.organiserUserId);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({});
+  const [coverPick, setCoverPick] = useState(null);
+  const [studioPhoto, setStudioPhoto] = useState(null);
+  const [saveState, setSaveState] = useState('');
+
+  const startEdit = () => {
+    const sc = details.score || {};
+    setDraft({ summary: details.summary || '', homeName: sc.homeName || '', awayName: sc.awayName || '',
+      home: sc.home ?? 0, away: sc.away ?? 0, minute: sc.minute || '', note: sc.note || '' });
+    setCoverPick(null); setSaveState(''); setEditing(true);
+  };
+  const pickCover = (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (file) setStudioPhoto({ file, preview: URL.createObjectURL(file) });
+  };
+  const saveDetails = async () => {
+    setSaveState('saving');
+    try {
+      let coverImageUrl = details.coverImageUrl || null;
+      if (coverPick) {
+        const form = new FormData();
+        form.append('files', coverPick.file);
+        const up = await api.post('/upload/images', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+        coverImageUrl = up.data?.urls?.[0] || coverImageUrl;
+      }
+      const r = await api.patch(`/live-discussions/${discussion.id}/details`, {
+        coverImageUrl,
+        summary: draft.summary,
+        score: { homeName: draft.homeName, awayName: draft.awayName, home: Number(draft.home) || 0, away: Number(draft.away) || 0, minute: draft.minute, note: draft.note },
+      });
+      setDetails(r?.data?.eventDetails || details);
+      setEditing(false); setCoverPick(null); setSaveState('');
+    } catch { setSaveState('error'); }
+  };
   // Reply to one comment (one level, like the comments below it). Null when writing a new comment.
   const [replyTo, setReplyTo] = useState(null);
   const listRef = useRef(null);
@@ -183,14 +224,81 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
         <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0 4px' }}>
           <span style={{ width: 40, height: 4, borderRadius: 2, background: '#cfd9de' }} />
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 16px 10px', borderBottom: '1px solid #eff3f4' }}>
+        <div data-testid="live-room-hero" style={{ position: 'relative', height: 168, flex: '0 0 auto', background: 'linear-gradient(135deg,#1d4ed8,#0f1419)', overflow: 'hidden' }}>
+          {(coverPick?.preview || details.coverImageUrl) && (
+            <img data-testid="live-room-cover" src={coverPick?.preview || details.coverImageUrl} alt=""
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+          )}
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(15,20,25,0.1),rgba(15,20,25,0.85))' }} />
+          <button type="button" onClick={onClose} aria-label={t('live.room_close')}
+            style={{ position: 'absolute', top: 8, right: 10, background: 'rgba(15,20,25,0.55)', color: '#fff', border: 'none', borderRadius: '50%', width: 32, height: 32, fontSize: 20, lineHeight: 1, cursor: 'pointer' }}>×</button>
+          <div style={{ position: 'absolute', left: 16, right: 16, bottom: 12, color: '#fff' }}>
+            {discussion.status === 'active' && (
+              <span data-testid="live-room-live" style={{ display: 'inline-block', background: '#dc2626', borderRadius: 4, padding: '2px 7px', fontSize: 11, fontWeight: 800, letterSpacing: 0.5, marginBottom: 6 }}>{t('live.room_live')}</span>
+            )}
+            <div style={{ fontSize: 18, fontWeight: 800, lineHeight: '22px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{discussion.title}</div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 16px', borderBottom: '1px solid #eff3f4' }}>
           <b style={{ fontSize: 15, color: INK, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {t('live.room_title')} · {comments.length}
             {people != null && <span data-testid="live-room-people" style={{ fontWeight: 600, color: MUTED }}> · {t('live.room_people', { n: people })}</span>}
           </b>
-          <button type="button" onClick={onClose} aria-label={t('live.room_close')}
-            style={{ background: 'none', border: 'none', fontSize: 22, color: MUTED, cursor: 'pointer', lineHeight: 1, padding: 4 }}>×</button>
+          {isOrganiser && !editing && (
+            <button type="button" data-testid="live-room-edit" onClick={startEdit}
+              style={{ background: 'none', border: '1px solid #cfd9de', borderRadius: 999, padding: '4px 12px', fontSize: 13, fontWeight: 700, color: BLUE, cursor: 'pointer', fontFamily: 'inherit' }}>
+              {t('live.room_edit')}
+            </button>
+          )}
         </div>
+        {!editing && (details.summary || (details.score && (details.score.homeName || details.score.awayName))) && (
+          <div style={{ padding: '10px 16px', borderBottom: '1px solid #eff3f4', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {details.summary && <p data-testid="live-room-summary" style={{ margin: 0, fontSize: 14, color: INK, lineHeight: '20px' }}>{details.summary}</p>}
+            {details.score && (details.score.homeName || details.score.awayName) && (
+              <div data-testid="live-room-score" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, fontSize: 16, fontWeight: 800, color: INK }}>
+                <span style={{ textAlign: 'right', flex: 1 }}>{details.score.homeName || '—'}</span>
+                <span style={{ background: '#eff3f4', borderRadius: 8, padding: '2px 10px' }}>{details.score.home ?? 0} – {details.score.away ?? 0}</span>
+                <span style={{ flex: 1 }}>{details.score.awayName || '—'}</span>
+              </div>
+            )}
+            {details.score && (details.score.minute || details.score.note) && (
+              <span style={{ fontSize: 13, color: MUTED, textAlign: 'center' }}>{[details.score.minute, details.score.note].filter(Boolean).join(' · ')}</span>
+            )}
+          </div>
+        )}
+        {editing && (
+          <div data-testid="live-room-editor" style={{ padding: '10px 16px', borderBottom: '1px solid #eff3f4', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label style={{ fontSize: 13, color: MUTED }}>
+              {t('live.room_cover')}
+              <input data-testid="live-room-cover-input" type="file" accept="image/*" onChange={pickCover} style={{ display: 'block', marginTop: 4 }} />
+            </label>
+            <label style={{ fontSize: 13, color: MUTED }}>
+              {t('live.room_about')}
+              <input data-testid="live-room-summary-input" value={draft.summary} maxLength={200} onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
+                style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4, border: '1px solid #cfd9de', borderRadius: 8, padding: '8px 10px', fontSize: 14, fontFamily: 'inherit' }} />
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 64px 64px 1fr', gap: 6, alignItems: 'end' }}>
+              <input aria-label={t('live.room_home')} placeholder={t('live.room_home')} value={draft.homeName} maxLength={30} onChange={(e) => setDraft({ ...draft, homeName: e.target.value })} style={{ minWidth: 0, border: '1px solid #cfd9de', borderRadius: 8, padding: '7px', fontSize: 14, fontFamily: 'inherit' }} />
+              <input aria-label="home score" type="number" min="0" max="99" value={draft.home} onChange={(e) => setDraft({ ...draft, home: e.target.value })} style={{ border: '1px solid #cfd9de', borderRadius: 8, padding: '7px', fontSize: 14 }} />
+              <input aria-label="away score" type="number" min="0" max="99" value={draft.away} onChange={(e) => setDraft({ ...draft, away: e.target.value })} style={{ border: '1px solid #cfd9de', borderRadius: 8, padding: '7px', fontSize: 14 }} />
+              <input aria-label={t('live.room_away')} placeholder={t('live.room_away')} value={draft.awayName} maxLength={30} onChange={(e) => setDraft({ ...draft, awayName: e.target.value })} style={{ minWidth: 0, border: '1px solid #cfd9de', borderRadius: 8, padding: '7px', fontSize: 14, fontFamily: 'inherit' }} />
+            </div>
+            <input aria-label={t('live.room_minute')} placeholder={t('live.room_minute')} value={draft.minute} maxLength={10} onChange={(e) => setDraft({ ...draft, minute: e.target.value })} style={{ border: '1px solid #cfd9de', borderRadius: 8, padding: '7px 10px', fontSize: 14, fontFamily: 'inherit' }} />
+            <input aria-label={t('live.room_note')} placeholder={t('live.room_note')} value={draft.note} maxLength={160} onChange={(e) => setDraft({ ...draft, note: e.target.value })} style={{ border: '1px solid #cfd9de', borderRadius: 8, padding: '7px 10px', fontSize: 14, fontFamily: 'inherit' }} />
+            {saveState === 'error' && <span role="status" style={{ fontSize: 13, color: '#b91c1c' }}>{t('live.room_save_error')}</span>}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button type="button" onClick={() => { setEditing(false); setCoverPick(null); }} style={{ background: 'none', border: '1px solid #cfd9de', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, color: MUTED, cursor: 'pointer', fontFamily: 'inherit' }}>{t('live.room_cancel_edit')}</button>
+              <button type="button" data-testid="live-room-save" onClick={saveDetails} disabled={saveState === 'saving'}
+                style={{ background: BLUE, border: 'none', borderRadius: 999, padding: '6px 16px', fontSize: 13, fontWeight: 700, color: '#fff', cursor: 'pointer', fontFamily: 'inherit', opacity: saveState === 'saving' ? 0.6 : 1 }}>
+                {saveState === 'saving' ? t('live.room_saving') : t('live.room_save')}
+              </button>
+            </div>
+          </div>
+        )}
+        {studioPhoto && (
+          <ImageStudio photo={studioPhoto} onClose={() => setStudioPhoto(null)}
+            onSave={(r) => { setCoverPick({ file: r.file, preview: r.preview }); setStudioPhoto(null); }} />
+        )}
 
         {pending.length > 0 && (
           <button type="button" data-testid="live-room-new" onClick={showPending}
