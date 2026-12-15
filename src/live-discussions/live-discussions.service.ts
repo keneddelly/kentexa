@@ -150,9 +150,28 @@ export class LiveDiscussionsService {
     return this.create(input, actorId);
   }
 
+  /**
+   * Admin picks the account to approve by name or phone (owner 2026-12-15): the list holds real
+   * accounts only, and the approval is saved against the account's own id.
+   */
+  async findUsersForApproval(query: unknown): Promise<{ id: number; name: string | null; phone: string | null }[]> {
+    const q = typeof query === 'string' ? query.trim().slice(0, 60) : '';
+    if (q.length < 2) return [];
+    const pattern = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+    return this.db.query(
+      `SELECT id, name, phone FROM public."user"
+        WHERE name ILIKE $1 OR phone ILIKE $1
+        ORDER BY name NULLS LAST, id
+        LIMIT 10`,
+      [pattern]);
+  }
+
   /** Admins approve or revoke a creator to go live (owner decision 2026-12-14). */
   async setCreatorApproval(userId: number, approved: boolean, actorId: number) {
+    // Only a real account can be approved (owner 2026-12-15): an unknown id is refused, not saved.
     if (approved) {
+      const [account] = await this.db.query(`SELECT id FROM public."user" WHERE id = $1::int`, [userId]);
+      if (!account) throw new NotFoundException('USER_NOT_FOUND');
       await this.db.query(
         `INSERT INTO public.live_creator_approval ("userId", "approvedByUserId", "approvedAt")
          VALUES ($1::int, $2::int, now())

@@ -107,24 +107,53 @@ function NewDiscussion({ categories, onCreated }) {
 }
 
 function CreatorApprovals() {
-  const [userId, setUserId] = useState('');
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState([]);
+  const [picked, setPicked] = useState(null);
   const [msg, setMsg] = useState('');
+
+  // Search real accounts by name or phone; the approval is saved against the chosen account's id.
+  useEffect(() => {
+    if (q.trim().length < 2) { setResults([]); return undefined; }
+    let live = true;
+    const id = setTimeout(async () => {
+      try {
+        const r = await api.get('/live-discussions/creators/search', { params: { q: q.trim() } });
+        if (live) setResults(Array.isArray(r?.data) ? r.data : []);
+      } catch { if (live) setResults([]); }
+    }, 300);
+    return () => { live = false; clearTimeout(id); };
+  }, [q]);
+
   const change = async (approve) => {
+    if (!picked) return;
     setMsg('');
     try {
-      const url = `/live-discussions/creators/${Number(userId)}/approve`;
+      const url = `/live-discussions/creators/${Number(picked.id)}/approve`;
       if (approve) await api.post(url); else await api.delete(url);
       setMsg(approve ? 'Mtayarishaji ameidhinishwa.' : 'Idhini imeondolewa.');
-    } catch (e) { setMsg(e?.response?.data?.message || 'Imeshindikana. Angalia namba ya mtumiaji.'); }
+    } catch (e) { setMsg(e?.response?.data?.message || 'Imeshindikana. Jaribu tena.'); }
   };
+
   return (
     <section style={card}>
       <b style={{ fontSize: 16, color: INK }}>Idhini ya kuanzisha mijadala</b>
-      <span style={{ fontSize: 13, color: MUTED }}>Mtayarishaji aliyethibitishwa na wafuasi 500 anaruhusiwa. Wengine waidhinishwe hapa.</span>
-      <input data-testid="admin-live-userid" type="number" min="1" value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="Namba ya mtumiaji" style={field} />
+      <span style={{ fontSize: 13, color: MUTED }}>Mtayarishaji aliyethibitishwa na wafuasi 500 anaruhusiwa. Wengine waidhinishwe hapa. Tafuta kwa jina au namba ya simu, kisha uchague akaunti.</span>
+      <input data-testid="admin-live-search" value={q} onChange={(e) => { setQ(e.target.value); setPicked(null); }} placeholder="Jina au namba ya simu" style={field} />
+      {results.map((u) => (
+        <button key={u.id} type="button" data-testid={`admin-live-pick-${u.id}`} onClick={() => { setPicked(u); setResults([]); setMsg(''); }}
+          style={{ ...btn, textAlign: 'left', borderRadius: 10, border: '1px solid #e1e8ed', color: INK }}>
+          {u.name || 'Bila jina'} · {u.phone || '—'}
+        </button>
+      ))}
+      {picked && (
+        <span data-testid="admin-live-picked" style={{ fontSize: 14, color: INK }}>
+          Umechagua: <b>{picked.name || 'Bila jina'}</b> · {picked.phone || '—'}
+        </span>
+      )}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" data-testid="admin-live-approve" onClick={() => change(true)} disabled={!userId} style={btn}>Idhinisha</button>
-        <button type="button" data-testid="admin-live-revoke" onClick={() => change(false)} disabled={!userId} style={btn}>Ondoa idhini</button>
+        <button type="button" data-testid="admin-live-approve" onClick={() => change(true)} disabled={!picked} style={btn}>Idhinisha</button>
+        <button type="button" data-testid="admin-live-revoke" onClick={() => change(false)} disabled={!picked} style={btn}>Ondoa idhini</button>
       </div>
       {msg && <span role="status" style={{ fontSize: 13, color: MUTED }}>{msg}</span>}
     </section>
