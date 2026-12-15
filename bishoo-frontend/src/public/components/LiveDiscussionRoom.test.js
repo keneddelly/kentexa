@@ -100,7 +100,7 @@ describe('LiveDiscussionRoom', () => {
     expect(screen.getByTestId('live-room-live')).toBeTruthy();
     expect(screen.getByTestId('live-room-summary').textContent).toBe('Simba wanaongoza');
     expect(screen.getByTestId('live-room-score').textContent).toContain('1');
-    expect(screen.getByTestId('live-comment-5')).toBeTruthy();
+    expect(await screen.findByTestId('live-comment-5')).toBeTruthy();
   });
 
   it('only the organiser sees the edit button', async () => {
