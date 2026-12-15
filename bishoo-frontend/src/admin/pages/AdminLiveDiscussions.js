@@ -111,16 +111,20 @@ function CreatorApprovals() {
   const [results, setResults] = useState([]);
   const [picked, setPicked] = useState(null);
   const [msg, setMsg] = useState('');
+  const [searchState, setSearchState] = useState('idle'); // idle | loading | done | error
 
   // Search real accounts by name or phone; the approval is saved against the chosen account's id.
   useEffect(() => {
-    if (q.trim().length < 2) { setResults([]); return undefined; }
+    if (q.trim().length < 2) { setResults([]); setSearchState('idle'); return undefined; }
     let live = true;
+    setSearchState('loading');
     const id = setTimeout(async () => {
       try {
         const r = await api.get('/live-discussions/creators/search', { params: { q: q.trim() } });
-        if (live) setResults(Array.isArray(r?.data) ? r.data : []);
-      } catch { if (live) setResults([]); }
+        if (live) { setResults(Array.isArray(r?.data) ? r.data : []); setSearchState('done'); }
+      } catch {
+        if (live) { setResults([]); setSearchState('error'); }
+      }
     }, 300);
     return () => { live = false; clearTimeout(id); };
   }, [q]);
@@ -146,6 +150,9 @@ function CreatorApprovals() {
           {u.name || 'Bila jina'} · {u.phone || '—'}
         </button>
       ))}
+      {searchState === 'loading' && <span data-testid="admin-live-searching" style={{ fontSize: 13, color: MUTED }}>Inatafuta…</span>}
+      {searchState === 'done' && results.length === 0 && <span data-testid="admin-live-noresults" style={{ fontSize: 13, color: MUTED }}>Hakuna akaunti inayolingana.</span>}
+      {searchState === 'error' && <span data-testid="admin-live-searcherr" role="status" style={{ fontSize: 13, color: '#b91c1c' }}>Utafutaji umeshindikana. Jaribu tena au angalia muunganisho.</span>}
       {picked && (
         <span data-testid="admin-live-picked" style={{ fontSize: 14, color: INK }}>
           Umechagua: <b>{picked.name || 'Bila jina'}</b> · {picked.phone || '—'}
