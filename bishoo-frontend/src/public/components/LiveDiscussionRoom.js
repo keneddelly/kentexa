@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { io } from 'socket.io-client';
 import api from '../../api/api';
+import { API_BASE_URL } from '../../api/baseUrl';
 import { commenterIdentity } from '../utils/publicActor';
 import { formatName } from '../utils/kentexaText';
 
@@ -35,17 +37,67 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
   const listRef = useRef(null);
   const atTop = () => (listRef.current ? listRef.current.scrollTop < 40 : true);
 
+  // Live discussions: the newest PAGE comments first; older ones load on request (owner approved 2026-12-14).
+  const PAGE = 50;
+  const [people, setPeople] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+
   const load = async ({ silent = false } = {}) => {
     try {
-      const r = await api.get(`/feed/${postId}/comments`);
+      const r = await api.get(`/feed/${postId}/comments`, { params: { limit: PAGE } });
       const fresh = Array.isArray(r?.data) ? r.data : [];
-      if (!silent || atTop()) { setComments(fresh); setPending([]); return; }
+      const freshIds = new Set(fresh.map((c) => c.id));
+      const oldestFresh = fresh.length ? Math.min(...fresh.map((c) => c.id)) : Infinity;
+      if (!silent || atTop()) {
+        // Keep the older pages the reader already loaded; only the newest window is refreshed.
+        setComments((cur) => [...cur.filter((c) => c.id < oldestFresh && !freshIds.has(c.id)), ...fresh]);
+        setPending([]);
+        setHasMore(fresh.length >= PAGE);
+        return;
+      }
       const shown = new Set(comments.map((c) => c.id));
       setPending(fresh.filter((c) => !shown.has(c.id)));
     } catch {
       if (!silent) setComments([]);
     }
   };
+  const loadRef = useRef(load);
+  loadRef.current = load;
+
+  const loadOlder = async () => {
+    const top = comments.filter((c) => !c.parentId);
+    if (loadingOlder || !top.length) return;
+    setLoadingOlder(true);
+    try {
+      const oldest = Math.min(...top.map((c) => c.id));
+      const r = await api.get(`/feed/${postId}/comments`, { params: { limit: PAGE, before: oldest } });
+      const older = Array.isArray(r?.data) ? r.data : [];
+      setComments((cur) => {
+        const have = new Set(cur.map((c) => c.id));
+        return [...older.filter((c) => !have.has(c.id)), ...cur];
+      });
+      setHasMore(older.length >= PAGE);
+    } catch {
+      setError(t('live.create_error'));
+    } finally { setLoadingOlder(false); }
+  };
+
+  // Live: who is watching, and a refresh when someone comments (no content over the socket).
+  useEffect(() => {
+    let socket = null;
+    try {
+      socket = io(`${API_BASE_URL}/live`, { transports: ['websocket', 'polling'] });
+      socket.emit('join', { postId });
+      socket.on('presence', (p) => { if (p && p.postId === postId) setPeople(Number(p.count) || 0); });
+      socket.on('comment', (p) => { if (p && p.postId === postId) loadRef.current({ silent: true }); });
+    } catch {
+      socket = null; // the 15-second check below still keeps the room current
+    }
+    return () => {
+      if (socket) { socket.emit('leave', { postId }); socket.disconnect(); }
+    };
+  }, [postId]);
 
   useEffect(() => {
     load();
@@ -134,6 +186,7 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 16px 10px', borderBottom: '1px solid #eff3f4' }}>
           <b style={{ fontSize: 15, color: INK, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {t('live.room_title')} · {comments.length}
+            {people != null && <span data-testid="live-room-people" style={{ fontWeight: 600, color: MUTED }}> · {t('live.room_people', { n: people })}</span>}
           </b>
           <button type="button" onClick={onClose} aria-label={t('live.room_close')}
             style={{ background: 'none', border: 'none', fontSize: 22, color: MUTED, cursor: 'pointer', lineHeight: 1, padding: 4 }}>×</button>
@@ -147,6 +200,12 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
         )}
 
         <div ref={listRef} data-testid="live-room-list" style={{ flex: 1, overflowY: 'auto', padding: '8px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {hasMore && (
+            <button type="button" data-testid="live-load-older" onClick={loadOlder} disabled={loadingOlder}
+              style={{ alignSelf: 'center', background: 'none', border: '1px solid #cfd9de', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, color: BLUE, cursor: 'pointer', fontFamily: 'inherit', opacity: loadingOlder ? 0.6 : 1 }}>
+              {loadingOlder ? t('live.room_loading') : t('live.room_older')}
+            </button>
+          )}
           {comments.length === 0 && (
             <div style={{ fontSize: 14, color: MUTED, padding: '24px 0', textAlign: 'center' }}>{t('live.room_empty')}</div>
           )}

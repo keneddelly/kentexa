@@ -8,6 +8,14 @@ jest.mock('react-i18next', () => {
   return { useTranslation: () => ({ t: (key) => key.split('.').reduce((o, k) => (o ? o[k] : undefined), texts) ?? key }) };
 });
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
+const socketHandlers = {};
+jest.mock('socket.io-client', () => ({
+  io: () => ({
+    emit: () => {},
+    on: (name, fn) => { socketHandlers[name] = fn; },
+    disconnect: () => {},
+  }),
+}));
 
 const discussion = { id: 1, postId: 10, title: 'Simba vs Yanga' };
 const comments = [
@@ -24,7 +32,7 @@ describe('LiveDiscussionRoom', () => {
     expect(await screen.findByTestId('live-comment-5')).toBeTruthy();
     expect(screen.getByTestId('live-comment-4')).toBeTruthy();
     expect(screen.getByTestId('live-room-input')).toBeTruthy();
-    expect(api.get).toHaveBeenCalledWith('/feed/10/comments');
+    expect(api.get).toHaveBeenCalledWith('/feed/10/comments', { params: { limit: 50 } });
   });
 
   it('asks guests to log in instead of showing the input', async () => {
@@ -58,5 +66,25 @@ describe('LiveDiscussionRoom', () => {
     fireEvent.click(screen.getByTestId('live-like-5'));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/comments/5/helpful'));
     await waitFor(() => expect(screen.getByTestId('live-like-5')).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('offers older comments when a full page came back, and loads the next page before the oldest one', async () => {
+    const page = Array.from({ length: 50 }, (_, i) => ({ id: 100 - i, body: `c${100 - i}`, createdAt: new Date().toISOString(), author: { name: 'A' } }));
+    const older = [{ id: 49, body: 'zamani', createdAt: new Date().toISOString(), author: { name: 'B' } }];
+    api.get.mockResolvedValueOnce({ data: page }).mockResolvedValueOnce({ data: older });
+    render(<LiveDiscussionRoom discussion={discussion} isLoggedIn onClose={() => {}} onNavigate={() => {}} />);
+    fireEvent.click(await screen.findByTestId('live-load-older'));
+    await waitFor(() => expect(screen.getByTestId('live-comment-49')).toBeTruthy());
+    expect(api.get).toHaveBeenLastCalledWith('/feed/10/comments', { params: { limit: 50, before: 51 } });
+  });
+
+  it('shows how many people are watching when the server reports it', async () => {
+    api.get.mockResolvedValue({ data: comments });
+    render(<LiveDiscussionRoom discussion={discussion} isLoggedIn onClose={() => {}} onNavigate={() => {}} />);
+    expect(await screen.findByTestId('live-comment-5')).toBeTruthy();
+    expect(screen.queryByTestId('live-room-people')).toBeNull();
+    socketHandlers.presence({ postId: 10, count: 3 });
+    await waitFor(() => expect(screen.getByTestId('live-room-people')).toBeTruthy());
+    expect(screen.getByTestId('live-room-people').textContent).toContain('3');
   });
 });
