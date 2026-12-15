@@ -2456,7 +2456,7 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
         </>
       ) : (
         <>
-          {filter === 'for_you' && !topic && <LiveDiscussionsTray onNavigate={onNavigate} isLoggedIn={isLoggedIn} />}
+          {filter === 'for_you' && !topic && <LiveDiscussionsTray onNavigate={onNavigate} isLoggedIn={isLoggedIn} currentUser={currentUser} />}
           {posts.map((post, i) => {
             // Feed trays (owner approved 2026-11-16): one tray after every 2 posts, in the approved
             // order, skipping trays with nothing to show. See utils/feedTrays.js.

@@ -6456,6 +6456,18 @@
     "create_error": "Imeshindikana. Jaribu tena.",
     "room_ago_now": "sasa",
     "room_ago_min": "dakika zilizopita",
-    "room_ago_hr": "saa zilizopita"
+    "room_ago_hr": "saa zilizopita",
+    "room_live": "MOJA KWA MOJA",
+    "room_about": "Mjadala huu unahusu nini",
+    "room_edit": "Hariri",
+    "room_cover": "Picha ya juu",
+    "room_home": "Timu ya nyumbani",
+    "room_away": "Timu ya ugenini",
+    "room_minute": "Dakika, mfano 34'",
+    "room_note": "Tukio la sasa, mfano Goli: Chama",
+    "room_save": "Hifadhi",
+    "room_saving": "Inahifadhi…",
+    "room_cancel_edit": "Ghairi",
+    "room_save_error": "Imeshindikana kuhifadhi. Jaribu tena."
   }
 }

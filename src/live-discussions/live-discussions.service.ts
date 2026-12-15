@@ -80,7 +80,7 @@ export class LiveDiscussionsService {
     params.push(limit);
     return this.db.query(
       `SELECT d.id, d.title, d.description, d."categorySlug", d.status, d."startsAt", d."endsAt",
-              d."communityId", d."eventDetails", d."isLocked", d."postId"
+              d."communityId", d."eventDetails", d."isLocked", d."postId", d."organiserUserId"
          FROM public.live_discussion d
          JOIN public.business_feed_item p ON p.id = d."postId"
         WHERE ${where.join(' AND ')}
@@ -92,7 +92,7 @@ export class LiveDiscussionsService {
   async get(id: number) {
     const [row] = await this.db.query(
       `SELECT d.id, d.title, d.description, d."categorySlug", d.status, d."startsAt", d."endsAt",
-              d."communityId", d."eventDetails", d."isLocked", d."postId"
+              d."communityId", d."eventDetails", d."isLocked", d."postId", d."organiserUserId"
          FROM public.live_discussion d
          JOIN public.business_feed_item p ON p.id = d."postId"
         WHERE d.id = $1 AND p.status = 'published' AND p.visibility = 'public'`, [id]);
@@ -166,6 +166,25 @@ export class LiveDiscussionsService {
       [pattern]);
   }
 
+  /**
+   * The organiser (or an admin) sets what a new visitor sees at the top of the room: the cover image,
+   * one plain summary line and the score. Kept in the existing free-form eventDetails field, so no
+   * migration is needed (owner approved 2026-12-15).
+   */
+  async updateDetails(id: number, input: Record<string, unknown>, actorId: number, actorIsAdmin: boolean) {
+    const [row] = await this.db.query(
+      `SELECT "organiserUserId", "eventDetails" FROM public.live_discussion WHERE id = $1`, [id]);
+    if (!row) throw new NotFoundException('LIVE_NOT_FOUND');
+    if (!actorIsAdmin && Number(row.organiserUserId) !== Number(actorId)) throw new ForbiddenException('NOT_ORGANISER');
+    const d = cleanDetails(input);
+    const merged = { ...(row.eventDetails || {}), ...d };
+    await this.db.query(
+      `UPDATE public.live_discussion SET "eventDetails" = $2::jsonb, "updatedAt" = now() WHERE id = $1`,
+      [id, JSON.stringify(merged)]);
+    this.event('LIVE_DISCUSSION_DETAILS_UPDATED', actorId, id, {});
+    return this.get(id);
+  }
+
   /** Admins approve or revoke a creator to go live (owner decision 2026-12-14). */
   async setCreatorApproval(userId: number, approved: boolean, actorId: number) {
     // Only a real account can be approved (owner 2026-12-15): an unknown id is refused, not saved.
@@ -205,4 +224,34 @@ export class LiveDiscussionsService {
     this.event(locked ? 'LIVE_DISCUSSION_LOCKED' : 'LIVE_DISCUSSION_UNLOCKED', actorId, id, {});
     return this.get(id);
   }
+}
+
+/** Only plain, bounded fields reach the room: a cover link, one summary line and a score. */
+function cleanDetails(input: Record<string, unknown>): Record<string, unknown> {
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const out: Record<string, unknown> = {};
+  const cover = text(input.coverImageUrl, 500);
+  if (cover) {
+    if (!/^(https:\/\/|\/)/.test(cover)) throw new BadRequestException('BAD_COVER');
+    out.coverImageUrl = cover;
+  } else if (input.coverImageUrl === null || input.coverImageUrl === '') {
+    out.coverImageUrl = null;
+  }
+  if ('summary' in input) out.summary = text(input.summary, 200) || null;
+  if (input.score && typeof input.score === 'object') {
+    const sc = input.score as Record<string, unknown>;
+    const n = (v: unknown) => {
+      const x = Number(v);
+      return Number.isInteger(x) && x >= 0 && x <= 99 ? x : 0;
+    };
+    out.score = {
+      homeName: text(sc.homeName, 30) || null,
+      awayName: text(sc.awayName, 30) || null,
+      home: n(sc.home),
+      away: n(sc.away),
+      minute: text(sc.minute, 10) || null,
+      note: text(sc.note, 160) || null,
+    };
+  }
+  return out;
 }
