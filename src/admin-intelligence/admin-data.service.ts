@@ -101,8 +101,8 @@ const DATASETS: Record<string, Dataset> = {
   notifications: {
     title: 'Taarifa zilizotumwa',
     search: ['n.title', 'n.body', 'n.type', 'u.name'], status: `CASE WHEN n."isRead" THEN 'read' ELSE 'unread' END`,
-    sql: (w, l) => `SELECT n.id, n.type, n.title, n.body, n."userId", u.name AS "userName", n."isRead", n."readAt", n."createdAt"
-      FROM public.notification n LEFT JOIN public."user" u ON u.id = n."userId" ${w} ORDER BY n.id DESC LIMIT ${l}`,
+    sql: (w, l) => `SELECT n.id, n.type, n.title, n.body, n.user_id AS "userId", u.name AS "userName", n."isRead", n."readAt", n."createdAt"
+      FROM public.notification n LEFT JOIN public."user" u ON u.id = n.user_id ${w} ORDER BY n.id DESC LIMIT ${l}`,
   },
 };
 
