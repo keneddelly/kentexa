@@ -182,7 +182,7 @@ export default function AdminLiveDiscussions({ activePage, onNavigate, onLogout 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#f7f9f9' }}>
       <Sidebar activePage={activePage} onNavigate={onNavigate} onLogout={onLogout} />
-      <main style={{ marginLeft: 250, flex: 1, padding: 32, maxWidth: 900, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <main style={{ marginLeft: 250, flex: 1, padding: 32, paddingBottom: 140, maxWidth: 900, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: INK }}>Mijadala ya Moja kwa Moja</h1>
         <DiscussionList categories={categories} />
         <NewDiscussion categories={categories} />
