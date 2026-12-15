@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import api from '../../api/api';
 import LiveDiscussionRoom from './LiveDiscussionRoom';
 
@@ -42,5 +42,21 @@ describe('LiveDiscussionRoom', () => {
     expect(await screen.findByTestId('live-comment-5')).toBeTruthy();
     expect(screen.getByTestId('live-room-locked')).toBeTruthy();
     expect(screen.queryByTestId('live-room-input')).toBeNull();
+  });
+
+  it('a reply goes to the comment it answers, and a like toggles on that comment', async () => {
+    const withReplies = [{ ...comments[0], replies: [{ id: 9, body: 'Ndiyo', createdAt: new Date().toISOString(), author: { name: 'Neema' } }] }];
+    api.get.mockResolvedValue({ data: withReplies });
+    api.post.mockImplementation(async (url) => (url.endsWith('/helpful') ? { data: { helpful: true, helpfulCount: 1 } } : { data: {} }));
+    render(<LiveDiscussionRoom discussion={discussion} isLoggedIn onClose={() => {}} onNavigate={() => {}} />);
+    expect(await screen.findByTestId('live-comment-9')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('live-reply-5'));
+    expect(screen.getByTestId('live-reply-banner')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('live-room-input'), { target: { value: 'Asante' } });
+    fireEvent.click(screen.getByTestId('live-room-send'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/feed/10/comments', { body: 'Asante', parentId: 5 }));
+    fireEvent.click(screen.getByTestId('live-like-5'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/comments/5/helpful'));
+    await waitFor(() => expect(screen.getByTestId('live-like-5')).toHaveAttribute('aria-pressed', 'true'));
   });
 });

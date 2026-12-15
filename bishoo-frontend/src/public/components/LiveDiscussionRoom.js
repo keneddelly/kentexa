@@ -30,6 +30,8 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  // Reply to one comment (one level, like the comments below it). Null when writing a new comment.
+  const [replyTo, setReplyTo] = useState(null);
   const listRef = useRef(null);
   const atTop = () => (listRef.current ? listRef.current.scrollTop < 40 : true);
 
@@ -61,18 +63,64 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
     if (listRef.current) listRef.current.scrollTop = 0;
   };
 
+  // Like = the comment's helpful vote (the same one the comment threads use).
+  const toggleLike = async (commentId) => {
+    try {
+      const r = await api.post(`/comments/${commentId}/helpful`);
+      const apply = (c) => (c.id === commentId ? { ...c, likedByMe: !!r.data.helpful, helpfulCount: Number(r.data.helpfulCount) || 0 } : c);
+      setComments((cur) => cur.map((c) => ({ ...apply(c), replies: (c.replies || []).map(apply) })));
+    } catch (err) {
+      setError(err?.response?.data?.message || t('live.create_error'));
+    }
+  };
+
   const send = async () => {
     const body = text.trim();
     if (!body || sending || locked) return;
     setSending(true); setError('');
     try {
-      await api.post(`/feed/${postId}/comments`, { body });
+      await api.post(`/feed/${postId}/comments`, replyTo ? { body, parentId: replyTo.id } : { body });
       setText('');
+      setReplyTo(null);
       await load();
       if (listRef.current) listRef.current.scrollTop = 0;
     } catch (err) {
       setError(err?.response?.data?.message || t('live.create_error'));
     } finally { setSending(false); }
+  };
+
+  const linkStyle = (on) => ({ border: 0, background: 'none', padding: 0, font: 'inherit', fontWeight: 700, cursor: 'pointer', color: on ? BLUE : MUTED });
+
+  const renderComment = (c, isReply) => {
+    const who = commenterIdentity(c);
+    const name = formatName(who?.name) || '';
+    return (
+      <div data-testid={`live-comment-${c.id}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+        <span aria-hidden="true" style={{ width: isReply ? 26 : 32, height: isReply ? 26 : 32, borderRadius: '50%', background: '#d6e4f0', color: INK, fontSize: isReply ? 11 : 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: `0 0 ${isReply ? 26 : 32}px` }}>
+          {(name || '?').charAt(0).toUpperCase()}
+        </span>
+        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ fontSize: 13, color: MUTED }}>
+            <b style={{ color: INK }}>{name}</b> · {ago(c.createdAt, t)}
+          </span>
+          <span style={{ fontSize: 14, color: INK, lineHeight: '20px', overflowWrap: 'anywhere' }}>
+            {c.isDeleted ? '' : c.body}
+          </span>
+          {!c.isDeleted && isLoggedIn && (
+            <span style={{ display: 'flex', gap: 14, fontSize: 12, marginTop: 2 }}>
+              <button type="button" data-testid={`live-like-${c.id}`} aria-pressed={!!c.likedByMe} onClick={() => toggleLike(c.id)} style={linkStyle(!!c.likedByMe)}>
+                {t('live.room_like')}{c.helpfulCount > 0 ? ` · ${c.helpfulCount}` : ''}
+              </button>
+              {!isReply && !locked && (
+                <button type="button" data-testid={`live-reply-${c.id}`} onClick={() => setReplyTo({ id: c.id, name })} style={linkStyle(false)}>
+                  {t('live.room_reply')}
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -102,29 +150,26 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
           {comments.length === 0 && (
             <div style={{ fontSize: 14, color: MUTED, padding: '24px 0', textAlign: 'center' }}>{t('live.room_empty')}</div>
           )}
-          {comments.map((c) => {
-            const who = commenterIdentity(c);
-            const name = formatName(who?.name) || '';
-            return (
-              <div key={c.id} data-testid={`live-comment-${c.id}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: '50%', background: '#d6e4f0', color: INK, fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 32px' }}>
-                  {(name || '?').charAt(0).toUpperCase()}
-                </span>
-                <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span style={{ fontSize: 13, color: MUTED }}>
-                    <b style={{ color: INK }}>{name}</b> · {ago(c.createdAt, t)}
-                  </span>
-                  <span style={{ fontSize: 14, color: INK, lineHeight: '20px', overflowWrap: 'anywhere' }}>
-                    {c.isDeleted ? '' : c.body}
-                  </span>
+          {comments.map((c) => (
+            <div key={c.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {renderComment(c, false)}
+              {(c.replies || []).length > 0 && (
+                <div data-testid={`live-replies-${c.id}`} style={{ marginLeft: 42, display: 'flex', flexDirection: 'column', gap: 10, borderLeft: '2px solid #eff3f4', paddingLeft: 10 }}>
+                  {c.replies.map((r) => <React.Fragment key={r.id}>{renderComment(r, true)}</React.Fragment>)}
                 </div>
-              </div>
-            );
-          })}
+              )}
+            </div>
+          ))}
         </div>
 
         <div style={{ borderTop: '1px solid #eff3f4', padding: '10px 16px calc(10px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {error && <span role="alert" style={{ fontSize: 13, color: '#dc2626' }}>{error}</span>}
+          {replyTo && !locked && (
+            <span data-testid="live-reply-banner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: MUTED }}>
+              <span>{t('live.room_replying')} <b style={{ color: INK }}>{replyTo.name}</b></span>
+              <button type="button" aria-label={t('live.room_cancel_reply')} onClick={() => setReplyTo(null)} style={linkStyle(false)}>×</button>
+            </span>
+          )}
           {locked ? (
             <span data-testid="live-room-locked" style={{ fontSize: 14, fontWeight: 700, color: MUTED, textAlign: 'center', padding: '6px 0' }}>{t('live.room_locked')}</span>
           ) : isLoggedIn ? (
