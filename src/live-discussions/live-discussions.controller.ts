@@ -46,6 +46,13 @@ export class LiveDiscussionsController {
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Get('creators/search')
+  findCreatorAccounts(@Query('q') q?: string) {
+    return this.live.findUsersForApproval(q);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Post('creators/:userId/approve')
   approveCreator(@Param('userId', ParseIntPipe) userId: number, @Request() req: any) {
     return this.live.setCreatorApproval(userId, true, req.user.id);
