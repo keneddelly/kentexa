@@ -112,6 +112,7 @@ function CreatorApprovals() {
   const [picked, setPicked] = useState(null);
   const [msg, setMsg] = useState('');
   const [searchState, setSearchState] = useState('idle'); // idle | loading | done | error
+  const [saving, setSaving] = useState(false);
 
   // Search real accounts by name or phone; the approval is saved against the chosen account's id.
   useEffect(() => {
@@ -130,13 +131,16 @@ function CreatorApprovals() {
   }, [q]);
 
   const change = async (approve) => {
-    if (!picked) return;
+    if (!picked || saving) return;
     setMsg('');
+    setSaving(true);
     try {
       const url = `/live-discussions/creators/${Number(picked.id)}/approve`;
       if (approve) await api.post(url); else await api.delete(url);
       setMsg(approve ? 'Mtayarishaji ameidhinishwa.' : 'Idhini imeondolewa.');
-    } catch (e) { setMsg(e?.response?.data?.message || 'Imeshindikana. Jaribu tena.'); }
+    } catch (e) {
+      setMsg(e?.response?.data?.message || 'Imeshindikana. Jaribu tena.');
+    } finally { setSaving(false); }
   };
 
   return (
@@ -159,10 +163,11 @@ function CreatorApprovals() {
         </span>
       )}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" data-testid="admin-live-approve" onClick={() => change(true)} disabled={!picked} style={btn}>Idhinisha</button>
-        <button type="button" data-testid="admin-live-revoke" onClick={() => change(false)} disabled={!picked} style={btn}>Ondoa idhini</button>
+        <button type="button" data-testid="admin-live-approve" onClick={() => change(true)} disabled={!picked || saving} style={{ ...btn, opacity: saving ? 0.6 : 1 }}>Idhinisha</button>
+        <button type="button" data-testid="admin-live-revoke" onClick={() => change(false)} disabled={!picked || saving} style={{ ...btn, opacity: saving ? 0.6 : 1 }}>Ondoa idhini</button>
       </div>
-      {msg && <span role="status" style={{ fontSize: 13, color: MUTED }}>{msg}</span>}
+      {saving && <span data-testid="admin-live-saving" role="status" style={{ fontSize: 13, color: MUTED }}>Inatuma…</span>}
+      {!saving && msg && <span data-testid="admin-live-result" role="status" style={{ fontSize: 14, fontWeight: 700, color: INK }}>{msg}</span>}
     </section>
   );
 }
@@ -177,7 +182,7 @@ export default function AdminLiveDiscussions({ activePage, onNavigate, onLogout 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#f7f9f9' }}>
       <Sidebar activePage={activePage} onNavigate={onNavigate} onLogout={onLogout} />
-      <main style={{ marginLeft: 250, flex: 1, padding: 32, maxWidth: 900, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <main style={{ marginLeft: 250, flex: 1, padding: 32, paddingBottom: 140, maxWidth: 900, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: INK }}>Mijadala ya Moja kwa Moja</h1>
         <DiscussionList categories={categories} />
         <NewDiscussion categories={categories} />
