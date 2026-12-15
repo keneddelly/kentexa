@@ -5,7 +5,11 @@ import LiveDiscussionRoom from './LiveDiscussionRoom';
 
 jest.mock('react-i18next', () => {
   const texts = require('../../locales/sw.json');
-  return { useTranslation: () => ({ t: (key) => key.split('.').reduce((o, k) => (o ? o[k] : undefined), texts) ?? key }) };
+  const t = (key, opts) => {
+    const s = key.split('.').reduce((o, k) => (o ? o[k] : undefined), texts) ?? key;
+    return typeof s === 'string' && opts ? s.replace(/{{(\w+)}}/g, (_, k) => String(opts[k])) : s;
+  };
+  return { useTranslation: () => ({ t }) };
 });
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 const socketHandlers = {};
