@@ -48,7 +48,7 @@ export const HIDE_PUBLIC_SQL: string[] = [
   `UPDATE public.business_feed_item SET "isActive" = false WHERE "businessId" = $1`,
   `UPDATE public.commerce_profile SET "hiddenFromPublic" = true WHERE "ownerId" = $1`,
   `UPDATE public.resale_offer SET "isActive" = false WHERE "resellerUserId" = $1`,
-  `DELETE FROM public.notification WHERE "userId" = $1`,
+  `DELETE FROM public.notification WHERE user_id = $1`,
 ];
 
 /**
