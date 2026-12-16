@@ -74,3 +74,35 @@ Date: 2026-12-16. Owner question: "how can the Kentexa AI agent train users on t
 4. Write or approve knowledge base version 1 (approved claims per feature).
 5. Confirm the Phase 1 pilot size (suggested 10% of new signups with a 10% holdout).
 6. Confirm the message limits: two per week, quiet hours 21:00 to 07:00.
+
+## 9. Extension (owner request 2026-12-16): account completion and interest recommendations
+
+Owner direction: the Guide should help users finish their account, suggest features that match what they care about, and send recommendations in the inbox so people return and the platform feels alive. This section extends the design. Nothing here is built or sent.
+
+### 9.1 Account completion (rules, no AI judgement)
+- Read only the account fields: phone and email present, and email verified (`emailVerifiedAt`). Phone number and email are already stored on the account.
+- If a user has neither a verified email nor a phone, the Guide sends one message in the inbox: why it helps (orders, receipts, password recovery, alerts when the app is closed), and a button to the page where they add it. Then a short step-by-step guide on the same screen (Guide action: "show me how").
+- Stop after two reminders. The user can dismiss it, and the dismissal is kept.
+- Never ask for the password or a verification code inside a chat message. Verification happens only on the normal screen.
+
+### 9.2 Interest-based suggestions
+- Interests come only from what the user chose or did openly: categories followed, Moments opened, live rooms joined, listings viewed, purchases made. The Guide does not guess sensitive traits (religion, health, politics, finances, relationships).
+- The user can see and change the interests the Guide is using ("Badilisha mapendeleo"). Turning this off stops it.
+- Suggestions are feature suggestions first (for example, "Jumuiya for football fans" or "Live rooms for match day"), and product or series suggestions second.
+
+### 9.3 Recommendations in the inbox
+- Series or episodes: only content the user is allowed to see right now, and only from published, public items. Never private or follower-only posts.
+- Products and services: only real listings, always showing the business identity behind them (identity first, per CLAUDE.md). No invented stock, prices, or reviews. If there is nothing relevant, the Guide sends nothing.
+- Each recommendation is one message with one clear button, at most one per day and two per week in total with the account messages.
+- The Guide never sends a recommendation to someone who asked not to receive them.
+
+### 9.4 What we measure, and what we do not optimise for
+- We measure useful actions: account completed, first follow, first purchase or enquiry, and return visits on day 1 and day 7.
+- We do not optimise for minutes spent in the app, and we do not add endless "next episode" prompts. Those raise time spent but erode trust, and the opt-out rate would show it. If opt-outs rise, the messages are reduced automatically.
+
+### 9.5 Decisions the owner needs to make for this extension
+1. Approve the account-completion messages (two reminders, dismiss kept).
+2. Approve interest-based suggestions, and the rule that only open signals are used.
+3. Approve the recommendation limits: one per day, two per week in total.
+4. Confirm that recommendations only use real public listings with their business identity shown.
+5. Confirm the measures in 9.4, which are usefulness, not time spent.
