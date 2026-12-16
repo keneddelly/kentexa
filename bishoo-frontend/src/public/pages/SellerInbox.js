@@ -652,10 +652,23 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, ini
       setMessages(prev => prev.map(m => (isMineMsg(m, open._mode) ? { ...m, isRead: true } : m)));
     };
 
+    // A new thread is absent from the current list, so newMessage's map()
+    // cannot insert it. The server's inboxUpdated event is the list refresh
+    // signal; reload only the normal inbox, not conversation deep links.
+    const onInboxUpdated = () => {
+      if (buyerDeepLink || buyerConversationDeepLink || initialCustomerId) return;
+      fetchInbox();
+    };
+
     socket.on('newMessage', onNewMessage);
     socket.on('messagesRead', onMessagesRead);
-    return () => { socket.off('newMessage', onNewMessage); socket.off('messagesRead', onMessagesRead); };
-  }, [socket]);
+    socket.on('inboxUpdated', onInboxUpdated);
+    return () => {
+      socket.off('newMessage', onNewMessage);
+      socket.off('messagesRead', onMessagesRead);
+      socket.off('inboxUpdated', onInboxUpdated);
+    };
+  }, [socket, fetchInbox]);
 
   // Joins/leaves the conversation:{id} room as the open thread changes —
   // the server re-verifies participation on every join, so this can't be
