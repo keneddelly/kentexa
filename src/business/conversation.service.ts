@@ -1078,9 +1078,7 @@ export class ConversationService {
     // Kentexa threads distinct for the same customer and seller.
     let convo = await this.convoRepo.findOne({
       where: {
-        sellerId,
-        customerId,
-        ...(buyerBuyerPairKey ? { buyerBuyerPairKey } : {}),
+        ...(buyerBuyerPairKey ? { buyerBuyerPairKey } : { sellerId, customerId }),
         status: ConversationStatus.OPEN,
         channel: conversationChannel,
         commerceProfileId: verifiedProfileId === null ? IsNull() : verifiedProfileId,
@@ -1338,6 +1336,23 @@ export class ConversationService {
     }
 
     if (isBuyerToBuyer) {
+      // Upgrade a matching legacy directional row to the canonical pair key.
+      // If another request already claimed the key, use that winner instead;
+      // never create a second thread or move/delete message history.
+      if (!convo.buyerBuyerPairKey) {
+        try {
+          await this.convoRepo.update(convo.id, { buyerBuyerPairKey });
+          convo.buyerBuyerPairKey = buyerBuyerPairKey;
+        } catch (err: any) {
+          if (err?.code !== '23505') throw err;
+          const canonical = await this.convoRepo.findOne({
+            where: { buyerBuyerPairKey },
+            relations: { customer: true, seller: true },
+          });
+          if (!canonical) throw err;
+          convo = canonical;
+        }
+      }
       await this.convoRepo.update(convo.id, {
         scopeType: 'buyer_buyer',
         sourceType: 'direct_buyer_message',
