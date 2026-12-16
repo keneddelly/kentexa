@@ -2076,7 +2076,6 @@
     "view": "View"
   },
   "home_feed": {
-    "messages": "Messages",
     "user_fallback": "User",
     "just_now": "Just now",
     "minutes_ago": "{{count}}m",
@@ -4942,7 +4941,6 @@
     "customer_fallback": "Customer",
     "start_failed": "Could not start the conversation with this seller.",
     "start_customer_failed": "Could not start the conversation. Make sure the customer exists.",
-    "wrong_role": "Switch to the business account this conversation belongs to, to open it.",
     "filter_open": "Open",
     "filter_pending": "Pending",
     "filter_resolved": "Resolved",
