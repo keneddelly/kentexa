@@ -1590,16 +1590,14 @@ export class ConversationService {
     if (!convo || (convo.customer?.userId !== userId && convo.sellerId !== userId)) {
       throw new NotFoundException('Conversation not found');
     }
-    if (convo.sellerId === userId && convo.customer?.userId !== userId) {
-      const buyerRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
-      if (!buyerRole) throw new NotFoundException('Conversation not found');
+    const customerUserId = convo.customer?.userId;
+    const customerBuyerRoles = customerUserId != null ? await this.activeBuyerRoles(customerUserId) : [];
+    const sellerBuyerRoles = await this.activeBuyerRoles(convo.sellerId);
+    const isBuyerToBuyer = !convo.commerceProfileId && customerUserId != null &&
+      customerUserId !== convo.sellerId && customerBuyerRoles.length > 0 && sellerBuyerRoles.length > 0;
+    if (convo.sellerId === userId && customerUserId !== userId && !isBuyerToBuyer) {
+      throw new NotFoundException('Conversation not found');
     }
-
-    const recipientBuyerRole = convo.customer?.userId && convo.customer.userId !== convo.sellerId
-      ? await this.resolveAccountRoleFor(convo.sellerId, AccountRoleType.BUYER).catch(() => null)
-      : null;
-    const isBuyerToBuyer = !!recipientBuyerRole &&
-      (convo.customer?.userId === userId || convo.sellerId === userId);
     const { messages, hasMore } = await this.fetchMessagePage(
       conversationId,
       before,
@@ -1617,7 +1615,10 @@ export class ConversationService {
           .andWhere('"senderType" = :senderType', { senderType: MessageSenderType.CUSTOMER })
           .execute();
         if (this.flags.isEnabled('SCOPED_CONVERSATION_DUAL_WRITE')) {
-          this.dualWriteMarkRead(conversationId, userId, AccountRoleType.BUYER).catch(() => {});
+          for (const role of await this.activeBuyerRoles(userId)) {
+            const participant = await this.participants.ensureAccountRoleParticipant(conversationId, role.id, ParticipantKind.BUYER);
+            await this.participants.markRead(participant.id).catch(() => {});
+          }
         }
       } else {
         await this.convoRepo.update(conversationId, { buyerUnreadCount: 0 });
@@ -1633,7 +1634,8 @@ export class ConversationService {
       }
     }
 
-    const [conversation] = await this.attachCommerceProfiles([convo]);
+    const [conversationWithProfile] = await this.attachCommerceProfiles([convo]);
+    const [conversation] = await this.markBuyerToBuyerIdentity([conversationWithProfile]);
     return { conversation, messages, hasMore };
   }
 
@@ -1925,15 +1927,17 @@ export class ConversationService {
     if (!customer) throw new NotFoundException('Conversation not found');
     const customerUserId = customer.userId;
     if (customerUserId == null) throw new NotFoundException('Conversation not found');
-    if (convo.sellerId === userId && customerUserId !== userId) {
-      const buyerRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
-      if (!buyerRole) throw new NotFoundException('Conversation not found');
+    const customerBuyerRoles = await this.activeBuyerRoles(customerUserId);
+    const sellerBuyerRoles = await this.activeBuyerRoles(convo.sellerId);
+    const buyerToBuyer = !convo.commerceProfileId && customerUserId !== convo.sellerId &&
+      customerBuyerRoles.length > 0 && sellerBuyerRoles.length > 0;
+    if (convo.sellerId === userId && customerUserId !== userId && !buyerToBuyer) {
+      throw new NotFoundException('Conversation not found');
     }
-    const recipientBuyerRole = customerUserId && customerUserId !== convo.sellerId
-      ? await this.resolveAccountRoleFor(convo.sellerId, AccountRoleType.BUYER).catch(() => null)
-      : null;
-    const buyerToBuyer = !!recipientBuyerRole;
     const senderIsRecipient = buyerToBuyer && convo.sellerId === userId;
+    const senderBuyerRoles = senderIsRecipient ? sellerBuyerRoles : customerBuyerRoles;
+    const recipientBuyerRoles = senderIsRecipient ? customerBuyerRoles : sellerBuyerRoles;
+    const recipientBuyerRole = recipientBuyerRoles[0] ?? null;
     const recipientUserId = senderIsRecipient ? customerUserId : convo.sellerId;
 
     const msg = this.msgRepo.create({
@@ -1961,17 +1965,17 @@ export class ConversationService {
     let buyerSenderRole: AccountRole | null = null;
     if (this.flags.isEnabled('SCOPED_CONVERSATION_DUAL_WRITE')) {
       if (buyerToBuyer) {
-        const senderRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
-        const recipientRole = await this.resolveAccountRoleFor(recipientUserId, AccountRoleType.BUYER).catch(() => null);
-        if (senderRole) {
-          const participant = await this.participants.ensureAccountRoleParticipant(conversationId, senderRole.id, ParticipantKind.BUYER);
-          await this.msgRepo.update(msg.id, { senderParticipantId: participant.id, senderAccountRoleId: senderRole.id });
-          buyerSenderRole = senderRole;
+        for (const role of senderBuyerRoles) {
+          const participant = await this.participants.ensureAccountRoleParticipant(conversationId, role.id, ParticipantKind.BUYER);
+          if (!buyerSenderRole) {
+            await this.msgRepo.update(msg.id, { senderParticipantId: participant.id, senderAccountRoleId: role.id });
+            buyerSenderRole = role;
+          }
         }
-        if (recipientRole) {
-          const participant = await this.participants.ensureAccountRoleParticipant(conversationId, recipientRole.id, ParticipantKind.BUYER);
+        for (const role of recipientBuyerRoles) {
+          const participant = await this.participants.ensureAccountRoleParticipant(conversationId, role.id, ParticipantKind.BUYER);
           await this.participants.incrementUnread(participant.id);
-          sellerRecipientRole = recipientRole;
+          if (!sellerRecipientRole) sellerRecipientRole = role;
         }
       } else {
         const attribution = await this.dualWriteMessageAttribution(convo, msg, 'buyer', false).catch(
