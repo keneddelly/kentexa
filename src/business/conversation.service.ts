@@ -1666,7 +1666,7 @@ export class ConversationService {
         .notify({
           userId: convo.customer.userId,
           type: 'message',
-          title: `💬 ${senderProfile?.displayName || sender.storeName || sender.name || 'Muuzaji'}`,
+          title: `💬 ${senderProfile?.displayName || sender.storeName || 'Muuzaji'}`,
           body: dto.content?.slice(0, 80) || 'Picha',
           icon: '💬',
           emailInstant: true,
