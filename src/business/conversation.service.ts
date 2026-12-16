@@ -12,7 +12,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull, LessThan } from 'typeorm';
+import { Repository, IsNull, LessThan, In } from 'typeorm';
 import { BusinessFeedItem } from './entities/business-feed-item.entity';
 import { NOT_FROM_HIDDEN_PROFILE, VISIBLE_TO_VIEWER } from '../commerce-profiles/public-visibility';
 import {
@@ -530,6 +530,33 @@ export class ConversationService {
     };
   }
 
+  // Buyer roles can be repeated for one user. For direct Buyer-to-Buyer chats,
+  // role existence is what matters; resolveAccountRoleFor intentionally rejects
+  // ambiguous multi-role lookups and must not be used as a boolean test.
+  private async activeBuyerRoles(userId: number): Promise<AccountRole[]> {
+    return this.accountRoleRepo.find({
+      where: { userId, roleType: AccountRoleType.BUYER, status: AccountRoleStatus.ACTIVE },
+      order: { id: 'ASC' },
+    });
+  }
+
+  private async markBuyerToBuyerIdentity<T extends { sellerId: number; customer?: BusinessCustomer | null; commerceProfileId?: number | null }>(
+    conversations: T[],
+  ): Promise<(T & { isBuyerToBuyer: boolean })[]> {
+    const userIds = [...new Set(conversations.flatMap((c) => [c.sellerId, c.customer?.userId].filter((id): id is number => id != null)))];
+    if (!userIds.length) return conversations.map((c) => ({ ...c, isBuyerToBuyer: false }));
+    const roles = await this.accountRoleRepo.find({
+      where: { userId: In(userIds), roleType: AccountRoleType.BUYER, status: AccountRoleStatus.ACTIVE },
+      select: { userId: true },
+    });
+    const buyerIds = new Set(roles.map((role) => role.userId));
+    return conversations.map((c) => ({
+      ...c,
+      isBuyerToBuyer: !c.commerceProfileId && c.customer?.userId != null &&
+        buyerIds.has(c.sellerId) && buyerIds.has(c.customer.userId),
+    }));
+  }
+
   // ── Get all conversations for a buyer (as the customer, across sellers) ──
 
   async getMyConversations(
@@ -548,23 +575,25 @@ export class ConversationService {
       .createQueryBuilder('c')
       .leftJoinAndSelect('c.customer', 'customer')
       .leftJoinAndSelect('c.seller', 'seller')
-      .where(`customer.user_id = :userId OR (
-        c.seller_id = :userId AND EXISTS (
-          SELECT 1 FROM conversation_participant cp
-          INNER JOIN account_role ar ON ar.id = cp.account_role_id
-          WHERE cp.conversation_id = c.id
-            AND cp."principalType" = 'account_role'
-            AND cp."participantKind" = 'buyer'
-            AND cp.status = 'active'
-            AND ar.user_id = :userId
-            AND ar.role_type = 'buyer'
-            AND ar.status = 'active'
+      .where(`(customer.user_id = :userId OR (
+        c.seller_id = :userId
+        AND customer.user_id IS NOT NULL
+        AND c.commerceProfileId IS NULL
+        AND EXISTS (
+          SELECT 1 FROM account_role ar
+          WHERE ar.user_id = c.seller_id
+            AND ar.role_type = 'buyer' AND ar.status = 'active'
         )
-      )`, { userId });
+        AND EXISTS (
+          SELECT 1 FROM account_role other_buyer
+          WHERE other_buyer.user_id = customer.user_id
+            AND other_buyer.role_type = 'buyer' AND other_buyer.status = 'active'
+        )
+      ))`, { userId });
 
     if (params.search) {
       query.andWhere(
-        '(LOWER(seller.storeName) LIKE :q OR LOWER(seller.name) LIKE :q)',
+        '(LOWER(seller.storeName) LIKE :q OR LOWER(seller.name) LIKE :q OR LOWER(customer.name) LIKE :q)',
         { q: `%${params.search.toLowerCase()}%` },
       );
     }
@@ -580,24 +609,26 @@ export class ConversationService {
     const unread = await this.convoRepo
       .createQueryBuilder('c')
       .leftJoin('c.customer', 'customer')
-      .where(`customer.user_id = :userId OR (
-        c.seller_id = :userId AND EXISTS (
-          SELECT 1 FROM conversation_participant cp
-          INNER JOIN account_role ar ON ar.id = cp.account_role_id
-          WHERE cp.conversation_id = c.id
-            AND cp."principalType" = 'account_role'
-            AND cp."participantKind" = 'buyer'
-            AND cp.status = 'active'
-            AND ar.user_id = :userId
-            AND ar.role_type = 'buyer'
-            AND ar.status = 'active'
+      .where(`(customer.user_id = :userId OR (
+        c.seller_id = :userId
+        AND customer.user_id IS NOT NULL
+        AND c.commerceProfileId IS NULL
+        AND EXISTS (
+          SELECT 1 FROM account_role ar
+          WHERE ar.user_id = c.seller_id
+            AND ar.role_type = 'buyer' AND ar.status = 'active'
         )
-      )`, { userId })
+        AND EXISTS (
+          SELECT 1 FROM account_role other_buyer
+          WHERE other_buyer.user_id = customer.user_id
+            AND other_buyer.role_type = 'buyer' AND other_buyer.status = 'active'
+        )
+      ))`, { userId })
       .andWhere('c.buyerUnreadCount > 0')
       .getCount();
 
     return {
-      conversations: await this.attachCommerceProfiles(conversations),
+      conversations: await this.attachCommerceProfiles(await this.markBuyerToBuyerIdentity(conversations)),
       total,
       page,
       unread,
@@ -634,7 +665,21 @@ export class ConversationService {
       this.convoRepo
         .createQueryBuilder('c')
         .leftJoin('c.customer', 'customer')
-        .where('customer.user_id = :buyerUserId', { buyerUserId })
+        .where(`(customer.user_id = :buyerUserId OR (
+          c.seller_id = :buyerUserId
+          AND customer.user_id IS NOT NULL
+          AND c.commerceProfileId IS NULL
+          AND EXISTS (
+            SELECT 1 FROM account_role ar
+            WHERE ar.user_id = c.seller_id
+              AND ar.role_type = 'buyer' AND ar.status = 'active'
+          )
+          AND EXISTS (
+            SELECT 1 FROM account_role other_buyer
+            WHERE other_buyer.user_id = customer.user_id
+              AND other_buyer.role_type = 'buyer' AND other_buyer.status = 'active'
+          )
+        ))`, { buyerUserId })
         .andWhere('c.buyerUnreadCount > 0')
         .andWhere('c.buyerMuted = false')
         .getCount(),
@@ -1240,14 +1285,66 @@ export class ConversationService {
       throw new BadRequestException('Cannot message yourself');
     }
 
-    const customer = await this.customerService.findOrCreateForChat(sellerId, {
-      id: buyer.id,
-      name: buyer.name || buyer.storeName || 'Mnunuzi',
-      phone: buyer.phone,
-      email: buyer.email,
-    });
+    // A personal Buyer-to-Buyer chat is identified by the personal account
+    // target (no Commerce Profile), not by assuming that the other person
+    // has exactly one Buyer role. Buyer roles may legitimately be repeated.
+    const senderBuyerRoles = !commerceProfileId ? await this.activeBuyerRoles(buyer.id) : [];
+    const targetBuyerRoles = !commerceProfileId ? await this.activeBuyerRoles(sellerId) : [];
+    const isBuyerToBuyer = !commerceProfileId && senderBuyerRoles.length > 0 && targetBuyerRoles.length > 0;
 
-    const convo = await this.getOrCreateConversation(sellerId, customer.id, commerceProfileId);
+    let convo: Conversation | null = null;
+    if (isBuyerToBuyer) {
+      // The legacy conversation columns are directional (sellerId +
+      // BusinessCustomer.userId). Search BOTH orientations before creating:
+      // otherwise the second person replying first creates a parallel thread
+      // with the participants reversed and loses the shared history.
+      convo = await this.convoRepo.createQueryBuilder('c')
+        .leftJoinAndSelect('c.customer', 'customer')
+        .leftJoinAndSelect('c.seller', 'seller')
+        .where('c.channel = :channel', { channel: 'kentexa' })
+        .andWhere('c.commerceProfileId IS NULL')
+        .andWhere(`(
+          (c.seller_id = :targetId AND customer.user_id = :buyerId)
+          OR (c.seller_id = :buyerId AND customer.user_id = :targetId)
+        )`, { targetId: sellerId, buyerId: buyer.id })
+        .orderBy('c.lastMessageAt', 'DESC', 'NULLS LAST')
+        .addOrderBy('c.id', 'DESC')
+        .getOne();
+    }
+
+    if (!convo) {
+      const customer = await this.customerService.findOrCreateForChat(sellerId, {
+        id: buyer.id,
+        name: buyer.name || buyer.storeName || 'Mnunuzi',
+        phone: buyer.phone,
+        email: buyer.email,
+      });
+      // Passing explicit null prevents the generic seller dual-write from
+      // stamping a personal Buyer conversation as a Seller-owned thread.
+      convo = await this.getOrCreateConversation(
+        sellerId,
+        customer.id,
+        commerceProfileId,
+        isBuyerToBuyer ? null : undefined,
+      );
+    }
+
+    if (isBuyerToBuyer) {
+      await this.convoRepo.update(convo.id, {
+        scopeType: 'buyer_buyer',
+        sourceType: 'direct_buyer_message',
+        classificationStatus: ConversationClassificationStatus.RESOLVED,
+        classificationReason: 'created_by_conversation_service',
+        classifiedAt: new Date(),
+      });
+      // Ensure every active Buyer role for both people is represented. This
+      // avoids losing a thread when resolveAccountRoleFor correctly rejects
+      // an ambiguous multi-role lookup.
+      for (const role of [...senderBuyerRoles, ...targetBuyerRoles]) {
+        await this.participants.ensureAccountRoleParticipant(convo.id, role.id, ParticipantKind.BUYER);
+      }
+      convo.scopeType = 'buyer_buyer' as any;
+    }
 
     // Tag the thread with the listing this "Message Seller" tap came from
     // (ProductDetail.js/ClassifiedDetail.js/ServiceDetail.js) — see
@@ -1507,16 +1604,14 @@ export class ConversationService {
     if (!convo || (convo.customer?.userId !== userId && convo.sellerId !== userId)) {
       throw new NotFoundException('Conversation not found');
     }
-    if (convo.sellerId === userId && convo.customer?.userId !== userId) {
-      const buyerRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
-      if (!buyerRole) throw new NotFoundException('Conversation not found');
+    const customerUserId = convo.customer?.userId;
+    const customerBuyerRoles = customerUserId != null ? await this.activeBuyerRoles(customerUserId) : [];
+    const sellerBuyerRoles = await this.activeBuyerRoles(convo.sellerId);
+    const isBuyerToBuyer = !convo.commerceProfileId && customerUserId != null &&
+      customerUserId !== convo.sellerId && customerBuyerRoles.length > 0 && sellerBuyerRoles.length > 0;
+    if (convo.sellerId === userId && customerUserId !== userId && !isBuyerToBuyer) {
+      throw new NotFoundException('Conversation not found');
     }
-
-    const recipientBuyerRole = convo.customer?.userId && convo.customer.userId !== convo.sellerId
-      ? await this.resolveAccountRoleFor(convo.sellerId, AccountRoleType.BUYER).catch(() => null)
-      : null;
-    const isBuyerToBuyer = !!recipientBuyerRole &&
-      (convo.customer?.userId === userId || convo.sellerId === userId);
     const { messages, hasMore } = await this.fetchMessagePage(
       conversationId,
       before,
@@ -1534,7 +1629,10 @@ export class ConversationService {
           .andWhere('"senderType" = :senderType', { senderType: MessageSenderType.CUSTOMER })
           .execute();
         if (this.flags.isEnabled('SCOPED_CONVERSATION_DUAL_WRITE')) {
-          this.dualWriteMarkRead(conversationId, userId, AccountRoleType.BUYER).catch(() => {});
+          for (const role of await this.activeBuyerRoles(userId)) {
+            const participant = await this.participants.ensureAccountRoleParticipant(conversationId, role.id, ParticipantKind.BUYER);
+            await this.participants.markRead(participant.id).catch(() => {});
+          }
         }
       } else {
         await this.convoRepo.update(conversationId, { buyerUnreadCount: 0 });
@@ -1550,7 +1648,8 @@ export class ConversationService {
       }
     }
 
-    const [conversation] = await this.attachCommerceProfiles([convo]);
+    const [conversationWithProfile] = await this.attachCommerceProfiles([convo]);
+    const [conversation] = await this.markBuyerToBuyerIdentity([conversationWithProfile]);
     return { conversation, messages, hasMore };
   }
 
@@ -1672,6 +1771,10 @@ export class ConversationService {
           emailInstant: true,
           actionPage: 'MessageSeller',
           actionParam: String(sellerId),
+          // Preserve the exact Commerce Profile that owns this conversation.
+          // Without it, tapping a notification can start/open a different
+          // account-level thread and hide the existing business conversation.
+          actionCommerceProfileId: convo.commerceProfileId || undefined,
           ...(this.flags.isEnabled('SCOPED_NOTIFICATION_DUAL_WRITE') && buyerRecipientRole
             ? {
                 audienceScope: 'ROLE',
@@ -1842,15 +1945,17 @@ export class ConversationService {
     if (!customer) throw new NotFoundException('Conversation not found');
     const customerUserId = customer.userId;
     if (customerUserId == null) throw new NotFoundException('Conversation not found');
-    if (convo.sellerId === userId && customerUserId !== userId) {
-      const buyerRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
-      if (!buyerRole) throw new NotFoundException('Conversation not found');
+    const customerBuyerRoles = await this.activeBuyerRoles(customerUserId);
+    const sellerBuyerRoles = await this.activeBuyerRoles(convo.sellerId);
+    const buyerToBuyer = !convo.commerceProfileId && customerUserId !== convo.sellerId &&
+      customerBuyerRoles.length > 0 && sellerBuyerRoles.length > 0;
+    if (convo.sellerId === userId && customerUserId !== userId && !buyerToBuyer) {
+      throw new NotFoundException('Conversation not found');
     }
-    const recipientBuyerRole = customerUserId && customerUserId !== convo.sellerId
-      ? await this.resolveAccountRoleFor(convo.sellerId, AccountRoleType.BUYER).catch(() => null)
-      : null;
-    const buyerToBuyer = !!recipientBuyerRole;
     const senderIsRecipient = buyerToBuyer && convo.sellerId === userId;
+    const senderBuyerRoles = senderIsRecipient ? sellerBuyerRoles : customerBuyerRoles;
+    const recipientBuyerRoles = senderIsRecipient ? customerBuyerRoles : sellerBuyerRoles;
+    const recipientBuyerRole = recipientBuyerRoles[0] ?? null;
     const recipientUserId = senderIsRecipient ? customerUserId : convo.sellerId;
 
     const msg = this.msgRepo.create({
@@ -1878,17 +1983,17 @@ export class ConversationService {
     let buyerSenderRole: AccountRole | null = null;
     if (this.flags.isEnabled('SCOPED_CONVERSATION_DUAL_WRITE')) {
       if (buyerToBuyer) {
-        const senderRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
-        const recipientRole = await this.resolveAccountRoleFor(recipientUserId, AccountRoleType.BUYER).catch(() => null);
-        if (senderRole) {
-          const participant = await this.participants.ensureAccountRoleParticipant(conversationId, senderRole.id, ParticipantKind.BUYER);
-          await this.msgRepo.update(msg.id, { senderParticipantId: participant.id, senderAccountRoleId: senderRole.id });
-          buyerSenderRole = senderRole;
+        for (const role of senderBuyerRoles) {
+          const participant = await this.participants.ensureAccountRoleParticipant(conversationId, role.id, ParticipantKind.BUYER);
+          if (!buyerSenderRole) {
+            await this.msgRepo.update(msg.id, { senderParticipantId: participant.id, senderAccountRoleId: role.id });
+            buyerSenderRole = role;
+          }
         }
-        if (recipientRole) {
-          const participant = await this.participants.ensureAccountRoleParticipant(conversationId, recipientRole.id, ParticipantKind.BUYER);
+        for (const role of recipientBuyerRoles) {
+          const participant = await this.participants.ensureAccountRoleParticipant(conversationId, role.id, ParticipantKind.BUYER);
           await this.participants.incrementUnread(participant.id);
-          sellerRecipientRole = recipientRole;
+          if (!sellerRecipientRole) sellerRecipientRole = role;
         }
       } else {
         const attribution = await this.dualWriteMessageAttribution(convo, msg, 'buyer', false).catch(
@@ -1905,7 +2010,7 @@ export class ConversationService {
       .notify({
         userId: recipientUserId,
         type: 'message',
-        title: `💬 ${sender.name || sender.storeName || 'Mnunuzi'}`,
+        title: `💬 ${buyerToBuyer ? (sender.name || 'Mnunuzi') : (sender.name || sender.storeName || 'Mnunuzi')}`,
         body: dto.content?.slice(0, 80) || 'Picha',
         icon: '💬',
         actionPage: buyerToBuyer ? 'BuyerConversation' : 'SellerInbox',

@@ -94,16 +94,26 @@ const Avatar = ({ photo, name, size = 52 }) => {
 };
 
 /** Who is on the other side of this chat, from my side of it. */
-const otherParty = (convo, t) => {
+const otherParty = (convo, t, currentUserId) => {
   const iAmBuyer = convo._mode === 'buyer';
+  if (iAmBuyer && convo.isBuyerToBuyer) {
+    // A direct personal chat is between two Buyers, not a Seller and a
+    // customer. The legacy conversation columns are directional, so choose
+    // the other person from whichever side this logged-in user occupies.
+    const iAmCustomer = Number(convo.customer?.userId) === Number(currentUserId);
+    const name = iAmCustomer
+      ? (convo.seller?.name || t('home_feed.user_fallback'))
+      : (convo.customer?.name || t('home_feed.user_fallback'));
+    return { name, photo: null };
+  }
   const name = iAmBuyer
     ? (convo.commerceProfile?.displayName || convo.seller?.storeName || t('seller_inbox.seller_fallback'))
     : (convo.customer?.name || t('seller_inbox.customer_fallback'));
   return { name, photo: iAmBuyer ? convo.commerceProfile?.photoUrl : null };
 };
 
-const ConversationRow = ({ convo, onClick, t, menuOpen, onOpenMenu, onCloseMenu, onPin, onMute, onArchive }) => {
-  const { name, photo } = otherParty(convo, t);
+const ConversationRow = ({ convo, onClick, t, currentUserId, menuOpen, onOpenMenu, onCloseMenu, onPin, onMute, onArchive }) => {
+  const { name, photo } = otherParty(convo, t, currentUserId);
   const iAmBuyer = convo._mode === 'buyer';
   const unread = (iAmBuyer ? convo.buyerUnreadCount : convo.unreadCount) || 0;
   const pinned = iAmBuyer ? convo.buyerPinned : convo.sellerPinned;
@@ -900,7 +910,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
   });
   const isSellerSide = active && active._mode !== 'buyer';
   const isBusinessSeller = active && active._mode === 'seller';
-  const party = active ? otherParty(active, t) : null;
+  const party = active ? otherParty(active, t, currentUser?.id) : null;
   const STATUS_LABEL = { open: t('seller_inbox.status_open'), pending: t('seller_inbox.status_pending'), resolved: t('seller_inbox.status_resolved'), closed: t('seller_inbox.status_closed') };
   const closeChat = () => { if (buyerDeepLink) onNavigate('back'); else { setActive(null); setMessages([]); setShowTools(false); setShowProducts(false); setShowOrderForm(false); } };
   const field = { width: '100%', height: 44, padding: '0 12px', borderRadius: 12, border: '1px solid #cfd9de', fontSize: 15, boxSizing: 'border-box', outline: 'none', fontFamily: 'inherit', backgroundColor: '#fff' };
@@ -992,7 +1002,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
                 )}
               </div>
             ) : visible.map(c => (
-              <ConversationRow key={`${c._mode}-${c.id}`} convo={c} t={t}
+              <ConversationRow key={`${c._mode}-${c.id}`} convo={c} t={t} currentUserId={currentUser?.id}
                 onClick={() => openConversation(c)}
                 menuOpen={menuForId === `${c._mode}-${c.id}`}
                 onOpenMenu={() => setMenuForId(`${c._mode}-${c.id}`)}
@@ -1018,7 +1028,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                 <span data-testid="chat-name" style={{ fontSize: 16, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{party.name}</span>
                 <span style={{ fontSize: 12, color: MUTED, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {isSellerSide ? [t('seller_inbox.customer_fallback'), active.customer?.phone].filter(Boolean).join(' · ') : 'Biashara'}
+                  {isSellerSide ? [t('seller_inbox.customer_fallback'), active.customer?.phone].filter(Boolean).join(' · ') : active.isBuyerToBuyer ? 'Mtumiaji wa Kentexa' : 'Biashara'}
                 </span>
               </span>
               </button>
