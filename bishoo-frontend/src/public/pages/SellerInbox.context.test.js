@@ -42,18 +42,16 @@ beforeEach(() => {
 
 const paths = () => api.get.mock.calls.map(([p]) => p);
 
-// Owner 2026-10-26: the business inbox of the active role, plus the chats this
-// person started with shops ("Nimewaandikia"), in every role.
+// Business and operational roles must never fetch personal buyer conversations.
 test.each([
   ['seller', '/business/inbox?'], ['admin', '/business/inbox?'], ['manager', '/business/inbox?'],
   ['service_provider', '/business/inbox?'],
   ['agent', '/business/operational-inbox?'], ['super_agent', '/business/operational-inbox?'], ['transport_provider', '/business/operational-inbox?'],
-])('role "%s" loads %s and the chats it started', async (userRole, businessPath) => {
+])('role "%s" loads only %s', async (userRole, businessPath) => {
   render(<SellerInbox onNavigate={jest.fn()} userRole={userRole} currentUser={{ id: 1 }} contextEpoch={1} />);
   await waitFor(() => expect(paths().some(p => p.startsWith(businessPath))).toBe(true));
-  expect(paths().some(p => p.startsWith('/business/my-conversations?'))).toBe(true);
+  expect(paths().some(p => p.startsWith('/business/my-conversations?'))).toBe(false);
 });
-
 test.each(['buyer', 'customer_care', 'arbitrator'])('role "%s" sees only the chats it started', async (userRole) => {
   render(<SellerInbox onNavigate={jest.fn()} userRole={userRole} currentUser={{ id: 1 }} contextEpoch={1} />);
   await waitFor(() => expect(paths().some(p => p.startsWith('/business/my-conversations?'))).toBe(true));
@@ -71,22 +69,18 @@ test('inboxUpdated refetches the list so a newly created conversation appears', 
   await waitFor(() => expect(paths().filter(p => p.startsWith('/business/inbox?')).length).toBe(2));
 });
 
-test('a seller sees customers and shops they wrote to; chips filter; archived hidden; no emoji', async () => {
+test('a seller sees only business customers; archived hidden; no emoji', async () => {
   const { container } = render(<SellerInbox onNavigate={jest.fn()} userRole="seller" currentUser={{ id: 1 }} contextEpoch={1} />);
   expect(await screen.findByText('Asha')).toBeInTheDocument();
-  expect(screen.getByText('Kisayo Store')).toBeInTheDocument();
+  expect(screen.queryByText('Kisayo Store')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Nimewaandikia' })).toBeNull();
   expect(screen.queryByText('Zamani')).toBeNull();            // closed = archived
   expect(within(screen.getByTestId('convo-seller-1')).getByTestId('unread-badge')).toHaveTextContent('2');
-
-  fireEvent.click(screen.getByRole('button', { name: 'Nimewaandikia' }));
-  expect(screen.queryByText('Asha')).toBeNull();
-  expect(screen.getByText('Kisayo Store')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Zilizohifadhiwa' }));
   expect(screen.getByText('Zamani')).toBeInTheDocument();
   expect(EMOJI.test(container.textContent)).toBe(false);
 });
-
 test('a chat shows day separators, times and read ticks on my messages', async () => {
   render(<SellerInbox onNavigate={jest.fn()} userRole="seller" currentUser={{ id: 1 }} contextEpoch={1} />);
   fireEvent.click(await screen.findByText('Asha'));
