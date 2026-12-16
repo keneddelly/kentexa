@@ -6488,5 +6488,15 @@
     "room_ended_badge": "IMEMALIZIKA",
     "room_missing": "Mjadala huu haupatikani.",
     "room_back": "Rudi Mwanzo"
+  },
+  "guide": {
+    "title": "Kentexa Guide",
+    "intro": "Niulize chochote kuhusu KenteXa: maduka, POS, Uza Tena, jumuiya, live na arifa.",
+    "login": "Ingia ili kuuliza Kentexa Guide.",
+    "placeholder": "Andika swali lako…",
+    "send": "Tuma",
+    "typing": "Inaandika…",
+    "fallback": "Samahani, bado sina jibu lililothibitishwa kwa swali hili. Tafadhali tumia msaada wa KenteXa.",
+    "error": "Kuna hitilafu. Tafadhali jaribu tena."
   }
 }
