@@ -548,7 +548,7 @@ export class ConversationService {
       .createQueryBuilder('c')
       .leftJoinAndSelect('c.customer', 'customer')
       .leftJoinAndSelect('c.seller', 'seller')
-      .where('customer.user_id = :userId', { userId });
+      .where('(customer.user_id = :userId OR c.seller_id = :userId)', { userId });
 
     if (params.search) {
       query.andWhere(
@@ -568,7 +568,7 @@ export class ConversationService {
     const unread = await this.convoRepo
       .createQueryBuilder('c')
       .leftJoin('c.customer', 'customer')
-      .where('customer.user_id = :userId', { userId })
+      .where('(customer.user_id = :userId OR c.seller_id = :userId)', { userId })
       .andWhere('c.buyerUnreadCount > 0')
       .getCount();
 
@@ -1129,6 +1129,13 @@ export class ConversationService {
         if (buyerRole) {
           await this.participants.ensureAccountRoleParticipant(convo.id, buyerRole.id, ParticipantKind.BUYER);
         }
+        // A direct Buyer-to-Buyer thread stores the recipient in sellerId
+        // for legacy conversation identity. Add that recipient as a Buyer
+        // participant too, so scoped Buyer inbox reads can discover it.
+        const recipientBuyerRole = await this.resolveAccountRoleFor(convo.sellerId, AccountRoleType.BUYER).catch(() => null);
+        if (recipientBuyerRole) {
+          await this.participants.ensureAccountRoleParticipant(convo.id, recipientBuyerRole.id, ParticipantKind.BUYER);
+        }
       } else if (customer) {
         // No linked User account -- a WhatsApp/manual contact.
         await this.participants.ensureExternalContactParticipant(convo.id, customer.id);
@@ -1473,10 +1480,13 @@ export class ConversationService {
       where: { id: conversationId },
       relations: { customer: true, seller: true },
     });
-    if (!convo || convo.customer?.userId !== userId) {
+    if (!convo || (convo.customer?.userId !== userId && convo.sellerId !== userId)) {
       throw new NotFoundException('Conversation not found');
     }
 
+    const isBuyerToBuyer = !!convo.customer?.userId && !!convo.sellerId &&
+      convo.customer.userId !== convo.sellerId &&
+      (convo.customer.userId === userId || convo.sellerId === userId);
     const { messages, hasMore } = await this.fetchMessagePage(
       conversationId,
       before,
@@ -1484,8 +1494,20 @@ export class ConversationService {
     );
 
     if (!before) {
-      await this.convoRepo.update(conversationId, { buyerUnreadCount: 0 });
-      await this.markIncomingRead(conversationId, 'customer');
+      if (isBuyerToBuyer) {
+        await this.msgRepo.createQueryBuilder().update()
+          .set({ isRead: true, readAt: () => 'NOW()' } as any)
+          .where('"conversationId" = :conversationId', { conversationId })
+          .andWhere('"isRead" = false')
+          .andWhere('"senderId" != :userId', { userId })
+          .andWhere('"senderType" = :senderType', { senderType: MessageSenderType.CUSTOMER })
+          .execute();
+        if (this.flags.isEnabled('SCOPED_CONVERSATION_DUAL_WRITE')) {
+          this.dualWriteMarkRead(conversationId, userId, AccountRoleType.BUYER).catch(() => {});
+        }
+      } else {
+        await this.convoRepo.update(conversationId, { buyerUnreadCount: 0 });
+        await this.markIncomingRead(conversationId, 'customer');
       // Bridge to the bell/profile-badge notification count — see
       // InAppNotificationService.markReadByAction's own comment for why.
       this.notifService
@@ -1493,6 +1515,7 @@ export class ConversationService {
         .catch(() => {});
       if (this.flags.isEnabled('SCOPED_CONVERSATION_DUAL_WRITE')) {
         this.dualWriteMarkRead(conversationId, userId, AccountRoleType.BUYER).catch(() => {});
+      }
       }
     }
 
@@ -1779,9 +1802,12 @@ export class ConversationService {
       where: { id: conversationId },
       relations: { customer: true },
     });
-    if (!convo || convo.customer?.userId !== userId) {
+    if (!convo || (convo.customer?.userId !== userId && convo.sellerId !== userId)) {
       throw new NotFoundException('Conversation not found');
     }
+    const buyerToBuyer = !!convo.customer?.userId && convo.customer.userId !== convo.sellerId;
+    const senderIsRecipient = buyerToBuyer && convo.sellerId === userId;
+    const recipientUserId = senderIsRecipient ? convo.customer.userId : convo.sellerId;
 
     const msg = this.msgRepo.create({
       conversationId,
@@ -1797,40 +1823,55 @@ export class ConversationService {
     await this.convoRepo.update(conversationId, {
       lastMessageAt: new Date(),
       lastMessagePreview: dto.content?.slice(0, 100) || '[Picha]',
-      status: ConversationStatus.OPEN, // seller needs to respond
+      status: ConversationStatus.OPEN,
       messageCount: () => '"messageCount" + 1',
-      unreadCount: () => '"unreadCount" + 1',
+      ...(senderIsRecipient ? { buyerUnreadCount: () => '"buyerUnreadCount" + 1' } : { unreadCount: () => '"unreadCount" + 1' }),
     });
 
     let sellerRecipientRole: AccountRole | null = null;
     let buyerSenderRole: AccountRole | null = null;
     if (this.flags.isEnabled('SCOPED_CONVERSATION_DUAL_WRITE')) {
-      const attribution = await this.dualWriteMessageAttribution(convo, msg, 'buyer', false).catch(
-        () => ({ senderRole: null, recipientRole: null }) as { senderRole: AccountRole | null; recipientRole: AccountRole | null },
-      );
-      sellerRecipientRole = attribution.recipientRole;
-      buyerSenderRole = attribution.senderRole;
+      if (buyerToBuyer) {
+        const senderRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
+        const recipientRole = await this.resolveAccountRoleFor(recipientUserId, AccountRoleType.BUYER).catch(() => null);
+        if (senderRole) {
+          const participant = await this.participants.ensureAccountRoleParticipant(conversationId, senderRole.id, ParticipantKind.BUYER);
+          await this.msgRepo.update(msg.id, { senderParticipantId: participant.id, senderAccountRoleId: senderRole.id });
+          buyerSenderRole = senderRole;
+        }
+        if (recipientRole) {
+          const participant = await this.participants.ensureAccountRoleParticipant(conversationId, recipientRole.id, ParticipantKind.BUYER);
+          await this.participants.incrementUnread(participant.id);
+          sellerRecipientRole = recipientRole;
+        }
+      } else {
+        const attribution = await this.dualWriteMessageAttribution(convo, msg, 'buyer', false).catch(
+          () => ({ senderRole: null, recipientRole: null }) as { senderRole: AccountRole | null; recipientRole: AccountRole | null },
+        );
+        sellerRecipientRole = attribution.recipientRole;
+        buyerSenderRole = attribution.senderRole;
+      }
     }
 
     // Notify the seller — "SellerInbox-{customerId}" is the exact route
     // SellerInbox.js already uses to auto-open this conversation.
     this.notifService
       .notify({
-        userId: convo.sellerId,
+        userId: recipientUserId,
         type: 'message',
         title: `💬 ${sender.name || sender.storeName || 'Mnunuzi'}`,
         body: dto.content?.slice(0, 80) || 'Picha',
         icon: '💬',
-        actionPage: 'SellerInbox',
-        actionParam: String(convo.customer.id),
+        actionPage: buyerToBuyer ? 'BuyerConversation' : 'SellerInbox',
+        actionParam: buyerToBuyer ? String(conversationId) : String(convo.customer.id),
         ...(this.flags.isEnabled('SCOPED_NOTIFICATION_DUAL_WRITE') && sellerRecipientRole
           ? {
               audienceScope: 'ROLE',
               recipientAccountRoleId: sellerRecipientRole.id,
               sourceType: 'conversation_message',
               sourceId: convo.id,
-              actionRouteKey: 'inbox.seller.conversation',
-              actionParams: { customerId: convo.customer.id, conversationId },
+              actionRouteKey: buyerToBuyer ? 'inbox.buyer.conversation' : 'inbox.seller.conversation',
+              actionParams: buyerToBuyer ? { conversationId } : { customerId: convo.customer.id, conversationId },
             }
           : {}),
       })
@@ -1840,11 +1881,11 @@ export class ConversationService {
       this.gateway.emitNewMessage({
         conversationId,
         sellerId: convo.sellerId,
-        buyerUserId: userId,
+        buyerUserId: buyerToBuyer ? recipientUserId : userId,
         message: msg,
         isNote: false,
-        sellerAccountRoleId: sellerRecipientRole?.id ?? null,
-        buyerAccountRoleId: buyerSenderRole?.id ?? null,
+        sellerAccountRoleId: buyerToBuyer ? null : sellerRecipientRole?.id ?? null,
+        buyerAccountRoleId: buyerSenderRole?.id ?? sellerRecipientRole?.id ?? null,
       });
     } catch {
       // Non-critical — the message is already durably persisted above.
