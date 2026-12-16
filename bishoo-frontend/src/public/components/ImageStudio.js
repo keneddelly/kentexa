@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * Kentexa Image Studio.
@@ -160,7 +161,8 @@ export default function ImageStudio({ photo, onClose, onSave, position, hasNext 
     fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
   });
 
-  return (
+  // Drawn on the page body so a parent panel's stacking or the bottom bar can never cover the Save buttons.
+  const studio = (
     <div role="dialog" aria-modal="true" aria-label="Kentexa Image Studio" data-testid="image-studio"
       style={{ position: 'fixed', inset: 0, zIndex: 6000, background: '#080f1c', display: 'flex', alignItems: 'stretch', justifyContent: 'center' }}>
       <section style={{ width: '100%', maxWidth: 760, height: '100dvh', maxHeight: '100dvh', overflowY: 'auto', background: '#fff', color: '#0f1419',
@@ -224,4 +226,5 @@ export default function ImageStudio({ photo, onClose, onSave, position, hasNext 
       </section>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(studio, document.body) : studio;
 }

@@ -276,6 +276,10 @@ function cleanDetails(input: Record<string, unknown>): Record<string, unknown> {
     out.coverImageUrl = null;
   }
   if ('summary' in input) out.summary = text(input.summary, 200) || null;
+  // Category details for non-football rooms: up to three short lines, labelled by the category.
+  if (Array.isArray(input.facts)) {
+    out.facts = input.facts.slice(0, 3).map((f) => text(f, 80));
+  }
   if (input.score && typeof input.score === 'object') {
     const sc = input.score as Record<string, unknown>;
     const n = (v: unknown) => {

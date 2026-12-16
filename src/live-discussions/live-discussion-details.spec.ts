@@ -37,6 +37,12 @@ describe('live discussion details (organiser only)', () => {
     });
   });
 
+  it('keeps up to three short category detail lines', async () => {
+    const { s, saved } = service(5);
+    await s.updateDetails(7, { facts: ['Duka la Mama', '0712 000 000', 'Kariakoo', 'ziada'] }, 5, false);
+    expect(saved().facts).toEqual(['Duka la Mama', '0712 000 000', 'Kariakoo']);
+  });
+
   it('lets an admin edit any room', async () => {
     const { s, saved } = service(5);
     await s.updateDetails(7, { summary: 'Admin' }, 99, true);

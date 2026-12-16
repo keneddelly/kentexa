@@ -40,6 +40,11 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
   const [details, setDetails] = useState(discussion.eventDetails || {});
   useEffect(() => { setDetails(discussion.eventDetails || {}); }, [discussion.id, discussion.eventDetails]);
   const isOrganiser = !!currentUser?.id && Number(currentUser.id) === Number(discussion.organiserUserId);
+  // Football rooms keep the match scoreboard; every other category shows its own three detail lines.
+  const slug = discussion.categorySlug || 'football';
+  const isFootball = slug === 'football';
+  const factLabels = [0, 1, 2].map((i) => t(`live.fact_${slug}_${i}`, { defaultValue: '' }));
+  const facts = Array.isArray(details.facts) ? details.facts : [];
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({});
   const [coverPick, setCoverPick] = useState(null);
@@ -49,7 +54,8 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
   const startEdit = () => {
     const sc = details.score || {};
     setDraft({ summary: details.summary || '', homeName: sc.homeName || '', awayName: sc.awayName || '',
-      home: sc.home ?? 0, away: sc.away ?? 0, minute: sc.minute || '', note: sc.note || '' });
+      home: sc.home ?? 0, away: sc.away ?? 0, minute: sc.minute || '', note: sc.note || '',
+      facts: [0, 1, 2].map((i) => facts[i] || '') });
     setCoverPick(null); setSaveState(''); setEditing(true);
   };
   const pickCover = (e) => {
@@ -70,7 +76,9 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
       const r = await api.patch(`/live-discussions/${discussion.id}/details`, {
         coverImageUrl,
         summary: draft.summary,
-        score: { homeName: draft.homeName, awayName: draft.awayName, home: Number(draft.home) || 0, away: Number(draft.away) || 0, minute: draft.minute, note: draft.note },
+        ...(isFootball
+          ? { score: { homeName: draft.homeName, awayName: draft.awayName, home: Number(draft.home) || 0, away: Number(draft.away) || 0, minute: draft.minute, note: draft.note } }
+          : { facts: (draft.facts || []).map((f) => (f || '').trim()).filter(Boolean) }),
       });
       setDetails(r?.data?.eventDetails || details);
       setEditing(false); setCoverPick(null); setSaveState('');
@@ -265,7 +273,18 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
             </button>
           )}
         </div>
-        {!editing && (details.summary || (details.score && (details.score.homeName || details.score.awayName))) && (
+        {!editing && !isFootball && facts.some(Boolean) && (
+          <div data-testid="live-room-facts" style={{ padding: '10px 16px', borderBottom: '1px solid #eff3f4', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {details.summary && <p style={{ margin: 0, fontSize: 14, color: INK, lineHeight: '20px' }}>{details.summary}</p>}
+            {facts.map((f, i) => (f ? (
+              <div key={i} style={{ display: 'flex', gap: 8, fontSize: 14, lineHeight: '20px' }}>
+                <span style={{ color: MUTED, minWidth: 96, flex: '0 0 auto' }}>{factLabels[i]}</span>
+                <b style={{ color: INK, minWidth: 0, overflowWrap: 'anywhere' }}>{f}</b>
+              </div>
+            ) : null))}
+          </div>
+        )}
+        {!editing && isFootball && (details.summary || (details.score && (details.score.homeName || details.score.awayName))) && (
           <div style={{ padding: '10px 16px', borderBottom: '1px solid #eff3f4', display: 'flex', flexDirection: 'column', gap: 6 }}>
             {details.summary && <p data-testid="live-room-summary" style={{ margin: 0, fontSize: 14, color: INK, lineHeight: '20px' }}>{details.summary}</p>}
             {details.score && (details.score.homeName || details.score.awayName) && (
@@ -291,6 +310,7 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
               <input data-testid="live-room-summary-input" value={draft.summary} maxLength={200} onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
                 style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4, border: '1px solid #cfd9de', borderRadius: 8, padding: '8px 10px', fontSize: 14, fontFamily: 'inherit' }} />
             </label>
+{isFootball ? (<>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 64px 64px 1fr', gap: 6, alignItems: 'end' }}>
               <input aria-label={t('live.room_home')} placeholder={t('live.room_home')} value={draft.homeName} maxLength={30} onChange={(e) => setDraft({ ...draft, homeName: e.target.value })} style={{ minWidth: 0, border: '1px solid #cfd9de', borderRadius: 8, padding: '7px', fontSize: 14, fontFamily: 'inherit' }} />
               <input aria-label="home score" type="number" min="0" max="99" value={draft.home} onChange={(e) => setDraft({ ...draft, home: e.target.value })} style={{ border: '1px solid #cfd9de', borderRadius: 8, padding: '7px', fontSize: 14 }} />
@@ -299,6 +319,16 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
             </div>
             <input aria-label={t('live.room_minute')} placeholder={t('live.room_minute')} value={draft.minute} maxLength={10} onChange={(e) => setDraft({ ...draft, minute: e.target.value })} style={{ border: '1px solid #cfd9de', borderRadius: 8, padding: '7px 10px', fontSize: 14, fontFamily: 'inherit' }} />
             <input aria-label={t('live.room_note')} placeholder={t('live.room_note')} value={draft.note} maxLength={160} onChange={(e) => setDraft({ ...draft, note: e.target.value })} style={{ border: '1px solid #cfd9de', borderRadius: 8, padding: '7px 10px', fontSize: 14, fontFamily: 'inherit' }} />
+            </>) : (
+              [0, 1, 2].map((i) => (
+                <label key={i} style={{ fontSize: 13, color: MUTED }}>
+                  {factLabels[i]}
+                  <input aria-label={factLabels[i]} value={(draft.facts || [])[i] || ''} maxLength={80}
+                    onChange={(e) => { const next = [...(draft.facts || ['', '', ''])]; next[i] = e.target.value; setDraft({ ...draft, facts: next }); }}
+                    style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4, border: '1px solid #cfd9de', borderRadius: 8, padding: '8px 10px', fontSize: 14, fontFamily: 'inherit' }} />
+                </label>
+              ))
+            )}
             {saveState === 'error' && <span role="status" style={{ fontSize: 13, color: '#b91c1c' }}>{t('live.room_save_error')}</span>}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button type="button" onClick={() => { setEditing(false); setCoverPick(null); }} style={{ background: 'none', border: '1px solid #cfd9de', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, color: MUTED, cursor: 'pointer', fontFamily: 'inherit' }}>{t('live.room_cancel_edit')}</button>
