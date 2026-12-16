@@ -68,6 +68,7 @@ const TopicPage          = lazyPage(() => import('./public/pages/TopicPage'));
 const MySeries           = lazyPage(() => import('./public/pages/MySeries'));
 const CompleteAccount    = lazyPage(() => import('./public/pages/CompleteAccount'));
 const CommunityPage      = lazyPage(() => import('./public/pages/CommunityPage'));
+const LiveRoomPage       = lazyPage(() => import('./public/pages/LiveRoomPage'));
 const JumuiyaLanding      = lazyPage(() => import('./public/pages/JumuiyaLanding'));
 const JumuiyaHome         = lazyPage(() => import('./public/pages/JumuiyaHome'));
 const CreateCommunity    = lazyPage(() => import('./public/pages/CreateCommunity'));
@@ -969,6 +970,9 @@ function App() {
     // Social Home part 3: a community page.
     if (page.startsWith('Community-'))
       return <CommunityPage {...publicProps} communityId={Number(page.split('Community-')[1])} />;
+    // Live discussion on its own full page (owner approved 2026-12-16).
+    if (page.startsWith('LiveRoom-'))
+      return <LiveRoomPage {...publicProps} discussionId={Number(page.split('LiveRoom-')[1])} />;
     // Hashtags (owner 2026-11-15): a tag's page, kentexa.com/tag/<key>.
     if (page.startsWith('Tag-'))
       return <TagPage {...publicProps} tagKey={page.slice(4)} />;

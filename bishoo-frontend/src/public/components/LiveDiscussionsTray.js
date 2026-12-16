@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/api';
-import LiveDiscussionRoom from './LiveDiscussionRoom';
 import CreateLiveDiscussion from './CreateLiveDiscussion';
 
 // Live Discussions tray on Home (owner approved the look 2026-12-13). Shows active and upcoming
@@ -16,7 +15,6 @@ const RED = '#dc2626';
 export default function LiveDiscussionsTray({ onNavigate, isLoggedIn = false, currentUser = null }) {
   const { t } = useTranslation();
   const [items, setItems] = useState([]);
-  const [open, setOpen] = useState(null);
   const [creating, setCreating] = useState(false);
   const [reload, setReload] = useState(0);
 
@@ -70,7 +68,7 @@ export default function LiveDiscussionsTray({ onNavigate, isLoggedIn = false, cu
                 <b style={{ fontSize: 15, lineHeight: '20px', color: INK, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{d.title}</b>
                 <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
                   <button type="button" data-testid={`live-join-${d.id}`}
-                    onClick={() => setOpen(d)}
+                    onClick={() => onNavigate && onNavigate(`LiveRoom-${d.id}`)}
                     style={{ background: BLUE, color: '#fff', border: 'none', fontSize: 13, fontWeight: 700, padding: '7px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit' }}>
                     {t('live.join')}
                   </button>
@@ -80,9 +78,6 @@ export default function LiveDiscussionsTray({ onNavigate, isLoggedIn = false, cu
           );
         })}
       </div>
-      {open && (
-        <LiveDiscussionRoom discussion={open} isLoggedIn={isLoggedIn} currentUser={currentUser} onNavigate={onNavigate} onClose={() => setOpen(null)} />
-      )}
       {creating && (
         <CreateLiveDiscussion onClose={() => setCreating(false)} onCreated={() => setReload((n) => n + 1)} />
       )}

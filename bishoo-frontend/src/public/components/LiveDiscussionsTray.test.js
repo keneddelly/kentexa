@@ -29,11 +29,12 @@ describe('LiveDiscussionsTray', () => {
     expect(screen.getByText('Inakuja')).toBeTruthy();
   });
 
-  it('opens the comments room for the discussion', async () => {
+  it('opens the live discussion on its own page', async () => {
     api.get.mockImplementation((url) => (url === '/feed/10/comments' ? Promise.resolve({ data: [] }) : Promise.resolve({ data: rows })));
-    render(<LiveDiscussionsTray onNavigate={() => {}} />);
+    const onNavigate = jest.fn();
+    render(<LiveDiscussionsTray onNavigate={onNavigate} />);
     fireEvent.click(await screen.findByTestId('live-join-1'));
-    expect(await screen.findByTestId('live-room')).toBeTruthy();
+    expect(onNavigate).toHaveBeenCalledWith('LiveRoom-1');
   });
 
   it('shows the start button only to logged-in people', async () => {

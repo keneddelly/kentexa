@@ -1,5 +1,7 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
+import { LiveRoomGateway } from './live-room.gateway';
 import { ActivityEventService } from '../activity/activity-event.service';
 import { ActivityCategory } from '../activity/entities/activity-event.entity';
 import { LiveStatus, canGoLive, canMoveStatus, cleanLiveDescription, cleanLiveTitle, isLiveStatus, validEventTimes } from './live-discussion-rules';
@@ -25,7 +27,10 @@ export class LiveDiscussionsService {
   constructor(
     private readonly db: DataSource,
     @Optional() private readonly activityEvents?: ActivityEventService,
+    @Optional() private readonly liveRoom?: LiveRoomGateway,
   ) {}
+
+  private readonly logger = new Logger(LiveDiscussionsService.name);
 
   /**
    * A locked live discussion takes no new comments (owner approved 2026-12-14). Fails open on a
@@ -33,8 +38,8 @@ export class LiveDiscussionsService {
    */
   async isPostLocked(postId: number): Promise<boolean> {
     try {
-      const rows = await this.db.query(`SELECT "isLocked" FROM public.live_discussion WHERE "postId" = $1 LIMIT 1`, [postId]);
-      return rows[0]?.isLocked === true;
+      const rows = await this.db.query(`SELECT "isLocked", status FROM public.live_discussion WHERE "postId" = $1 LIMIT 1`, [postId]);
+      return rows[0]?.isLocked === true || rows[0]?.status === 'ended';
     } catch {
       return false;
     }
@@ -167,13 +172,43 @@ export class LiveDiscussionsService {
   }
 
   /**
+   * Moves discussions along their times (owner approved 2026-12-16): upcoming becomes active at its
+   * start, and any open discussion becomes ended once its end time has passed. Ended rooms refuse comments.
+   */
+  @Cron('* * * * *', { name: 'live-discussion-clock' })
+  async tickClock(): Promise<void> {
+    try {
+      const starting: { id: number; postId: number }[] = await this.db.query(
+        `SELECT id, "postId" FROM public.live_discussion
+          WHERE status = 'upcoming' AND "startsAt" IS NOT NULL AND "startsAt" <= now()
+            AND ("endsAt" IS NULL OR "endsAt" > now())`);
+      const ending: { id: number; postId: number }[] = await this.db.query(
+        `SELECT id, "postId" FROM public.live_discussion
+          WHERE status IN ('upcoming', 'active') AND "endsAt" IS NOT NULL AND "endsAt" <= now()`);
+      if (starting.length) {
+        await this.db.query(
+          `UPDATE public.live_discussion SET status = 'active', "updatedAt" = now() WHERE id = ANY($1::int[])`,
+          [starting.map((r) => r.id)]);
+      }
+      if (ending.length) {
+        await this.db.query(
+          `UPDATE public.live_discussion SET status = 'ended', "updatedAt" = now() WHERE id = ANY($1::int[])`,
+          [ending.map((r) => r.id)]);
+      }
+      for (const r of [...starting, ...ending]) this.liveRoom?.announceDetails(Number(r.postId));
+    } catch (err) {
+      this.logger.warn(`live clock: ${(err as Error)?.message}`);
+    }
+  }
+
+  /**
    * The organiser (or an admin) sets what a new visitor sees at the top of the room: the cover image,
    * one plain summary line and the score. Kept in the existing free-form eventDetails field, so no
    * migration is needed (owner approved 2026-12-15).
    */
   async updateDetails(id: number, input: Record<string, unknown>, actorId: number, actorIsAdmin: boolean) {
     const [row] = await this.db.query(
-      `SELECT "organiserUserId", "eventDetails" FROM public.live_discussion WHERE id = $1`, [id]);
+      `SELECT "organiserUserId", "eventDetails", "postId" FROM public.live_discussion WHERE id = $1`, [id]);
     if (!row) throw new NotFoundException('LIVE_NOT_FOUND');
     if (!actorIsAdmin && Number(row.organiserUserId) !== Number(actorId)) throw new ForbiddenException('NOT_ORGANISER');
     const d = cleanDetails(input);
@@ -182,6 +217,7 @@ export class LiveDiscussionsService {
       `UPDATE public.live_discussion SET "eventDetails" = $2::jsonb, "updatedAt" = now() WHERE id = $1`,
       [id, JSON.stringify(merged)]);
     this.event('LIVE_DISCUSSION_DETAILS_UPDATED', actorId, id, {});
+    this.liveRoom?.announceDetails(Number(row.postId));
     return this.get(id);
   }
 
@@ -211,6 +247,8 @@ export class LiveDiscussionsService {
     if (!canMoveStatus(from, to)) throw new BadRequestException('BAD_TRANSITION');
     await this.db.query(
       `UPDATE public.live_discussion SET status = $2, "updatedAt" = now() WHERE id = $1`, [id, to]);
+    const [after] = await this.db.query(`SELECT "postId" FROM public.live_discussion WHERE id = $1`, [id]);
+    this.liveRoom?.announceDetails(Number(after?.postId));
     this.event('LIVE_DISCUSSION_STATUS', actorId, id, { from, to });
     return this.get(id);
   }
@@ -238,6 +276,10 @@ function cleanDetails(input: Record<string, unknown>): Record<string, unknown> {
     out.coverImageUrl = null;
   }
   if ('summary' in input) out.summary = text(input.summary, 200) || null;
+  // Category details for non-football rooms: up to three short lines, labelled by the category.
+  if (Array.isArray(input.facts)) {
+    out.facts = input.facts.slice(0, 3).map((f) => text(f, 80));
+  }
   if (input.score && typeof input.score === 'object') {
     const sc = input.score as Record<string, unknown>;
     const n = (v: unknown) => {
