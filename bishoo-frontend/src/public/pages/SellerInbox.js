@@ -297,10 +297,9 @@ const MessageBubble = ({ msg, mode, currentUserId, senderLabel, t, onRetry, onNa
   );
 };
 
-// The active RoleContext decides which BUSINESS inbox shows: seller/admin/manager
-// and service providers get the business inbox (/business/inbox), offices,
-// transporters and agents the operational inbox. Every role also gets the chats this
-// person started with shops (/business/my-conversations) - owner 2026-10-26.
+// The active RoleContext selects exactly one inbox: seller/admin/manager and
+// service providers get /business/inbox; operational roles get
+// /business/operational-inbox; personal roles get /business/my-conversations.
 const resolveInboxMode = (userRole) => {
   if (userRole === 'seller' || userRole === 'admin' || userRole === 'manager' || userRole === 'service_provider') return 'seller';
   if (userRole === 'agent' || userRole === 'super_agent' || userRole === 'transport_provider') return 'operational';
@@ -318,7 +317,6 @@ const CHIPS = [
   { key: 'all', label: 'Zote' },
   { key: 'unread', label: 'Hazijasomwa' },
   { key: 'customers', label: 'Wateja', business: true },
-  { key: 'started', label: 'Nimewaandikia', business: true },
   { key: 'assigned', label: 'Nilizopewa', seller: true },
   { key: 'archived', label: 'Zilizohifadhiwa', seller: true },
 ];
@@ -460,31 +458,18 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
         return;
       }
 
-      // ── Bare inbox — exactly one side, whichever the active RoleContext
-      // authorizes right now. Previously this fired BOTH /business/inbox
-      // and /business/my-conversations via Promise.allSettled and merged
-      // whatever survived — meaning a Buyer-active account silently ate a
-      // 403 from the seller-scoped call every time, an Agent/SuperAgent/
-      // TransportProvider got a merge of two 403s (an empty inbox with no
-      // explanation), and a Seller-active account with old buyer threads
-      // could still see them mixed into their business inbox. Only one
-      // request now fires, for only the mode this role is actually
-      // authorized for.
+      // Personal and business conversations are separate inboxes. Fetch only
+      // the endpoint authorized by the active role; never merge buyer chats
+      // into a seller/operational inbox.
       const searchParam = debouncedSearch ? `&search=${encodeURIComponent(debouncedSearch)}` : '';
-      // Owner 2026-10-26: the chats you STARTED with shops (my-conversations) are
-      // yours in every role, shown beside your business inbox ("Nimewaandikia").
-      const mine = api.get(`/business/my-conversations?limit=30${searchParam}`)
-        .then(r => (r.data.conversations || []).map(c => ({ ...c, _mode: 'buyer' })));
-      const business = inboxMode === 'seller'
-        ? api.get(`/business/inbox?limit=30${searchParam}`).then(r => (r.data.conversations || []).map(c => ({ ...c, _mode: 'seller' })))
+      const endpoint = inboxMode === 'seller'
+        ? '/business/inbox'
         : inboxMode === 'operational'
-          ? api.get(`/business/operational-inbox?limit=30${searchParam}`).then(r => (r.data.conversations || []).map(c => ({ ...c, _mode: 'operational' })))
-          : Promise.resolve([]);
-      const [biz, own] = await Promise.allSettled([business, mine]);
-      setConversations([
-        ...(biz.status === 'fulfilled' ? biz.value : []),
-        ...(own.status === 'fulfilled' ? own.value : []),
-      ]);
+          ? '/business/operational-inbox'
+          : '/business/my-conversations';
+      const mode = inboxMode === 'seller' ? 'seller' : inboxMode === 'operational' ? 'operational' : 'buyer';
+      const res = await api.get(`${endpoint}?limit=30${searchParam}`);
+      setConversations((res.data.conversations || []).map(c => ({ ...c, _mode: mode })));
     } catch {} finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inboxMode, initialCustomerId, initialConversationId, buyerConversationDeepLink, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch]);
@@ -906,7 +891,6 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
       if (archived) return false;
       if (chip === 'unread') return unreadOf(c) > 0;
       if (chip === 'customers') return c._mode !== 'buyer';
-      if (chip === 'started') return c._mode === 'buyer';
       if (chip === 'assigned') return c._mode === 'seller' && (c.assignedToId === currentUser?.id || c.assignedTo?.id === currentUser?.id);
       return true;
     })
