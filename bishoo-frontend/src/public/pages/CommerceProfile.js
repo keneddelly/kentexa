@@ -739,6 +739,13 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
   const messageDestination = OPERATIONAL_TARGET_TYPE[activeProfile.type]
     ? `MessageOperational-${OPERATIONAL_TARGET_TYPE[activeProfile.type]}-${activeProfile.id}`
     : `MessageSeller-${activeProfile.ownerId}`;
+  // A personal profile is a person-to-person destination, not a business
+  // conversation. Passing its CommerceProfile id makes the backend classify
+  // the thread as seller-side and sends it to the Seller inbox. Business and
+  // service-provider identities retain their profile-scoped conversation.
+  const messageDestinationParams = activeProfile.type === 'personal'
+    ? undefined
+    : { commerceProfileId: activeProfile.id };
 
   // ── Brand header (owner 2026-10-26: "make KenteXa a brand authority") ──
   const KIND_LABEL = { business:'Biashara', hub:'Ofisi ya usafirishaji', agent:'Wakala wa KenteXa',
@@ -880,7 +887,7 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
                   Ondoa kunyamazisha
                 </button>
               )}
-              <button onClick={() => onNavigate(isLoggedIn ? messageDestination : 'PublicLogin', isLoggedIn && messageDestination.startsWith('MessageSeller-') ? { commerceProfileId: activeProfile.id } : undefined)}
+              <button onClick={() => onNavigate(isLoggedIn ? messageDestination : 'PublicLogin', isLoggedIn ? messageDestinationParams : undefined)}
                 style={pillOutline}>
                 {t('commerce_profile.message_button')}
               </button>
@@ -988,7 +995,7 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
 
           {isCreator && !isOwnProfile && (
             <button type="button" data-testid="creator-collaborate"
-              onClick={() => onNavigate(isLoggedIn ? messageDestination : 'PublicLogin', isLoggedIn && messageDestination.startsWith('MessageSeller-') ? { commerceProfileId: activeProfile.id } : undefined)}
+              onClick={() => onNavigate(isLoggedIn ? messageDestination : 'PublicLogin', isLoggedIn ? messageDestinationParams : undefined)}
               style={{ height:44, borderRadius:22, border:'none', backgroundColor:'#0f766e', color:WH, fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
               Shirikiana nami
             </button>
@@ -996,7 +1003,7 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
 
           {isServicesPage && !isOwnProfile && (
             <button type="button" data-testid="services-request"
-              onClick={() => onNavigate(isLoggedIn ? messageDestination : 'PublicLogin', isLoggedIn && messageDestination.startsWith('MessageSeller-') ? { commerceProfileId: activeProfile.id } : undefined)}
+              onClick={() => onNavigate(isLoggedIn ? messageDestination : 'PublicLogin', isLoggedIn ? messageDestinationParams : undefined)}
               style={{ height:44, borderRadius:22, border:'none', backgroundColor:'#0f766e', color:WH, fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
               Omba huduma
             </button>
@@ -1004,7 +1011,7 @@ const CommerceProfile = ({ onNavigate, isLoggedIn, userRole,
 
           {isBrandPage && !isOwnProfile && (
             <button type="button" data-testid="brand-contact"
-              onClick={() => onNavigate(isLoggedIn ? messageDestination : 'PublicLogin', isLoggedIn && messageDestination.startsWith('MessageSeller-') ? { commerceProfileId: activeProfile.id } : undefined)}
+              onClick={() => onNavigate(isLoggedIn ? messageDestination : 'PublicLogin', isLoggedIn ? messageDestinationParams : undefined)}
               style={{ height:44, borderRadius:22, border:'none', backgroundColor:INK, color:WH, fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>
               Wasiliana nasi
             </button>
