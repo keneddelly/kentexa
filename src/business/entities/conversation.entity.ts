@@ -115,6 +115,12 @@ export class Conversation {
   @Column({ type: 'int', nullable: true })
   commerceProfileId: number | null;
 
+  // Canonical unordered identity for direct Buyer-to-Buyer chats. Unlike the
+  // legacy seller_id/customer_id columns, this key is identical whichever
+  // participant starts the conversation, preventing reverse-direction races.
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  buyerBuyerPairKey: string | null;
+
   // Assigned team member
   @ManyToOne(() => User, { nullable: true, eager: false })
   @JoinColumn({ name: 'assigned_to_id' })
