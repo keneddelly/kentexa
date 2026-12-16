@@ -1483,6 +1483,10 @@ export class ConversationService {
     if (!convo || (convo.customer?.userId !== userId && convo.sellerId !== userId)) {
       throw new NotFoundException('Conversation not found');
     }
+    if (convo.sellerId === userId && convo.customer?.userId !== userId) {
+      const buyerRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
+      if (!buyerRole) throw new NotFoundException('Conversation not found');
+    }
 
     const isBuyerToBuyer = !!convo.customer?.userId && !!convo.sellerId &&
       convo.customer.userId !== convo.sellerId &&
@@ -1804,6 +1808,10 @@ export class ConversationService {
     });
     if (!convo || (convo.customer?.userId !== userId && convo.sellerId !== userId)) {
       throw new NotFoundException('Conversation not found');
+    }
+    if (convo.sellerId === userId && convo.customer?.userId !== userId) {
+      const buyerRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
+      if (!buyerRole) throw new NotFoundException('Conversation not found');
     }
     const buyerToBuyer = !!convo.customer?.userId && convo.customer.userId !== convo.sellerId;
     const senderIsRecipient = buyerToBuyer && convo.sellerId === userId;
