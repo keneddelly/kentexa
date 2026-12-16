@@ -1839,17 +1839,18 @@ export class ConversationService {
     // Buyer conversations require their customer record; narrow it once so
     // recipient routing and notification payloads cannot use nullable IDs.
     const customer = convo.customer;
-    if (!customer) throw new NotFoundException('Conversation not found');
-    if (convo.sellerId === userId && customer.userId !== userId) {
+    const customerUserId = customer?.userId;
+    if (customerUserId == null) throw new NotFoundException('Conversation not found');
+    if (convo.sellerId === userId && customerUserId !== userId) {
       const buyerRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
       if (!buyerRole) throw new NotFoundException('Conversation not found');
     }
-    const recipientBuyerRole = customer.userId && customer.userId !== convo.sellerId
+    const recipientBuyerRole = customerUserId && customerUserId !== convo.sellerId
       ? await this.resolveAccountRoleFor(convo.sellerId, AccountRoleType.BUYER).catch(() => null)
       : null;
     const buyerToBuyer = !!recipientBuyerRole;
     const senderIsRecipient = buyerToBuyer && convo.sellerId === userId;
-    const recipientUserId = senderIsRecipient ? customer.userId : convo.sellerId;
+    const recipientUserId = senderIsRecipient ? customerUserId : convo.sellerId;
 
     const msg = this.msgRepo.create({
       conversationId,
