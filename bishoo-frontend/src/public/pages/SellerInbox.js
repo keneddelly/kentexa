@@ -321,7 +321,7 @@ const CHIPS = [
   { key: 'archived', label: 'Zilizohifadhiwa', seller: true },
 ];
 
-const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sellerId, messageTargetType, messageTargetId, userRole, messageCommerceProfileId, messageContextType, messageContextId, currentUser, activeProfileId, contextEpoch, activeContext, roleOptions }) => {
+const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, initialSellerConversationId, sellerId, messageTargetType, messageTargetId, userRole, messageCommerceProfileId, messageContextType, messageContextId, currentUser, activeProfileId, contextEpoch, activeContext, roleOptions }) => {
   const { t } = useTranslation();
   // Deep links carry their own implied mode regardless of the bare-inbox
   // default for the active role — "message this specific seller" is always
@@ -333,7 +333,15 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
   // MessageOperational-{type}-{commerceProfileId}) is the same kind of
   // deep link as sellerId (MessageSeller-{userId}), just targeting a
   // specific operational identity instead of always the Seller one.
-  const inboxMode = (sellerId || messageTargetType || initialConversationId) ? 'buyer' : initialCustomerId ? 'seller' : resolveInboxMode(userRole);
+  const inboxMode = (sellerId || messageTargetType)
+    ? 'buyer'
+    : initialSellerConversationId
+      ? 'seller'
+      : initialConversationId
+        ? 'buyer'
+        : initialCustomerId
+          ? 'seller'
+          : resolveInboxMode(userRole);
   // Resolve the Business only from the active, server-issued AccountRole option.
   // This is a navigation hint; the integrations API still authorizes the request.
   const activeBusinessId = activeContext?.businessId ?? roleOptions?.find(option => Number(option.accountRoleId) === Number(activeContext?.accountRoleId))?.businessId;
@@ -373,7 +381,8 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
 
   // Notification deep links open the existing Buyer-to-Buyer thread by its
   // conversation id. They must never call the "start chat with seller" API.
-  const buyerConversationDeepLink = !!initialConversationId;
+  const buyerConversationDeepLink = !!initialConversationId && !initialSellerConversationId;
+  const sellerConversationDeepLink = !!initialSellerConversationId;
 
   // Debounced — a search endpoint that hits the DB per keystroke doesn't
   // scale, and it doesn't need to: conversation lists are small, a 300ms
@@ -388,6 +397,32 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
       setLoading(true);
       setError('');
 
+
+      // ── Notification deep link: open the exact business-owned conversation ──
+      // This route is selected from the notification's server-issued seller
+      // audience and never falls back to the personal Buyer endpoint.
+      if (sellerConversationDeepLink) {
+        const id = Number(initialSellerConversationId);
+        const res = await api.get('/business/inbox?limit=30');
+        const list = (res.data.conversations || []).map(c => ({ ...c, _mode: 'seller' }));
+        setConversations(list);
+        const match = list.find(c => Number(c.id) === id);
+        if (match) {
+          openConversation(match);
+        } else {
+          try {
+            const detail = await api.get(`/business/inbox/${id}/messages`);
+            const convo = { ...detail.data.conversation, _mode: 'seller' };
+            setConversations(prev => [convo, ...prev]);
+            setActive(convo);
+            setMessages(detail.data.messages || []);
+            setHasMoreMessages(!!detail.data.hasMore);
+          } catch {
+            setError('Mazungumzo haya hayapatikani kwenye kikasha cha biashara hii.');
+          }
+        }
+        return;
+      }
 
       // ── Notification deep link: open the existing Buyer conversation ──
       if (buyerConversationDeepLink) {
@@ -469,7 +504,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
       setConversations((response.data.conversations || []).map(c => ({ ...c, _mode: inboxMode })));
     } catch {} finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inboxMode, initialCustomerId, initialConversationId, buyerConversationDeepLink, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch, contextEpoch, activeProfileId]);
+  }, [inboxMode, initialCustomerId, initialConversationId, buyerConversationDeepLink, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch, contextEpoch, activeProfileId, initialSellerConversationId, sellerConversationDeepLink]);
 
   const fetchMessages = async (convo) => {
     try {
@@ -893,7 +928,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
   const isBusinessSeller = active && active._mode === 'seller';
   const party = active ? otherParty(active, t, currentUser?.id) : null;
   const STATUS_LABEL = { open: t('seller_inbox.status_open'), pending: t('seller_inbox.status_pending'), resolved: t('seller_inbox.status_resolved'), closed: t('seller_inbox.status_closed') };
-  const closeChat = () => { if (buyerDeepLink) onNavigate('back'); else { setActive(null); setMessages([]); setShowTools(false); setShowProducts(false); setShowOrderForm(false); } };
+  const closeChat = () => { if (buyerDeepLink || sellerConversationDeepLink) onNavigate('back'); else { setActive(null); setMessages([]); setShowTools(false); setShowProducts(false); setShowOrderForm(false); } };
   const field = { width: '100%', height: 44, padding: '0 12px', borderRadius: 12, border: '1px solid #cfd9de', fontSize: 15, boxSizing: 'border-box', outline: 'none', fontFamily: 'inherit', backgroundColor: '#fff' };
   const sheet = { backgroundColor: '#fff', borderTop: `1px solid ${LINE}`, borderRadius: '16px 16px 0 0', padding: '12px 16px', boxShadow: '0 -4px 16px rgba(0,0,0,0.06)' };
   const pillBtn = (bg, fg = '#fff') => ({ height: 44, padding: '0 18px', borderRadius: 22, border: 'none', backgroundColor: bg, color: fg, fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 });

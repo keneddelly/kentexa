@@ -583,7 +583,7 @@ function App() {
     // have just been read (their unreadCount reset server-side) — refetch
     // the badge count now instead of waiting for the next full page load.
     const leavingInbox = typeof page === 'string'
-      && (page.startsWith('SellerInbox') || page.startsWith('MessageSeller') || page.startsWith('MessageOperational'));
+      && (page.startsWith('SellerInbox') || page.startsWith('SellerConversation') || page.startsWith('MessageSeller') || page.startsWith('MessageOperational'));
     if (leavingInbox && pageName !== page) fetchInboxUnread();
 
     return navigation.navigate(pageName, params);
@@ -1091,6 +1091,10 @@ function App() {
       const conversationId = page.split('BuyerConversation-')[1];
       return requireLogin(<SellerInbox {...publicProps} initialConversationId={conversationId} />);
     }
+    if (page.startsWith('SellerConversation-')) {
+      const conversationId = page.split('SellerConversation-')[1];
+      return requireLogin(<SellerInbox {...publicProps} initialSellerConversationId={conversationId} />);
+    }
     if (page.startsWith('SellerInbox-')) {
       const customerId = page.split('SellerInbox-')[1];
       return requireLogin(<SellerInbox {...publicProps} initialCustomerId={customerId} />);
@@ -1399,7 +1403,7 @@ function App() {
       {/* Viral engine B (#381): a guest who taps Jibu, Penda, Kura, Jiunge... is invited to join here. */}
       {!isLoggedIn && <GuestJoinSheet onNavigate={handleNavigate} />}
       {isLoggedIn && !needsProfilePhoto && !needsOnboarding && page !== 'Onboarding' && page !== 'AddProfilePhoto' && page !== 'POS' && page !== 'TeamPOS'
-        && !(typeof page === 'string' && (page.startsWith('SellerInbox') || page.startsWith('MessageSeller') || page.startsWith('MessageOperational')))
+        && !(typeof page === 'string' && (page.startsWith('SellerInbox') || page.startsWith('SellerConversation') || page.startsWith('MessageSeller') || page.startsWith('MessageOperational')))
         // Tuma mzigo (send form v2) is a focused 5-step form with its own back button and an
         // "Endelea" bar pinned to the bottom: the menu bar would cover it on a phone.
         && !(typeof page === 'string' && (page.startsWith('SendShipment') || page.startsWith('SellerShipment'))) && (
