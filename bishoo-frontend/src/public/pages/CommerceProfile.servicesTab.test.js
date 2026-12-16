@@ -41,7 +41,7 @@ describe('CommerceProfile — Services tab uses the scoped endpoint, B6D-P0', ()
     const calledProviderRoute = api.get.mock.calls.some(([url]) => url.startsWith('/services/provider/'));
     expect(calledProviderRoute).toBe(false);
   });
-  
+
   test('personal profile messaging starts a Buyer-to-Buyer thread without a business profile id', async () => {
     const personalProfile = {
       id: 501, ownerId: 42, type: 'personal', displayName: 'Kened',

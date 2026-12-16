@@ -1024,7 +1024,6 @@ export class ConversationService {
     // ownerWorkspaceOverride is explicitly provided (that caller has
     // already resolved its own, different, trusted owner).
     callerWorkspaceHint?: WorkspaceHint,
-    buyerBuyerPairKey?: string | null,
   ): Promise<Conversation> {
     // Resolve the CRM channel before matching so external threads never reuse Kentexa chats.
     const customer = await this.customerRepo.findOne({ where: { id: customerId, sellerId }, relations: { seller: true } });
@@ -1078,7 +1077,8 @@ export class ConversationService {
     // Kentexa threads distinct for the same customer and seller.
     let convo = await this.convoRepo.findOne({
       where: {
-        ...(buyerBuyerPairKey ? { buyerBuyerPairKey } : { sellerId, customerId }),
+        sellerId,
+        customerId,
         status: ConversationStatus.OPEN,
         channel: conversationChannel,
         commerceProfileId: verifiedProfileId === null ? IsNull() : verifiedProfileId,
@@ -1094,7 +1094,6 @@ export class ConversationService {
       convo = this.convoRepo.create({
         sellerId,
         customerId,
-        ...(buyerBuyerPairKey ? { buyerBuyerPairKey } : {}),
         status: ConversationStatus.OPEN,
         channel: conversationChannel,
         subject: `Mazungumzo na ${customer.name}`,
@@ -1131,7 +1130,8 @@ export class ConversationService {
         if (err?.code !== '23505') throw err;
         const winner = await this.convoRepo.findOne({
           where: {
-            ...(buyerBuyerPairKey ? { buyerBuyerPairKey } : { sellerId, customerId }),
+            sellerId,
+            customerId,
             channel: conversationChannel,
             commerceProfileId: verifiedProfileId === null ? IsNull() : verifiedProfileId,
             ownerWorkspaceType: ownerWorkspace ? ownerWorkspace.ownerWorkspaceType : IsNull(),
@@ -1292,10 +1292,6 @@ export class ConversationService {
     const targetBuyerRoles = !commerceProfileId ? await this.activeBuyerRoles(sellerId) : [];
     const isBuyerToBuyer = !commerceProfileId && senderBuyerRoles.length > 0 && targetBuyerRoles.length > 0;
 
-    const buyerBuyerPairKey = isBuyerToBuyer
-      ? `${Math.min(buyer.id, sellerId)}:${Math.max(buyer.id, sellerId)}`
-      : null;
-
     let convo: Conversation | null = null;
     if (isBuyerToBuyer) {
       // The legacy conversation columns are directional (sellerId +
@@ -1330,29 +1326,10 @@ export class ConversationService {
         customer.id,
         commerceProfileId,
         isBuyerToBuyer ? null : undefined,
-        undefined,
-        buyerBuyerPairKey,
       );
     }
 
     if (isBuyerToBuyer) {
-      // Upgrade a matching legacy directional row to the canonical pair key.
-      // If another request already claimed the key, use that winner instead;
-      // never create a second thread or move/delete message history.
-      if (!convo.buyerBuyerPairKey) {
-        try {
-          await this.convoRepo.update(convo.id, { buyerBuyerPairKey });
-          convo.buyerBuyerPairKey = buyerBuyerPairKey;
-        } catch (err: any) {
-          if (err?.code !== '23505') throw err;
-          const canonical = await this.convoRepo.findOne({
-            where: { buyerBuyerPairKey: buyerBuyerPairKey! },
-            relations: { customer: true, seller: true },
-          });
-          if (!canonical) throw err;
-          convo = canonical;
-        }
-      }
       await this.convoRepo.update(convo.id, {
         scopeType: 'buyer_buyer',
         sourceType: 'direct_buyer_message',
