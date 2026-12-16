@@ -193,9 +193,14 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
     const name = formatName(who?.name) || '';
     return (
       <div data-testid={`live-comment-${c.id}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span aria-hidden="true" style={{ width: isReply ? 26 : 32, height: isReply ? 26 : 32, borderRadius: '50%', background: '#d6e4f0', color: INK, fontSize: isReply ? 11 : 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: `0 0 ${isReply ? 26 : 32}px` }}>
-          {(name || '?').charAt(0).toUpperCase()}
-        </span>
+        {who?.photo ? (
+          <img data-testid={`live-comment-photo-${c.id}`} src={who.photo} alt="" width={isReply ? 26 : 32} height={isReply ? 26 : 32}
+            style={{ width: isReply ? 26 : 32, height: isReply ? 26 : 32, borderRadius: '50%', objectFit: 'cover', flex: `0 0 ${isReply ? 26 : 32}px` }} />
+        ) : (
+          <span aria-hidden="true" style={{ width: isReply ? 26 : 32, height: isReply ? 26 : 32, borderRadius: '50%', background: '#d6e4f0', color: INK, fontSize: isReply ? 11 : 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: `0 0 ${isReply ? 26 : 32}px` }}>
+            {(name || '?').charAt(0).toUpperCase()}
+          </span>
+        )}
         <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span style={{ fontSize: 13, color: MUTED }}>
             <b style={{ color: INK }}>{name}</b> · {ago(c.createdAt, t)}
