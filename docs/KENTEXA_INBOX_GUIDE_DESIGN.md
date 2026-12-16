@@ -1,6 +1,6 @@
 # Kentexa Guide: inbox onboarding agent (design for approval)
 
-Status: **design only. Nothing is built or sent.** Per CLAUDE.md, this moves to implementation only after the product owner approves it.
+Status: **section 9 approved by the product owner on 2026-12-16 ("approve"). Implementation of sections 1–8 and the chat page is under way (PRs #568, #570). Nothing is sent to users until the approved claims, account name and Phase 1 pilot size are confirmed.**
 Date: 2026-12-16. Owner question: "how can the Kentexa AI agent train users on the platform through the inbox, so new users come back?"
 
 ## 1. What the audit found
@@ -106,3 +106,7 @@ Owner direction: the Guide should help users finish their account, suggest featu
 3. Approve the recommendation limits: one per day, two per week in total.
 4. Confirm that recommendations only use real public listings with their business identity shown.
 5. Confirm the measures in 9.4, which are usefulness, not time spent.
+
+### 9.6 Approval record
+- 2026-12-16: product owner approved the five points in 9.5 ("approve"). Limits, consent and measurement rules in 9.1–9.4 apply as written.
+- Still open before any user receives a message: approved knowledge base claims (`docs/KENTEXA_GUIDE_KB_DRAFT.md`), the official account name, the read-only baseline, and the Phase 1 pilot size.
