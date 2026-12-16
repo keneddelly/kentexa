@@ -1833,7 +1833,7 @@ export class ConversationService {
       where: { id: conversationId },
       relations: { customer: true },
     });
-    if (!convo || (customer.userId !== userId && convo.sellerId !== userId)) {
+    if (!convo || (convo.customer?.userId !== userId && convo.sellerId !== userId)) {
       throw new NotFoundException('Conversation not found');
     }
     // Buyer conversations require their customer record; narrow it once so
