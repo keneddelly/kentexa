@@ -8,7 +8,7 @@ jest.mock('../../api/api', () => ({
   __esModule: true,
   default: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
 }));
-const mockSocket = { on: jest.fn(), off: jest.fn(), emit: jest.fn() };
+var mockSocket = { on: jest.fn(), off: jest.fn(), emit: jest.fn() };
 jest.mock('../../context/SocketProvider', () => ({ useSocket: () => ({ socket: mockSocket, connected: true }) }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: key => key, i18n: { language: 'sw' } }) }));
 jest.mock('../components/LocationPicker', () => () => null);
