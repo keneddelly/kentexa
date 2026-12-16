@@ -297,10 +297,9 @@ const MessageBubble = ({ msg, mode, currentUserId, senderLabel, t, onRetry, onNa
   );
 };
 
-// The active RoleContext decides which BUSINESS inbox shows: seller/admin/manager
-// and service providers get the business inbox (/business/inbox), offices,
-// transporters and agents the operational inbox. Every role also gets the chats this
-// person started with shops (/business/my-conversations) - owner 2026-10-26.
+// The active RoleContext decides which inbox is shown. Buyer, business seller,
+// and operational conversations are intentionally separate; switching the active
+// role changes the inbox endpoint and identity.
 const resolveInboxMode = (userRole) => {
   if (userRole === 'seller' || userRole === 'admin' || userRole === 'manager' || userRole === 'service_provider') return 'seller';
   if (userRole === 'agent' || userRole === 'super_agent' || userRole === 'transport_provider') return 'operational';
