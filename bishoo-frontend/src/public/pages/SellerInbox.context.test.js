@@ -8,7 +8,8 @@ jest.mock('../../api/api', () => ({
   __esModule: true,
   default: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
 }));
-jest.mock('../../context/SocketProvider', () => ({ useSocket: () => ({ socket: null, connected: false }) }));
+const mockSocket = { on: jest.fn(), off: jest.fn(), emit: jest.fn() };
+jest.mock('../../context/SocketProvider', () => ({ useSocket: () => ({ socket: mockSocket, connected: true }) }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: key => key, i18n: { language: 'sw' } }) }));
 jest.mock('../components/LocationPicker', () => () => null);
 
@@ -57,6 +58,17 @@ test.each(['buyer', 'customer_care', 'arbitrator'])('role "%s" sees only the cha
   render(<SellerInbox onNavigate={jest.fn()} userRole={userRole} currentUser={{ id: 1 }} contextEpoch={1} />);
   await waitFor(() => expect(paths().some(p => p.startsWith('/business/my-conversations?'))).toBe(true));
   expect(paths().some(p => p.startsWith('/business/inbox') || p.startsWith('/business/operational-inbox'))).toBe(false);
+});
+
+test('inboxUpdated refetches the list so a newly created conversation appears', async () => {
+  render(<SellerInbox onNavigate={jest.fn()} userRole="seller" currentUser={{ id: 1 }} contextEpoch={1} />);
+  await waitFor(() => expect(paths().filter(p => p.startsWith('/business/inbox?')).length).toBe(1));
+
+  const listener = mockSocket.on.mock.calls.find(([event]) => event === 'inboxUpdated')?.[1];
+  expect(listener).toEqual(expect.any(Function));
+  listener({ conversationId: 99 });
+
+  await waitFor(() => expect(paths().filter(p => p.startsWith('/business/inbox?')).length).toBe(2));
 });
 
 test('a seller sees customers and shops they wrote to; chips filter; archived hidden; no emoji', async () => {
