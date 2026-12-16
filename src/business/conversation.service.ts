@@ -1441,7 +1441,7 @@ export class ConversationService {
         .createQueryBuilder()
         .update()
         .set({ isRead: true, readAt: () => 'NOW()' } as any)
-        .where('"conversationId" = :conversationId', { conversationId })
+        .where('"conversation_id" = :conversationId', { conversationId })
         .andWhere('"isRead" = false')
         .andWhere('"senderType" IN (:...fromOtherSide)', { fromOtherSide })
         .execute();
@@ -1629,7 +1629,7 @@ export class ConversationService {
           .set({ isRead: true, readAt: () => 'NOW()' } as any)
           .where('"conversationId" = :conversationId', { conversationId })
           .andWhere('"isRead" = false')
-          .andWhere('"senderId" != :userId', { userId })
+          .andWhere('"sender_id" != :userId', { userId })
           .andWhere('"senderType" = :senderType', { senderType: MessageSenderType.CUSTOMER })
           .execute();
         if (this.flags.isEnabled('SCOPED_CONVERSATION_DUAL_WRITE')) {
