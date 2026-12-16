@@ -1346,7 +1346,7 @@ export class ConversationService {
         } catch (err: any) {
           if (err?.code !== '23505') throw err;
           const canonical = await this.convoRepo.findOne({
-            where: { buyerBuyerPairKey },
+            where: { buyerBuyerPairKey: buyerBuyerPairKey! },
             relations: { customer: true, seller: true },
           });
           if (!canonical) throw err;
