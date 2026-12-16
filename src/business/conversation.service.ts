@@ -1771,6 +1771,10 @@ export class ConversationService {
           emailInstant: true,
           actionPage: 'MessageSeller',
           actionParam: String(sellerId),
+          // Preserve the exact Commerce Profile that owns this conversation.
+          // Without it, tapping a notification can start/open a different
+          // account-level thread and hide the existing business conversation.
+          actionCommerceProfileId: convo.commerceProfileId || undefined,
           ...(this.flags.isEnabled('SCOPED_NOTIFICATION_DUAL_WRITE') && buyerRecipientRole
             ? {
                 audienceScope: 'ROLE',
