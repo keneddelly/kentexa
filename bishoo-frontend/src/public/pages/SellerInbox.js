@@ -52,8 +52,8 @@ export const dayLabel = (value) => {
 };
 
 // "Mine" = my own outgoing messages: flips with the side of the chat I am on.
-const isMineMsg = (msg, mode) => (mode === 'buyer'
-  ? msg.senderType === 'customer'
+const isMineMsg = (msg, mode, currentUserId) => (mode === 'buyer'
+  ? Number(msg.senderId) === Number(currentUserId)
   : (msg.senderType === 'seller' || msg.senderType === 'employee'));
 
 const Icon = ({ d, size = 20, color = MUTED, sw = 2, fill = 'none' }) => (
@@ -169,8 +169,8 @@ const ConversationRow = ({ convo, onClick, t, menuOpen, onOpenMenu, onCloseMenu,
 
 const cardBox = { backgroundColor: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', overflow: 'hidden' };
 
-const MessageBubble = ({ msg, mode, t, onRetry, onNavigate, onUnsend }) => {
-  const isMine = isMineMsg(msg, mode);
+const MessageBubble = ({ msg, mode, currentUserId, t, onRetry, onNavigate, onUnsend }) => {
+  const isMine = isMineMsg(msg, mode, currentUserId);
   const isSystem = msg.senderType === 'system';
   const isNote = msg.isNote;
 
@@ -312,7 +312,7 @@ const CHIPS = [
   { key: 'archived', label: 'Zilizohifadhiwa', seller: true },
 ];
 
-const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetType, messageTargetId, userRole, messageCommerceProfileId, messageContextType, messageContextId, currentUser, activeProfileId, contextEpoch, activeContext, roleOptions }) => {
+const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sellerId, messageTargetType, messageTargetId, userRole, messageCommerceProfileId, messageContextType, messageContextId, currentUser, activeProfileId, contextEpoch, activeContext, roleOptions }) => {
   const { t } = useTranslation();
   // Deep links carry their own implied mode regardless of the bare-inbox
   // default for the active role — "message this specific seller" is always
@@ -324,7 +324,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
   // MessageOperational-{type}-{commerceProfileId}) is the same kind of
   // deep link as sellerId (MessageSeller-{userId}), just targeting a
   // specific operational identity instead of always the Seller one.
-  const inboxMode = (sellerId || messageTargetType) ? 'buyer' : initialCustomerId ? 'seller' : resolveInboxMode(userRole);
+  const inboxMode = (sellerId || messageTargetType || initialConversationId) ? 'buyer' : initialCustomerId ? 'seller' : resolveInboxMode(userRole);
   // Resolve the Business only from the active, server-issued AccountRole option.
   // This is a navigation hint; the integrations API still authorizes the request.
   const activeBusinessId = activeContext?.businessId ?? roleOptions?.find(option => Number(option.accountRoleId) === Number(activeContext?.accountRoleId))?.businessId;
@@ -362,6 +362,10 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
   // (MessageOperational-{type}-{commerceProfileId}).
   const buyerDeepLink = !!sellerId || !!messageTargetType;
 
+  // Notification deep links open the existing Buyer-to-Buyer thread by its
+  // conversation id. They must never call the "start chat with seller" API.
+  const buyerConversationDeepLink = !!initialConversationId;
+
   // Debounced — a search endpoint that hits the DB per keystroke doesn't
   // scale, and it doesn't need to: conversation lists are small, a 300ms
   // pause after the user stops typing is imperceptible.
@@ -375,6 +379,32 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
       setLoading(true);
       setError('');
 
+
+      // ── Notification deep link: open the existing Buyer conversation ──
+      if (buyerConversationDeepLink) {
+        const res = await api.get(`/business/my-conversations?limit=50`);
+        const list = (res.data.conversations || []).map(c => ({ ...c, _mode: 'buyer' }));
+        setConversations(list);
+        const match = list.find(c => Number(c.id) === Number(initialConversationId));
+        if (match) {
+          openConversation(match);
+        } else {
+          // Older threads may not be in the first inbox page. Resolve the
+          // notification's exact conversation id directly; the API still
+          // authorizes the logged-in Buyer before returning any messages.
+          try {
+            const detail = await api.get(`/business/my-conversations/${Number(initialConversationId)}/messages`);
+            const convo = { ...detail.data.conversation, _mode: 'buyer' };
+            setConversations(prev => [convo, ...prev]);
+            setActive(convo);
+            setMessages(detail.data.messages || []);
+            setHasMoreMessages(!!detail.data.hasMore);
+          } catch {
+            setError('Mazungumzo haya hayapatikani kwenye kikasha chako.');
+          }
+        }
+        return;
+      }
 
       // ── Deep-linked: open/start a single conversation as the buyer ──────
       if (buyerDeepLink) {
@@ -446,7 +476,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
       ]);
     } catch {} finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inboxMode, initialCustomerId, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch]);
+  }, [inboxMode, initialCustomerId, initialConversationId, buyerConversationDeepLink, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch]);
 
   const fetchMessages = async (convo) => {
     try {
@@ -1044,7 +1074,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
                           <span data-testid="day-separator" style={{ fontSize: 12, color: MUTED, backgroundColor: '#fff', padding: '4px 10px', borderRadius: 8 }}>{g.label}</span>
                         </div>
                       )}
-                      {g.items.map(msg => <MessageBubble key={msg.id} msg={msg} mode={active._mode} t={t} onRetry={handleRetry} onUnsend={handleUnsend} onNavigate={onNavigate} />)}
+                      {g.items.map(msg => <MessageBubble key={msg.id} msg={msg} mode={active._mode} currentUserId={currentUser?.id} t={t} onRetry={handleRetry} onUnsend={handleUnsend} onNavigate={onNavigate} />)}
                     </React.Fragment>
                   ))}
                 </>

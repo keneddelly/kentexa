@@ -1087,6 +1087,10 @@ function App() {
       return isLoggedIn ? <MyOrders {...publicProps} /> : <Welcome {...publicProps} />;
     if (page.startsWith('VerifyReceipt-'))
       return <VerifyReceipt {...publicProps} initialReceipt={page.split('VerifyReceipt-')[1]} />;
+    if (page.startsWith('BuyerConversation-')) {
+      const conversationId = page.split('BuyerConversation-')[1];
+      return requireLogin(<SellerInbox {...publicProps} initialConversationId={conversationId} />);
+    }
     if (page.startsWith('SellerInbox-')) {
       const customerId = page.split('SellerInbox-')[1];
       return requireLogin(<SellerInbox {...publicProps} initialCustomerId={customerId} />);
