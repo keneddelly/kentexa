@@ -297,9 +297,8 @@ const MessageBubble = ({ msg, mode, currentUserId, senderLabel, t, onRetry, onNa
   );
 };
 
-// The active RoleContext decides which inbox is shown. Buyer, business seller,
-// and operational conversations are intentionally separate; switching the active
-// role changes the inbox endpoint and identity.
+// The active RoleContext selects the received business/operational inbox; personal
+// conversations started with shops remain visible in every role.
 const resolveInboxMode = (userRole) => {
   if (userRole === 'seller' || userRole === 'admin' || userRole === 'manager' || userRole === 'service_provider') return 'seller';
   if (userRole === 'agent' || userRole === 'super_agent' || userRole === 'transport_provider') return 'operational';
@@ -317,6 +316,7 @@ const CHIPS = [
   { key: 'all', label: 'Zote' },
   { key: 'unread', label: 'Hazijasomwa' },
   { key: 'customers', label: 'Wateja', business: true },
+  { key: 'started', label: 'Nimewaandikia', business: true },
   { key: 'assigned', label: 'Nilizopewa', seller: true },
   { key: 'archived', label: 'Zilizohifadhiwa', seller: true },
 ];
@@ -493,15 +493,23 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, ini
         return;
       }
 
-      // ── Bare inbox — one active role, one conversation family.
-      // Buyer-to-business chats are visible only while the Buyer role is active.
-      // Customer-to-business chats are visible only while the Seller role is active.
-      // Never merge /business/my-conversations into a business inbox: doing so
-      // makes messages sent under different identities appear in one mailbox.
+      // Unified personal inbox: always include conversations started by this
+      // person with shops, regardless of the currently active role. Also include
+      // the active role's received inbox. Keep each row's _mode so opening and
+      // replying continues through the correct identity and endpoint.
       const searchParam = debouncedSearch ? `&search=${encodeURIComponent(debouncedSearch)}` : '';
-      const endpoint = API_BASE_FOR_MODE[inboxMode] || API_BASE_FOR_MODE.buyer;
-      const response = await api.get(`${endpoint}?limit=30${searchParam}`);
-      setConversations((response.data.conversations || []).map(c => ({ ...c, _mode: inboxMode })));
+      const mine = api.get(`/business/my-conversations?limit=30${searchParam}`)
+        .then(r => (r.data.conversations || []).map(c => ({ ...c, _mode: 'buyer' })));
+      const business = inboxMode === 'seller'
+        ? api.get(`/business/inbox?limit=30${searchParam}`).then(r => (r.data.conversations || []).map(c => ({ ...c, _mode: 'seller' })))
+        : inboxMode === 'operational'
+          ? api.get(`/business/operational-inbox?limit=30${searchParam}`).then(r => (r.data.conversations || []).map(c => ({ ...c, _mode: 'operational' })))
+          : Promise.resolve([]);
+      const [biz, own] = await Promise.allSettled([business, mine]);
+      setConversations([
+        ...(biz.status === 'fulfilled' ? biz.value : []),
+        ...(own.status === 'fulfilled' ? own.value : []),
+      ]);
     } catch {} finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inboxMode, initialCustomerId, initialConversationId, buyerConversationDeepLink, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch, contextEpoch, activeProfileId, initialSellerConversationId, sellerConversationDeepLink]);
@@ -910,6 +918,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, ini
       if (archived) return false;
       if (chip === 'unread') return unreadOf(c) > 0;
       if (chip === 'customers') return c._mode !== 'buyer';
+      if (chip === 'started') return c._mode === 'buyer';
       if (chip === 'assigned') return c._mode === 'seller' && (c.assignedToId === currentUser?.id || c.assignedTo?.id === currentUser?.id);
       return true;
     })
