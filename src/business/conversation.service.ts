@@ -1441,7 +1441,7 @@ export class ConversationService {
         .createQueryBuilder()
         .update()
         .set({ isRead: true, readAt: () => 'NOW()' } as any)
-        .where('"conversation_id" = :conversationId', { conversationId })
+        .where('"conversationId" = :conversationId', { conversationId })
         .andWhere('"isRead" = false')
         .andWhere('"senderType" IN (:...fromOtherSide)', { fromOtherSide })
         .execute();
@@ -1627,7 +1627,7 @@ export class ConversationService {
         await this.convoRepo.update(conversationId, { buyerUnreadCount: 0 });
         await this.msgRepo.createQueryBuilder().update()
           .set({ isRead: true, readAt: () => 'NOW()' } as any)
-          .where('"conversationId" = :conversationId', { conversationId })
+          .where('"conversation_id" = :conversationId', { conversationId })
           .andWhere('"isRead" = false')
           .andWhere('"sender_id" != :userId', { userId })
           .andWhere('"senderType" = :senderType', { senderType: MessageSenderType.CUSTOMER })
