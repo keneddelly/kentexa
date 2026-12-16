@@ -1431,6 +1431,7 @@ function App() {
           myProfiles={myProfiles}
           onOpenSwitcher={() => setShowProfileSwitcher(true)}
           switching={roleSwitching}
+          inboxUnread={inboxUnread}
         />
       )}
       {showProfileSwitcher && (

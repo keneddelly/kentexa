@@ -4721,6 +4721,7 @@
     "customer_fallback": "Mteja",
     "start_failed": "Imeshindwa kuanza mazungumzo na muuzaji huyu.",
     "start_customer_failed": "Imeshindwa kuanza mazungumzo. Hakikisha mteja yupo.",
+    "wrong_role": "Badilisha kwenda akaunti ya biashara ambayo mazungumzo haya ni yake ili uyafungue.",
     "filter_open": "Wazi",
     "filter_pending": "Inasubiri",
     "filter_resolved": "Imekamilika",
