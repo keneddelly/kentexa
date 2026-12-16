@@ -470,7 +470,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
       setConversations((response.data.conversations || []).map(c => ({ ...c, _mode: inboxMode })));
     } catch {} finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inboxMode, initialCustomerId, initialConversationId, buyerConversationDeepLink, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch]);
+  }, [inboxMode, initialCustomerId, initialConversationId, buyerConversationDeepLink, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch, contextEpoch, activeProfileId]);
 
   const fetchMessages = async (convo) => {
     try {
