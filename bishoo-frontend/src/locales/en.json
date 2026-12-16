@@ -6558,5 +6558,18 @@
     "room_ended_badge": "ENDED",
     "room_missing": "This discussion could not be found.",
     "room_back": "Back to Home"
+  },
+  "push_card": {
+    "title": "Turn on KenteXa alerts",
+    "body_off": "Get alerts for orders, messages, jobs and Resale offers right away.",
+    "body_denied": "Alerts are blocked in this browser. Allow KenteXa in your browser settings.",
+    "body_denied_app": "Alerts are blocked. Open your phone's Settings, Apps, KenteXa, Notifications, then allow them.",
+    "body_ios": "On iPhone, add KenteXa to your Home Screen (Share, then Add to Home Screen), open it from there, then turn alerts on.",
+    "body_inapp": "Open KenteXa in Chrome or Safari to turn on alerts.",
+    "body_unsupported": "This browser cannot receive alerts. Open KenteXa in Chrome.",
+    "body_unavailable": "Alerts could not be turned on just now. Please try again.",
+    "on": "Turn on alerts",
+    "retry": "Try again",
+    "later": "Later"
   }
 }

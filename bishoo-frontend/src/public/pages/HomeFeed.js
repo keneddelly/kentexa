@@ -27,7 +27,6 @@ import PostPhotos from '../components/PostPhotos';
 import PollBlock from '../components/PollBlock';
 import PostSafetyMenu from '../components/PostSafetyMenu';
 import TopicPicker from '../components/TopicPicker';
-import { isReturningVisitor } from '../../utils/visits';
 import LeoKwako from '../components/LeoKwako';
 import NewcomerNudge from '../components/NewcomerNudge';
 import ResaleStartCard from '../components/ResaleStartCard';
@@ -2153,7 +2152,7 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
           </div>
         </div>
       )}
-      {isLoggedIn && isReturningVisitor() && <AppPushCard variant="banner" allowDenied={false} />}
+      {isLoggedIn && <AppPushCard variant="banner" allowDenied />}
       {/* ── Top bar ── */}
       <div style={{ position:'sticky', top:0, zIndex:200, backgroundColor:WH,
         borderBottom:'1px solid #F1F5F9', paddingTop:'env(safe-area-inset-top, 0px)' }}>

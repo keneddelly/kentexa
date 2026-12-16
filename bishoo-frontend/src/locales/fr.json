@@ -6481,5 +6481,18 @@
     "room_ended_badge": "TERMINÉE",
     "room_missing": "Cette discussion est introuvable.",
     "room_back": "Retour à l'accueil"
+  },
+  "push_card": {
+    "title": "Activer les alertes KenteXa",
+    "body_off": "Recevez tout de suite les alertes pour les commandes, messages, emplois et offres Uza tena.",
+    "body_denied": "Les alertes sont bloquées dans ce navigateur. Autorisez KenteXa dans les paramètres du navigateur.",
+    "body_denied_app": "Les alertes sont bloquées. Ouvrez Paramètres, Applications, KenteXa, Notifications, puis autorisez-les.",
+    "body_ios": "Sur iPhone, ajoutez KenteXa à l'écran d'accueil (Partager, puis Sur l'écran d'accueil), ouvrez-la depuis là, puis activez les alertes.",
+    "body_inapp": "Ouvrez KenteXa dans Chrome ou Safari pour activer les alertes.",
+    "body_unsupported": "Ce navigateur ne peut pas recevoir d'alertes. Ouvrez KenteXa dans Chrome.",
+    "body_unavailable": "Impossible d'activer les alertes pour le moment. Réessayez.",
+    "on": "Activer les alertes",
+    "retry": "Réessayer",
+    "later": "Plus tard"
   }
 }
