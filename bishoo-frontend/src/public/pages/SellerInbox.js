@@ -469,7 +469,37 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
           : '/business/my-conversations';
       const mode = inboxMode === 'seller' ? 'seller' : inboxMode === 'operational' ? 'operational' : 'buyer';
       const res = await api.get(`${endpoint}?limit=30${searchParam}`);
-      setConversations((res.data.conversations || []).map(c => ({ ...c, _mode: mode })));
+      let list = (res.data.conversations || []).map(c => ({ ...c, _mode: mode }));
+      // Older operational conversations did not persist commerceProfileId.
+      // Resolve their exact public profile from the server-owned workspace
+      // type + owner user, never from a CRM customer id or guessed profile id.
+      if (mode === 'buyer') {
+        const profileTypeForWorkspace = {
+          seller_profile: 'business',
+          agent: 'agent',
+          super_agent: 'hub',
+          transport_provider: 'transport_provider',
+          service_provider: 'service_provider',
+        };
+        const needsProfile = list.filter(c =>
+          !c.commerceProfile?.id && c.sellerId && profileTypeForWorkspace[c.ownerWorkspaceType]
+        );
+        const ownerIds = [...new Set(needsProfile.map(c => Number(c.sellerId)))];
+        const profilesByOwner = new Map();
+        await Promise.all(ownerIds.map(async ownerId => {
+          try {
+            const profileRes = await api.get(`/profiles/for-user/${ownerId}`);
+            profilesByOwner.set(ownerId, profileRes.data || []);
+          } catch { profilesByOwner.set(ownerId, []); }
+        }));
+        list = list.map(c => {
+          if (c.commerceProfile?.id || !profileTypeForWorkspace[c.ownerWorkspaceType]) return c;
+          const expectedType = profileTypeForWorkspace[c.ownerWorkspaceType];
+          const profile = (profilesByOwner.get(Number(c.sellerId)) || []).find(p => p.type === expectedType);
+          return profile ? { ...c, commerceProfile: { id: profile.id, displayName: profile.displayName, photoUrl: profile.photoUrl || null } } : c;
+        });
+      }
+      setConversations(list);
     } catch {} finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inboxMode, initialCustomerId, initialConversationId, buyerConversationDeepLink, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch]);
@@ -480,7 +510,14 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
       const res = await api.get(`${API_BASE_FOR_MODE[convo._mode] || API_BASE_FOR_MODE.seller}/${convo.id}/messages`);
       setMessages(res.data.messages || []);
       setHasMoreMessages(!!res.data.hasMore);
-      setActive({ ...res.data.conversation, _mode: convo._mode });
+      setActive({
+        ...convo,
+        ...res.data.conversation,
+        _mode: convo._mode,
+        // Preserve the profile resolved from the inbox list when the older
+        // message-detail response does not yet include it.
+        commerceProfile: res.data.conversation?.commerceProfile || convo.commerceProfile || null,
+      });
     } catch {} finally { setMsgLoading(false); }
   };
 
@@ -788,15 +825,41 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
 
   const handleRetry = (msg) => msg._file ? handleAttachImage(msg._file, msg.id) : handleSend(msg);
 
-  // Open the other person's profile from the chat header. Buyer: the seller's business profile.
-  // Seller: the customer's profile.
-  const openProfile = () => {
+  // Open the actual other participant's public profile. BusinessCustomer.id
+  // is a CRM row id, never a User id; direct Buyer-to-Buyer conversations
+  // are directional legacy rows, so choose the participant opposite me.
+  const openProfile = async () => {
     if (!active) return;
     if (active._mode === 'buyer') {
-      if (active.sellerId) onNavigate(`CommerceProfile-${active.sellerId}`, { commerceProfileId: active.commerceProfile?.id || undefined });
+      if (active.isBuyerToBuyer) {
+        const iAmCustomer = Number(active.customer?.userId) === Number(currentUser?.id);
+        const otherUserId = iAmCustomer ? active.sellerId : active.customer?.userId;
+        if (otherUserId) onNavigate(`CommerceProfile-${otherUserId}`);
+        return;
+      }
+      if (!active.sellerId) return;
+      let profileId = active.commerceProfile?.id || null;
+      if (!profileId && active.ownerWorkspaceType) {
+        const expectedType = {
+          seller_profile: 'business',
+          agent: 'agent',
+          super_agent: 'hub',
+          transport_provider: 'transport_provider',
+          service_provider: 'service_provider',
+        }[active.ownerWorkspaceType];
+        if (expectedType) {
+          try {
+            const r = await api.get(`/profiles/for-user/${active.sellerId}`);
+            profileId = (r.data || []).find(p => p.type === expectedType)?.id || null;
+          } catch { /* keep the safe account-level fallback */ }
+        }
+      }
+      onNavigate(`CommerceProfile-${active.sellerId}`, { commerceProfileId: profileId || undefined });
       return;
     }
-    const uid = active.customer?.id || active.customerId;
+    // Seller/operational inbox: navigate to the customer's real Kentexa
+    // account, not the seller-specific BusinessCustomer CRM record.
+    const uid = active.customer?.userId;
     if (uid) onNavigate(`CommerceProfile-${uid}`);
   };
 
