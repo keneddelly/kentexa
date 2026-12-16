@@ -119,6 +119,29 @@ test('direct buyer chat opens the other participant profile in either row direct
   expect(onNavigate).toHaveBeenCalledWith('CommerceProfile-20');
 });
 
+test('operational buyer conversation resolves the exact hub profile for header and navigation', async () => {
+  api.get.mockImplementation((path) => {
+    if (path.startsWith('/business/my-conversations?')) return Promise.resolve({ data: { conversations: [{
+      id: 12, sellerId: 50, ownerWorkspaceType: 'super_agent', ownerWorkspaceId: 88,
+      lastMessageAt: now, seller: { name: 'Owner account' }, customer: { id: 1201, userId: 10, name: 'Mimi' },
+    }] } });
+    if (path === '/profiles/for-user/50') return Promise.resolve({ data: [
+      { id: 777, type: 'hub', displayName: 'Kariakoo Super Agent', photoUrl: '/hub.png' },
+      { id: 778, type: 'personal', displayName: 'Owner personal' },
+    ] });
+    if (path === '/business/my-conversations/12/messages') return Promise.resolve({ data: {
+      conversation: { id: 12, sellerId: 50, ownerWorkspaceType: 'super_agent', ownerWorkspaceId: 88, seller: { name: 'Owner account' }, customer: { id: 1201, userId: 10, name: 'Mimi' } },
+      messages: [], hasMore: false,
+    } });
+    return Promise.resolve({ data: [] });
+  });
+  const onNavigate = jest.fn();
+  render(<SellerInbox onNavigate={onNavigate} userRole="buyer" currentUser={{ id: 10 }} contextEpoch={1} />);
+  fireEvent.click(await screen.findByText('Kariakoo Super Agent'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Kariakoo Super Agent' }));
+  await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('CommerceProfile-50', { commerceProfileId: 777 }));
+});
+
 test('seller tools live behind +', async () => {
   render(<SellerInbox onNavigate={jest.fn()} userRole="seller" currentUser={{ id: 1 }} contextEpoch={1} />);
   fireEvent.click(await screen.findByText('Asha'));
