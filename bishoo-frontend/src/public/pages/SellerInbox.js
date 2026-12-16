@@ -668,7 +668,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, ini
       socket.off('messagesRead', onMessagesRead);
       socket.off('inboxUpdated', onInboxUpdated);
     };
-  }, [socket, fetchInbox]);
+  }, [socket, fetchInbox, buyerDeepLink, buyerConversationDeepLink, initialCustomerId]);
 
   // Joins/leaves the conversation:{id} room as the open thread changes —
   // the server re-verifies participation on every join, so this can't be
