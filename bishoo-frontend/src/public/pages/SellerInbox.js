@@ -627,10 +627,21 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
       setMessages(prev => prev.map(m => (isMineMsg(m, open._mode) ? { ...m, isRead: true } : m)));
     };
 
+    // New conversations are not present in the current list, so the
+    // newMessage handler above cannot update them with a map(). The server
+    // emits inboxUpdated to the recipient's role room for exactly this case;
+    // reload the authorized inbox so the new thread appears immediately.
+    const onInboxUpdated = () => { fetchInbox(); };
+
     socket.on('newMessage', onNewMessage);
     socket.on('messagesRead', onMessagesRead);
-    return () => { socket.off('newMessage', onNewMessage); socket.off('messagesRead', onMessagesRead); };
-  }, [socket]);
+    socket.on('inboxUpdated', onInboxUpdated);
+    return () => {
+      socket.off('newMessage', onNewMessage);
+      socket.off('messagesRead', onMessagesRead);
+      socket.off('inboxUpdated', onInboxUpdated);
+    };
+  }, [socket, fetchInbox]);
 
   // Joins/leaves the conversation:{id} room as the open thread changes —
   // the server re-verifies participation on every join, so this can't be
