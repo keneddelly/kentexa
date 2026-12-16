@@ -1512,9 +1512,11 @@ export class ConversationService {
       if (!buyerRole) throw new NotFoundException('Conversation not found');
     }
 
-    const isBuyerToBuyer = !!convo.customer?.userId && !!convo.sellerId &&
-      convo.customer.userId !== convo.sellerId &&
-      (convo.customer.userId === userId || convo.sellerId === userId);
+    const recipientBuyerRole = convo.customer?.userId && convo.customer.userId !== convo.sellerId
+      ? await this.resolveAccountRoleFor(convo.sellerId, AccountRoleType.BUYER).catch(() => null)
+      : null;
+    const isBuyerToBuyer = !!recipientBuyerRole &&
+      (convo.customer?.userId === userId || convo.sellerId === userId);
     const { messages, hasMore } = await this.fetchMessagePage(
       conversationId,
       before,
@@ -1838,7 +1840,10 @@ export class ConversationService {
       const buyerRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
       if (!buyerRole) throw new NotFoundException('Conversation not found');
     }
-    const buyerToBuyer = !!convo.customer?.userId && convo.customer.userId !== convo.sellerId;
+    const recipientBuyerRole = convo.customer?.userId && convo.customer.userId !== convo.sellerId
+      ? await this.resolveAccountRoleFor(convo.sellerId, AccountRoleType.BUYER).catch(() => null)
+      : null;
+    const buyerToBuyer = !!recipientBuyerRole;
     const senderIsRecipient = buyerToBuyer && convo.sellerId === userId;
     const recipientUserId = senderIsRecipient ? convo.customer.userId : convo.sellerId;
 
