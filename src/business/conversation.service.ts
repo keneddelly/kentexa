@@ -548,7 +548,19 @@ export class ConversationService {
       .createQueryBuilder('c')
       .leftJoinAndSelect('c.customer', 'customer')
       .leftJoinAndSelect('c.seller', 'seller')
-      .where('(customer.user_id = :userId OR c.seller_id = :userId)', { userId });
+      .where(`customer.user_id = :userId OR (
+        c.seller_id = :userId AND EXISTS (
+          SELECT 1 FROM conversation_participant cp
+          INNER JOIN account_role ar ON ar.id = cp.account_role_id
+          WHERE cp.conversation_id = c.id
+            AND cp."principalType" = 'account_role'
+            AND cp."participantKind" = 'buyer'
+            AND cp.status = 'active'
+            AND ar.user_id = :userId
+            AND ar.role_type = 'buyer'
+            AND ar.status = 'active'
+        )
+      )`, { userId });
 
     if (params.search) {
       query.andWhere(
@@ -1499,6 +1511,7 @@ export class ConversationService {
 
     if (!before) {
       if (isBuyerToBuyer) {
+        await this.convoRepo.update(conversationId, { buyerUnreadCount: 0 });
         await this.msgRepo.createQueryBuilder().update()
           .set({ isRead: true, readAt: () => 'NOW()' } as any)
           .where('"conversationId" = :conversationId', { conversationId })
@@ -1833,7 +1846,9 @@ export class ConversationService {
       lastMessagePreview: dto.content?.slice(0, 100) || '[Picha]',
       status: ConversationStatus.OPEN,
       messageCount: () => '"messageCount" + 1',
-      ...(senderIsRecipient ? { buyerUnreadCount: () => '"buyerUnreadCount" + 1' } : { unreadCount: () => '"unreadCount" + 1' }),
+      ...(buyerToBuyer
+        ? { buyerUnreadCount: () => '"buyerUnreadCount" + 1' }
+        : { unreadCount: () => '"unreadCount" + 1' }),
     });
 
     let sellerRecipientRole: AccountRole | null = null;
