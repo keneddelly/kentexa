@@ -1855,6 +1855,7 @@
     "view": "Tazama"
   },
   "home_feed": {
+    "messages": "Ujumbe",
     "user_fallback": "Mtumiaji",
     "just_now": "Just now",
     "minutes_ago": "Dakika {{count}}",
