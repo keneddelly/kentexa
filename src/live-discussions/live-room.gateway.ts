@@ -66,6 +66,12 @@ export class LiveRoomGateway {
   }
 
   /** Called after a comment is saved. */
+  /** Tells everyone in the room that its cover, summary, score or status changed; they reload it. */
+  announceDetails(postId: number): void {
+    if (!this.server || !postId) return;
+    this.server.to(this.room(postId)).emit('details', { postId });
+  }
+
   announceComment(postId: number): void {
     if (!this.server || !postId) return;
     this.server.to(this.room(postId)).emit('comment', { postId });
