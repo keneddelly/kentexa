@@ -23,16 +23,19 @@ const ago = (iso, t) => {
   return `${Math.floor(s / 3600)} ${t('live.room_ago_hr')}`;
 };
 
-export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, onNavigate, currentUser = null }) {
+export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, onNavigate, currentUser = null, page = false, onDetailsChanged = null }) {
   const { t } = useTranslation();
   const postId = discussion.postId;
   // Locked by the organiser or Kentexa: no new comments (owner approved 2026-12-14).
-  const locked = discussion.isLocked === true;
+  const isEnded = discussion.status === 'ended';
+  const locked = discussion.isLocked === true || isEnded;
   const [comments, setComments] = useState([]);
   const [pending, setPending] = useState([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const detailsRef = useRef(null);
+  detailsRef.current = onDetailsChanged;
   // Top of the room: cover, headline, summary and score. Only the organiser (or an admin) edits them.
   const [details, setDetails] = useState(discussion.eventDetails || {});
   useEffect(() => { setDetails(discussion.eventDetails || {}); }, [discussion.id, discussion.eventDetails]);
@@ -132,6 +135,7 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
       socket.emit('join', { postId });
       socket.on('presence', (p) => { if (p && p.postId === postId) setPeople(Number(p.count) || 0); });
       socket.on('comment', (p) => { if (p && p.postId === postId) loadRef.current({ silent: true }); });
+      socket.on('details', (p) => { if (p && p.postId === postId && detailsRef.current) detailsRef.current(); });
     } catch {
       socket = null; // the 15-second check below still keeps the room current
     }
@@ -218,9 +222,11 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
 
   return (
     <div data-testid="live-room" role="dialog" aria-modal="true" aria-label={discussion.title}
-      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15,20,25,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))', boxSizing: 'border-box' }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{ width: '100%', maxWidth: 520, height: 'min(78vh, calc(100vh - 160px))', background: '#fff', borderRadius: '18px 18px 0 0', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      style={page
+        ? { position: 'fixed', inset: 0, zIndex: 1000, background: '#fff', display: 'flex', justifyContent: 'center' }
+        : { position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15,20,25,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))', boxSizing: 'border-box' }}
+      onClick={page ? undefined : (e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div style={{ width: '100%', maxWidth: page ? 720 : 520, height: page ? '100%' : 'min(78vh, calc(100vh - 160px))', background: '#fff', borderRadius: page ? 0 : '18px 18px 0 0', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0 4px' }}>
           <span style={{ width: 40, height: 4, borderRadius: 2, background: '#cfd9de' }} />
         </div>
@@ -233,7 +239,10 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
           <button type="button" onClick={onClose} aria-label={t('live.room_close')}
             style={{ position: 'absolute', top: 8, right: 10, background: 'rgba(15,20,25,0.55)', color: '#fff', border: 'none', borderRadius: '50%', width: 32, height: 32, fontSize: 20, lineHeight: 1, cursor: 'pointer' }}>×</button>
           <div style={{ position: 'absolute', left: 16, right: 16, bottom: 12, color: '#fff' }}>
-            {discussion.status === 'active' && (
+            {isEnded && (
+          <span data-testid="live-room-ended-badge" style={{ position: 'absolute', left: 16, top: 12, background: '#374151', color: '#fff', borderRadius: 4, padding: '2px 7px', fontSize: 11, fontWeight: 800, letterSpacing: 0.5 }}>{t('live.room_ended_badge')}</span>
+        )}
+        {discussion.status === 'active' && (
               <span data-testid="live-room-live" style={{ display: 'inline-block', background: '#dc2626', borderRadius: 4, padding: '2px 7px', fontSize: 11, fontWeight: 800, letterSpacing: 0.5, marginBottom: 6 }}>{t('live.room_live')}</span>
             )}
             <div style={{ fontSize: 18, fontWeight: 800, lineHeight: '22px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{discussion.title}</div>
@@ -338,7 +347,7 @@ export default function LiveDiscussionRoom({ discussion, isLoggedIn, onClose, on
             </span>
           )}
           {locked ? (
-            <span data-testid="live-room-locked" style={{ fontSize: 14, fontWeight: 700, color: MUTED, textAlign: 'center', padding: '6px 0' }}>{t('live.room_locked')}</span>
+            <span data-testid="live-room-locked" style={{ fontSize: 14, fontWeight: 700, color: MUTED, textAlign: 'center', padding: '6px 0' }}>{isEnded ? t('live.room_ended') : t('live.room_locked')}</span>
           ) : isLoggedIn ? (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <input data-testid="live-room-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('live.room_placeholder')} disabled={sending}

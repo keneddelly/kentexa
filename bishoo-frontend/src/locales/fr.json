@@ -6461,6 +6461,10 @@
     "room_save": "Enregistrer",
     "room_saving": "Enregistrement…",
     "room_cancel_edit": "Annuler",
-    "room_save_error": "Échec de l'enregistrement. Réessayez."
+    "room_save_error": "Échec de l'enregistrement. Réessayez.",
+    "room_ended": "Cette discussion est terminée. Les commentaires sont fermés.",
+    "room_ended_badge": "TERMINÉE",
+    "room_missing": "Cette discussion est introuvable.",
+    "room_back": "Retour à l'accueil"
   }
 }

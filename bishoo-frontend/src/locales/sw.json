@@ -6468,6 +6468,10 @@
     "room_save": "Hifadhi",
     "room_saving": "Inahifadhi…",
     "room_cancel_edit": "Ghairi",
-    "room_save_error": "Imeshindikana kuhifadhi. Jaribu tena."
+    "room_save_error": "Imeshindikana kuhifadhi. Jaribu tena.",
+    "room_ended": "Mjadala umemalizika. Maoni yamefungwa.",
+    "room_ended_badge": "IMEMALIZIKA",
+    "room_missing": "Mjadala huu haupatikani.",
+    "room_back": "Rudi Mwanzo"
   }
 }
