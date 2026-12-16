@@ -1,9 +1,9 @@
 /**
  * SellerInbox.js — Ujumbe: one inbox, WhatsApp style (owner 2026-10-26).
  *
- * The list holds the business conversations of the active role (seller, service
- * provider, office/transport/agent) AND the chats this person started with shops
- * ("Nimewaandikia"), in every role. A chat shows date separators, read ticks,
+ * The inbox is strictly scoped to the active role: Buyer conversations stay
+ * in the Buyer inbox; Seller/business conversations stay in the business inbox.
+ * A chat shows date separators, read ticks,
  * product/order/invoice cards; a seller's tools (product, invoice, parcel, internal
  * note, status) live behind one + button. No emoji anywhere.
  */
@@ -318,7 +318,6 @@ const CHIPS = [
   { key: 'all', label: 'Zote' },
   { key: 'unread', label: 'Hazijasomwa' },
   { key: 'customers', label: 'Wateja', business: true },
-  { key: 'started', label: 'Nimewaandikia', business: true },
   { key: 'assigned', label: 'Nilizopewa', seller: true },
   { key: 'archived', label: 'Zilizohifadhiwa', seller: true },
 ];
@@ -460,31 +459,15 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
         return;
       }
 
-      // ── Bare inbox — exactly one side, whichever the active RoleContext
-      // authorizes right now. Previously this fired BOTH /business/inbox
-      // and /business/my-conversations via Promise.allSettled and merged
-      // whatever survived — meaning a Buyer-active account silently ate a
-      // 403 from the seller-scoped call every time, an Agent/SuperAgent/
-      // TransportProvider got a merge of two 403s (an empty inbox with no
-      // explanation), and a Seller-active account with old buyer threads
-      // could still see them mixed into their business inbox. Only one
-      // request now fires, for only the mode this role is actually
-      // authorized for.
+      // ── Bare inbox — one active role, one conversation family.
+      // Buyer-to-business chats are visible only while the Buyer role is active.
+      // Customer-to-business chats are visible only while the Seller role is active.
+      // Never merge /business/my-conversations into a business inbox: doing so
+      // makes messages sent under different identities appear in one mailbox.
       const searchParam = debouncedSearch ? `&search=${encodeURIComponent(debouncedSearch)}` : '';
-      // Owner 2026-10-26: the chats you STARTED with shops (my-conversations) are
-      // yours in every role, shown beside your business inbox ("Nimewaandikia").
-      const mine = api.get(`/business/my-conversations?limit=30${searchParam}`)
-        .then(r => (r.data.conversations || []).map(c => ({ ...c, _mode: 'buyer' })));
-      const business = inboxMode === 'seller'
-        ? api.get(`/business/inbox?limit=30${searchParam}`).then(r => (r.data.conversations || []).map(c => ({ ...c, _mode: 'seller' })))
-        : inboxMode === 'operational'
-          ? api.get(`/business/operational-inbox?limit=30${searchParam}`).then(r => (r.data.conversations || []).map(c => ({ ...c, _mode: 'operational' })))
-          : Promise.resolve([]);
-      const [biz, own] = await Promise.allSettled([business, mine]);
-      setConversations([
-        ...(biz.status === 'fulfilled' ? biz.value : []),
-        ...(own.status === 'fulfilled' ? own.value : []),
-      ]);
+      const endpoint = API_BASE_FOR_MODE[inboxMode] || API_BASE_FOR_MODE.buyer;
+      const response = await api.get(`${endpoint}?limit=30${searchParam}`);
+      setConversations((response.data.conversations || []).map(c => ({ ...c, _mode: inboxMode })));
     } catch {} finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inboxMode, initialCustomerId, initialConversationId, buyerConversationDeepLink, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch]);
@@ -893,7 +876,6 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
       if (archived) return false;
       if (chip === 'unread') return unreadOf(c) > 0;
       if (chip === 'customers') return c._mode !== 'buyer';
-      if (chip === 'started') return c._mode === 'buyer';
       if (chip === 'assigned') return c._mode === 'seller' && (c.assignedToId === currentUser?.id || c.assignedTo?.id === currentUser?.id);
       return true;
     })
@@ -957,7 +939,12 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
                   style={{ width: 40, height: 40, marginLeft: -8, borderRadius: 20, border: 'none', background: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Icon d={IC.back} size={22} color={INK} sw={2.2} />
                 </button>
-                <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, flex: 1 }}>{t('seller_inbox.title')}</h1>
+                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>{t('seller_inbox.title')}</h1>
+                  <span data-testid="inbox-active-role" style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.6, color: inboxMode === 'buyer' ? BLUE : inboxMode === 'seller' ? '#166534' : MUTED }}>
+                    {inboxMode === 'buyer' ? 'MNUNUZI · KIKASHA CHA BINAFSI' : inboxMode === 'seller' ? 'BIASHARA · KIKASHA CHA WATEJA' : 'UENDESHAJI'}
+                  </span>
+                </span>
                 {inboxMode === 'seller' && activeBusinessId && (
                   <button type="button" data-testid="inbox-integrations" onClick={() => onNavigate('BusinessIntegrations', { businessId: activeBusinessId, returnTo: 'SellerInbox' })}
                     style={{ minHeight: 36, padding: '0 12px', borderRadius: 18, border: '1px solid #dbeafe', background: '#eff6ff', color: BLUE, fontSize: 13, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
