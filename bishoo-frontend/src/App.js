@@ -420,15 +420,6 @@ function App() {
   };
 
   useEffect(() => { fetchInboxUnread(); }, [isLoggedIn, contextEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
-  // New messages must show without a reload (owner 2026-12-16): refresh when the app comes back into view
-  // and once a minute while it is open.
-  useEffect(() => {
-    if (!isLoggedIn) return undefined;
-    const refresh = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') fetchInboxUnread(); };
-    const timer = setInterval(refresh, 60000);
-    window.addEventListener('focus', refresh);
-    return () => { clearInterval(timer); window.removeEventListener('focus', refresh); };
-  }, [isLoggedIn, contextEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Identity-verification architecture audit (2026-08-28): fetched once at
   // app level so requireVerifiedSeller() below can gate EVERY seller-

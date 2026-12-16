@@ -2076,7 +2076,6 @@
     "view": "View"
   },
   "home_feed": {
-    "messages": "Messages",
     "user_fallback": "User",
     "just_now": "Just now",
     "minutes_ago": "{{count}}m",
