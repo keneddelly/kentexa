@@ -64,6 +64,10 @@ export const subscribeToPush = async (apiBase = '') => {
 
 // Called only from Settings, after the user asks for alerts.
 export const enablePushNotifications = async (publicKey) => {
+  // Explain why a phone cannot take alerts instead of failing silently (owner 2026-12-16).
+  const env = detectInstallEnvironment();
+  if (env.inApp) return 'inapp';
+  if (env.ios && !env.standalone) return 'ios_home';
   if (!('Notification' in window) || !('serviceWorker' in navigator) ||
       !('PushManager' in window)) return 'unsupported';
   if (!publicKey) return 'unavailable';

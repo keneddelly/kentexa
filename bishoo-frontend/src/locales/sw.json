@@ -6488,5 +6488,18 @@
     "room_ended_badge": "IMEMALIZIKA",
     "room_missing": "Mjadala huu haupatikani.",
     "room_back": "Rudi Mwanzo"
+  },
+  "push_card": {
+    "title": "Washa arifa za KenteXa",
+    "body_off": "Pata habari za oda, ujumbe, kazi na faida za Uza tena papo hapo.",
+    "body_denied": "Arifa zimezuiwa kwenye kivinjari hiki. Ruhusu KenteXa kwenye mipangilio ya kivinjari.",
+    "body_denied_app": "Arifa zimezuiwa. Fungua Mipangilio ya simu, Programu, KenteXa, Arifa, kisha ruhusu.",
+    "body_ios": "Kwenye iPhone, ongeza KenteXa kwenye Home Screen (Share, kisha Add to Home Screen), fungua kutoka hapo, kisha uwashe arifa.",
+    "body_inapp": "Fungua KenteXa kwenye Chrome au Safari ili kuwasha arifa.",
+    "body_unsupported": "Kivinjari hiki hakiwezi kupokea arifa. Fungua KenteXa kwenye Chrome.",
+    "body_unavailable": "Imeshindikana kuwasha arifa sasa hivi. Tafadhali jaribu tena.",
+    "on": "Washa arifa",
+    "retry": "Jaribu tena",
+    "later": "Baadaye"
   }
 }

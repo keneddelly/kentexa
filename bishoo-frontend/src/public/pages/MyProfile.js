@@ -966,6 +966,8 @@ const MyProfile = ({ onNavigate, isLoggedIn, onLogout, userRole, currentUser, on
                   pushState === 'unavailable' ? 'Alerts are not available yet' :
                   pushState === 'denied' ? 'Allow alerts in your device settings' :
                   pushState === 'unsupported' ? 'Install Kentexa to check if alerts are supported' :
+                  pushState === 'ios_home' ? 'On iPhone, add Kentexa to your Home Screen, then open it from there' :
+                  pushState === 'inapp' ? 'Open Kentexa in Chrome or Safari to turn on alerts' :
                   pushKey === null ? 'Checking availability…' : 'Get alerts for messages, moments and followers'}
                 onAction={pushKey ? async () => {
                   try {
