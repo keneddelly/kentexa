@@ -631,7 +631,12 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
     // newMessage handler above cannot update them with a map(). The server
     // emits inboxUpdated to the recipient's role room for exactly this case;
     // reload the authorized inbox so the new thread appears immediately.
-    const onInboxUpdated = () => { fetchInbox(); };
+    const onInboxUpdated = () => {
+      // A conversation-specific deep link owns its current thread state;
+      // refreshing it through fetchInbox would re-run the start/open flow.
+      if (buyerDeepLink || buyerConversationDeepLink || initialCustomerId) return;
+      fetchInbox();
+    };
 
     socket.on('newMessage', onNewMessage);
     socket.on('messagesRead', onMessagesRead);
