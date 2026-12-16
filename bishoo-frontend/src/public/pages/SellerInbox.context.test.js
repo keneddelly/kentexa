@@ -22,7 +22,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   api.get.mockImplementation((path) => {
     if (path.startsWith('/business/inbox?')) return Promise.resolve({ data: { conversations: [
-      { id: 1, status: 'open', unreadCount: 2, lastMessageAt: now, lastMessagePreview: 'Bado ipo?', customer: { name: 'Asha', phone: '255713000000' } },
+      { id: 1, status: 'open', unreadCount: 2, lastMessageAt: now, lastMessagePreview: 'Bado ipo?', customer: { id: 701, userId: 99, name: 'Asha', phone: '255713000000' } },
       { id: 3, status: 'closed', lastMessageAt: now, lastMessagePreview: 'Asante', customer: { name: 'Zamani' } },
     ] } });
     if (path.startsWith('/business/operational-inbox?')) return Promise.resolve({ data: { conversations: [{ id: 5, lastMessageAt: now, customer: { name: 'Mteja wa ofisi' } }] } });
@@ -30,7 +30,7 @@ beforeEach(() => {
       { id: 2, lastMessageAt: now, lastMessagePreview: 'Mnaletaje Mwanza?', commerceProfile: { displayName: 'Kisayo Store' } },
     ] } });
     if (path === '/business/inbox/1/messages') return Promise.resolve({ data: {
-      conversation: { id: 1, status: 'open', customer: { name: 'Asha', phone: '255713000000' } }, hasMore: false,
+      conversation: { id: 1, status: 'open', customer: { id: 701, userId: 99, name: 'Asha', phone: '255713000000' } }, hasMore: false,
       messages: [
         { id: 10, senderType: 'customer', content: 'Habari', createdAt: new Date(Date.now() - 86400000).toISOString() },
         { id: 11, senderType: 'seller', content: 'Ipo', isRead: true, createdAt: new Date(Date.now() - 86400000).toISOString() },
@@ -88,6 +88,35 @@ test('a chat shows day separators, times and read ticks on my messages', async (
   expect(screen.getAllByTestId('day-separator').map(n => n.textContent)).toEqual(['Jana', 'Leo']);
   expect(screen.getByRole('img', { name: 'Imesomwa' })).toBeInTheDocument();
   expect(screen.getByTestId('chat-name')).toHaveTextContent('Asha');
+});
+
+test('seller profile link uses the customer userId, not the CRM record id', async () => {
+  const onNavigate = jest.fn();
+  render(<SellerInbox onNavigate={onNavigate} userRole="seller" currentUser={{ id: 1 }} contextEpoch={1} />);
+  fireEvent.click(await screen.findByText('Asha'));
+  await screen.findByText('Habari');
+  fireEvent.click(screen.getByRole('button', { name: 'Asha' }));
+  expect(onNavigate).toHaveBeenCalledWith('CommerceProfile-99');
+});
+
+test('direct buyer chat opens the other participant profile in either row direction', async () => {
+  api.get.mockImplementation((path) => {
+    if (path.startsWith('/business/my-conversations?')) return Promise.resolve({ data: { conversations: [{
+      id: 9, sellerId: 20, isBuyerToBuyer: true, lastMessageAt: now,
+      seller: { name: 'Mtu mwingine' },
+      customer: { id: 901, userId: 10, name: 'Mimi' },
+    }] } });
+    if (path === '/business/my-conversations/9/messages') return Promise.resolve({ data: {
+      conversation: { id: 9, sellerId: 20, isBuyerToBuyer: true, seller: { name: 'Mtu mwingine' }, customer: { id: 901, userId: 10, name: 'Mimi' } },
+      messages: [], hasMore: false,
+    } });
+    return Promise.resolve({ data: [] });
+  });
+  const onNavigate = jest.fn();
+  render(<SellerInbox onNavigate={onNavigate} userRole="buyer" currentUser={{ id: 10 }} contextEpoch={1} />);
+  fireEvent.click(await screen.findByText('Mtu mwingine'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Mtu mwingine' }));
+  expect(onNavigate).toHaveBeenCalledWith('CommerceProfile-20');
 });
 
 test('seller tools live behind +', async () => {
