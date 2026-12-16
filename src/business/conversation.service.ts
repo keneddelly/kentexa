@@ -1618,6 +1618,9 @@ export class ConversationService {
           emailInstant: true,
           actionPage: 'MessageSeller',
           actionParam: String(sellerId),
+          // The profile this thread belongs to. Without it, tapping the notification reopens
+          // the account-level thread (a different one) and the message looks missing.
+          actionCommerceProfileId: convo.commerceProfileId || undefined,
           ...(this.flags.isEnabled('SCOPED_NOTIFICATION_DUAL_WRITE') && buyerRecipientRole
             ? {
                 audienceScope: 'ROLE',

@@ -390,7 +390,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
           setConversations([convo]);
           openConversation(convo);
         } catch (err) {
-          setError(err?.response?.data?.message || t('seller_inbox.start_failed'));
+          setError(err?.response?.status === 403 ? t('seller_inbox.wrong_role') : (err?.response?.data?.message || t('seller_inbox.start_failed')));
         }
         return;
       }
@@ -444,7 +444,11 @@ const SellerInbox = ({ onNavigate, initialCustomerId, sellerId, messageTargetTyp
         ...(biz.status === 'fulfilled' ? biz.value : []),
         ...(own.status === 'fulfilled' ? own.value : []),
       ]);
-    } catch {} finally { setLoading(false); }
+    } catch (err) {
+      // A notification can open a business thread while the account is in another role.
+      // The server refuses it (403); say so instead of showing an empty inbox.
+      if (err?.response?.status === 403) setError(t('seller_inbox.wrong_role'));
+    } finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inboxMode, initialCustomerId, sellerId, messageTargetType, messageTargetId, messageCommerceProfileId, messageContextType, messageContextId, debouncedSearch]);
 

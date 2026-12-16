@@ -4897,6 +4897,7 @@
     "customer_fallback": "Client",
     "start_failed": "Impossible de démarrer la conversation avec ce vendeur.",
     "start_customer_failed": "Impossible de démarrer la conversation. Vérifiez que le client existe.",
+    "wrong_role": "Passez au compte professionnel auquel appartient cette conversation pour l’ouvrir.",
     "filter_open": "Ouvert",
     "filter_pending": "En Attente",
     "filter_resolved": "Résolu",
