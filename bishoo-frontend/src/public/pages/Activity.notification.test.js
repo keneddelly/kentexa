@@ -47,36 +47,3 @@ test('a message from KenteXa is marked and opens the page it links to', async ()
   fireEvent.click(screen.getByTestId('activity-70'));
   expect(onNavigate).toHaveBeenCalledWith('ProductDetail-12', undefined);
 });
-
-
-test('business message notification opens the exact seller conversation, not the buyer inbox', async () => {
-  const { fireEvent, screen } = require('@testing-library/react');
-  const onNavigate = jest.fn();
-  api.get.mockResolvedValue({ data: { items: [{
-    id: 71, type: 'message', title: 'Mteja', body: 'Habari',
-    actionPage: 'SellerInbox', actionParam: '9',
-    actionRouteKey: 'inbox.seller.conversation',
-    actionParams: { customerId: 9, conversationId: 123 },
-    isRead: false, createdAt: new Date().toISOString(),
-  }] } });
-  api.patch.mockResolvedValue({});
-  render(<Activity onNavigate={onNavigate} isLoggedIn contextEpoch={1} />);
-  fireEvent.click(await screen.findByTestId('activity-71'));
-  expect(onNavigate).toHaveBeenCalledWith('SellerConversation-123');
-});
-
-test('buyer message notification opens the exact buyer conversation', async () => {
-  const { fireEvent, screen } = require('@testing-library/react');
-  const onNavigate = jest.fn();
-  api.get.mockResolvedValue({ data: { items: [{
-    id: 72, type: 'message', title: 'Biashara', body: 'Karibu',
-    actionPage: 'MessageSeller', actionParam: '44',
-    actionRouteKey: 'inbox.buyer.conversation',
-    actionParams: { sellerId: 44, conversationId: 124 },
-    isRead: false, createdAt: new Date().toISOString(),
-  }] } });
-  api.patch.mockResolvedValue({});
-  render(<Activity onNavigate={onNavigate} isLoggedIn contextEpoch={1} />);
-  fireEvent.click(await screen.findByTestId('activity-72'));
-  expect(onNavigate).toHaveBeenCalledWith('BuyerConversation-124');
-});

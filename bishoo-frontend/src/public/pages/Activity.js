@@ -91,18 +91,6 @@ const Activity = ({ onNavigate, isLoggedIn, currentUser, contextEpoch }) => {
 
   const openNotification = (notification) => {
     markRead(notification.id);
-    // Communication notifications carry a canonical conversation route and
-    // conversationId. Prefer it over the legacy customerId/sellerId route so
-    // a message always reopens the exact thread and its owning business role.
-    const conversationId = Number(notification.actionParams?.conversationId);
-    if (conversationId > 0 && notification.actionRouteKey === 'inbox.seller.conversation') {
-      onNavigate(`SellerConversation-${conversationId}`);
-      return;
-    }
-    if (conversationId > 0 && notification.actionRouteKey === 'inbox.buyer.conversation') {
-      onNavigate(`BuyerConversation-${conversationId}`);
-      return;
-    }
     // Server pages with another name here (owner 2026-11-08: a pickup job notice opened Home).
     const alias = SERVER_PAGES[notification.actionPage];
     if (alias) { onNavigate(alias); return; }
