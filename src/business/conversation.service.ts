@@ -12,7 +12,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull, LessThan } from 'typeorm';
+import { Repository, IsNull, LessThan, In } from 'typeorm';
 import { BusinessFeedItem } from './entities/business-feed-item.entity';
 import { NOT_FROM_HIDDEN_PROFILE, VISIBLE_TO_VIEWER } from '../commerce-profiles/public-visibility';
 import {
@@ -530,6 +530,33 @@ export class ConversationService {
     };
   }
 
+  // Buyer roles can be repeated for one user. For direct Buyer-to-Buyer chats,
+  // role existence is what matters; resolveAccountRoleFor intentionally rejects
+  // ambiguous multi-role lookups and must not be used as a boolean test.
+  private async activeBuyerRoles(userId: number): Promise<AccountRole[]> {
+    return this.accountRoleRepo.find({
+      where: { userId, roleType: AccountRoleType.BUYER, status: AccountRoleStatus.ACTIVE },
+      order: { id: 'ASC' },
+    });
+  }
+
+  private async markBuyerToBuyerIdentity<T extends { sellerId: number; customer?: BusinessCustomer | null; commerceProfileId?: number | null }>(
+    conversations: T[],
+  ): Promise<(T & { isBuyerToBuyer: boolean })[]> {
+    const userIds = [...new Set(conversations.flatMap((c) => [c.sellerId, c.customer?.userId].filter((id): id is number => id != null)))];
+    if (!userIds.length) return conversations.map((c) => ({ ...c, isBuyerToBuyer: false }));
+    const roles = await this.accountRoleRepo.find({
+      where: { userId: In(userIds), roleType: AccountRoleType.BUYER, status: AccountRoleStatus.ACTIVE },
+      select: { userId: true },
+    });
+    const buyerIds = new Set(roles.map((role) => role.userId));
+    return conversations.map((c) => ({
+      ...c,
+      isBuyerToBuyer: !c.commerceProfileId && c.customer?.userId != null &&
+        buyerIds.has(c.sellerId) && buyerIds.has(c.customer.userId),
+    }));
+  }
+
   // ── Get all conversations for a buyer (as the customer, across sellers) ──
 
   async getMyConversations(
@@ -549,16 +576,18 @@ export class ConversationService {
       .leftJoinAndSelect('c.customer', 'customer')
       .leftJoinAndSelect('c.seller', 'seller')
       .where(`customer.user_id = :userId OR (
-        c.seller_id = :userId AND EXISTS (
-          SELECT 1 FROM conversation_participant cp
-          INNER JOIN account_role ar ON ar.id = cp.account_role_id
-          WHERE cp.conversation_id = c.id
-            AND cp."principalType" = 'account_role'
-            AND cp."participantKind" = 'buyer'
-            AND cp.status = 'active'
-            AND ar.user_id = :userId
-            AND ar.role_type = 'buyer'
-            AND ar.status = 'active'
+        c.seller_id = :userId
+        AND customer.user_id IS NOT NULL
+        AND c.commerceProfileId IS NULL
+        AND EXISTS (
+          SELECT 1 FROM account_role ar
+          WHERE ar.user_id = c.seller_id
+            AND ar.role_type = 'buyer' AND ar.status = 'active'
+        )
+        AND EXISTS (
+          SELECT 1 FROM account_role other_buyer
+          WHERE other_buyer.user_id = customer.user_id
+            AND other_buyer.role_type = 'buyer' AND other_buyer.status = 'active'
         )
       )`, { userId });
 
@@ -581,23 +610,25 @@ export class ConversationService {
       .createQueryBuilder('c')
       .leftJoin('c.customer', 'customer')
       .where(`customer.user_id = :userId OR (
-        c.seller_id = :userId AND EXISTS (
-          SELECT 1 FROM conversation_participant cp
-          INNER JOIN account_role ar ON ar.id = cp.account_role_id
-          WHERE cp.conversation_id = c.id
-            AND cp."principalType" = 'account_role'
-            AND cp."participantKind" = 'buyer'
-            AND cp.status = 'active'
-            AND ar.user_id = :userId
-            AND ar.role_type = 'buyer'
-            AND ar.status = 'active'
+        c.seller_id = :userId
+        AND customer.user_id IS NOT NULL
+        AND c.commerceProfileId IS NULL
+        AND EXISTS (
+          SELECT 1 FROM account_role ar
+          WHERE ar.user_id = c.seller_id
+            AND ar.role_type = 'buyer' AND ar.status = 'active'
+        )
+        AND EXISTS (
+          SELECT 1 FROM account_role other_buyer
+          WHERE other_buyer.user_id = customer.user_id
+            AND other_buyer.role_type = 'buyer' AND other_buyer.status = 'active'
         )
       )`, { userId })
       .andWhere('c.buyerUnreadCount > 0')
       .getCount();
 
     return {
-      conversations: await this.attachCommerceProfiles(conversations),
+      conversations: await this.attachCommerceProfiles(await this.markBuyerToBuyerIdentity(conversations)),
       total,
       page,
       unread,
