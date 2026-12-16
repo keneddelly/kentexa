@@ -97,7 +97,7 @@ const Avatar = ({ photo, name, size = 52 }) => {
 const otherParty = (convo, t) => {
   const iAmBuyer = convo._mode === 'buyer';
   const name = iAmBuyer
-    ? (convo.commerceProfile?.displayName || convo.seller?.storeName || convo.seller?.name || t('seller_inbox.seller_fallback'))
+    ? (convo.commerceProfile?.displayName || convo.seller?.storeName || t('seller_inbox.seller_fallback'))
     : (convo.customer?.name || t('seller_inbox.customer_fallback'));
   return { name, photo: iAmBuyer ? convo.commerceProfile?.photoUrl : null };
 };
@@ -169,7 +169,7 @@ const ConversationRow = ({ convo, onClick, t, menuOpen, onOpenMenu, onCloseMenu,
 
 const cardBox = { backgroundColor: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', overflow: 'hidden' };
 
-const MessageBubble = ({ msg, mode, currentUserId, t, onRetry, onNavigate, onUnsend }) => {
+const MessageBubble = ({ msg, mode, currentUserId, senderLabel, t, onRetry, onNavigate, onUnsend }) => {
   const isMine = isMineMsg(msg, mode, currentUserId);
   const isSystem = msg.senderType === 'system';
   const isNote = msg.isNote;
@@ -257,6 +257,7 @@ const MessageBubble = ({ msg, mode, currentUserId, t, onRetry, onNavigate, onUns
         borderBottomRightRadius: isMine ? 4 : 12, borderBottomLeftRadius: isMine ? 12 : 4,
         fontSize: 15, lineHeight: 1.4, boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)', opacity: isSending ? 0.7 : 1, overflowWrap: 'break-word' }}>
         {isNote && <div style={{ fontSize: 12, fontWeight: 700, color: '#92400e', marginBottom: 2 }}>{t('seller_inbox.internal_note_label')}</div>}
+        {!isMine && mode === 'buyer' && senderLabel && <div data-testid="message-sender-identity" style={{ fontSize: 11, fontWeight: 700, color: BLUE, marginBottom: 2 }}>{senderLabel}</div>}
         {msg.imageUrl && <img src={msg.imageUrl} alt="" style={{ maxWidth: '100%', borderRadius: 10, display: 'block', marginBottom: msg.content ? 4 : 0 }} />}
         {msg.unsent
           ? <span style={{ fontStyle: 'italic', color: MUTED }}>Ujumbe umefutwa</span>
@@ -1074,7 +1075,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
                           <span data-testid="day-separator" style={{ fontSize: 12, color: MUTED, backgroundColor: '#fff', padding: '4px 10px', borderRadius: 8 }}>{g.label}</span>
                         </div>
                       )}
-                      {g.items.map(msg => <MessageBubble key={msg.id} msg={msg} mode={active._mode} currentUserId={currentUser?.id} t={t} onRetry={handleRetry} onUnsend={handleUnsend} onNavigate={onNavigate} />)}
+                      {g.items.map(msg => <MessageBubble key={msg.id} msg={msg} mode={active._mode} currentUserId={currentUser?.id} senderLabel={party?.name} t={t} onRetry={handleRetry} onUnsend={handleUnsend} onNavigate={onNavigate} />)}
                     </React.Fragment>
                   ))}
                 </>
