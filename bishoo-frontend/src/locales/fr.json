@@ -6492,5 +6492,53 @@
     "typing": "En train d'écrire…",
     "fallback": "Désolé, je n'ai pas encore de réponse confirmée. Contactez le support Kentexa.",
     "error": "Une erreur est survenue. Réessayez."
+  },
+  "onboard_page": {
+    "err_topics": "Les sujets n'ont pas pu être enregistrés. Réessayez.",
+    "err_join": "Impossible de rejoindre. Réessayez.",
+    "err_follow": "Impossible de suivre. Réessayez.",
+    "err_finish": "Impossible de terminer. Réessayez.",
+    "welcome_title": "Bienvenue{{name}}. Que voulez-vous faire sur KenteXa ?",
+    "welcome_sub": "Choisissez-en un. Nous vous montrerons la prochaine étape.",
+    "next": "Continuer",
+    "skip": "Passer",
+    "pick_more": "Choisissez {{n}} sujet(s) de plus",
+    "loading": "Chargement...",
+    "empty_follow": "Personne à suggérer pour l'instant{{city}}. Vous les trouverez dans Accueil."
+  },
+  "ship_page": {
+    "err_find": "Impossible de chercher un transport. Vérifiez votre connexion et réessayez.",
+    "err_send": "Non envoyé. Réessayez.",
+    "own_note": "Envoyez le colis avec votre propre transport et donnez au client ce numéro de suivi.",
+    "back_orders": "Retour aux commandes",
+    "send_another": "Envoyer un autre",
+    "title": "Envoyer des marchandises",
+    "choose": "Choisir",
+    "drop_question": "Le colis arrivera-t-il au bureau ?",
+    "retry": "Réessayer",
+    "add_notes": "+ Ajouter des notes (facultatif)",
+    "sending": "Envoi…",
+    "send": "Envoyer",
+    "next": "Continuer"
+  },
+  "pos_page": {
+    "subtotal": "Sous-total",
+    "parked": "Vente mise de côté.",
+    "over_noncash": "Le montant téléphone ou banque dépasse le total.",
+    "err_sale": "Vente non terminée. Réessayez.",
+    "err_balance": "Impossible de recevoir le solde.",
+    "online": "En ligne",
+    "offline_saved": "Pas d'internet : les ventes sont enregistrées sur cet ordinateur",
+    "remove": "Retirer",
+    "loading_items": "Chargement des articles",
+    "no_items_online": "Aucun article à vendre dans la boutique pour l'instant. Ajoutez des articles dans le Stock.",
+    "no_items_offline": "Aucun article enregistré sur cet ordinateur. Ouvrez POS une fois avec internet.",
+    "offline_note": "Pas d'internet : les ventes seront enregistrées ici et envoyées au retour d'internet.",
+    "saved_offline": "Enregistré sur cet ordinateur",
+    "sale_done": "Vente terminée",
+    "err_receipt": "Impossible d'envoyer le reçu. Réessayez.",
+    "ship": "Envoyer les marchandises au client",
+    "loading": "Chargement",
+    "no_sales": "Aucune vente pour l'instant."
   }
 }

@@ -6499,5 +6499,53 @@
     "typing": "Inaandika…",
     "fallback": "Samahani, bado sina jibu lililothibitishwa kwa swali hili. Tafadhali tumia msaada wa KenteXa.",
     "error": "Kuna hitilafu. Tafadhali jaribu tena."
+  },
+  "onboard_page": {
+    "err_topics": "Mada hazikuhifadhiwa. Jaribu tena.",
+    "err_join": "Imeshindikana kujiunga. Jaribu tena.",
+    "err_follow": "Imeshindikana kufuata. Jaribu tena.",
+    "err_finish": "Imeshindikana kumaliza. Jaribu tena.",
+    "welcome_title": "Karibu{{name}}. Unataka kufanya nini KenteXa?",
+    "welcome_sub": "Chagua moja. Tutakuonyesha hatua fupi inayofuata.",
+    "next": "Endelea",
+    "skip": "Ruka",
+    "pick_more": "Chagua mada {{n}} zaidi",
+    "loading": "Inapakia...",
+    "empty_follow": "Bado hakuna wa kupendekeza{{city}}. Utawapata Mwanzo."
+  },
+  "ship_page": {
+    "err_find": "Imeshindikana kutafuta usafiri. Angalia mtandao, kisha jaribu tena.",
+    "err_send": "Haikutumwa. Jaribu tena.",
+    "own_note": "Tuma mzigo kwa njia yako na umpe mteja namba hii ya kufuatilia.",
+    "back_orders": "Rudi kwenye oda",
+    "send_another": "Tuma nyingine",
+    "title": "Tuma bidhaa",
+    "choose": "Chagua",
+    "drop_question": "Mzigo ufikeje ofisini?",
+    "retry": "Jaribu tena",
+    "add_notes": "+ Ongeza maelezo (hiari)",
+    "sending": "Inatuma…",
+    "send": "Tuma",
+    "next": "Endelea"
+  },
+  "pos_page": {
+    "subtotal": "Jumla ndogo",
+    "parked": "Mauzo yamewekwa kando.",
+    "over_noncash": "Kiasi cha simu au benki kimezidi jumla.",
+    "err_sale": "Mauzo hayakukamilika. Jaribu tena.",
+    "err_balance": "Imeshindikana kupokea salio.",
+    "online": "Mtandao upo",
+    "offline_saved": "Hakuna mtandao: mauzo yanahifadhiwa kwenye kompyuta hii",
+    "remove": "Ondoa",
+    "loading_items": "Inapakia bidhaa",
+    "no_items_online": "Bado huna bidhaa za kuuza dukani. Ongeza bidhaa kwenye Stoo.",
+    "no_items_offline": "Hakuna bidhaa zilizohifadhiwa kwenye kompyuta hii. Fungua POS ikiwa na mtandao mara moja.",
+    "offline_note": "Hakuna mtandao: mauzo yatahifadhiwa hapa na kutumwa mtandao ukirudi.",
+    "saved_offline": "Imehifadhiwa kwenye kompyuta hii",
+    "sale_done": "Mauzo yamekamilika",
+    "err_receipt": "Imeshindwa kutuma risiti. Jaribu tena.",
+    "ship": "Tuma mzigo kwa mteja",
+    "loading": "Inapakia",
+    "no_sales": "Bado hakuna mauzo."
   }
 }
