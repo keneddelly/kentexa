@@ -1238,7 +1238,11 @@ export class ConversationService {
       email: buyer.email,
     });
 
-    const convo = await this.getOrCreateConversation(target.userId, customer.id, null, {
+    // Persist the public CommerceProfile id separately from the linked
+    // operational entity id in ownerWorkspaceId. They are different id
+    // domains: ownerWorkspaceId authorizes the operational AccountRole,
+    // while commerceProfileId drives the buyer-facing name/avatar/profile.
+    const convo = await this.getOrCreateConversation(target.userId, customer.id, targetId, {
       ownerWorkspaceType: targetType,
       ownerWorkspaceId: target.operationalProfileId,
     });
