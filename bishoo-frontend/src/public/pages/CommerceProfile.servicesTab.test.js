@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, screen, fireEvent } from '@testing-library/react';
 import CommerceProfile from './CommerceProfile';
 import api from '../../api/api';
 
@@ -41,4 +41,30 @@ describe('CommerceProfile — Services tab uses the scoped endpoint, B6D-P0', ()
     const calledProviderRoute = api.get.mock.calls.some(([url]) => url.startsWith('/services/provider/'));
     expect(calledProviderRoute).toBe(false);
   });
+  
+  test('personal profile messaging starts a Buyer-to-Buyer thread without a business profile id', async () => {
+    const personalProfile = {
+      id: 501, ownerId: 42, type: 'personal', displayName: 'Kened',
+      username: 'kened', photoUrl: null, followersCount: 0, rating: 0,
+    };
+    api.get.mockImplementation((url) => {
+      if (url === '/profiles/501') return Promise.resolve({ data: personalProfile });
+      return Promise.resolve({ data: [] });
+    });
+    const onNavigate = jest.fn();
+
+    render(
+      <CommerceProfile
+        pageParam="42"
+        commerceProfileId={501}
+        onNavigate={onNavigate}
+        isLoggedIn
+        currentUser={{ id: 99 }}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'commerce_profile.message_button' }));
+    expect(onNavigate).toHaveBeenCalledWith('MessageSeller-42', undefined);
+  });
+
 });
