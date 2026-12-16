@@ -386,8 +386,23 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
         const list = (res.data.conversations || []).map(c => ({ ...c, _mode: 'buyer' }));
         setConversations(list);
         const match = list.find(c => Number(c.id) === Number(initialConversationId));
-        if (match) openConversation(match);
-        else setError(t('seller_inbox.conversation_not_found'));
+        if (match) {
+          openConversation(match);
+        } else {
+          // Older threads may not be in the first inbox page. Resolve the
+          // notification's exact conversation id directly; the API still
+          // authorizes the logged-in Buyer before returning any messages.
+          try {
+            const detail = await api.get(`/business/my-conversations/${Number(initialConversationId)}/messages`);
+            const convo = { ...detail.data.conversation, _mode: 'buyer' };
+            setConversations(prev => [convo, ...prev]);
+            setActive(convo);
+            setMessages(detail.data.messages || []);
+            setHasMoreMessages(!!detail.data.hasMore);
+          } catch {
+            setError('Mazungumzo haya hayapatikani kwenye kikasha chako.');
+          }
+        }
         return;
       }
 
