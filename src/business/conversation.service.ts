@@ -1992,7 +1992,7 @@ export class ConversationService {
       .notify({
         userId: recipientUserId,
         type: 'message',
-        title: `💬 ${sender.name || sender.storeName || 'Mnunuzi'}`,
+        title: `💬 ${buyerToBuyer ? (sender.name || 'Mnunuzi') : (sender.name || sender.storeName || 'Mnunuzi')}`,
         body: dto.content?.slice(0, 80) || 'Picha',
         icon: '💬',
         actionPage: buyerToBuyer ? 'BuyerConversation' : 'SellerInbox',
