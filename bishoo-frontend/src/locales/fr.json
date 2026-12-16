@@ -6482,5 +6482,15 @@
     "room_ended_badge": "TERMINÉE",
     "room_missing": "Cette discussion est introuvable.",
     "room_back": "Retour à l'accueil"
+  },
+  "guide": {
+    "title": "Kentexa Guide",
+    "intro": "Posez-moi vos questions sur Kentexa : boutiques, POS, Uza Tena, communautés, lives et alertes.",
+    "login": "Connectez-vous pour poser une question au Kentexa Guide.",
+    "placeholder": "Écrivez votre question…",
+    "send": "Envoyer",
+    "typing": "En train d'écrire…",
+    "fallback": "Désolé, je n'ai pas encore de réponse confirmée. Contactez le support Kentexa.",
+    "error": "Une erreur est survenue. Réessayez."
   }
 }

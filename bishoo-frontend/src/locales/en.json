@@ -6559,5 +6559,15 @@
     "room_ended_badge": "ENDED",
     "room_missing": "This discussion could not be found.",
     "room_back": "Back to Home"
+  },
+  "guide": {
+    "title": "Kentexa Guide",
+    "intro": "Ask me anything about Kentexa: shops, POS, Uza Tena, communities, live rooms, alerts.",
+    "login": "Sign in to ask the Kentexa Guide.",
+    "placeholder": "Type your question…",
+    "send": "Send",
+    "typing": "Typing…",
+    "fallback": "Sorry, I do not have a confirmed answer to this yet. Please contact Kentexa support.",
+    "error": "Something went wrong. Please try again."
   }
 }
