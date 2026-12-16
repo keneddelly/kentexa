@@ -593,7 +593,7 @@ export class ConversationService {
 
     if (params.search) {
       query.andWhere(
-        '(LOWER(seller.storeName) LIKE :q OR LOWER(seller.name) LIKE :q)',
+        '(LOWER(seller.storeName) LIKE :q OR LOWER(seller.name) LIKE :q OR LOWER(customer.name) LIKE :q)',
         { q: `%${params.search.toLowerCase()}%` },
       );
     }
@@ -665,7 +665,21 @@ export class ConversationService {
       this.convoRepo
         .createQueryBuilder('c')
         .leftJoin('c.customer', 'customer')
-        .where('customer.user_id = :buyerUserId', { buyerUserId })
+        .where(`customer.user_id = :buyerUserId OR (
+          c.seller_id = :buyerUserId
+          AND customer.user_id IS NOT NULL
+          AND c.commerceProfileId IS NULL
+          AND EXISTS (
+            SELECT 1 FROM account_role ar
+            WHERE ar.user_id = c.seller_id
+              AND ar.role_type = 'buyer' AND ar.status = 'active'
+          )
+          AND EXISTS (
+            SELECT 1 FROM account_role other_buyer
+            WHERE other_buyer.user_id = customer.user_id
+              AND other_buyer.role_type = 'buyer' AND other_buyer.status = 'active'
+          )
+        )`, { buyerUserId })
         .andWhere('c.buyerUnreadCount > 0')
         .andWhere('c.buyerMuted = false')
         .getCount(),
