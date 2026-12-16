@@ -1024,6 +1024,7 @@ export class ConversationService {
     // ownerWorkspaceOverride is explicitly provided (that caller has
     // already resolved its own, different, trusted owner).
     callerWorkspaceHint?: WorkspaceHint,
+    buyerBuyerPairKey?: string | null,
   ): Promise<Conversation> {
     // Resolve the CRM channel before matching so external threads never reuse Kentexa chats.
     const customer = await this.customerRepo.findOne({ where: { id: customerId, sellerId }, relations: { seller: true } });
@@ -1079,6 +1080,7 @@ export class ConversationService {
       where: {
         sellerId,
         customerId,
+        ...(buyerBuyerPairKey ? { buyerBuyerPairKey } : {}),
         status: ConversationStatus.OPEN,
         channel: conversationChannel,
         commerceProfileId: verifiedProfileId === null ? IsNull() : verifiedProfileId,
@@ -1094,6 +1096,7 @@ export class ConversationService {
       convo = this.convoRepo.create({
         sellerId,
         customerId,
+        ...(buyerBuyerPairKey ? { buyerBuyerPairKey } : {}),
         status: ConversationStatus.OPEN,
         channel: conversationChannel,
         subject: `Mazungumzo na ${customer.name}`,
@@ -1130,8 +1133,7 @@ export class ConversationService {
         if (err?.code !== '23505') throw err;
         const winner = await this.convoRepo.findOne({
           where: {
-            sellerId,
-            customerId,
+            ...(buyerBuyerPairKey ? { buyerBuyerPairKey } : { sellerId, customerId }),
             channel: conversationChannel,
             commerceProfileId: verifiedProfileId === null ? IsNull() : verifiedProfileId,
             ownerWorkspaceType: ownerWorkspace ? ownerWorkspace.ownerWorkspaceType : IsNull(),
@@ -1292,6 +1294,10 @@ export class ConversationService {
     const targetBuyerRoles = !commerceProfileId ? await this.activeBuyerRoles(sellerId) : [];
     const isBuyerToBuyer = !commerceProfileId && senderBuyerRoles.length > 0 && targetBuyerRoles.length > 0;
 
+    const buyerBuyerPairKey = isBuyerToBuyer
+      ? `${Math.min(buyer.id, sellerId)}:${Math.max(buyer.id, sellerId)}`
+      : null;
+
     let convo: Conversation | null = null;
     if (isBuyerToBuyer) {
       // The legacy conversation columns are directional (sellerId +
@@ -1326,6 +1332,8 @@ export class ConversationService {
         customer.id,
         commerceProfileId,
         isBuyerToBuyer ? null : undefined,
+        undefined,
+        buyerBuyerPairKey,
       );
     }
 
