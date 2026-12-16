@@ -580,7 +580,19 @@ export class ConversationService {
     const unread = await this.convoRepo
       .createQueryBuilder('c')
       .leftJoin('c.customer', 'customer')
-      .where('(customer.user_id = :userId OR c.seller_id = :userId)', { userId })
+      .where(`customer.user_id = :userId OR (
+        c.seller_id = :userId AND EXISTS (
+          SELECT 1 FROM conversation_participant cp
+          INNER JOIN account_role ar ON ar.id = cp.account_role_id
+          WHERE cp.conversation_id = c.id
+            AND cp."principalType" = 'account_role'
+            AND cp."participantKind" = 'buyer'
+            AND cp.status = 'active'
+            AND ar.user_id = :userId
+            AND ar.role_type = 'buyer'
+            AND ar.status = 'active'
+        )
+      )`, { userId })
       .andWhere('c.buyerUnreadCount > 0')
       .getCount();
 
