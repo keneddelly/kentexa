@@ -842,7 +842,6 @@ function App() {
 
 
   const publicProps = {
-    inboxUnread,
     onNavigate: handleNavigate, onReplace: (pageName, params = null) => navigation.replace(pageName, params), isLoggedIn, onLogout: handleLogout, userRole, currentUser,
     canInstallKentexa: canInstall, onInstallKentexa: handleInstall, installEnv: environment, installReady: hasPrompt,
     onUserUpdated: handleUserUpdated,
