@@ -1833,19 +1833,23 @@ export class ConversationService {
       where: { id: conversationId },
       relations: { customer: true },
     });
-    if (!convo || (convo.customer?.userId !== userId && convo.sellerId !== userId)) {
+    if (!convo || (customer.userId !== userId && convo.sellerId !== userId)) {
       throw new NotFoundException('Conversation not found');
     }
-    if (convo.sellerId === userId && convo.customer?.userId !== userId) {
+    // Buyer conversations require their customer record; narrow it once so
+    // recipient routing and notification payloads cannot use nullable IDs.
+    const customer = convo.customer;
+    if (!customer) throw new NotFoundException('Conversation not found');
+    if (convo.sellerId === userId && customer.userId !== userId) {
       const buyerRole = await this.resolveAccountRoleFor(userId, AccountRoleType.BUYER).catch(() => null);
       if (!buyerRole) throw new NotFoundException('Conversation not found');
     }
-    const recipientBuyerRole = convo.customer?.userId && convo.customer.userId !== convo.sellerId
+    const recipientBuyerRole = customer.userId && customer.userId !== convo.sellerId
       ? await this.resolveAccountRoleFor(convo.sellerId, AccountRoleType.BUYER).catch(() => null)
       : null;
     const buyerToBuyer = !!recipientBuyerRole;
     const senderIsRecipient = buyerToBuyer && convo.sellerId === userId;
-    const recipientUserId = senderIsRecipient ? convo.customer.userId : convo.sellerId;
+    const recipientUserId = senderIsRecipient ? customer.userId : convo.sellerId;
 
     const msg = this.msgRepo.create({
       conversationId,
@@ -1903,7 +1907,7 @@ export class ConversationService {
         body: dto.content?.slice(0, 80) || 'Picha',
         icon: '💬',
         actionPage: buyerToBuyer ? 'BuyerConversation' : 'SellerInbox',
-        actionParam: buyerToBuyer ? String(conversationId) : String(convo.customer.id),
+        actionParam: buyerToBuyer ? String(conversationId) : String(customer.id),
         ...(this.flags.isEnabled('SCOPED_NOTIFICATION_DUAL_WRITE') && sellerRecipientRole
           ? {
               audienceScope: 'ROLE',
@@ -1911,7 +1915,7 @@ export class ConversationService {
               sourceType: 'conversation_message',
               sourceId: convo.id,
               actionRouteKey: buyerToBuyer ? 'inbox.buyer.conversation' : 'inbox.seller.conversation',
-              actionParams: buyerToBuyer ? { conversationId } : { customerId: convo.customer.id, conversationId },
+              actionParams: buyerToBuyer ? { conversationId } : { customerId: customer.id, conversationId },
             }
           : {}),
       })
