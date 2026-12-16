@@ -2036,6 +2036,7 @@
     "view": "Voir"
   },
   "home_feed": {
+    "messages": "Messages",
     "user_fallback": "Utilisateur",
     "just_now": "À l'instant",
     "minutes_ago": "{{count}} min",

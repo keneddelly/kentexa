@@ -1907,7 +1907,7 @@ const Story = ({ seller, onNavigate, isLoggedIn }) => {
 
 // ── Main HomeFeed ─────────────────────────────────────────────────────────────
 const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRefreshKey, activeProfileId,
-  activeProfile, activeContext, activeBusinessName, myProfiles, onOpenSwitcher }) => {
+  activeProfile, activeContext, activeBusinessName, myProfiles, onOpenSwitcher, inboxUnread = 0 }) => {
   const { t } = useTranslation();
   // The identity pill takes the wordmark's place in the top bar when there is a profile to switch to.
   const hasPill = !!(isLoggedIn && activeProfile && onOpenSwitcher && (myProfiles?.length || 0) > 1);
@@ -2225,11 +2225,21 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
               )}
             </button>
             <button onClick={() => onNavigate(isLoggedIn?'SellerInbox':'PublicLogin')}
-              style={{ background:'none', border:'none', cursor:'pointer', padding:8 }}>
+              aria-label={inboxUnread > 0 ? `${t('home_feed.messages')} (${inboxUnread})` : t('home_feed.messages')}
+              style={{ background:'none', border:'none', cursor:'pointer', padding:8, position:'relative' }}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
                 stroke={DK} strokeWidth="2">
                 <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
               </svg>
+              {/* Unread conversations (same count as the bottom bar's Inbox badge). Owner 2026-12-16: new messages must show here too. */}
+              {inboxUnread > 0 && (
+                <div data-testid="home-message-badge" style={{ position:'absolute', top:4, right:4, minWidth:15, height:15, padding:'0 3px', boxSizing:'border-box',
+                  borderRadius:'999px', backgroundColor:'#dc2626', display:'flex',
+                  alignItems:'center', justifyContent:'center',
+                  fontSize:11, lineHeight:'15px', color:WH, fontWeight:800 }}>
+                  {inboxUnread > 9 ? '9+' : inboxUnread}
+                </div>
+              )}
             </button>
           </div>
         </div>
