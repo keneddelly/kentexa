@@ -102,3 +102,11 @@ test('list times read like WhatsApp', () => {
   expect(dayLabel(d(0))).toBe('Leo');
   expect(listTime(new Date('2025-01-05T10:00:00'))).toBe('05/01/25');
 });
+
+
+test('seller notification deep link opens the exact conversation through the business inbox', async () => {
+  render(<SellerInbox onNavigate={jest.fn()} userRole="seller" currentUser={{ id: 1 }} initialSellerConversationId="1" contextEpoch={1} />);
+  await waitFor(() => expect(paths().some(p => p === '/business/inbox/1/messages')).toBe(true));
+  expect(paths().some(p => p.startsWith('/business/my-conversations'))).toBe(false);
+  expect(await screen.findByText('Habari')).toBeInTheDocument();
+});

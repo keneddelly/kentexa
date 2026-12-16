@@ -1091,6 +1091,10 @@ function App() {
       const conversationId = page.split('BuyerConversation-')[1];
       return requireLogin(<SellerInbox {...publicProps} initialConversationId={conversationId} />);
     }
+    if (page.startsWith('SellerConversation-')) {
+      const conversationId = page.split('SellerConversation-')[1];
+      return requireLogin(<SellerInbox {...publicProps} initialSellerConversationId={conversationId} />);
+    }
     if (page.startsWith('SellerInbox-')) {
       const customerId = page.split('SellerInbox-')[1];
       return requireLogin(<SellerInbox {...publicProps} initialCustomerId={customerId} />);
