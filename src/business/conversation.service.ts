@@ -575,7 +575,7 @@ export class ConversationService {
       .createQueryBuilder('c')
       .leftJoinAndSelect('c.customer', 'customer')
       .leftJoinAndSelect('c.seller', 'seller')
-      .where(`customer.user_id = :userId OR (
+      .where(`(customer.user_id = :userId OR (
         c.seller_id = :userId
         AND customer.user_id IS NOT NULL
         AND c.commerceProfileId IS NULL
@@ -589,7 +589,7 @@ export class ConversationService {
           WHERE other_buyer.user_id = customer.user_id
             AND other_buyer.role_type = 'buyer' AND other_buyer.status = 'active'
         )
-      )`, { userId });
+      ))`, { userId });
 
     if (params.search) {
       query.andWhere(
@@ -609,7 +609,7 @@ export class ConversationService {
     const unread = await this.convoRepo
       .createQueryBuilder('c')
       .leftJoin('c.customer', 'customer')
-      .where(`customer.user_id = :userId OR (
+      .where(`(customer.user_id = :userId OR (
         c.seller_id = :userId
         AND customer.user_id IS NOT NULL
         AND c.commerceProfileId IS NULL
@@ -623,7 +623,7 @@ export class ConversationService {
           WHERE other_buyer.user_id = customer.user_id
             AND other_buyer.role_type = 'buyer' AND other_buyer.status = 'active'
         )
-      )`, { userId })
+      ))`, { userId })
       .andWhere('c.buyerUnreadCount > 0')
       .getCount();
 
@@ -665,7 +665,7 @@ export class ConversationService {
       this.convoRepo
         .createQueryBuilder('c')
         .leftJoin('c.customer', 'customer')
-        .where(`customer.user_id = :buyerUserId OR (
+        .where(`(customer.user_id = :buyerUserId OR (
           c.seller_id = :buyerUserId
           AND customer.user_id IS NOT NULL
           AND c.commerceProfileId IS NULL
@@ -679,7 +679,7 @@ export class ConversationService {
             WHERE other_buyer.user_id = customer.user_id
               AND other_buyer.role_type = 'buyer' AND other_buyer.status = 'active'
           )
-        )`, { buyerUserId })
+        ))`, { buyerUserId })
         .andWhere('c.buyerUnreadCount > 0')
         .andWhere('c.buyerMuted = false')
         .getCount(),
