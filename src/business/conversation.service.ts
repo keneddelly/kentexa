@@ -1271,14 +1271,66 @@ export class ConversationService {
       throw new BadRequestException('Cannot message yourself');
     }
 
-    const customer = await this.customerService.findOrCreateForChat(sellerId, {
-      id: buyer.id,
-      name: buyer.name || buyer.storeName || 'Mnunuzi',
-      phone: buyer.phone,
-      email: buyer.email,
-    });
+    // A personal Buyer-to-Buyer chat is identified by the personal account
+    // target (no Commerce Profile), not by assuming that the other person
+    // has exactly one Buyer role. Buyer roles may legitimately be repeated.
+    const senderBuyerRoles = !commerceProfileId ? await this.activeBuyerRoles(buyer.id) : [];
+    const targetBuyerRoles = !commerceProfileId ? await this.activeBuyerRoles(sellerId) : [];
+    const isBuyerToBuyer = !commerceProfileId && senderBuyerRoles.length > 0 && targetBuyerRoles.length > 0;
 
-    const convo = await this.getOrCreateConversation(sellerId, customer.id, commerceProfileId);
+    let convo: Conversation | null = null;
+    if (isBuyerToBuyer) {
+      // The legacy conversation columns are directional (sellerId +
+      // BusinessCustomer.userId). Search BOTH orientations before creating:
+      // otherwise the second person replying first creates a parallel thread
+      // with the participants reversed and loses the shared history.
+      convo = await this.convoRepo.createQueryBuilder('c')
+        .leftJoinAndSelect('c.customer', 'customer')
+        .leftJoinAndSelect('c.seller', 'seller')
+        .where('c.channel = :channel', { channel: 'kentexa' })
+        .andWhere('c.commerceProfileId IS NULL')
+        .andWhere(`(
+          (c.seller_id = :targetId AND customer.user_id = :buyerId)
+          OR (c.seller_id = :buyerId AND customer.user_id = :targetId)
+        )`, { targetId: sellerId, buyerId: buyer.id })
+        .orderBy('c.lastMessageAt', 'DESC', 'NULLS LAST')
+        .addOrderBy('c.id', 'DESC')
+        .getOne();
+    }
+
+    if (!convo) {
+      const customer = await this.customerService.findOrCreateForChat(sellerId, {
+        id: buyer.id,
+        name: buyer.name || buyer.storeName || 'Mnunuzi',
+        phone: buyer.phone,
+        email: buyer.email,
+      });
+      // Passing explicit null prevents the generic seller dual-write from
+      // stamping a personal Buyer conversation as a Seller-owned thread.
+      convo = await this.getOrCreateConversation(
+        sellerId,
+        customer.id,
+        commerceProfileId,
+        isBuyerToBuyer ? null : undefined,
+      );
+    }
+
+    if (isBuyerToBuyer) {
+      await this.convoRepo.update(convo.id, {
+        scopeType: 'buyer_buyer',
+        sourceType: 'direct_buyer_message',
+        classificationStatus: ConversationClassificationStatus.RESOLVED,
+        classificationReason: 'created_by_conversation_service',
+        classifiedAt: new Date(),
+      });
+      // Ensure every active Buyer role for both people is represented. This
+      // avoids losing a thread when resolveAccountRoleFor correctly rejects
+      // an ambiguous multi-role lookup.
+      for (const role of [...senderBuyerRoles, ...targetBuyerRoles]) {
+        await this.participants.ensureAccountRoleParticipant(convo.id, role.id, ParticipantKind.BUYER);
+      }
+      convo.scopeType = 'buyer_buyer' as any;
+    }
 
     // Tag the thread with the listing this "Message Seller" tap came from
     // (ProductDetail.js/ClassifiedDetail.js/ServiceDetail.js) — see
