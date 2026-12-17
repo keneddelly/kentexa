@@ -251,7 +251,7 @@ export class KentexaMessagesService {
       // Mirror the announcement into each recipient's private Ester conversation.
       // The existing notification/push remains unchanged; Ester provides the message history and CTA.
       for (let i = 0; i < list.length; i += 100) {
-        await Promise.all(list.slice(i, i + 100).map((recipient) => this.guide.sendProactive({
+        const results = await Promise.allSettled(list.slice(i, i + 100).map((recipient) => this.guide.sendProactive({
           userId: recipient.id,
           kind: 'announcement',
           title: a.title,
@@ -264,6 +264,8 @@ export class KentexaMessagesService {
           sourceType: 'kentexa_announcement',
           sourceId: a.id,
         })));
+        const failures = results.filter((result) => result.status === 'rejected').length;
+        if (failures) this.logger.warn(`Ester mirror skipped ${failures} recipients for announcement ${a.id}`);
       }
       await this.repo.update(a.id, { status: 'sent', sentAt: now, recipientCount: list.length });
       this.pushAll(a, delivered).catch((e) => this.logger.warn(`push for message ${a.id}: ${e?.message}`));
