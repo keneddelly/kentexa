@@ -66,6 +66,50 @@ const FEATURE_TRANSLATIONS: Record<string, Record<Language, string>> = {
 
 const KNOWLEDGE: KnowledgeEntry[] = [
   {
+    key: 'find_product',
+    keywords: ['tafuta bidhaa', 'kutafuta bidhaa', 'search for a product', 'find a product', 'find products', 'look for a product', 'where can i find products', 'chercher un produit', 'rechercher un produit', 'trouver un produit'],
+    answers: {
+      sw: 'Kutafuta bidhaa Kentexa:\n1. Fungua sehemu ya Tafuta (Soko).\n2. Andika jina la bidhaa unayotaka kwenye kisanduku cha utafutaji.\n3. Ikiwa matokeo ni mengi, chagua kichujio cha Bidhaa (Products).\n4. Angalia picha, jina na bei kwenye matokeo.\n5. Gusa bidhaa unayoipenda ili kufungua ukurasa wake.\n6. Soma maelezo, angalia upatikanaji na taarifa za muuzaji kabla ya kuendelea.',
+      en: 'To find a product on Kentexa:\n1. Open Search (Soko).\n2. Type the product name in the search box.\n3. If there are many types of results, select the Products filter.\n4. Review the product photos, name, and displayed price.\n5. Tap the product you want to open its details.\n6. Read the description and check availability and seller information before buying.',
+      fr: 'Pour trouver un produit sur Kentexa :\n1. Ouvrez Recherche (Soko).\n2. Saisissez le nom du produit dans la barre de recherche.\n3. Si plusieurs types de résultats apparaissent, choisissez le filtre Produits.\n4. Regardez les photos, le nom et le prix affiché.\n5. Touchez le produit pour ouvrir sa fiche.\n6. Lisez la description et vérifiez la disponibilité ainsi que les informations du vendeur avant l’achat.',
+    },
+    actionLabels: { sw: 'Fungua Tafuta', en: 'Open Search', fr: 'Ouvrir la recherche' },
+    actionPage: 'Search',
+  },
+  {
+    key: 'add_product_to_cart',
+    keywords: ['weka kwenye kikapu', 'ongeza kwenye kikapu', 'kuweka bidhaa kwenye kikapu', 'add to cart', 'add product to cart', 'put in cart', 'add it to my cart', 'ajouter au panier', 'ajouter dans le panier', 'mettre au panier'],
+    answers: {
+      sw: 'Kuongeza bidhaa kwenye kikapu:\n1. Fungua ukurasa wa bidhaa unayotaka.\n2. Kagua bei, maelezo na kama bidhaa bado ipo.\n3. Chagua idadi kwa kutumia alama ya + au − ikiwa inaonekana.\n4. Bonyeza kitufe cha kikapu (Add to Cart).\n5. Ujumbe wa kuthibitisha kuongezwa utaonekana.\n6. Fungua Kikapu (Cart) kukagua bidhaa na idadi yake.\nKumbuka: bidhaa iliyoisha stoo haiwezi kuongezwa.',
+      en: 'To add a product to your cart:\n1. Open the product page.\n2. Check its price, description, and availability.\n3. Choose the quantity using + or − if the controls are shown.\n4. Tap the cart button (Add to Cart).\n5. Kentexa displays a message confirming it was added.\n6. Open Cart to review the item and quantity.\nNote: a product that is out of stock cannot be added.',
+      fr: 'Pour ajouter un produit au panier :\n1. Ouvrez la fiche du produit.\n2. Vérifiez le prix, la description et la disponibilité.\n3. Choisissez la quantité avec + ou − si ces boutons sont affichés.\n4. Touchez le bouton du panier (Add to Cart).\n5. Kentexa affiche un message de confirmation.\n6. Ouvrez le Panier pour vérifier le produit et la quantité.\nRemarque : un produit en rupture de stock ne peut pas être ajouté.',
+    },
+    actionLabels: { sw: 'Fungua Kikapu', en: 'Open Cart', fr: 'Ouvrir le panier' },
+    actionPage: 'Cart',
+  },
+  {
+    key: 'place_product_order',
+    keywords: ['kuagiza bidhaa', 'nawezaje kuagiza', 'nataka kuagiza bidhaa', 'kununua bidhaa kentexa', 'jinsi ya kununua', 'order a product', 'order product', 'how do i order', 'how can i order', 'buy a product', 'buy products', 'purchase a product', 'place an order', 'product checkout', 'commander un produit', 'acheter un produit', 'comment acheter', 'passer une commande'],
+    answers: {
+      sw: 'Kuagiza bidhaa Kentexa:\n1. Fungua Tafuta (Soko) na utafute bidhaa kwa jina.\n2. Chagua bidhaa ili kufungua ukurasa wake.\n3. Kagua picha, maelezo, bei, idadi iliyopo na taarifa za muuzaji.\n4. Chagua idadi unayotaka.\n5. Bonyeza Agiza ili kwenda moja kwa moja kwenye Checkout, au bonyeza Add to Cart kisha ufungue Kikapu.\n6. Ukiwa Kikapuni, kagua bidhaa na idadi, kisha bonyeza Checkout.\n7. Chagua kama unaagiza kwa ajili yako au mtu mwingine. Ukiagiza kwa mtu mwingine, jaza jina la mpokeaji.\n8. Weka eneo/anwani ya kupokea na namba ya simu. Chagua eneo linalopendekezwa kwenye orodha ili mfumo utambue mahali.\n9. Chagua njia ya usafirishaji inayoonyeshwa kwa eneo lako; njia na gharama hutegemea upatikanaji.\n10. Chagua njia ya malipo inayoonyeshwa. Baadhi ya bidhaa zinaweza kuonyesha malipo ya mtandaoni, Lipa Namba au malipo wakati wa kupokea.\n11. Kagua taarifa zote na uthibitishe oda kwa kitufe kinachoonyeshwa. Fuata maelekezo ya malipo ikiwa yatahitajika.\n12. Baada ya oda kutengenezwa, fungua Oda Zangu (My Orders) kuona taarifa na hatua inayofuata.\n\nHuna akaunti? Unaweza kuendelea kwa kuweka jina na namba ya simu, kuthibitisha namba kwa SMS, kisha kurudi Checkout. Ikiwa namba tayari ina akaunti, utaombwa kuingia kwa nenosiri.',
+      en: 'To order a product on Kentexa:\n1. Open Search (Soko) and search for the product by name.\n2. Select the product to open its details.\n3. Check the photos, description, price, available stock, and seller information.\n4. Choose the quantity you want.\n5. Tap Order to go straight to Checkout, or tap Add to Cart and then open Cart.\n6. In Cart, review the products and quantities, then tap Checkout.\n7. Choose whether the order is for you or someone else. If it is for someone else, enter the recipient’s name.\n8. Enter the delivery place/address and phone number. Select a suggested place so Kentexa can identify the location.\n9. Choose a delivery method shown for your area; available methods and fees depend on the location.\n10. Choose one of the payment methods displayed. Depending on the product, options may include online payment, Lipa Namba, or payment on delivery.\n11. Review the details and confirm using the button shown. Follow any payment instructions presented.\n12. Once the order has been created, open My Orders to see its details and next steps.\n\nNo account yet? You can continue by entering your name and phone number, verifying the SMS code, and returning to Checkout. If the phone number already has an account, you will be asked to sign in with its password.',
+      fr: 'Pour commander un produit sur Kentexa :\n1. Ouvrez Recherche (Soko) et recherchez le produit par son nom.\n2. Sélectionnez le produit pour ouvrir sa fiche.\n3. Vérifiez les photos, la description, le prix, le stock disponible et les informations du vendeur.\n4. Choisissez la quantité souhaitée.\n5. Touchez Commander pour accéder directement au paiement, ou Ajouter au panier puis ouvrez le Panier.\n6. Dans le Panier, vérifiez les produits et les quantités, puis touchez Checkout.\n7. Indiquez si la commande est pour vous ou pour une autre personne. Dans ce dernier cas, saisissez le nom du destinataire.\n8. Saisissez le lieu/adresse de livraison et le numéro de téléphone. Choisissez un lieu proposé afin que Kentexa puisse identifier la destination.\n9. Choisissez un mode de livraison proposé pour votre zone ; les options et les frais dépendent de la disponibilité locale.\n10. Choisissez l’un des moyens de paiement affichés. Selon le produit, les options peuvent inclure le paiement en ligne, Lipa Namba ou le paiement à la livraison.\n11. Vérifiez les informations et confirmez avec le bouton affiché. Suivez les instructions de paiement si elles apparaissent.\n12. Une fois la commande créée, ouvrez Mes commandes (My Orders) pour consulter les détails et les étapes suivantes.\n\nVous n’avez pas encore de compte ? Vous pouvez continuer en saisissant votre nom et votre numéro de téléphone, puis en vérifiant le code reçu par SMS avant de revenir au paiement. Si ce numéro possède déjà un compte, vous devrez vous connecter avec son mot de passe.',
+    },
+    actionLabels: { sw: 'Tafuta Bidhaa', en: 'Find Products', fr: 'Trouver des produits' },
+    actionPage: 'Search',
+  },
+  {
+    key: 'track_product_order',
+    keywords: ['oda yangu iko wapi', 'fuatilia oda', 'kuangalia oda yangu', 'order status', 'track my order', 'where is my order', 'check my order', 'my orders', 'suivre ma commande', 'où est ma commande', 'état de ma commande'],
+    answers: {
+      sw: 'Kuangalia oda ya bidhaa:\n1. Fungua sehemu ya Oda Zangu (My Orders).\n2. Tafuta oda unayotaka kwa kutumia namba au taarifa zinazoonekana kwenye orodha.\n3. Fungua oda hiyo ili kuona hali yake, malipo na taarifa za usafirishaji.\n4. Ikiwa kuna hatua ya malipo inayosubiri, fungua oda na ufuate chaguo la malipo linaloonyeshwa.\n5. Ikiwa oda haionekani, hakikisha umeingia kwenye akaunti iliyotumika kuagiza. Kwa oda ya mgeni, tumia akaunti iliyounganishwa na namba ya simu uliyothibitisha.',
+      en: 'To check a product order:\n1. Open My Orders.\n2. Find the order using the order details shown in your list.\n3. Open it to review its status, payment, and delivery information.\n4. If payment is still pending, open the order and follow the payment option shown.\n5. If you cannot see the order, make sure you are signed in to the account used at checkout. For a guest checkout, use the account linked to the phone number you verified.',
+      fr: 'Pour consulter une commande de produit :\n1. Ouvrez Mes commandes (My Orders).\n2. Repérez la commande dans la liste à l’aide des informations affichées.\n3. Ouvrez-la pour vérifier son statut, le paiement et la livraison.\n4. Si un paiement est en attente, ouvrez la commande et suivez l’option de paiement affichée.\n5. Si la commande n’apparaît pas, vérifiez que vous êtes connecté au compte utilisé lors du paiement. Pour une commande invitée, utilisez le compte associé au numéro de téléphone vérifié.',
+    },
+    actionLabels: { sw: 'Oda Zangu', en: 'My Orders', fr: 'Mes commandes' },
+    actionPage: 'MyOrders',
+  },
+  {
     key: 'seller_registration',
     keywords: ['muuzaji', 'seller', 'sell on kentexa', 'start selling', 'open a shop', 'create a shop', 'kuuza bidhaa', 'kuuza kwenye kentexa', 'kuanza kuuza', 'fungua duka', 'seller account', 'vendeur', 'vendre sur kentexa'],
     answers: {
@@ -181,8 +225,8 @@ const normalise = (s: string) => s.toLowerCase()
 
 function detectLanguage(question: string): Language {
   const q = normalise(question);
-  if (/\b(comment|bonjour|colis|vendre|boutique|je veux|mon compte|suivre|recevoir|retirer|envoyer|publier|prestataire|entreprise|devenir|ouvrir|transporteur)\b/.test(q)) return 'fr';
-  if (/\b(how|what|where|why|please|help|business|parcel|track|sell|create|my account|can i)\b/.test(q)) return 'en';
+  if (/\b(comment|bonjour|colis|vendre|boutique|je veux|mon compte|suivre|recevoir|retirer|envoyer|publier|prestataire|entreprise|devenir|ouvrir|transporteur|acheter|commande|panier|produit|payer|livraison|adresse|commander)\b/.test(q)) return 'fr';
+  if (/\b(how|what|where|why|please|help|business|parcel|track|sell|create|my account|can i|product|order|buy|cart|checkout|delivery|payment|shipping)\b/.test(q)) return 'en';
   return 'sw';
 }
 
