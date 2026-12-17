@@ -169,7 +169,7 @@ describe('Kentexa Guide customer-care answers', () => {
   });
 
   it('keeps the catalogue approval state explicit and consistent', () => {
-    expect(KB_VERSION).toBe(4);
+    expect(KB_VERSION).toBe(5);
     expect(KB_FEATURES.filter((feature) => feature.approvalStatus === 'approved')).toHaveLength(8);
     expect(KB_FEATURES.filter((feature) => feature.approvalStatus === 'needs_review')).toHaveLength(4);
     expect(KB_APPROVED_FEATURES.every((feature) => feature.approvalStatus === 'approved' && feature.approvedClaims.length > 0)).toBe(true);
