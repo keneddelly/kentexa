@@ -338,6 +338,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
   // This is a navigation hint; the integrations API still authorizes the request.
   const activeBusinessId = activeContext?.businessId ?? roleOptions?.find(option => Number(option.accountRoleId) === Number(activeContext?.accountRoleId))?.businessId;
   const [conversations, setConversations]   = useState([]);
+  const [esterUnreadCount, setEsterUnreadCount] = useState(0);
   const [active,        setActive]          = useState(null);
   const [messages,      setMessages]        = useState([]);
   const [loading,       setLoading]         = useState(true);
@@ -547,6 +548,14 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
   };
 
   useEffect(() => { fetchInbox(); }, [fetchInbox]);
+  useEffect(() => {
+    let alive = true;
+    if (inboxMode !== 'buyer') { setEsterUnreadCount(0); return undefined; }
+    api.get('/guide/unread-count')
+      .then(({ data }) => { if (alive) setEsterUnreadCount(Number(data?.unreadCount || 0)); })
+      .catch(() => { if (alive) setEsterUnreadCount(0); });
+    return () => { alive = false; };
+  }, [inboxMode]);
   useEffect(() => { messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' }); }, [messages]);
   useEffect(() => {
     // Seller-only CRM tool (the share-product/quick-invoice picker) — no
@@ -1056,7 +1065,10 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
                   <span style={{ color: INK, fontSize: 16, fontWeight: 800 }}>Ester · Kentexa Guide</span>
                   <span style={{ color: MUTED, fontSize: 14 }}>Mwongozo wa kutumia Kentexa na kujibu maswali yako</span>
                 </span>
-                <span style={{ color: BLUE, fontSize: 12, fontWeight: 800 }}>PINNED</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {esterUnreadCount > 0 && <span data-testid="ester-unread-count" style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 10, background: '#dc2626', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>{esterUnreadCount > 99 ? '99+' : esterUnreadCount}</span>}
+                  <span style={{ color: BLUE, fontSize: 12, fontWeight: 800 }}>PINNED</span>
+                </span>
               </button>
             )}
 
