@@ -171,7 +171,7 @@ const normalise = (s: string) => s.toLowerCase()
 
 function detectLanguage(question: string): Language {
   const q = normalise(question);
-  if (/\b(comment|bonjour|colis|vendre|boutique|service|je veux|mon compte|suivre)\b/.test(q)) return 'fr';
+  if (/\b(comment|bonjour|colis|vendre|boutique|je veux|mon compte|suivre|recevoir|retirer|envoyer)\b/.test(q)) return 'fr';
   if (/\b(how|what|where|why|please|help|business|parcel|track|sell|create|my account|can i)\b/.test(q)) return 'en';
   return 'sw';
 }
