@@ -1,4 +1,4 @@
-import { KB_FEATURES, KB_VERSION } from '../growth/knowledge/kentexa-features';
+import { KB_APPROVED_FEATURES, KB_VERSION } from '../growth/knowledge/kentexa-features';
 
 /**
  * Kentexa Guide answers are deterministic and grounded only in owner-approved
@@ -41,15 +41,16 @@ export interface GuideAnswer {
 
 const normalise = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/ +/g, ' ').trim();
 
-/** Only approved claims are used. An action is attached only for one unambiguous feature. */
+/** Only explicitly approved claims are answerable. Actions require one unambiguous feature. */
 export function answerFromKnowledge(
   question: string,
-  features = KB_FEATURES,
+  features = KB_APPROVED_FEATURES,
   version = KB_VERSION,
 ): GuideAnswer {
   if (version < 1) return { answered: false, text: FALLBACK_SW, featureKeys: [] };
   const q = normalise(question);
-  const matched = features.filter((f) => f.approvedClaims.length > 0
+  const matched = features.filter((f) => f.approvalStatus === 'approved'
+    && f.approvedClaims.length > 0
     && (KEYWORDS[f.key] || []).some((k) => q.includes(normalise(k))));
   if (!matched.length) return { answered: false, text: FALLBACK_SW, featureKeys: [] };
   const action = matched.length === 1 ? FEATURE_ACTIONS[matched[0].key] : undefined;
