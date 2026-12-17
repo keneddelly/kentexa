@@ -6,19 +6,46 @@ const FEATURES = [
   { key: 'resale', title: 'Uza tena', summary: '', approvalStatus: 'needs_review' as const, approvedClaims: ['Claim ambayo bado haijaidhinishwa.'] },
 ];
 
-describe('Kentexa Guide answers', () => {
+describe('Kentexa Guide customer-care answers', () => {
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
   });
 
-  it('answers only from explicitly approved claims', () => {
-    const r = answerFromKnowledge('Naomba habari ya POS', FEATURES, 1);
+  it('answers common POS questions and gives a useful next destination', () => {
+    const r = answerFromKnowledge('Nawezaje kutumia POS kurekodi mauzo?');
     expect(r.answered).toBe(true);
-    expect(r.text).toBe('POS inakusaidia kurekodi mauzo.');
+    expect(r.text).toContain('kurekodi mauzo');
     expect(r.featureKeys).toEqual(['pos']);
     expect(r.actionLabel).toBe('Angalia biashara zangu');
     expect(r.actionPage).toBe('MyBusinesses');
+  });
+
+  it('explains seller onboarding from the documented workflow', () => {
+    const r = answerFromKnowledge('Nataka kuanza kuuza Kentexa');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('Wasifu → Fanya kazi na Kentexa → Muuzaji');
+    expect(r.text).toContain('Kitambulisho');
+    expect(r.actionPage).toBe('MyProfile');
+  });
+
+  it('answers parcel tracking in English', () => {
+    const r = answerFromKnowledge('How do I track my parcel?');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('waybill number');
+    expect(r.text).toContain('does not need a Kentexa account');
+  });
+
+  it('answers recipient handover safety in French', () => {
+    const r = answerFromKnowledge('Comment recevoir un colis au bureau ?');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('code à six chiffres');
+    expect(r.text).toContain('à l’avance');
+  });
+
+  it('does not answer an ambiguous question by guessing between topics', () => {
+    const r = answerFromKnowledge('nataka huduma na biashara');
+    expect(r.answered).toBe(false);
   });
 
   it('never uses claims from a feature marked for review, even if claims are present', () => {
