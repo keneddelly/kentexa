@@ -5,6 +5,7 @@ export type RootStackParams = {
   Post: { id: number };
   Thread: { mode: 'buyer' | 'seller'; id: number; title?: string };
   Web: { url: string; title?: string };
+  ListingDetail: { kind: 'product' | 'classified' | 'service'; id: number };
   Login: undefined;
   Create: undefined;
   CreateClassified: undefined;

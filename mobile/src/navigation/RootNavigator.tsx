@@ -13,6 +13,7 @@ import { CreateScreen } from '../screens/Placeholders';
 import CreateClassifiedScreen from '../screens/CreateClassifiedScreen';
 import AccountScreen from '../screens/AccountScreen';
 import SearchScreen from '../screens/SearchScreen';
+import ListingDetailScreen from '../screens/ListingDetailScreen';
 import InboxScreen from '../screens/InboxScreen';
 import ThreadScreen from '../screens/ThreadScreen';
 import OfisiScreen from '../screens/OfisiScreen';
@@ -71,6 +72,7 @@ export default function RootNavigator() {
       <Stack.Screen name="OfisiSettings" component={OfisiSettingsScreen} options={{ title: 'Mipangilio ya ofisi' }} />
       <Stack.Screen name="Thread" component={ThreadScreen} options={{ title: 'Mazungumzo' }} />
       <Stack.Screen name="Web" component={WebScreen} options={{ title: 'KenteXa' }} />
+      <Stack.Screen name="ListingDetail" component={ListingDetailScreen} options={{ title: 'Maelezo' }} />
       <Stack.Group screenOptions={{ presentation: 'modal' }}>
         <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Ingia' }} />
         <Stack.Screen name="Create" component={CreateScreen} options={{ title: 'Tengeneza' }} />

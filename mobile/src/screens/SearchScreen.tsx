@@ -121,15 +121,15 @@ export default function SearchScreen({ navigation }: P) {
     navigation.navigate('Web', { url: `${WEB_URL}/p/CommerceProfile-${h.ownerId}`, title: h.displayName });
   };
   const openProduct = (p: ProductHit) => {
-    navigation.navigate('Web', { url: `${WEB_URL}/p/ProductDetail-${p.id}`, title: p.name });
+    navigation.navigate('ListingDetail', { kind: 'product', id: p.id });
   };
 
   const openClassified = (c: ClassifiedHit) => {
-    navigation.navigate('Web', { url: `${WEB_URL}/p/ClassifiedDetail-${c.id}`, title: c.title });
+    navigation.navigate('ListingDetail', { kind: 'classified', id: c.id });
   };
 
   const openService = (sv: ServiceHit) => {
-    navigation.navigate('Web', { url: `${WEB_URL}/p/ServiceDetail-${sv.id}`, title: sv.title });
+    navigation.navigate('ListingDetail', { kind: 'service', id: sv.id });
   };
 
   const tabs: Array<[Mode, string]> = [['biashara', 'Biashara'], ['bidhaa', 'Bidhaa'], ['matangazo', 'Matangazo'], ['huduma', 'Huduma']];
