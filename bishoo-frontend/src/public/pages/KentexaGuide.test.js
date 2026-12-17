@@ -51,3 +51,16 @@ test('asks visitors to sign in first', () => {
   render(<KentexaGuide isLoggedIn={false} onNavigate={() => {}} />);
   expect(screen.queryByTestId('guide-input')).toBeNull();
 });
+ 
+test('renders a proactive Ester message with a direct action button', async () => {
+  api.get.mockResolvedValue({ data: { remindersEnabled: true, messages: [{
+    id: 44, sender: 'ester', kind: 'account', title: 'Kamilisha akaunti yako',
+    content: 'Ongeza namba ya simu.', actionLabel: 'Ongeza namba ya simu',
+    actionPage: 'CustomerProfile', actionParam: 'phone',
+  }] } });
+  const onNavigate = jest.fn();
+  render(<KentexaGuide isLoggedIn onNavigate={onNavigate} />);
+  expect(await screen.findByText('Kamilisha akaunti yako')).toBeTruthy();
+  fireEvent.click(await screen.findByTestId('guide-action'));
+  expect(onNavigate).toHaveBeenCalledWith('CustomerProfile', { editField: 'phone' });
+});
