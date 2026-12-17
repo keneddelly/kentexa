@@ -99,7 +99,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
   },
   {
     key: 'track_parcel',
-    keywords: ['fuatilia mzigo', 'mzigo wangu uko wapi', 'track parcel', 'track shipment', 'where is my parcel', 'suivre un colis', 'suivi colis'],
+    keywords: ['fuatilia mzigo', 'mzigo wangu uko wapi', 'track parcel', 'track my parcel', 'track shipment', 'track my shipment', 'where is my parcel', 'suivre un colis', 'suivi colis'],
     answers: {
       sw: 'Kufuatilia mzigo, fungua ukurasa wa kufuatilia wa Kentexa na uandike namba ya mzigo uliyopewa au uliyopokea kwa SMS. Unaweza kuandika namba ikiwa na nafasi au bila nafasi. Hali ya safari itaonekana kwenye ukurasa wa ufuatiliaji. Mpokeaji hahitaji akaunti ya Kentexa ili kufuatilia.',
       en: 'To track a parcel, open Kentexa’s tracking page and enter the waybill number you received or were sent by SMS. You can enter it with or without spaces. The shipment’s current progress will appear on the tracking page. The recipient does not need a Kentexa account to track it.',
