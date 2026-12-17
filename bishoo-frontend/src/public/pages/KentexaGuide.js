@@ -23,6 +23,13 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
           from: m.sender === 'user' ? 'user' : 'guide',
           text: m.content,
           answered: m.answered,
+          id: m.id,
+          kind: m.kind || 'chat',
+          title: m.title || '',
+          actionLabel: m.actionLabel || '',
+          actionPage: m.actionPage || '',
+          actionParam: m.actionParam || '',
+          actionUrl: m.actionUrl || '',
         })));
         setRemindersEnabled(data?.remindersEnabled !== false);
       })
@@ -48,6 +55,16 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const openAction = (m) => {
+    if (m.actionUrl) { window.location.assign(m.actionUrl); return; }
+    if (!m.actionPage) return;
+    if (m.actionPage === 'CustomerProfile') {
+      onNavigate('CustomerProfile', { editField: m.actionParam || 'phone' });
+      return;
+    }
+    onNavigate(m.actionParam ? `${m.actionPage}-${m.actionParam}` : m.actionPage);
   };
 
   const toggleReminders = async () => {
@@ -90,7 +107,14 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
             style={{ alignSelf: m.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', padding: '9px 12px', borderRadius: 14,
               background: m.from === 'user' ? '#1d4ed8' : '#f1f5f9', color: m.from === 'user' ? '#fff' : '#0f1419',
               fontSize: 15, lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            {m.title && <div style={{ fontWeight: 800, marginBottom: 5 }}>{m.title}</div>}
             {m.text}
+            {(m.actionLabel && (m.actionPage || m.actionUrl)) && (
+              <button type="button" data-testid="guide-action" onClick={() => openAction(m)}
+                style={{ display: 'block', marginTop: 10, minHeight: 38, padding: '0 14px', border: 'none', borderRadius: 20, background: '#1d4ed8', color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {m.actionLabel}
+              </button>
+            )}
           </div>
         ))}
         {busy && <span style={{ color: '#536471', fontSize: 13 }}>{t('guide.typing')}</span>}
