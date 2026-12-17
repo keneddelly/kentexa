@@ -25,8 +25,6 @@ const FEATURE_ACTIONS: Record<string, { actionLabel: string; actionPage: string 
   resale: { actionLabel: 'Fungua Uza Tena', actionPage: 'UzaTena' },
   service_provider: { actionLabel: 'Angalia huduma', actionPage: 'Services' },
   communities: { actionLabel: 'Gundua Jumuiya', actionPage: 'JumuiyaHome' },
-  inbox: { actionLabel: 'Fungua Inbox', actionPage: 'SellerInbox' },
-  live: { actionLabel: 'Rudi mwanzo', actionPage: 'Home' },
   alerts: { actionLabel: 'Angalia arifa', actionPage: 'Activity' },
 };
 
