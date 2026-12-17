@@ -44,6 +44,62 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r.actionPage).toBe('MyOrders');
   });
 
+  it('teaches create_post in numbered steps', () => {
+    const r = answerFromKnowledge("chapisha post");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('Home');
+  });
+
+  it('teaches communities_join_create in numbered steps', () => {
+    const r = answerFromKnowledge("jiunge na jumuiya");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('JumuiyaHome');
+  });
+
+  it('teaches find_service in numbered steps', () => {
+    const r = answerFromKnowledge("tafuta huduma");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('Services');
+  });
+
+  it('teaches classifieds in numbered steps', () => {
+    const r = answerFromKnowledge("tangazo la kawaida");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('ClassifiedsPublic');
+  });
+
+  it('teaches inbox_messages in numbered steps', () => {
+    const r = answerFromKnowledge("tuma ujumbe");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('SellerInbox');
+  });
+
+  it('teaches pos_record_sale in numbered steps', () => {
+    const r = answerFromKnowledge("rekodi mauzo");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('Workspace');
+  });
+
+  it('teaches notifications in numbered steps', () => {
+    const r = answerFromKnowledge("arifa zangu");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('Activity');
+  });
+
+  it('teaches live_discussions in numbered steps', () => {
+    const r = answerFromKnowledge("jiunge live");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('Home');
+  });
+
   it('answers common POS questions and gives a useful next destination', () => {
     const r = answerFromKnowledge('Nawezaje kutumia POS kurekodi mauzo?');
     expect(r.answered).toBe(true);
