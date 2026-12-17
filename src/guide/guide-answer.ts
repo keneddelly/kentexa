@@ -6,6 +6,7 @@ type KnowledgeEntry = {
   keywords: string[];
   answers: Record<Language, string>;
   actionLabel?: string;
+  actionLabels?: Record<Language, string>;
   actionPage?: string;
 };
 
@@ -73,6 +74,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
       fr: 'Pour demander le statut de vendeur, ouvrez Profil → Travailler avec Kentexa → Vendeur. Choisissez Vendeur individuel ou Entreprise, saisissez le nom et le type d’activité, puis envoyez la demande. Si vous n’avez pas encore envoyé votre pièce d’identité, envoyez-la d’abord ; vous pouvez poursuivre pendant la vérification. Une entreprise officiellement enregistrée doit fournir les documents TIN et BRELA ; la licence est facultative. La boutique devient visible après vérification de l’identité et approbation de la demande.',
     },
     actionLabel: 'Fungua Wasifu',
+    actionLabels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
     actionPage: 'MyProfile',
   },
   {
@@ -84,6 +86,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
       fr: 'Pour publier un service, ouvrez Profil → Travailler avec Kentexa → Prestataire. Ajoutez la catégorie, le titre, la photo obligatoire, la description et le type de prix, puis choisissez Publier l’annonce. Si la vérification d’identité est en attente, l’annonce peut être enregistrée mais ne sera pas visible avant la validation.',
     },
     actionLabel: 'Fungua Wasifu',
+    actionLabels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
     actionPage: 'MyProfile',
   },
   {
@@ -95,6 +98,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
       fr: 'Pour envoyer un colis, choisissez Envoyer un colis depuis l’accueil. Décrivez le colis et son poids approximatif, indiquez le départ et la destination, choisissez une option disponible, puis saisissez le nom et le téléphone du destinataire. Vérifiez et confirmez le colis. Un numéro de bordereau vous sera attribué ; conservez-le pour le suivi. Selon l’itinéraire, vous pouvez déposer le colis dans un bureau ou demander son enlèvement par un agent.',
     },
     actionLabel: 'Tuma Mzigo',
+    actionLabels: { sw: 'Tuma Mzigo', en: 'Send a Parcel', fr: 'Envoyer un colis' },
     actionPage: 'SendShipment',
   },
   {
@@ -106,6 +110,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
       fr: 'Pour suivre un colis, ouvrez la page de suivi Kentexa et saisissez le numéro de bordereau reçu ou envoyé par SMS. Vous pouvez le saisir avec ou sans espaces. L’état actuel de l’envoi s’affichera. Le destinataire n’a pas besoin d’un compte Kentexa pour effectuer le suivi.',
     },
     actionLabel: 'Fuatilia Mzigo',
+    actionLabels: { sw: 'Fuatilia Mzigo', en: 'Track Parcel', fr: 'Suivre le colis' },
     actionPage: 'TrackParcel',
   },
   {
@@ -126,6 +131,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
       fr: 'Pour devenir agent de livraison, ouvrez Profil → Travailler avec Kentexa → Agent. Choisissez votre ville d’activité, définissez votre point de départ, sélectionnez votre moyen de transport et sa capacité, puis envoyez la demande. La vérification d’identité et l’approbation de Kentexa sont requises. Après approbation, vous pourrez ouvrir le tableau de bord de l’agent.',
     },
     actionLabel: 'Fungua Wasifu',
+    actionLabels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
     actionPage: 'MyProfile',
   },
   {
@@ -137,6 +143,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
       fr: 'Pour demander le statut de Bureau (Super Agent), ouvrez Profil → Travailler avec Kentexa → Bureau (Super Agent). Saisissez le nom de l’entreprise ou du hub, son emplacement et sa position GPS exacte, puis envoyez la demande. L’identité du responsable doit être vérifiée et Kentexa doit approuver le bureau avant qu’il soit visible ou puisse recevoir des colis.',
     },
     actionLabel: 'Fungua Wasifu',
+    actionLabels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
     actionPage: 'MyProfile',
   },
   {
@@ -148,6 +155,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
       fr: 'Un transporteur est un opérateur de bus, camion ou van qui transporte des colis entre les villes. Pour postuler, ouvrez Profil → Travailler avec Kentexa → Transporteur. Indiquez le type de véhicule, le nom de l’entreprise, l’immatriculation, la capacité et l’itinéraire principal, puis envoyez la demande. La vérification d’identité et l’approbation de Kentexa sont requises. Les tarifs des itinéraires sont configurés après approbation.',
     },
     actionLabel: 'Fungua Wasifu',
+    actionLabels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
     actionPage: 'MyProfile',
   },
 ];
@@ -201,7 +209,7 @@ export function answerFromKnowledge(
       answered: true,
       text: entry.answers[language],
       featureKeys: [entry.key],
-      ...(entry.actionLabel && entry.actionPage ? { actionLabel: entry.actionLabel, actionPage: entry.actionPage } : {}),
+      ...(entry.actionLabel && entry.actionPage ? { actionLabel: entry.actionLabels?.[language] || entry.actionLabel, actionPage: entry.actionPage } : {}),
     };
   }
 
