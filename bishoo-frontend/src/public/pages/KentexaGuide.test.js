@@ -7,7 +7,7 @@ jest.mock('react-i18next', () => {
   const texts = require('../../locales/sw.json');
   const t = (key, opts) => {
     const v = key.split('.').reduce((o, k) => (o ? o[k] : undefined), texts) ?? key;
-    return typeof v === 'string' && opts ? v.replace(/{{(\\w+)}}/g, (_, k) => String(opts[k] ?? '')) : v;
+    return typeof v === 'string' && opts ? v.replace(/{{(\w+)}}/g, (_, k) => String(opts[k] ?? '')) : v;
   };
   return { useTranslation: () => ({ t }) };
 });
