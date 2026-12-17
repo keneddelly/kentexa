@@ -224,7 +224,7 @@ export class RecommendationsService {
     const rows = await this.db.query(
       `UPDATE public.recommendation_impression SET clicked_at = NOW()
         WHERE id = (SELECT id FROM public.recommendation_impression
-                     WHERE ((user_id = $1 AND $1 IS NOT NULL) OR (visitor_id = $2 AND $2 IS NOT NULL))
+                     WHERE ((user_id = $1 AND $1 IS NOT NULL) OR (user_id IS NULL AND visitor_id = $2 AND $2 IS NOT NULL))
                        AND surface = $3 AND target_type = $4 AND target_id = $5
                      ORDER BY shown_at DESC LIMIT 1)
         RETURNING id`, [userId, visitorId, surface, type, id],
