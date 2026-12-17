@@ -274,7 +274,10 @@ export const getBehaviourVisitorId = () => {
 };
 const recordBehaviour = (event) => {
   const visitorId = getBehaviourVisitorId();
-  api.post('/behaviour/record', event, { headers: visitorId ? { 'x-kx-visitor': visitorId } : {} }).catch(() => {});
+  // Keep analytics best-effort even when an API adapter/mock throws synchronously or does not return a Promise.
+  Promise.resolve().then(() => api.post('/behaviour/record', event, {
+    headers: visitorId ? { 'x-kx-visitor': visitorId } : {},
+  })).catch(() => {});
 };
 export const trackBehaviourView = (targetType, targetId) => {
   const id = Number(targetId);
