@@ -43,6 +43,7 @@ function SectionHead({ title, onMore }) {
 /** A row of the first few items of one KenteXa kind, read from the same lists as Home's catalogue. */
 function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
   const [items, setItems] = useState(null);
+  const [reasons, setReasons] = useState({});
   const spec = DIRECTORY[kind];
   const recommendationType = kind === 'services' ? 'service' : kind === 'products' ? 'product' : kind === 'businesses' ? 'profile' : null;
   useEffect(() => {
@@ -53,6 +54,7 @@ function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
         let list = res?.list || [];
         const ranked = recommendationType ? (rec?.data?.items || []).filter((x) => x.type === recommendationType) : [];
         if (ranked.length) {
+          setReasons(Object.fromEntries(ranked.map((x) => [Number(x.id), x.reason || ''])));
           const order = new Map(ranked.map((x, i) => [Number(x.id), i]));
           list = [...list].sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
           api.post('/recommendations/impressions', { surface: 'gundua', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
@@ -78,6 +80,7 @@ function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
                 <span style={{ display: 'block', fontSize: 14, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                 <span style={{ display: 'block', fontSize: 13, fontWeight: 700, marginTop: 4 }}>{c.line}</span>
                 <span style={{ display: 'block', fontSize: 12, color: MUTED, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.sub}</span>
+                {reasons[it.id] && <span style={{ display: 'block', fontSize: 11, color: '#1d4ed8', marginTop: 4 }}>{reasons[it.id]}</span>}
               </span>
             </button>
           );
@@ -90,6 +93,7 @@ function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
 /** Jumuiya to join: the first few open communities, joined from the card's own button. */
 function CommunitiesRow({ isLoggedIn, onNavigate, onMore }) {
   const [items, setItems] = useState(null);
+  const [reasons, setReasons] = useState({});
   useEffect(() => {
     let alive = true;
     Promise.all([api.get('/communities'), api.get('/recommendations', { params: { surface: 'jumuiya' } }).catch(() => null)])
@@ -98,6 +102,7 @@ function CommunitiesRow({ isLoggedIn, onNavigate, onMore }) {
         let list = (Array.isArray(r?.data) ? r.data : []).filter((c) => !c.myStatus);
         const ranked = (rec?.data?.items || []).filter((x) => x.type === 'community');
         if (ranked.length) {
+          setReasons(Object.fromEntries(ranked.map((x) => [Number(x.id), x.reason || ''])));
           const order = new Map(ranked.map((x, i) => [Number(x.id), i]));
           list = [...list].sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
           api.post('/recommendations/impressions', { surface: 'jumuiya', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
@@ -128,6 +133,7 @@ function CommunitiesRow({ isLoggedIn, onNavigate, onMore }) {
               <button type="button" onClick={() => onNavigate(`Community-${c.id}`)} style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: INK }}>
                 <span style={{ display: 'block', fontSize: 14, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                 <span style={{ display: 'block', fontSize: 12, color: MUTED, marginTop: 4 }}>Wanachama {Number(c.memberCount || 0).toLocaleString('en-US')}</span>
+                {reasons[c.id] && <span style={{ display: 'block', fontSize: 11, color: '#1d4ed8', marginTop: 4 }}>{reasons[c.id]}</span>}
               </button>
               <button type="button" disabled={joined || pending} onClick={() => join(c)}
                 style={{ marginTop: 'auto', height: 34, borderRadius: 10, cursor: joined || pending ? 'default' : 'pointer', fontFamily: 'inherit', fontWeight: 800, fontSize: 13,

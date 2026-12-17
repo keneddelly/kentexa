@@ -83,6 +83,7 @@ export default function JumuiyaHome({ onNavigate = () => {}, isLoggedIn = false 
   const [error, setError] = useState('');
   const [joining, setJoining] = useState(null);
   const [recommendationOrder, setRecommendationOrder] = useState([]);
+  const [recommendationReasons, setRecommendationReasons] = useState({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -101,6 +102,7 @@ export default function JumuiyaHome({ onNavigate = () => {}, isLoggedIn = false 
     if (recommendationResult.status === 'fulfilled') {
       const items = recommendationResult.value?.data?.items || [];
       setRecommendationOrder(items.map((item) => Number(item.id)));
+      setRecommendationReasons(Object.fromEntries(items.map((item) => [Number(item.id), item.reason || ''])));
       if (items.length) api.post('/recommendations/impressions', { surface: 'jumuiya', items: items.map((item) => ({ type: item.type, id: item.id, rank: item.rank })) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
     } else setRecommendationOrder([]);
     setLoading(false);
@@ -231,6 +233,7 @@ export default function JumuiyaHome({ onNavigate = () => {}, isLoggedIn = false 
                       </div>
                     </div>
                     <p>{community.purpose || 'Karibu kushiriki kwenye jumuiya hii.'}</p>
+                    {recommendationReasons[community.id] && <div className="kxjh-card-meta" style={{ color: '#1d4ed8' }}>{recommendationReasons[community.id]}</div>}
                     <div className="kxjh-card-meta">{countLabel(community.memberCount)}</div>
                     <div className="kxjh-card-actions">
                       {tab === 'mine' ? (

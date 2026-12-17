@@ -27,6 +27,7 @@ const shuffled = (items) => {
 export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, endpoint = '/profiles/suggestions', title = 'Wafuate', showMore = true, personalizedSurface = null }) {
   const [list, setList] = useState(null);
   const [following, setFollowing] = useState({});
+  const [reasons, setReasons] = useState({});
   useEffect(() => {
     Promise.all([
       api.get(endpoint, { params: endpoint === '/profiles/suggestions' ? { limit, ...(city ? { city } : {}) } : { limit } }),
@@ -35,6 +36,7 @@ export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, e
         const all = Array.isArray(r.data) ? r.data : [];
         const ranked = rec?.data?.items || [];
         if (ranked.length) {
+          setReasons(Object.fromEntries(ranked.filter((x) => x.type === 'profile').map((x) => [Number(x.id), x.reason || ''])));
           const order = new Map(ranked.filter((x) => x.type === 'profile').map((x) => [Number(x.id), Number(x.rank)]));
           all.sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
           api.post('/recommendations/impressions', { surface: personalizedSurface, items: ranked.filter((x) => x.type === 'profile').slice(0, limit).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
@@ -95,6 +97,7 @@ export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, e
                   )}
                 </button>
                 <div style={{ fontSize: 12, color: MUTED, marginTop: 2, minHeight: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub}</div>
+                {reasons[p.id] && <div style={{ fontSize: 11, color: '#1d4ed8', marginTop: 5, lineHeight: 1.3 }}>{reasons[p.id]}</div>}
               </div>
               <div style={{ padding: 10 }}>
                 <button type="button" onClick={() => follow(p)} aria-pressed={isFollowing}
