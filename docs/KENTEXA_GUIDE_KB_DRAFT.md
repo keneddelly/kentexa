@@ -10,7 +10,9 @@ Ester answers only from:
 
 ## Currently covered customer-care topics
 
-- Product discovery, product details, add-to-cart, full checkout, guest checkout, delivery choices, payment choices, and order tracking.\n- Seller onboarding and identity / business-document requirements.
+- Product discovery, product details, add-to-cart, full checkout, guest checkout, delivery choices, payment choices, and order tracking.
+- Home feed posts, Jumuiya discovery and participation, service discovery, classified listings, Inbox messaging, POS sales, notifications, and Live Discussions.
+- Seller onboarding and identity / business-document requirements.
 - Service-provider listing and identity-verification visibility.
 - Sending parcels, delivery options, waybill numbers, and tracking.
 - Recipient pickup and six-digit handover-code safety.
