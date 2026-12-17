@@ -101,6 +101,16 @@ export class GuideService {
     return rows[0] || null;
   }
 
+  /** Deliver a recommendation only when the caller has a real target and a destination for the action button. */
+  async sendRecommendation(input: Omit<EsterProactiveMessage, 'kind' | 'sourceType'> & { sourceType?: string }) {
+    if (!input.actionPage && !input.actionUrl) throw new BadRequestException('RECOMMENDATION_REQUIRES_ACTION_LINK');
+    return this.sendProactive({
+      ...input,
+      kind: 'recommendation',
+      sourceType: input.sourceType || 'ester_recommendation',
+    });
+  }
+
   /** Approved knowledge-base answers are also persisted in the same Ester conversation. */
   async ask(userId: number, question: unknown): Promise<GuideAnswer> {
     const q = typeof question === 'string' ? question.trim() : '';
