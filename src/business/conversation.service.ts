@@ -901,7 +901,14 @@ export class ConversationService {
         ? await this.legacySellerUnread(legacyOwnerId)
         : await this.legacyBuyerUnread(legacyOwnerId);
 
-    return { conversations: await this.attachCommerceProfiles(conversations), total, page, unread };
+    const enrichedConversations = await this.attachCommerceProfiles(conversations);
+    // Buyer-to-buyer identity must be resolved in the inbox list as well as
+    // in the message endpoint; otherwise list rows can fall back to the
+    // seller/store name while the opened conversation shows the buyer.
+    const identifiedConversations = isBuyer
+      ? await this.markBuyerToBuyerIdentity(enrichedConversations)
+      : enrichedConversations;
+    return { conversations: identifiedConversations, total, page, unread };
   }
 
   private async legacySellerUnread(sellerId: number): Promise<number> {
