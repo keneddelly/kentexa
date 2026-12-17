@@ -54,7 +54,7 @@ function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
         if (ranked.length) {
           const order = new Map(ranked.map((x, i) => [Number(x.id), i]));
           list = [...list].sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
-          api.post('/recommendations/impressions', { surface: 'jumuiya', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }).catch(() => {});
+          api.post('/recommendations/impressions', { surface: 'gundua', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }).catch(() => {});
         }
         setItems(list.slice(0, SECTION_SIZE));
       })
@@ -99,7 +99,7 @@ function CommunitiesRow({ isLoggedIn, onNavigate, onMore }) {
         if (ranked.length) {
           const order = new Map(ranked.map((x, i) => [Number(x.id), i]));
           list = [...list].sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
-          api.post('/recommendations/impressions', { surface: 'gundua', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }).catch(() => {});
+          api.post('/recommendations/impressions', { surface: 'jumuiya', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }).catch(() => {});
         }
         setItems(list.slice(0, SECTION_SIZE));
       })
