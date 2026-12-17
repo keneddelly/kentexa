@@ -54,7 +54,7 @@ function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
         if (ranked.length) {
           const order = new Map(ranked.map((x, i) => [Number(x.id), i]));
           list = [...list].sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
-          api.post('/recommendations/impressions', { surface: 'gundua', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }).catch(() => {});
+          api.post('/recommendations/impressions', { surface: 'jumuiya', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }).catch(() => {});
         }
         setItems(list.slice(0, SECTION_SIZE));
       })
@@ -69,7 +69,7 @@ function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
         {items.map((it) => {
           const c = spec.card(it);
           return (
-            <button key={c.key} type="button" onClick={() => onNavigate(c.page, c.params)} style={cardStyle}>
+            <button key={c.key} type="button" onClick={() => { if (isLoggedIn && type) api.post('/recommendations/click', { surface: 'gundua', type, id: Number(it.id) }).catch(() => {}); onNavigate(c.page, c.params); }} style={cardStyle}>
               <span style={{ height: 120, background: '#f1f5f9', display: 'block', overflow: 'hidden' }}>
                 {c.image && <img src={c.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
               </span>
@@ -91,7 +91,7 @@ function CommunitiesRow({ isLoggedIn, onNavigate, onMore }) {
   const [items, setItems] = useState(null);
   useEffect(() => {
     let alive = true;
-    Promise.all([api.get('/communities'), isLoggedIn ? api.get('/recommendations', { params: { surface: 'gundua' } }).catch(() => null) : Promise.resolve(null)])
+    Promise.all([api.get('/communities'), isLoggedIn ? api.get('/recommendations', { params: { surface: 'jumuiya' } }).catch(() => null) : Promise.resolve(null)])
       .then(([r, rec]) => {
         if (!alive) return;
         let list = (Array.isArray(r?.data) ? r.data : []).filter((c) => !c.myStatus);
@@ -110,6 +110,7 @@ function CommunitiesRow({ isLoggedIn, onNavigate, onMore }) {
     if (!isLoggedIn) { onNavigate('PublicLogin'); return; }
     try {
       const r = await api.post(`/communities/${c.id}/join`);
+      api.post('/recommendations/click', { surface: 'jumuiya', type: 'community', id: Number(c.id) }).catch(() => {});
       setItems((prev) => prev.map((x) => (x.id === c.id ? { ...x, ...r.data } : x)));
     } catch { /* stays as it was */ }
   };

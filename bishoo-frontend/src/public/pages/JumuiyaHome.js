@@ -122,6 +122,7 @@ export default function JumuiyaHome({ onNavigate = () => {}, isLoggedIn = false 
     setJoining(community.id);
     try {
       const result = await api.post(`/communities/${community.id}/join`);
+      api.post('/recommendations/click', { surface: 'jumuiya', type: 'community', id: Number(community.id) }).catch(() => {});
       const updated = result?.data || community;
       setDiscover((old) => old.filter((item) => item.id !== community.id));
       if (updated.myStatus === 'active') {

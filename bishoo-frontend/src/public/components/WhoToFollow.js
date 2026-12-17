@@ -51,10 +51,11 @@ export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, e
     if (!isLoggedIn) { onNavigate('PublicLogin'); return; }
     try {
       const res = await api.post(`/profiles/${p.id}/follow`);
+      if (personalizedSurface) api.post('/recommendations/click', { surface: personalizedSurface, type: 'profile', id: Number(p.id) }).catch(() => {});
       setFollowing((f) => ({ ...f, [p.id]: res.data?.following ?? !f[p.id] }));
     } catch { /* stays as it was */ }
   };
-  const open = (p) => onNavigate(`CommerceProfile-${p.ownerId}`, { commerceProfileId: p.id });
+  const open = (p) => { if (personalizedSurface) api.post('/recommendations/click', { surface: personalizedSurface, type: 'profile', id: Number(p.id) }).catch(() => {}); onNavigate(`CommerceProfile-${p.ownerId}`, { commerceProfileId: p.id }); };
 
   return (
     <section aria-label={title} data-testid="who-to-follow"

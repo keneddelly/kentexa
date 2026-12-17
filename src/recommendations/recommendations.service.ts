@@ -37,7 +37,7 @@ export class RecommendationsService {
     if (!SURFACES.has(surface)) throw new BadRequestException('INVALID_RECOMMENDATION_SURFACE');
     const prefs = await this.preferences(userId);
     const personalized = prefs.personalizedEnabled;
-    const [events, own, follows, memberships] = await Promise.all([
+    const [events, own, follows] = await Promise.all([
       personalized ? this.db.query(
         `SELECT kind, "targetType" AS "targetType", "targetId" AS "targetId", query
            FROM public.behaviour_event
@@ -46,7 +46,6 @@ export class RecommendationsService {
       ).catch(() => []) : Promise.resolve([]),
       this.db.query('SELECT id FROM public.commerce_profile WHERE "ownerId" = $1', [userId]).catch(() => []),
       this.db.query('SELECT "commerceProfileId" AS id FROM public.commerce_profile_follow WHERE "followerId" = $1', [userId]).catch(() => []),
-      this.db.query(`SELECT "communityId" AS id FROM public.community_member WHERE "userId" = $1 AND status IN ('active','pending')`, [userId]).catch(() => []),
     ]);
     const ownIds = new Set(own.map((x: any) => Number(x.id)));
     const followedIds = new Set(follows.map((x: any) => Number(x.id)));
@@ -68,7 +67,7 @@ export class RecommendationsService {
         if (ownIds.has(Number(p.id)) || followedIds.has(Number(p.id))) continue;
         candidates.push({ type: 'profile', id: Number(p.id), title: p.title || p.username,
           subtitle: p.subtitle || p.topic || '', imageUrl: p.imageUrl || null,
-          page: 'CommerceProfile', param: String(p.username), topic: p.topic || '',
+          page: 'CommerceProfile', param: String(p.ownerId), topic: p.topic || '',
           popularity: Number(p.popularity || 0), createdAt: p.createdAt, ownerId: Number(p.ownerId) });
       }
 
@@ -128,7 +127,7 @@ export class RecommendationsService {
       }
     }
 
-    const ranked = candidates.map((c) => {
+    const ordered = candidates.map((c) => {
       const topic = String(c.topic || '').toLowerCase();
       const text = (String(c.title || '') + ' ' + String(c.subtitle || '') + ' ' + topic).toLowerCase();
       const matched = personalized ? interests.terms.find((term) => term.length > 2 && (text.includes(term) || topic.includes(term))) : null;
@@ -142,10 +141,23 @@ export class RecommendationsService {
         : c.type === 'profile' ? 'Wasifu wa umma wa kufuatilia'
         : 'Maudhui mapya ya kugundua';
       return { ...c, score, reason };
-    }).sort((a, b) => b.score - a.score).slice(0, LIMIT)
-      .map((c, index) => ({ type: c.type, id: c.id, title: c.title, subtitle: c.subtitle,
-        imageUrl: c.imageUrl, reason: c.reason, rank: index + 1,
-        actionPage: c.page, actionParam: c.param }));
+    }).sort((a, b) => b.score - a.score);
+    // Keep Gundua useful across Kentexa's different identities and listing types.
+    const selected = surface === 'gundua'
+      ? ['profile', 'product', 'service', 'community'].flatMap((type) => ordered.filter((item) => item.type === type).slice(0, 6))
+      : ordered.slice(0, LIMIT);
+    const selectedIds = new Set(selected.map((item) => item.type + ':' + item.id));
+    if (selected.length < LIMIT) {
+      for (const item of ordered) {
+        if (selected.length >= LIMIT) break;
+        if (!selectedIds.has(item.type + ':' + item.id)) selected.push(item);
+      }
+    }
+    const ranked = selected.slice(0, LIMIT).map((c, index) => ({
+      type: c.type, id: c.id, title: c.title, subtitle: c.subtitle,
+      imageUrl: c.imageUrl, reason: c.reason, rank: index + 1,
+      actionPage: c.page, actionParam: c.param,
+    }));
 
     return { surface, personalized, items: ranked };
   }
