@@ -35,7 +35,7 @@ export class RecommendationsService {
 
   async forUser(userId: number, surface: string) {
     if (!SURFACES.has(surface)) throw new BadRequestException('INVALID_RECOMMENDATION_SURFACE');
-    const prefs = await this.preferences(userId);
+    const prefs = userId > 0 ? await this.preferences(userId) : { personalizedEnabled: false };
     const personalized = prefs.personalizedEnabled;
     const [events, own, follows] = await Promise.all([
       personalized ? this.db.query(
@@ -191,15 +191,1002 @@ export class RecommendationsService {
     return { terms: [...terms].slice(0, 40), kinds };
   }
 
-  async recordImpressions(userId: number, surface: string, items: any[]) {
-    if (!SURFACES.has(surface) || !Array.isArray(items) || items.length > 30) throw new BadRequestException('INVALID_IMPRESSIONS');
+  async recordImpressions(userId: number | null, visitorId: string | null, surface: string, items: any[]) {
+    if ((!userId && !visitorId) || !SURFACES.has(surface) || !Array.isArray(items) || items.length > 30) throw new BadRequestException('INVALID_IMPRESSIONS');
     const valid = items.filter((x) => TARGETS.has(x?.type) && Number.isInteger(Number(x?.id)) && Number(x.id) > 0);
     if (!valid.length) return { recorded: 0 };
     const values: any[] = [];
     const tuples = valid.map((item, i) => {
-      const offset = i * 5;
-      values.push(userId, surface, item.type, Number(item.id), Number(item.rank) || i + 1);
-      return '($' + (offset + 1) + ',$' + (offset + 2) + ',$' + (offset + 3) + ',$' + (offset + 4) + ',$' + (offset + 5) + ',NOW())';
+      const offset = i * 6;
+      values.push(userId, visitorId, surface, item.type, Number(item.id), Number(item.rank) || i + 1);
+      return '($' + (offset + 1) + ',$' + (offset + 2) + ',$' + (offset + 3) + ',$' + (offset + 4) + ',$' + (offset + 5) + ',$' + (offset + 6) + ',NOW())';
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 2) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 3) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 4) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 5) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 6) + ',NOW())';
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 1) + ',
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, visitor_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number | null, visitorId: string | null, surface: string, type: string, id: number) {
+    if ((!userId && !visitorId) || !SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE ((user_id = $1 AND $1 IS NOT NULL) OR (visitor_id = $2 AND $2 IS NOT NULL))
+                       AND surface = $3 AND target_type = $4 AND target_id = $5
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, visitorId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 1) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 2) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 3) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 4) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 5) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 6) + ',NOW())';
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 2) + ',
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, visitor_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number | null, visitorId: string | null, surface: string, type: string, id: number) {
+    if ((!userId && !visitorId) || !SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE ((user_id = $1 AND $1 IS NOT NULL) OR (visitor_id = $2 AND $2 IS NOT NULL))
+                       AND surface = $3 AND target_type = $4 AND target_id = $5
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, visitorId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 1) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 2) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 3) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 4) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 5) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 6) + ',NOW())';
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 3) + ',
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, visitor_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number | null, visitorId: string | null, surface: string, type: string, id: number) {
+    if ((!userId && !visitorId) || !SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE ((user_id = $1 AND $1 IS NOT NULL) OR (visitor_id = $2 AND $2 IS NOT NULL))
+                       AND surface = $3 AND target_type = $4 AND target_id = $5
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, visitorId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 1) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 2) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 3) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 4) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 5) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 6) + ',NOW())';
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 4) + ',
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, visitor_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number | null, visitorId: string | null, surface: string, type: string, id: number) {
+    if ((!userId && !visitorId) || !SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE ((user_id = $1 AND $1 IS NOT NULL) OR (visitor_id = $2 AND $2 IS NOT NULL))
+                       AND surface = $3 AND target_type = $4 AND target_id = $5
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, visitorId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 1) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 2) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 3) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 4) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 5) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 6) + ',NOW())';
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 5) + ',
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, visitor_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number | null, visitorId: string | null, surface: string, type: string, id: number) {
+    if ((!userId && !visitorId) || !SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE ((user_id = $1 AND $1 IS NOT NULL) OR (visitor_id = $2 AND $2 IS NOT NULL))
+                       AND surface = $3 AND target_type = $4 AND target_id = $5
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, visitorId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 1) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 2) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 3) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 4) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 5) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 6) + ',NOW())';
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 6) + ',NOW())';
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, visitor_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number | null, visitorId: string | null, surface: string, type: string, id: number) {
+    if ((!userId && !visitorId) || !SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE ((user_id = $1 AND $1 IS NOT NULL) OR (visitor_id = $2 AND $2 IS NOT NULL))
+                       AND surface = $3 AND target_type = $4 AND target_id = $5
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, visitorId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 1) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 2) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 3) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 4) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 5) + ',
+    });
+    await this.db.query(
+      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      values,
+    );
+    return { recorded: valid.length };
+  }
+
+  async recordClick(userId: number, surface: string, type: string, id: number) {
+    if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
+    const rows = await this.db.query(
+      `UPDATE public.recommendation_impression SET clicked_at = NOW()
+        WHERE id = (SELECT id FROM public.recommendation_impression
+                     WHERE user_id = $1 AND surface = $2 AND target_type = $3 AND target_id = $4
+                     ORDER BY shown_at DESC LIMIT 1)
+        RETURNING id`, [userId, surface, type, id],
+    );
+    return { recorded: rows.length > 0 };
+  }
+}
+ + (offset + 6) + ',NOW())';
     });
     await this.db.query(
       'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../api/api';
+import { getBehaviourVisitorId } from '../hooks/useAnalytics';
 
 /**
  * "Wafuate" (owner 2026-10-26): businesses, offices, transport, service providers and
@@ -29,14 +30,14 @@ export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, e
   useEffect(() => {
     Promise.all([
       api.get(endpoint, { params: endpoint === '/profiles/suggestions' ? { limit, ...(city ? { city } : {}) } : { limit } }),
-      isLoggedIn && personalizedSurface ? api.get('/recommendations', { params: { surface: personalizedSurface } }).catch(() => null) : Promise.resolve(null),
+      personalizedSurface ? api.get('/recommendations', { params: { surface: personalizedSurface } }).catch(() => null) : Promise.resolve(null),
     ]).then(([r, rec]) => {
         const all = Array.isArray(r.data) ? r.data : [];
         const ranked = rec?.data?.items || [];
         if (ranked.length) {
           const order = new Map(ranked.filter((x) => x.type === 'profile').map((x) => [Number(x.id), Number(x.rank)]));
           all.sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
-          api.post('/recommendations/impressions', { surface: personalizedSurface, items: ranked.filter((x) => x.type === 'profile').slice(0, limit).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }).catch(() => {});
+          api.post('/recommendations/impressions', { surface: personalizedSurface, items: ranked.filter((x) => x.type === 'profile').slice(0, limit).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
           setList(all.slice(0, limit));
           return;
         }
@@ -51,11 +52,11 @@ export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, e
     if (!isLoggedIn) { onNavigate('PublicLogin'); return; }
     try {
       const res = await api.post(`/profiles/${p.id}/follow`);
-      if (personalizedSurface) api.post('/recommendations/click', { surface: personalizedSurface, type: 'profile', id: Number(p.id) }).catch(() => {});
+      if (personalizedSurface) api.post('/recommendations/click', { surface: personalizedSurface, type: 'profile', id: Number(p.id) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
       setFollowing((f) => ({ ...f, [p.id]: res.data?.following ?? !f[p.id] }));
     } catch { /* stays as it was */ }
   };
-  const open = (p) => { if (personalizedSurface) api.post('/recommendations/click', { surface: personalizedSurface, type: 'profile', id: Number(p.id) }).catch(() => {}); onNavigate(`CommerceProfile-${p.ownerId}`, { commerceProfileId: p.id }); };
+  const open = (p) => { if (personalizedSurface) api.post('/recommendations/click', { surface: personalizedSurface, type: 'profile', id: Number(p.id) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {}); onNavigate(`CommerceProfile-${p.ownerId}`, { commerceProfileId: p.id }); };
 
   return (
     <section aria-label={title} data-testid="who-to-follow"

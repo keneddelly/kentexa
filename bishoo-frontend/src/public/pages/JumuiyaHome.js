@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../api/api';
 import { topicLabel } from '../utils/feedPresentation';
 import WhoToFollow from '../components/WhoToFollow';
+import { getBehaviourVisitorId } from '../hooks/useAnalytics';
 
 /* Jumuiya landing (approved mockup, 2026-12-07): what a new visitor sees first.
    Hero with one promise and one action, the jumuiya to join, the people to follow,
@@ -90,7 +91,7 @@ export default function JumuiyaHome({ onNavigate = () => {}, isLoggedIn = false 
       isLoggedIn ? api.get('/communities', { params: { mine: '1' } }) : Promise.resolve({ data: [] }),
       api.get('/communities', { params: topic ? { topic } : {} }),
       api.get('/feed/topics'),
-      isLoggedIn ? api.get('/recommendations', { params: { surface: 'jumuiya' } }) : Promise.resolve({ data: { items: [] } }),
+      api.get('/recommendations', { params: { surface: 'jumuiya' } }),
     ];
     const [mineResult, discoverResult, topicsResult, recommendationResult] = await Promise.allSettled(requests);
     if (mineResult.status === 'fulfilled') setMine(Array.isArray(mineResult.value?.data) ? mineResult.value.data : []);
@@ -100,7 +101,7 @@ export default function JumuiyaHome({ onNavigate = () => {}, isLoggedIn = false 
     if (recommendationResult.status === 'fulfilled') {
       const items = recommendationResult.value?.data?.items || [];
       setRecommendationOrder(items.map((item) => Number(item.id)));
-      if (items.length) api.post('/recommendations/impressions', { surface: 'jumuiya', items: items.map((item) => ({ type: item.type, id: item.id, rank: item.rank })) }).catch(() => {});
+      if (items.length) api.post('/recommendations/impressions', { surface: 'jumuiya', items: items.map((item) => ({ type: item.type, id: item.id, rank: item.rank })) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
     } else setRecommendationOrder([]);
     setLoading(false);
   }, [isLoggedIn, topic]);
@@ -122,7 +123,7 @@ export default function JumuiyaHome({ onNavigate = () => {}, isLoggedIn = false 
     setJoining(community.id);
     try {
       const result = await api.post(`/communities/${community.id}/join`);
-      api.post('/recommendations/click', { surface: 'jumuiya', type: 'community', id: Number(community.id) }).catch(() => {});
+      api.post('/recommendations/click', { surface: 'jumuiya', type: 'community', id: Number(community.id) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
       const updated = result?.data || community;
       setDiscover((old) => old.filter((item) => item.id !== community.id));
       if (updated.myStatus === 'active') {

@@ -47,6 +47,10 @@ export class BehaviourService {
         .set({ userId, visitorId: null })
         .where('"visitorId" = :visitorId AND "userId" IS NULL', { visitorId })
         .execute();
+      await this.repo.manager.query(
+        `UPDATE public.recommendation_impression SET user_id = $1, visitor_id = NULL
+          WHERE visitor_id = $2 AND user_id IS NULL`, [userId, visitorId],
+      ).catch(() => []); // The recommendations migration may not be deployed yet.
       return res.affected ?? 0;
     } catch (err) {
       // Guest history is optional: if the behaviour table is not migrated yet, the sign-in

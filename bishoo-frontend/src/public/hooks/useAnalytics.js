@@ -261,7 +261,7 @@ export const useAnalytics = ({ page, isLoggedIn, userId } = {}) => {
 };
 
 // Random device-local visitor id; it contains no personal information.
-const getBehaviourVisitorId = () => {
+export const getBehaviourVisitorId = () => {
   try {
     const key = 'kx_behaviour_visitor';
     let id = localStorage.getItem(key);
