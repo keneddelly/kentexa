@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Patch, Post, Request, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Patch, Post, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { GuideService } from './guide.service';
 
@@ -20,7 +20,7 @@ export class GuideController {
   @Patch('preferences')
   setPreferences(@Request() req, @Body() body: { remindersEnabled?: unknown }) {
     if (typeof body?.remindersEnabled !== 'boolean') {
-      return this.guide.setReminders(Number(req.user.id), false);
+      throw new BadRequestException('REMINDERS_ENABLED_MUST_BE_BOOLEAN');
     }
     return this.guide.setReminders(Number(req.user.id), body.remindersEnabled);
   }
