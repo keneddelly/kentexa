@@ -128,9 +128,11 @@ export class GuideService {
         [userId, q],
       );
       await manager.query(
-        `INSERT INTO public.ester_guide_message (user_id, sender, content, answered, feature_keys)
-         VALUES ($1, 'ester', $2, $3, $4::jsonb)`,
-        [userId, answer.text, answer.answered, JSON.stringify(answer.featureKeys)],
+        `INSERT INTO public.ester_guide_message
+          (user_id, sender, content, answered, feature_keys, action_label, action_page)
+         VALUES ($1, 'ester', $2, $3, $4::jsonb, $5, $6)`,
+        [userId, answer.text, answer.answered, JSON.stringify(answer.featureKeys),
+          answer.actionLabel || null, answer.actionPage || null],
       );
     });
     return answer;
