@@ -218,12 +218,19 @@ export function answerFromKnowledge(
     && (FEATURE_KEYWORDS[feature.key] || []).some((keyword) => q.includes(normalise(keyword))));
   if (matchedFeatures.length === 1) {
     const feature = matchedFeatures[0];
-    const action = feature.key === 'storefront' ? { actionLabel: 'Fungua biashara zangu', actionPage: 'MyBusinesses' }
-      : feature.key === 'pos' ? { actionLabel: 'Angalia biashara zangu', actionPage: 'MyBusinesses' }
-        : feature.key === 'resale' ? { actionLabel: 'Fungua Uza Tena', actionPage: 'UzaTena' }
-          : feature.key === 'service_provider' ? { actionLabel: 'Angalia huduma', actionPage: 'Services' }
-            : feature.key === 'communities' ? { actionLabel: 'Gundua Jumuiya', actionPage: 'JumuiyaHome' }
-              : feature.key === 'alerts' ? { actionLabel: 'Angalia arifa', actionPage: 'Activity' } : undefined;
+    const featureActions: Record<string, { page: string; labels: Record<Language, string> }> = {
+      storefront: { page: 'MyBusinesses', labels: { sw: 'Fungua biashara zangu', en: 'Open My Businesses', fr: 'Ouvrir mes entreprises' } },
+      pos: { page: 'MyBusinesses', labels: { sw: 'Angalia biashara zangu', en: 'View My Businesses', fr: 'Voir mes entreprises' } },
+      resale: { page: 'UzaTena', labels: { sw: 'Fungua Uza Tena', en: 'Open Uza Tena', fr: 'Ouvrir Uza Tena' } },
+      service_provider: { page: 'Services', labels: { sw: 'Angalia huduma', en: 'Browse Services', fr: 'Voir les services' } },
+      communities: { page: 'JumuiyaHome', labels: { sw: 'Gundua Jumuiya', en: 'Explore Communities', fr: 'Découvrir les communautés' } },
+      alerts: { page: 'Activity', labels: { sw: 'Angalia arifa', en: 'View Notifications', fr: 'Voir les notifications' } },
+    };
+    const featureAction = featureActions[feature.key];
+    const action = featureAction ? {
+      actionLabel: featureAction.labels[language],
+      actionPage: featureAction.page,
+    } : undefined;
     return {
       answered: true,
       text: FEATURE_TRANSLATIONS[feature.key]?.[language] || feature.approvedClaims.join(' '),
