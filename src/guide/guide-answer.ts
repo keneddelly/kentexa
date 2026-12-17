@@ -9,7 +9,7 @@ import { KB_FEATURES, KB_VERSION } from '../growth/knowledge/kentexa-features';
 const KEYWORDS: Record<string, string[]> = {
   storefront: ['duka', 'storefront', 'shop', 'biashara yangu', 'fungua biashara'],
   pos: ['pos', 'mauzo', 'till', 'risiti', 'stoo'],
-  resale: ['uza tena', 'resale', 'uza', 'vitu vilivyotumika'],
+  resale: ['uza tena', 'resale', 'vitu vilivyotumika'],
   service_provider: ['huduma', 'service', 'mtoa huduma'],
   communities: ['jumuiya', 'community', 'communities', 'kikundi'],
   inbox: ['inbox', 'ujumbe', 'message', 'meseji', 'chat'],
@@ -57,7 +57,7 @@ export function answerFromKnowledge(
   const action = matched.length === 1 ? FEATURE_ACTIONS[matched[0].key] : undefined;
   return {
     answered: true,
-    text: matched.map((f) => f.approvedClaims.join(' ')).join('\\n\\n'),
+    text: matched.map((f) => f.approvedClaims.join(' ')).join(String.fromCharCode(10, 10)),
     featureKeys: matched.map((f) => f.key),
     ...(action || {}),
   };
