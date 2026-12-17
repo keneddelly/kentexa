@@ -39,3 +39,12 @@ test('Business integrations is reachable from the seller inbox and dashboard in 
     allowed: true, page: 'BusinessIntegrations', destination: { kind: 'account' },
   });
 });
+
+test('Ester guide is a reachable private account destination', () => {
+  expect(evaluateDestination({ ...context('buyer'), page: 'KentexaGuide' })).toMatchObject({
+    allowed: true, page: 'KentexaGuide', destination: { kind: 'account' },
+  });
+  expect(evaluateDestination({ page: 'KentexaGuide', isAuthenticated: false, roleType: null, capabilities: [] })).toMatchObject({
+    allowed: false, reason: 'AUTHENTICATION_REQUIRED', page: 'PublicLogin',
+  });
+});
