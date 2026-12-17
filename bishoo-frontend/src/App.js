@@ -1432,7 +1432,7 @@ function App() {
       {/* Viral engine B (#381): a guest who taps Jibu, Penda, Kura, Jiunge... is invited to join here. */}
       {!isLoggedIn && <GuestJoinSheet onNavigate={handleNavigate} />}
       {isLoggedIn && !needsProfilePhoto && !needsOnboarding && page !== 'Onboarding' && page !== 'AddProfilePhoto' && page !== 'POS' && page !== 'TeamPOS'
-        && !(typeof page === 'string' && (page.startsWith('SellerInbox') || page.startsWith('MessageSeller') || page.startsWith('MessageOperational')))
+        && !(typeof page === 'string' && (page === 'KentexaGuide' || page.startsWith('SellerInbox') || page.startsWith('MessageSeller') || page.startsWith('MessageOperational')))
         // Tuma mzigo (send form v2) is a focused 5-step form with its own back button and an
         // "Endelea" bar pinned to the bottom: the menu bar would cover it on a phone.
         && !(typeof page === 'string' && (page.startsWith('SendShipment') || page.startsWith('SellerShipment'))) && (
