@@ -10,7 +10,7 @@ type KnowledgeEntry = {
 };
 
 const FEATURE_KEYWORDS: Record<string, string[]> = {
-  storefront: ['duka', 'storefront', 'shop', 'biashara yangu', 'business profile', 'business page', 'fungua biashara', 'business profile', 'business page', 'boutique', 'profil entreprise'],
+  storefront: ['duka', 'storefront', 'shop', 'biashara yangu', 'business profile', 'business page', 'fungua biashara', 'boutique', 'profil entreprise'],
   pos: ['pos', 'mauzo', 'till', 'risiti', 'stoo', 'sales', 'receipt', 'stock', 'caisse'],
   resale: ['uza tena', 'resale', 'vitu vilivyotumika', 'second hand', 'used items', 'occasion'],
   service_provider: ['huduma', 'service', 'mtoa huduma', 'service provider', 'prestataire'],
@@ -68,9 +68,9 @@ const KNOWLEDGE: KnowledgeEntry[] = [
     key: 'seller_registration',
     keywords: ['muuzaji', 'seller', 'sell on kentexa', 'start selling', 'open a shop', 'create a shop', 'kuuza bidhaa', 'kuuza kwenye kentexa', 'kuanza kuuza', 'fungua duka', 'seller account', 'vendeur', 'vendre sur kentexa'],
     answers: {
-      sw: 'Kuomba kuwa muuzaji: fungua Wasifu → Fanya kazi na Kentexa → Muuzaji. Chagua Muuzaji Binafsi au Biashara, jaza jina na aina ya biashara, kisha wasilisha ombi. Kitambulisho kinahitajika. Duka huonekana kwa wateja baada ya kitambulisho kuthibitishwa na ombi kuidhinishwa. Biashara rasmi inaweza kuhitaji nyaraka za TIN na BRELA; leseni ni hiari.',
-      en: 'To apply as a seller, open Profile → Work with Kentexa → Seller. Choose Individual Seller or Business, enter the business name and type, then submit the application. Identity verification is required. Your shop becomes visible to customers after your ID is verified and the application is approved. A formally registered business may provide TIN and BRELA documents; a licence is optional.',
-      fr: 'Pour demander le statut de vendeur, ouvrez Profil → Travailler avec Kentexa → Vendeur. Choisissez Vendeur individuel ou Entreprise, saisissez le nom et le type d’activité, puis envoyez la demande. Une pièce d’identité est requise. La boutique devient visible après vérification de l’identité et approbation de la demande. Une entreprise enregistrée peut fournir les documents TIN et BRELA ; la licence est facultative.',
+      sw: 'Kuomba kuwa muuzaji: fungua Wasifu → Fanya kazi na Kentexa → Muuzaji. Chagua Muuzaji Binafsi au Biashara, jaza jina na aina ya biashara, kisha wasilisha ombi. Kitambulisho kinahitajika. Duka huonekana kwa wateja baada ya kitambulisho kuthibitishwa na ombi kuidhinishwa. Kama hujatuma kitambulisho, tuma kwanza; unaweza kuendelea na ombi hata kama uthibitisho bado unasubiri. Biashara rasmi inahitaji nyaraka za TIN na BRELA; leseni ni hiari.',
+      en: 'To apply as a seller, open Profile → Work with Kentexa → Seller. Choose Individual Seller or Business, enter the business name and type, then submit the application. Identity verification is required. Your shop becomes visible to customers after your ID is verified and the application is approved. If you have not submitted your ID, submit it first; you can continue while verification is pending. A formally registered business needs TIN and BRELA documents; a licence is optional.',
+      fr: 'Pour demander le statut de vendeur, ouvrez Profil → Travailler avec Kentexa → Vendeur. Choisissez Vendeur individuel ou Entreprise, saisissez le nom et le type d’activité, puis envoyez la demande. Si vous n’avez pas encore envoyé votre pièce d’identité, envoyez-la d’abord ; vous pouvez poursuivre pendant la vérification. Une entreprise officiellement enregistrée doit fournir les documents TIN et BRELA ; la licence est facultative. La boutique devient visible après vérification de l’identité et approbation de la demande.',
     },
     actionLabel: 'Fungua Wasifu',
     actionPage: 'MyProfile',
@@ -94,8 +94,8 @@ const KNOWLEDGE: KnowledgeEntry[] = [
       en: 'To send a parcel, select Send Parcel from Home. Describe the parcel and its approximate weight, enter the origin and destination, choose an available delivery option, and add the recipient’s name and phone number. Review and confirm the parcel. Kentexa gives you a waybill number—keep it to track the shipment. Depending on the route, you may drop it at an office or request an agent to collect it.',
       fr: 'Pour envoyer un colis, choisissez Envoyer un colis depuis l’accueil. Décrivez le colis et son poids approximatif, indiquez le départ et la destination, choisissez une option disponible, puis saisissez le nom et le téléphone du destinataire. Vérifiez et confirmez le colis. Un numéro de bordereau vous sera attribué ; conservez-le pour le suivi. Selon l’itinéraire, vous pouvez déposer le colis dans un bureau ou demander son enlèvement par un agent.',
     },
-    actionLabel: 'Fungua Mwanzo',
-    actionPage: 'Home',
+    actionLabel: 'Tuma Mzigo',
+    actionPage: 'SendShipment',
   },
   {
     key: 'track_parcel',
@@ -105,6 +105,8 @@ const KNOWLEDGE: KnowledgeEntry[] = [
       en: 'To track a parcel, open Kentexa’s tracking page and enter the waybill number you received or were sent by SMS. You can enter it with or without spaces. The shipment’s current progress will appear on the tracking page. The recipient does not need a Kentexa account to track it.',
       fr: 'Pour suivre un colis, ouvrez la page de suivi Kentexa et saisissez le numéro de bordereau reçu ou envoyé par SMS. Vous pouvez le saisir avec ou sans espaces. L’état actuel de l’envoi s’affichera. Le destinataire n’a pas besoin d’un compte Kentexa pour effectuer le suivi.',
     },
+    actionLabel: 'Fuatilia Mzigo',
+    actionPage: 'TrackParcel',
   },
   {
     key: 'recipient_handover',
