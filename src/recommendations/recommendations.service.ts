@@ -77,10 +77,16 @@ export class RecommendationsService {
                   COALESCE(p.description, '') AS subtitle, p.images, p."salesCount" AS popularity,
                   p."createdAt" AS "createdAt", p."commerceProfileId" AS "commerceProfileId"
              FROM public.product p
-             LEFT JOIN public.commerce_profile cp ON cp.id = p."commerceProfileId"
+             LEFT JOIN public.commerce_profile cp ON cp.id = COALESCE(
+               p."commerceProfileId",
+               (SELECT cp2.id FROM public.commerce_profile cp2
+                 WHERE cp2."ownerId" = p."sellerId" AND cp2.status::text = 'active'
+                   AND cp2."hiddenFromPublic" = false
+                 ORDER BY cp2."createdAt" DESC LIMIT 1)
+             )
             WHERE p."isActive" = true AND p."isAvailable" = true AND p."availableOnline" = true
-              AND p."sellerId" <> $1
-              AND (p."commerceProfileId" IS NULL OR (cp.status::text = 'active' AND cp."hiddenFromPublic" = false))
+              AND p."sellerId" <> $1 AND cp.id IS NOT NULL
+              AND cp.status::text = 'active' AND cp."hiddenFromPublic" = false
             ORDER BY p."salesCount" DESC, p."createdAt" DESC LIMIT 100`, [userId],
         ).catch(() => []);
         for (const p of products) {
@@ -94,10 +100,16 @@ export class RecommendationsService {
           `SELECT s.id, s.title, s.description AS subtitle, s.category::text AS topic,
                   s.images, s.rating AS popularity, s."createdAt" AS "createdAt"
              FROM public.service_ad s
-             LEFT JOIN public.commerce_profile cp ON cp.id = s."commerceProfileId"
+             LEFT JOIN public.commerce_profile cp ON cp.id = COALESCE(
+               s."commerceProfileId",
+               (SELECT cp2.id FROM public.commerce_profile cp2
+                 WHERE cp2."ownerId" = s."providerId" AND cp2.status::text = 'active'
+                   AND cp2."hiddenFromPublic" = false
+                 ORDER BY cp2."createdAt" DESC LIMIT 1)
+             )
             WHERE s.status::text = 'active' AND s."isAvailableForBooking" = true
-              AND s."providerId" <> $1
-              AND (s."commerceProfileId" IS NULL OR (cp.status::text = 'active' AND cp."hiddenFromPublic" = false))
+              AND s."providerId" <> $1 AND cp.id IS NOT NULL
+              AND cp.status::text = 'active' AND cp."hiddenFromPublic" = false
             ORDER BY s.rating DESC, s."createdAt" DESC LIMIT 100`, [userId],
         ).catch(() => []);
         for (const s of services) {

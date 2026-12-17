@@ -1,6 +1,14 @@
-import { BadRequestException, Body, Controller, HttpCode, Post, Request, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, HttpCode, Injectable, Post, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { BehaviourService, VISITOR_RE } from './behaviour.service';
+
+@Injectable()
+class OptionalJwtAuthGuard extends JwtAuthGuard {
+  handleRequest(err: any, user: any) {
+    if (err) throw err;
+    return user || null;
+  }
+}
 
 @Controller('behaviour')
 export class BehaviourController {
@@ -9,6 +17,7 @@ export class BehaviourController {
   /** Privacy-limited discovery signals from browser pages and searches. */
   @Post('record')
   @HttpCode(202)
+  @UseGuards(OptionalJwtAuthGuard)
   record(@Request() req, @Body() body: { kind?: string; targetType?: string; targetId?: number; query?: string; resultCount?: number }) {
     const allowed = new Set(['profile', 'product', 'service', 'classified', 'post', 'community']);
     if (body?.kind === 'VIEW') {
