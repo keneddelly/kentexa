@@ -67,7 +67,7 @@ export class EsterAccountCompletionService {
           userId: Number(c.id), type: NotificationType.SYSTEM,
           title: 'Ester · Kamilisha akaunti yako',
           body: 'Una ujumbe mpya kutoka Ester wenye hatua ya kukamilisha akaunti.',
-          actionPage: 'KentexaGuide', actionParam: String(message.id),
+          actionPage: 'KentexaGuide',
           sourceType: 'ester_guide_message', sourceId: Number(message.id),
           classificationStatus: 'resolved',
         });
