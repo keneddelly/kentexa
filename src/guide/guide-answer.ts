@@ -66,6 +66,94 @@ const FEATURE_TRANSLATIONS: Record<string, Record<Language, string>> = {
 
 const KNOWLEDGE: KnowledgeEntry[] = [
   {
+    key: 'create_post',
+    keywords: ["chapisha post","andika post","weka post","tengeneza post","create a post","publish a post","write a post","post on kentexa","publier un post","creer une publication"],
+    answers: {
+      sw: "Kuchapisha post kwenye Mwanzo:\n1. Fungua Mwanzo (Home).\n2. Gusa kitufe cha Tengeneza (+).\n3. Chagua aina ya chapisho inayopatikana.\n4. Andika ujumbe wako na ongeza picha ikiwa unahitaji.\n5. Kagua maandishi na picha kabla ya kutuma.\n6. Bonyeza Chapisha.\n7. Rudi Mwanzo kuona chapisho lako. Unaweza kushiriki, kupenda na kujibu machapisho ya wengine.",
+      en: "To publish a post:\n1. Open Home.\n2. Tap Create (+).\n3. Choose an available post type.\n4. Write your message and add photos if needed.\n5. Review the text and photos.\n6. Tap Publish.\n7. Return to Home to see your post. You can also like, comment on, and share other posts.",
+      fr: "Pour publier une publication :\n1. Ouvrez Accueil.\n2. Touchez Créer (+).\n3. Choisissez un type de publication disponible.\n4. Rédigez votre message et ajoutez des photos si nécessaire.\n5. Vérifiez le texte et les photos.\n6. Touchez Publier.\n7. Revenez à l’accueil pour voir votre publication. Vous pouvez aussi aimer, commenter et partager celles des autres.",
+    },
+    actionLabels: { sw: "Fungua Mwanzo", en: "Open Home", fr: "Ouvrir l’accueil" },
+    actionPage: 'Home',
+  },
+  {
+    key: 'communities_join_create',
+    keywords: ["jiunge na jumuiya","fungua jumuiya","tengeneza jumuiya","join a community","create a community","start a community","community on kentexa","rejoindre une communaute","creer une communaute"],
+    answers: {
+      sw: "Kutafuta, kujiunga au kufungua Jumuiya:\n1. Fungua Jumuiya kutoka sehemu ya Mwanzo.\n2. Chunguza jumuiya zilizopo au tafuta mada unayoipenda.\n3. Fungua jumuiya ili kusoma lengo, kanuni na mijadala yake.\n4. Bonyeza Jiunge. Ikiwa jumuiya inahitaji ombi, subiri uamuzi wa msimamizi.\n5. Ukiwa mwanachama, shiriki mijadala, uliza swali au piga kura kulingana na chaguo linaloonekana.\n6. Kufungua jumuiya yako, chagua Fungua Jumuiya, jaza jina, lengo, mada na kanuni za hiari, kisha tuma.",
+      en: "To find, join, or create a Community:\n1. Open Communities from Home.\n2. Browse available communities or look for a topic you care about.\n3. Open a community and read its purpose, rules, and discussions.\n4. Tap Join. If approval is required, wait for the community moderator.\n5. As a member, take part in discussions, ask a question, or vote where those options are available.\n6. To create one, choose Create Community, enter its name, purpose, topic, and optional rules, then submit.",
+      fr: "Pour trouver, rejoindre ou créer une communauté :\n1. Ouvrez Communautés depuis l’accueil.\n2. Parcourez les communautés ou recherchez un sujet qui vous intéresse.\n3. Ouvrez une communauté et lisez son objectif, ses règles et ses discussions.\n4. Touchez Rejoindre. Si une approbation est requise, attendez la décision du modérateur.\n5. En tant que membre, participez aux discussions, posez une question ou votez lorsque ces options sont proposées.\n6. Pour en créer une, choisissez Créer une communauté, indiquez son nom, son objectif, son sujet et éventuellement ses règles, puis envoyez.",
+    },
+    actionLabels: { sw: "Gundua Jumuiya", en: "Explore Communities", fr: "Découvrir les communautés" },
+    actionPage: 'JumuiyaHome',
+  },
+  {
+    key: 'find_service',
+    keywords: ["tafuta huduma","kutafuta huduma","find a service","search services","hire a service provider","look for a service","chercher un service","trouver un prestataire"],
+    answers: {
+      sw: "Kutafuta huduma kwenye Kentexa:\n1. Fungua Tafuta (Soko).\n2. Chagua sehemu ya Huduma au fungua ukurasa wa Huduma.\n3. Chagua kundi la huduma au tafuta kwa maneno.\n4. Linganisha maelezo, eneo, bei au aina ya bei na mapitio yanayoonekana.\n5. Fungua tangazo la mtoa huduma unayemhitaji.\n6. Tumia njia ya mawasiliano inayoonyeshwa kwenye tangazo kuuliza maelezo au kupanga huduma.",
+      en: "To find a service on Kentexa:\n1. Open Search (Soko).\n2. Choose Services or open the Services page.\n3. Select a service category or search by keyword.\n4. Compare the description, service area, displayed price or pricing type, and available reviews.\n5. Open the listing you are interested in.\n6. Use the contact option shown on that listing to ask questions or arrange the service.",
+      fr: "Pour trouver un service sur Kentexa :\n1. Ouvrez Recherche (Soko).\n2. Choisissez Services ou ouvrez la page Services.\n3. Sélectionnez une catégorie ou recherchez par mot-clé.\n4. Comparez la description, la zone d’intervention, le prix ou son type, ainsi que les avis disponibles.\n5. Ouvrez l’annonce qui vous intéresse.\n6. Utilisez le moyen de contact affiché pour poser vos questions ou organiser le service.",
+    },
+    actionLabels: { sw: "Angalia Huduma", en: "Browse Services", fr: "Voir les services" },
+    actionPage: 'Services',
+  },
+  {
+    key: 'classifieds',
+    keywords: ["tangazo la kawaida","matangazo kentexa","weka tangazo","post a classified","create a classified","browse classifieds","find classified","petites annonces","publier une annonce"],
+    answers: {
+      sw: "Kutafuta au kuweka tangazo:\n1. Fungua Tafuta (Soko) au sehemu ya Matangazo.\n2. Tafuta kwa jina, maelezo au eneo; tumia kundi kuchuja matokeo.\n3. Fungua tangazo ili kusoma maelezo, hali ya bidhaa na mahali ilipo.\n4. Tumia kitufe cha mawasiliano kinachoonekana kuuliza muuzaji.\n5. Kuweka tangazo lako, bonyeza Weka Tangazo.\n6. Jaza kichwa, maelezo, kundi, bei na eneo; ongeza picha zinazohitajika.\n7. Kagua taarifa kisha wasilisha tangazo.",
+      en: "To browse or publish a classified listing:\n1. Open Search (Soko) or the Classifieds section.\n2. Search by title, description, or location; use a category to narrow results.\n3. Open a listing to review its details, item condition, and location.\n4. Use the contact option shown to ask the advertiser.\n5. To publish your own listing, tap Create Listing.\n6. Enter the title, description, category, price, and location; add the required photos.\n7. Review the details and submit the listing.",
+      fr: "Pour consulter ou publier une petite annonce :\n1. Ouvrez Recherche (Soko) ou la section Annonces.\n2. Recherchez par titre, description ou lieu ; utilisez une catégorie pour filtrer.\n3. Ouvrez une annonce pour vérifier les détails, l’état de l’article et son emplacement.\n4. Utilisez le moyen de contact affiché pour joindre l’annonceur.\n5. Pour publier votre annonce, touchez Créer une annonce.\n6. Saisissez le titre, la description, la catégorie, le prix et le lieu ; ajoutez les photos requises.\n7. Vérifiez les informations puis envoyez l’annonce.",
+    },
+    actionLabels: { sw: "Fungua Matangazo", en: "Open Classifieds", fr: "Ouvrir les annonces" },
+    actionPage: 'ClassifiedsPublic',
+  },
+  {
+    key: 'inbox_messages',
+    keywords: ["tuma ujumbe","ujumbe kwa muuzaji","fungua inbox","send a message","message a seller","where are my messages","open inbox","envoyer un message","boite de reception"],
+    answers: {
+      sw: "Kutumia Inbox kutuma na kusoma ujumbe:\n1. Fungua Inbox kwenye menyu ya chini.\n2. Chagua mazungumzo yaliyopo au anza mazungumzo kutoka kwenye wasifu/tangazo la mtu au biashara.\n3. Soma ujumbe wa awali ili kuelewa mazungumzo.\n4. Andika ujumbe wako kwenye sehemu ya kuandika.\n5. Bonyeza Tuma.\n6. Rudi kwenye orodha ya mazungumzo kuona ujumbe mpya na majibu. Hakikisha umechagua wasifu/nafasi sahihi ikiwa una zaidi ya moja.",
+      en: "To send and read messages in Inbox:\n1. Open Inbox from the bottom navigation.\n2. Select an existing conversation, or start one from a person's or business's profile or listing.\n3. Read the earlier messages for context.\n4. Type your message in the composer.\n5. Tap Send.\n6. Return to the conversation list to find new messages and replies. Check that you are using the intended profile or role if you have more than one.",
+      fr: "Pour envoyer et lire des messages dans la boîte de réception :\n1. Ouvrez la boîte de réception dans la navigation inférieure.\n2. Choisissez une conversation existante ou démarrez-en une depuis le profil ou l’annonce d’une personne ou d’une entreprise.\n3. Lisez les messages précédents.\n4. Saisissez votre message.\n5. Touchez Envoyer.\n6. Revenez à la liste des conversations pour voir les nouveaux messages et les réponses. Vérifiez le profil ou le rôle actif si vous en avez plusieurs.",
+    },
+    actionLabels: { sw: "Fungua Inbox", en: "Open Inbox", fr: "Ouvrir la messagerie" },
+    actionPage: 'SellerInbox',
+  },
+  {
+    key: 'pos_record_sale',
+    keywords: ["rekodi mauzo","tumia pos","kutumia pos","pos sale","record a sale","make a sale in pos","cashier pos","faire une vente pos","enregistrer une vente"],
+    answers: {
+      sw: "Kurekodi mauzo kwa POS:\n1. Fungua Kazi (Workspace) na uchague POS ya biashara yako.\n2. Hakikisha katalogi ya bidhaa na bei zimepakiwa.\n3. Tafuta bidhaa au chagua bidhaa kwenye orodha.\n4. Ongeza bidhaa kwenye kikapu cha mauzo na rekebisha idadi.\n5. Chagua mteja ikiwa inahitajika.\n6. Fungua sehemu ya malipo na chagua njia zinazoonyeshwa; unaweza kugawa malipo ikiwa chaguo hilo lipo.\n7. Thibitisha mauzo na toa risiti kwa njia zinazopatikana.\n8. Ikiwa POS iko offline, mauzo yanaweza kuhifadhiwa kwenye kifaa na kusawazishwa mtandao utakaporudi. Hakikisha usawazishaji umekamilika.",
+      en: "To record a sale in POS:\n1. Open Workspace and choose your business POS.\n2. Make sure the product catalogue and prices have loaded.\n3. Search for a product or select it from the list.\n4. Add it to the sale cart and adjust the quantity.\n5. Select a customer if needed.\n6. Open payment and choose the methods shown; split payment is available where offered.\n7. Confirm the sale and issue the receipt using an available method.\n8. If POS is offline, the sale can be saved on the device and synced when the connection returns. Check that syncing has completed.",
+      fr: "Pour enregistrer une vente dans le POS :\n1. Ouvrez Espace de travail et choisissez le POS de votre entreprise.\n2. Vérifiez que le catalogue et les prix sont chargés.\n3. Recherchez un produit ou sélectionnez-le dans la liste.\n4. Ajoutez-le au panier de vente et ajustez la quantité.\n5. Sélectionnez un client si nécessaire.\n6. Ouvrez le paiement et choisissez les moyens proposés ; le paiement fractionné est disponible lorsqu’il est proposé.\n7. Confirmez la vente et émettez le reçu par un moyen disponible.\n8. Si le POS est hors ligne, la vente peut être enregistrée sur l’appareil puis synchronisée au retour de la connexion. Vérifiez que la synchronisation est terminée.",
+    },
+    actionLabels: { sw: "Fungua Kazi", en: "Open Workspace", fr: "Ouvrir l’espace de travail" },
+    actionPage: 'Workspace',
+  },
+  {
+    key: 'notifications',
+    keywords: ["arifa zangu","notifications","taarifa za akaunti","sioni arifa","notification settings","mes notifications","alertes"],
+    answers: {
+      sw: "Kuangalia arifa zako:\n1. Fungua Taarifa (Activity) kutoka kwenye menyu au wasifu.\n2. Soma arifa mpya na gusa arifa husika ili kufungua ukurasa unaohusiana ikiwa kiungo kipo.\n3. Angalia kama arifa inahusu oda, ujumbe, wafuasi au shughuli nyingine.\n4. Ikiwa unataka arifa za simu, fungua Wasifu → Mipangilio ya arifa na ruhusu arifa kwenye simu yako.\n5. Ikiwa bado hazifiki, hakikisha ruhusa za arifa za Kentexa zimeruhusiwa kwenye mipangilio ya simu.",
+      en: "To check your notifications:\n1. Open Activity (Notifications) from the menu or profile.\n2. Read new alerts and tap one to open the related page when a link is available.\n3. Check whether it concerns an order, message, follower, or another account activity.\n4. For phone notifications, open Profile → Notification Settings and enable notifications on your device.\n5. If they still do not arrive, check that Kentexa is allowed to send notifications in your phone settings.",
+      fr: "Pour consulter vos notifications :\n1. Ouvrez Activité (Notifications) depuis le menu ou le profil.\n2. Lisez les alertes et touchez-en une pour ouvrir la page correspondante lorsqu’un lien est disponible.\n3. Vérifiez si elle concerne une commande, un message, un abonné ou une autre activité.\n4. Pour recevoir des notifications sur votre téléphone, ouvrez Profil → Paramètres des notifications et activez-les sur votre appareil.\n5. Si elles n’arrivent toujours pas, vérifiez que Kentexa est autorisé à envoyer des notifications dans les réglages du téléphone.",
+    },
+    actionLabels: { sw: "Angalia Arifa", en: "View Notifications", fr: "Voir les notifications" },
+    actionPage: 'Activity',
+  },
+  {
+    key: 'live_discussions',
+    keywords: ["jiunge live","mjadala wa moja kwa moja","live discussion","join a live discussion","find live discussions","participate live","discussion en direct","rejoindre un direct"],
+    answers: {
+      sw: "Kushiriki mjadala wa Live:\n1. Fungua Mwanzo (Home).\n2. Tafuta sehemu ya Live Discussions/Mijadala ya Moja kwa Moja.\n3. Chagua mjadala unaokuvutia ili kuona maelezo yake.\n4. Bonyeza kujiunga ikiwa mjadala bado uko wazi.\n5. Soma maelekezo ya chumba na utumie sehemu ya mazungumzo kushiriki kwa heshima.\n6. Mjadala unaweza kufungwa muda wake uliopangwa ukiisha; ukikosa kujiunga, tafuta mijadala mingine iliyo wazi.",
+      en: "To join a Live Discussion:\n1. Open Home.\n2. Find the Live Discussions section.\n3. Select a discussion to read its details.\n4. Tap Join if it is still open.\n5. Read the room guidance and use the discussion area to participate respectfully.\n6. A discussion closes when its scheduled time ends. If it has ended, look for another open discussion.",
+      fr: "Pour participer à une discussion en direct :\n1. Ouvrez Accueil.\n2. Repérez la section Discussions en direct.\n3. Sélectionnez une discussion pour lire ses détails.\n4. Touchez Rejoindre si elle est toujours ouverte.\n5. Lisez les consignes et participez avec respect dans l’espace de discussion.\n6. La discussion se ferme à la fin de la durée prévue. Si elle est terminée, recherchez-en une autre encore ouverte.",
+    },
+    actionLabels: { sw: "Fungua Mwanzo", en: "Open Home", fr: "Ouvrir l’accueil" },
+    actionPage: 'Home',
+  },
+  {
     key: 'find_product',
     keywords: ['tafuta bidhaa', 'kutafuta bidhaa', 'search for a product', 'find a product', 'find products', 'look for a product', 'where can i find products', 'chercher un produit', 'rechercher un produit', 'trouver un produit'],
     answers: {
