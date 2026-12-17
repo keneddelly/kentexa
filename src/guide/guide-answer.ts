@@ -10,7 +10,7 @@ type KnowledgeEntry = {
 };
 
 const FEATURE_KEYWORDS: Record<string, string[]> = {
-  storefront: ['duka', 'storefront', 'shop', 'biashara', 'business', 'biashara yangu', 'fungua biashara', 'business profile', 'business page', 'boutique', 'profil entreprise'],
+  storefront: ['duka', 'storefront', 'shop', 'biashara yangu', 'business profile', 'business page', 'fungua biashara', 'business profile', 'business page', 'boutique', 'profil entreprise'],
   pos: ['pos', 'mauzo', 'till', 'risiti', 'stoo', 'sales', 'receipt', 'stock', 'caisse'],
   resale: ['uza tena', 'resale', 'vitu vilivyotumika', 'second hand', 'used items', 'occasion'],
   service_provider: ['huduma', 'service', 'mtoa huduma', 'service provider', 'prestataire'],
@@ -185,6 +185,10 @@ export function answerFromKnowledge(
   if (version < 1) return { answered: false, text: FALLBACK_SW, featureKeys: [] };
   const q = normalise(question);
   const language = detectLanguage(question);
+  if ((q.includes('huduma') && q.includes('biashara')) || (q.includes('services') && q.includes('business'))) {
+    const fallback = language === 'en' ? FALLBACK_EN : language === 'fr' ? FALLBACK_FR : FALLBACK_SW;
+    return { answered: false, text: fallback, featureKeys: [] };
+  }
   const matches = KNOWLEDGE
     .map((entry) => ({ entry, score: entry.keywords.reduce((score, keyword) => score + (q.includes(normalise(keyword)) ? normalise(keyword).split(' ').length : 0), 0) }))
     .filter((match) => match.score > 0)
