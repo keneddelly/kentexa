@@ -44,6 +44,16 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r.actionPage).toBe('MyOrders');
   });
 
+  it('detects French for a French community question', () => {
+    const r = answerFromKnowledge('rejoindre une communaute');
+    expect(r.text).toContain('Pour trouver, rejoindre ou créer une communauté');
+  });
+
+  it('keeps English community questions in English', () => {
+    const r = answerFromKnowledge('join a community');
+    expect(r.text).toContain('To find, join, or create a Community');
+  });
+
   it('teaches create_post in numbered steps', () => {
     const r = answerFromKnowledge("chapisha post");
     expect(r.answered).toBe(true);
