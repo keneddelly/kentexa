@@ -313,7 +313,7 @@ const normalise = (s: string) => s.toLowerCase()
 
 function detectLanguage(question: string): Language {
   const q = normalise(question);
-  if (/\b(comment|bonjour|colis|vendre|boutique|je veux|mon compte|suivre|recevoir|retirer|envoyer|publier|prestataire|entreprise|devenir|ouvrir|transporteur|acheter|commande|panier|produit|payer|livraison|adresse|commander|rejoindre|communaute|annonce|messagerie|discussion|notifications|service)\b/.test(q)) return 'fr';
+  if (/\b(comment|bonjour|colis|vendre|boutique|je veux|mon compte|suivre|recevoir|retirer|envoyer|publier|prestataire|entreprise|devenir|ouvrir|transporteur|acheter|commande|panier|produit|payer|livraison|adresse|commander|rejoindre|communaute|annonce|messagerie|trouver)\b/.test(q)) return 'fr';
   if (/\b(how|what|where|why|please|help|business|parcel|track|sell|create|my account|can i|product|order|buy|cart|checkout|delivery|payment|shipping|community|classified|inbox|message|notification|live|discussion|service|post)\b/.test(q)) return 'en';
   return 'sw';
 }
