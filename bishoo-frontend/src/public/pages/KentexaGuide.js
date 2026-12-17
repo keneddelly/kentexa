@@ -16,21 +16,10 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
 
   useEffect(() => {
     let alive = true;
-    const togglePersonalization = async () => {
-    if (preferenceBusy) return;
-    setPreferenceBusy(true);
-    try {
-      const next = !personalizedEnabled;
-      const { data } = await api.patch('/recommendations/preferences', { personalizedEnabled: next });
-      setPersonalizedEnabled(data?.personalizedEnabled === true);
-    } catch {
-      setMessages((m) => [...m, { from: 'guide', text: t('guide.error'), answered: false }]);
-    } finally {
-      setPreferenceBusy(false);
+    if (!isLoggedIn) {
+      setLoading(false);
+      return () => { alive = false; };
     }
-  };
-
-  if (!isLoggedIn) { setLoading(false); return undefined; }
     api.get('/recommendations/preferences').then(({ data }) => {
       if (alive) setPersonalizedEnabled(data?.personalizedEnabled !== false);
     }).catch(() => {});
@@ -92,6 +81,20 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
       const next = !remindersEnabled;
       const { data } = await api.patch('/guide/preferences', { remindersEnabled: next });
       setRemindersEnabled(data?.remindersEnabled === true);
+    } catch {
+      setMessages((m) => [...m, { from: 'guide', text: t('guide.error'), answered: false }]);
+    } finally {
+      setPreferenceBusy(false);
+    }
+  };
+
+  const togglePersonalization = async () => {
+    if (preferenceBusy) return;
+    setPreferenceBusy(true);
+    try {
+      const next = !personalizedEnabled;
+      const { data } = await api.patch('/recommendations/preferences', { personalizedEnabled: next });
+      setPersonalizedEnabled(data?.personalizedEnabled === true);
     } catch {
       setMessages((m) => [...m, { from: 'guide', text: t('guide.error'), answered: false }]);
     } finally {
