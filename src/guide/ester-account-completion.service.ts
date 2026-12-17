@@ -26,7 +26,11 @@ export class EsterAccountCompletionService {
              FROM public."user" u
             WHERE u."createdAt" >= now() - interval '14 days'
               AND (u.phone IS NULL OR u.phone = '')
-              AND u."emailVerifiedAt" IS NULL`,
+              AND u."emailVerifiedAt" IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM public.ester_guide_thread et
+                 WHERE et.user_id = u.id AND et.reminders_enabled = false
+              )`,
         );
       if (!candidates.length) return 0;
       const ids = candidates.map((c) => c.id);
