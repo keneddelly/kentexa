@@ -127,7 +127,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
   },
   {
     key: 'checkout_payment',
-    keywords: ['how to pay for order', 'payment methods', 'pay for product', 'lipa vipi', 'namna ya kulipa', 'malipo ya oda', 'lipa namba', 'cash on delivery', 'kulipa bidhaa', 'moyen de paiement', 'comment payer', 'paiement commande'],
+    keywords: ['how to pay for order', 'how do i pay', 'pay for my order', 'payment for order', 'payment methods', 'pay for product', 'lipa vipi', 'namna ya kulipa', 'malipo ya oda', 'lipa namba', 'cash on delivery', 'kulipa bidhaa', 'moyen de paiement', 'comment payer', 'paiement commande'],
     answers: {
       sw: 'Njia za malipo huonyeshwa kwenye Checkout kulingana na bidhaa, muuzaji, eneo na mipangilio ya malipo ya Kentexa. Chagua tu njia inayoonekana na inayokubalika kwa bidhaa zote kwenye kapu. Ikiwa Lipa Namba inapatikana, fuata maelekezo ya checkout na pakia uthibitisho wa malipo unaotakiwa kwa kila muuzaji. Ikiwa COD inaonekana, soma kiasi cha kulipa mapema na salio litakalobaki. Usitume pesa kwa namba uliyopewa kwenye chat bila kuthibitisha kuwa ndiyo iliyoonyeshwa kwenye checkout.',
       en: 'Payment methods appear at Checkout according to the products, sellers, your location, and Kentexa’s active payment settings. Choose only an option shown as available for the items in your cart. If Lipa Namba is offered, follow the checkout instructions and upload the required payment proof for each seller. If Cash on Delivery (COD) is offered, review any upfront amount and the remaining balance. Do not send money to a number shared in chat unless it matches the payment details shown at checkout.',
