@@ -260,8 +260,29 @@ export const useAnalytics = ({ page, isLoggedIn, userId } = {}) => {
   return { track, sessionId: sessionId.current };
 };
 
+// Random device-local visitor id; it contains no personal information.
+const getBehaviourVisitorId = () => {
+  try {
+    const key = 'kx_behaviour_visitor';
+    let id = localStorage.getItem(key);
+    if (!id) {
+      id = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g, '') : 'kx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 18);
+      localStorage.setItem(key, id);
+    }
+    return id;
+  } catch { return null; }
+};
+const recordBehaviour = (event) => {
+  const visitorId = getBehaviourVisitorId();
+  api.post('/behaviour/record', event, { headers: visitorId ? { 'x-kx-visitor': visitorId } : {} }).catch(() => {});
+};
+export const trackBehaviourView = (targetType, targetId) => {
+  const id = Number(targetId);
+  if (Number.isInteger(id) && id > 0) recordBehaviour({ kind: 'VIEW', targetType, targetId: id });
+};
 // ── Convenience track functions (use anywhere without hook) ───────────────
 export const trackProductView = (track, product) => {
+  trackBehaviourView('product', product?.id);
   track('product_view', {
     eventCategory: 'product',
     targetId:      String(product.id),
@@ -272,6 +293,7 @@ export const trackProductView = (track, product) => {
 };
 
 export const trackProfileView = (track, profile) => {
+  trackBehaviourView('profile', profile?.id);
   track('profile_view', {
     eventCategory: 'profile',
     targetId:      String(profile.id),
@@ -281,6 +303,7 @@ export const trackProfileView = (track, profile) => {
 };
 
 export const trackSearch = (track, query, resultCount, extraMetadata = {}) => {
+  if (String(query || '').trim()) recordBehaviour({ kind: 'SEARCH', query: String(query).slice(0, 200), resultCount: Number(resultCount) || 0 });
   track('search', {
     eventCategory: 'search',
     targetName:    query,

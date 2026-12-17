@@ -17,6 +17,8 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../api/api';
+import { trackBehaviourView } from '../hooks/useAnalytics';
+
 import { topicLabel } from '../utils/feedPresentation';
 import { formatName, formatText } from '../utils/kentexaText';
 import { Face, KIND, KindIcon, PinnedCard, ThreadCard, shortAgo, threadTitle, threadWords } from '../components/DiscussionCard';
@@ -119,7 +121,7 @@ export default function CommunityPage({ communityId, onNavigate, isLoggedIn, cur
   const load = useCallback(() => {
     setState('loading');
     api.get(`/communities/${communityId}`)
-      .then((r) => { setCommunity(r.data); setState('ready'); })
+      .then((r) => { setCommunity(r.data); if (r.data?.id) trackBehaviourView('community', r.data.id); setState('ready'); })
       .catch(() => setState('missing'));
   }, [communityId]);
   useEffect(() => { load(); }, [load]);
