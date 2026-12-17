@@ -10,7 +10,7 @@ type KnowledgeEntry = {
 };
 
 const FEATURE_KEYWORDS: Record<string, string[]> = {
-  storefront: ['duka', 'storefront', 'shop', 'biashara yangu', 'fungua biashara', 'business profile', 'business page', 'boutique', 'profil entreprise'],
+  storefront: ['duka', 'storefront', 'shop', 'biashara', 'business', 'biashara yangu', 'fungua biashara', 'business profile', 'business page', 'boutique', 'profil entreprise'],
   pos: ['pos', 'mauzo', 'till', 'risiti', 'stoo', 'sales', 'receipt', 'stock', 'caisse'],
   resale: ['uza tena', 'resale', 'vitu vilivyotumika', 'second hand', 'used items', 'occasion'],
   service_provider: ['huduma', 'service', 'mtoa huduma', 'service provider', 'prestataire'],
