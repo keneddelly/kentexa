@@ -11,6 +11,7 @@ import { Notification } from '../notifications/entities/notification.entity';
 import { InAppNotificationService } from '../notifications/in-app-notification.service';
 import { PushService } from '../notifications/push.service';
 import { SmsService } from '../sms/sms.service';
+import { GuideService } from '../guide/guide.service';
 
 /**
  * "Tuma taarifa": KenteXa's own messages to its users (owner 2026-11-09: "admin or staff need to
@@ -87,6 +88,7 @@ export class KentexaMessagesService {
     private readonly inApp: InAppNotificationService,
     private readonly push: PushService,
     private readonly sms: SmsService,
+    private readonly guide: GuideService,
   ) {}
 
   // ── Who gets it ─────────────────────────────────────────────────────────────
@@ -245,6 +247,23 @@ export class KentexaMessagesService {
           audienceScope: 'ACCOUNT', sourceType: MESSAGE_SOURCE, sourceId: a.id, classificationStatus: 'resolved',
         })));
         chunk.forEach((r, k) => delivered.push({ userId: r.id, notificationId: res.identifiers?.[k]?.id ?? null }));
+      }
+      // Mirror the announcement into each recipient's private Ester conversation.
+      // The existing notification/push remains unchanged; Ester provides the message history and CTA.
+      for (let i = 0; i < list.length; i += 100) {
+        await Promise.all(list.slice(i, i + 100).map((recipient) => this.guide.sendProactive({
+          userId: recipient.id,
+          kind: 'announcement',
+          title: a.title,
+          content: a.message,
+          actionLabel: a.linkLabel || (a.linkUrl || a.actionPage ? 'Fungua taarifa' : null),
+          actionPage: a.linkUrl ? null : a.actionPage,
+          actionParam: a.linkUrl ? null : a.actionParam,
+          actionUrl: a.linkUrl || null,
+          dedupeKey: `ester-announcement:${a.id}:${recipient.id}`,
+          sourceType: 'kentexa_announcement',
+          sourceId: a.id,
+        })));
       }
       await this.repo.update(a.id, { status: 'sent', sentAt: now, recipientCount: list.length });
       this.pushAll(a, delivered).catch((e) => this.logger.warn(`push for message ${a.id}: ${e?.message}`));
