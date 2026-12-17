@@ -60,6 +60,39 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r.text).toContain('à l’avance');
   });
 
+
+  it('teaches a buyer the complete product-order journey in Swahili', () => {
+    const r = answerFromKnowledge('Nawezaje kuagiza bidhaa Kentexa?');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('Tafuta bidhaa');
+    expect(r.text).toContain('Checkout');
+    expect(r.text).toContain('SMS');
+    expect(r.actionPage).toBe('Search');
+  });
+
+  it('explains adding a product to the cart and links to Cart', () => {
+    const r = answerFromKnowledge('How do I add a product to my cart?');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('Add to Cart');
+    expect(r.actionPage).toBe('Cart');
+    expect(r.actionLabel).toBe('Open Cart');
+  });
+
+  it('explains checkout payment safely without promising unavailable methods', () => {
+    const r = answerFromKnowledge('How do I pay for my order?');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('according to the products');
+    expect(r.text).toContain('payment proof');
+    expect(r.actionPage).toBe('Checkout');
+  });
+
+  it('explains order history in French', () => {
+    const r = answerFromKnowledge('Où est ma commande ?');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('Mes commandes');
+    expect(r.actionPage).toBe('MyOrders');
+  });
+
   it('does not answer an ambiguous question by guessing between topics', () => {
     const r = answerFromKnowledge('nataka huduma na biashara');
     expect(r.answered).toBe(false);
@@ -71,7 +104,7 @@ describe('Kentexa Guide customer-care answers', () => {
   });
 
   it('keeps the catalogue approval state explicit and consistent', () => {
-    expect(KB_VERSION).toBe(3);
+    expect(KB_VERSION).toBe(4);
     expect(KB_FEATURES.filter((feature) => feature.approvalStatus === 'approved')).toHaveLength(8);
     expect(KB_FEATURES.filter((feature) => feature.approvalStatus === 'needs_review')).toHaveLength(4);
     expect(KB_APPROVED_FEATURES.every((feature) => feature.approvalStatus === 'approved' && feature.approvedClaims.length > 0)).toBe(true);
