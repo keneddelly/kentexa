@@ -77,7 +77,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
   },
   {
     key: 'service_provider_registration',
-    keywords: ['kutangaza huduma', 'tangaza huduma', 'service listing', 'list a service', 'service provider profile', 'mtoa huduma', 'publier un service', 'prestataire'],
+    keywords: ['kutangaza huduma', 'tangaza huduma', 'service listing', 'list a service', 'service provider', 'service provider profile', 'mtoa huduma', 'publier un service', 'prestataire'],
     answers: {
       sw: 'Kutangaza huduma: fungua Wasifu → Fanya kazi na Kentexa → Mtoa huduma. Jaza kundi la huduma, kichwa cha tangazo, picha, maelezo na aina ya bei, kisha bonyeza Chapisha Tangazo. Picha ni lazima. Ikiwa kitambulisho kinasubiri, tangazo linaweza kuhifadhiwa lakini halitaonekana kwa wateja hadi kitambulisho kithibitishwe.',
       en: 'To publish a service, open Profile → Work with Kentexa → Service Provider. Add the service category, listing title, required photo, description, and pricing type, then select Publish Listing. If your identity check is still pending, the listing may be saved but will not be visible to customers until verification is complete.',
