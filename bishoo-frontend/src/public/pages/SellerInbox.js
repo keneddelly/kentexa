@@ -1018,10 +1018,10 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
                   <Icon d={IC.back} size={22} color={INK} sw={2.2} />
                 </button>
                 <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, flex: 1 }}>{t('seller_inbox.title')}</h1>
-                <button type="button" data-testid="inbox-ester-guide" onClick={() => onNavigate('KentexaGuide')}
+                {inboxMode === 'buyer' && <button type="button" data-testid="inbox-ester-guide" onClick={() => onNavigate('KentexaGuide')}
                   style={{ minHeight: 36, padding: '0 12px', borderRadius: 18, border: '1px solid #dbeafe', background: '#eff6ff', color: BLUE, fontSize: 13, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                   Ester · Msaada
-                </button>
+                </button>}
                 {inboxMode === 'seller' && activeBusinessId && (
                   <button type="button" data-testid="inbox-integrations" onClick={() => onNavigate('BusinessIntegrations', { businessId: activeBusinessId, returnTo: 'SellerInbox' })}
                     style={{ minHeight: 36, padding: '0 12px', borderRadius: 18, border: '1px solid #dbeafe', background: '#eff6ff', color: BLUE, fontSize: 13, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
@@ -1047,6 +1047,18 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
                 })}
               </nav>
             </header>
+
+            {inboxMode === 'buyer' && (
+              <button type="button" data-testid="ester-inbox-thread" onClick={() => onNavigate('KentexaGuide')}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', border: 'none', borderBottom: `1px solid ${LINE}`, background: '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
+                <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 24, background: '#eff6ff', color: BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, fontWeight: 800 }}>E</span>
+                <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  <span style={{ color: INK, fontSize: 16, fontWeight: 800 }}>Ester · Kentexa Guide</span>
+                  <span style={{ color: MUTED, fontSize: 14 }}>Mwongozo wa kutumia Kentexa na kujibu maswali yako</span>
+                </span>
+                <span style={{ color: BLUE, fontSize: 12, fontWeight: 800 }}>PINNED</span>
+              </button>
+            )}
 
             {loading ? (
               <div role="status" style={{ padding: 40, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, color: MUTED, fontSize: 15 }}>
