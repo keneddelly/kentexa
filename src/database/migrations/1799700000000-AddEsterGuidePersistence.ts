@@ -21,6 +21,16 @@ export class AddEsterGuidePersistence1799700000000 implements MigrationInterface
         content text NOT NULL,
         answered boolean,
         feature_keys jsonb NOT NULL DEFAULT '[]'::jsonb,
+        message_kind varchar(24) NOT NULL DEFAULT 'chat',
+        title varchar(120),
+        action_label varchar(60),
+        action_page varchar(60),
+        action_param varchar(120),
+        action_url text,
+        dedupe_key varchar(180) UNIQUE,
+        source_type varchar(60),
+        source_id integer,
+        read_at timestamptz,
         created_at timestamptz NOT NULL DEFAULT now()
       )
     `);
