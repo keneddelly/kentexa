@@ -1018,6 +1018,10 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
                   <Icon d={IC.back} size={22} color={INK} sw={2.2} />
                 </button>
                 <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, flex: 1 }}>{t('seller_inbox.title')}</h1>
+                <button type="button" data-testid="inbox-ester-guide" onClick={() => onNavigate('KentexaGuide')}
+                  style={{ minHeight: 36, padding: '0 12px', borderRadius: 18, border: '1px solid #dbeafe', background: '#eff6ff', color: BLUE, fontSize: 13, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  Ester · Msaada
+                </button>
                 {inboxMode === 'seller' && activeBusinessId && (
                   <button type="button" data-testid="inbox-integrations" onClick={() => onNavigate('BusinessIntegrations', { businessId: activeBusinessId, returnTo: 'SellerInbox' })}
                     style={{ minHeight: 36, padding: '0 12px', borderRadius: 18, border: '1px solid #dbeafe', background: '#eff6ff', color: BLUE, fontSize: 13, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
