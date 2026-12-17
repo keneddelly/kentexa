@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
 const SURFACES = new Set(['wafuate', 'gundua', 'jumuiya']);
@@ -13,7 +13,6 @@ type Candidate = {
 
 @Injectable()
 export class RecommendationsService {
-  private readonly logger = new Logger(RecommendationsService.name);
   constructor(private readonly db: DataSource) {}
 
   async preferences(userId: number) {
@@ -51,7 +50,6 @@ export class RecommendationsService {
     ]);
     const ownIds = new Set(own.map((x: any) => Number(x.id)));
     const followedIds = new Set(follows.map((x: any) => Number(x.id)));
-    const joinedIds = new Set(memberships.map((x: any) => Number(x.id)));
     const interests = await this.buildInterests(events);
     const candidates: Candidate[] = [];
 
@@ -68,7 +66,6 @@ export class RecommendationsService {
       ).catch(() => []);
       for (const p of profiles) {
         if (ownIds.has(Number(p.id)) || followedIds.has(Number(p.id))) continue;
-        if (surface === 'wafuate' && p.type !== 'personal') continue;
         candidates.push({ type: 'profile', id: Number(p.id), title: p.title || p.username,
           subtitle: p.subtitle || p.topic || '', imageUrl: p.imageUrl || null,
           page: 'CommerceProfile', param: String(p.username), topic: p.topic || '',
@@ -192,7 +189,7 @@ export class RecommendationsService {
       values.push(userId, surface, item.type, Number(item.id), Number(item.rank) || i + 1);
       return '($' + (offset + 1) + ',$' + (offset + 2) + ',$' + (offset + 3) + ',$' + (offset + 4) + ',$' + (offset + 5) + ',NOW())';
     });
-    const result = await this.db.query(
+    await this.db.query(
       'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
       values,
     );

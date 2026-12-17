@@ -23,18 +23,28 @@ const shuffled = (items) => {
   return out;
 };
 
-export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, endpoint = '/profiles/suggestions', title = 'Wafuate', showMore = true }) {
+export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, endpoint = '/profiles/suggestions', title = 'Wafuate', showMore = true, personalizedSurface = null }) {
   const [list, setList] = useState(null);
   const [following, setFollowing] = useState({});
   useEffect(() => {
-    api.get(endpoint, { params: endpoint === '/profiles/suggestions' ? { limit, ...(city ? { city } : {}) } : { limit } })
-      .then((r) => {
+    Promise.all([
+      api.get(endpoint, { params: endpoint === '/profiles/suggestions' ? { limit, ...(city ? { city } : {}) } : { limit } }),
+      isLoggedIn && personalizedSurface ? api.get('/recommendations', { params: { surface: personalizedSurface } }).catch(() => null) : Promise.resolve(null),
+    ]).then(([r, rec]) => {
         const all = Array.isArray(r.data) ? r.data : [];
+        const ranked = rec?.data?.items || [];
+        if (ranked.length) {
+          const order = new Map(ranked.filter((x) => x.type === 'profile').map((x) => [Number(x.id), Number(x.rank)]));
+          all.sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
+          api.post('/recommendations/impressions', { surface: personalizedSurface, items: ranked.filter((x) => x.type === 'profile').slice(0, limit).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }).catch(() => {});
+          setList(all.slice(0, limit));
+          return;
+        }
         // Contributors come first; inside each group the order is random (owner 2026-12-07).
         setList([...shuffled(all.filter((p) => p.isContributor)), ...shuffled(all.filter((p) => !p.isContributor))]);
       })
       .catch(() => setList([]));
-  }, [city, limit, endpoint]);
+  }, [city, limit, endpoint, isLoggedIn, personalizedSurface]);
   if (!list || list.length === 0) return null;
 
   const follow = async (p) => {

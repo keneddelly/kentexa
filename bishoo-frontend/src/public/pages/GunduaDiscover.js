@@ -175,7 +175,7 @@ export default function GunduaDiscover({ onNavigate = () => {}, isLoggedIn = fal
 
       <div style={{ padding: '16px 0 40px', display: 'flex', flexDirection: 'column', gap: 22, maxWidth: 1120, margin: '0 auto' }}>
         <div id="gundua-people">
-          <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} endpoint="/profiles/directory/people" limit={12} title="Watu wa kufuata" showMore={false} />
+          <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} endpoint="/profiles/directory/people" limit={12} title="Watu wa kufuata" showMore={false} personalizedSurface="wafuate" />
         </div>
         <CommunitiesRow isLoggedIn={isLoggedIn} onNavigate={onNavigate} onMore={more} />
         <KindRow kind="businesses" title="Biashara" onNavigate={onNavigate} onMore={more} isLoggedIn={isLoggedIn} />
