@@ -1,23 +1,113 @@
 /**
- * Kentexa feature knowledge base for the Growth Representative (issue #510).
- * Drafts may mention only features listed here, and only the approved claims below.
- * Version 0 is a placeholder: the owner approves version 1 before any draft can be made.
+ * Curated Kentexa knowledge for Ester.
+ *
+ * Only owner-approved records may be used to answer product questions.
+ * A feature existing in the codebase is not, by itself, proof that its
+ * workflow is available or approved for user-facing guidance.
  */
-export type KbFeature = { key: string; title: string; summary: string; approvedClaims: string[] };
+export type KbApprovalStatus = 'approved' | 'needs_review';
 
-export const KB_VERSION = 1; // version 1 approved by the owner 2026-12-16
+export type KbFeature = {
+  key: string;
+  title: string;
+  summary: string;
+  approvalStatus: KbApprovalStatus;
+  approvedClaims: string[];
+};
+
+export const KB_VERSION = 2;
+export const KB_LAST_REVIEWED = '2026-12-17';
+export const KB_APPROVAL_NOTE =
+  'Version 1 claims were owner-approved on 2026-12-16; version 2 records their explicit approval state.';
 
 export const KB_FEATURES: KbFeature[] = [
-  { key: 'storefront', title: 'Business storefront', summary: '', approvedClaims: ['Duka lako la mtandaoni linaonyesha bidhaa zako, huduma na mawasiliano kwa wateja.'] },
-  { key: 'pos', title: 'POS', summary: '', approvedClaims: ['POS inakusaidia kurekodi mauzo, kutoa risiti na kuona stoo yako ukiwa dukani.'] },
-  { key: 'resale', title: 'Uza Tena (resale)', summary: '', approvedClaims: ['Uza Tena ni sehemu ya kuuza au kununua vitu vilivyotumika kwa bei nafuu.'] },
-  { key: 'service_provider', title: 'Service provider profile', summary: '', approvedClaims: ['Wasifu wa mtoa huduma unaonyesha huduma zako, eneo na mapitio ya wateja.'] },
-  { key: 'communities', title: 'Jumuiya communities', summary: '', approvedClaims: ['Jumuiya ni makundi ya watu wenye maslahi yanayofanana kwenye KenteXa.'] },
-  { key: 'inbox', title: 'Unified inbox', summary: '', approvedClaims: ['Inbox ni mahali pa ujumbe wako wote kutoka kwa wateja, wauzaji na KenteXa.'] },
-  { key: 'live', title: 'Live discussions', summary: '', approvedClaims: ['Live ni mjadala wa moja kwa moja kwenye KenteXa, unaofungwa wenyewe mwisho wa muda.'] },
-  { key: 'alerts', title: 'Alerts', summary: '', approvedClaims: ['Washa arifa ili upate taarifa za oda, ujumbe na kazi papo hapo.'] },
-  { key: 'logistics', title: 'Logistics and delivery partnerships', summary: '', approvedClaims: [] },
-  { key: 'office', title: 'Kentexa Office', summary: '', approvedClaims: [] },
-  { key: 'moments', title: 'Moments', summary: '', approvedClaims: [] },
-  { key: 'social_commerce', title: 'Social commerce and discovery', summary: '', approvedClaims: [] },
+  {
+    key: 'storefront',
+    title: 'Business storefront',
+    summary: '',
+    approvalStatus: 'approved',
+    approvedClaims: ['Duka lako la mtandaoni linaonyesha bidhaa zako, huduma na mawasiliano kwa wateja.'],
+  },
+  {
+    key: 'pos',
+    title: 'POS',
+    summary: '',
+    approvalStatus: 'approved',
+    approvedClaims: ['POS inakusaidia kurekodi mauzo, kutoa risiti na kuona stoo yako ukiwa dukani.'],
+  },
+  {
+    key: 'resale',
+    title: 'Uza Tena (resale)',
+    summary: '',
+    approvalStatus: 'approved',
+    approvedClaims: ['Uza Tena ni sehemu ya kuuza au kununua vitu vilivyotumika kwa bei nafuu.'],
+  },
+  {
+    key: 'service_provider',
+    title: 'Service provider profile',
+    summary: '',
+    approvalStatus: 'approved',
+    approvedClaims: ['Wasifu wa mtoa huduma unaonyesha huduma zako, eneo na mapitio ya wateja.'],
+  },
+  {
+    key: 'communities',
+    title: 'Jumuiya communities',
+    summary: '',
+    approvalStatus: 'approved',
+    approvedClaims: ['Jumuiya ni makundi ya watu wenye maslahi yanayofanana kwenye KenteXa.'],
+  },
+  {
+    key: 'inbox',
+    title: 'Unified inbox',
+    summary: '',
+    approvalStatus: 'approved',
+    approvedClaims: ['Inbox ni mahali pa ujumbe wako wote kutoka kwa wateja, wauzaji na KenteXa.'],
+  },
+  {
+    key: 'live',
+    title: 'Live discussions',
+    summary: '',
+    approvalStatus: 'approved',
+    approvedClaims: ['Live ni mjadala wa moja kwa moja kwenye KenteXa, unaofungwa wenyewe mwisho wa muda.'],
+  },
+  {
+    key: 'alerts',
+    title: 'Alerts',
+    summary: '',
+    approvalStatus: 'approved',
+    approvedClaims: ['Washa arifa ili upate taarifa za oda, ujumbe na kazi papo hapo.'],
+  },
+  {
+    key: 'logistics',
+    title: 'Logistics and delivery partnerships',
+    summary: '',
+    approvalStatus: 'needs_review',
+    approvedClaims: [],
+  },
+  {
+    key: 'office',
+    title: 'Kentexa Office',
+    summary: '',
+    approvalStatus: 'needs_review',
+    approvedClaims: [],
+  },
+  {
+    key: 'moments',
+    title: 'Moments',
+    summary: '',
+    approvalStatus: 'needs_review',
+    approvedClaims: [],
+  },
+  {
+    key: 'social_commerce',
+    title: 'Social commerce and discovery',
+    summary: '',
+    approvalStatus: 'needs_review',
+    approvedClaims: [],
+  },
 ];
+
+/** Keep the public answer surface limited to reviewed, owner-approved records. */
+export const KB_APPROVED_FEATURES = KB_FEATURES.filter(
+  (feature) => feature.approvalStatus === 'approved' && feature.approvedClaims.length > 0,
+);
