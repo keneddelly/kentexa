@@ -12,10 +12,28 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
   const [loading, setLoading] = useState(true);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [preferenceBusy, setPreferenceBusy] = useState(false);
+  const [personalizedEnabled, setPersonalizedEnabled] = useState(true);
 
   useEffect(() => {
     let alive = true;
-    if (!isLoggedIn) { setLoading(false); return undefined; }
+    const togglePersonalization = async () => {
+    if (preferenceBusy) return;
+    setPreferenceBusy(true);
+    try {
+      const next = !personalizedEnabled;
+      const { data } = await api.patch('/recommendations/preferences', { personalizedEnabled: next });
+      setPersonalizedEnabled(data?.personalizedEnabled === true);
+    } catch {
+      setMessages((m) => [...m, { from: 'guide', text: t('guide.error'), answered: false }]);
+    } finally {
+      setPreferenceBusy(false);
+    }
+  };
+
+  if (!isLoggedIn) { setLoading(false); return undefined; }
+    api.get('/recommendations/preferences').then(({ data }) => {
+      if (alive) setPersonalizedEnabled(data?.personalizedEnabled !== false);
+    }).catch(() => {});
     api.get('/guide/thread')
       .then(({ data }) => {
         if (!alive) return;
@@ -97,6 +115,12 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
         <button type="button" data-testid="guide-reminder-preference" onClick={toggleReminders} disabled={preferenceBusy}
           style={{ border: 'none', background: 'transparent', color: '#536471', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>
           {remindersEnabled ? 'Sitaki vikumbusho vya Ester' : 'Washa vikumbusho vya Ester'}
+        </button>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 16px 8px' }}>
+        <button type="button" data-testid="guide-personalization-preference" onClick={togglePersonalization} disabled={preferenceBusy}
+          style={{ border: 'none', background: 'transparent', color: '#536471', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>
+          {personalizedEnabled ? 'Zima mapendekezo binafsi' : 'Washa mapendekezo binafsi'}
         </button>
       </div>
       <div data-testid="guide-thread" aria-live="polite" style={{ flex: 1, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>

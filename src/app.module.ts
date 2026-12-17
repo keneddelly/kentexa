@@ -68,6 +68,7 @@ import { SuggestionsModule } from './suggestions/suggestions.module';
 import { SaleOffersModule } from './pricing/sale-offers.controller';
 import { ActivityModule } from './activity/activity.module';
 import { BehaviourModule } from './behaviour/behaviour.module';
+import { RecommendationsModule } from './recommendations/recommendations.module';
 import { ListingStatsModule } from './listing-stats/listing-stats.module';
 import { AdminIntelligenceModule } from './admin-intelligence/admin-intelligence.module';
 import { SellingCapabilityModule } from './selling-capability/selling-capability.module';
@@ -178,6 +179,7 @@ export const allowDevelopmentSchemaSync =
     SaleOffersModule,
     ActivityModule,
     BehaviourModule,
+    RecommendationsModule,
     ListingStatsModule,
     AdminIntelligenceModule,
     SellingCapabilityModule,

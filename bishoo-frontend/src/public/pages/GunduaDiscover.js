@@ -40,16 +40,27 @@ function SectionHead({ title, onMore }) {
 }
 
 /** A row of the first few items of one KenteXa kind, read from the same lists as Home's catalogue. */
-function KindRow({ kind, title, onNavigate, onMore }) {
+function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
   const [items, setItems] = useState(null);
   const spec = DIRECTORY[kind];
   useEffect(() => {
     let alive = true;
-    spec.load(0)
-      .then((res) => { if (alive) setItems((res?.list || []).slice(0, SECTION_SIZE)); })
+    Promise.all([spec.load(0), isLoggedIn ? api.get('/recommendations', { params: { surface: 'gundua' } }).catch(() => null) : Promise.resolve(null)])
+      .then(([res, rec]) => {
+        if (!alive) return;
+        let list = res?.list || [];
+        const type = kind === 'services' ? 'service' : kind === 'products' ? 'product' : kind === 'businesses' ? 'profile' : null;
+        const ranked = (rec?.data?.items || []).filter((x) => !type || x.type === type);
+        if (ranked.length) {
+          const order = new Map(ranked.map((x, i) => [Number(x.id), i]));
+          list = [...list].sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
+          api.post('/recommendations/impressions', { surface: 'gundua', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }).catch(() => {});
+        }
+        setItems(list.slice(0, SECTION_SIZE));
+      })
       .catch(() => { if (alive) setItems([]); });
     return () => { alive = false; };
-  }, [kind, spec]);
+  }, [kind, spec, isLoggedIn]);
   if (!items || items.length === 0) return null;
   return (
     <div id={`gundua-${kind}`}>
@@ -80,8 +91,18 @@ function CommunitiesRow({ isLoggedIn, onNavigate, onMore }) {
   const [items, setItems] = useState(null);
   useEffect(() => {
     let alive = true;
-    api.get('/communities')
-      .then((r) => { if (alive) setItems((Array.isArray(r?.data) ? r.data : []).filter((c) => !c.myStatus).slice(0, SECTION_SIZE)); })
+    Promise.all([api.get('/communities'), isLoggedIn ? api.get('/recommendations', { params: { surface: 'gundua' } }).catch(() => null) : Promise.resolve(null)])
+      .then(([r, rec]) => {
+        if (!alive) return;
+        let list = (Array.isArray(r?.data) ? r.data : []).filter((c) => !c.myStatus);
+        const ranked = (rec?.data?.items || []).filter((x) => x.type === 'community');
+        if (ranked.length) {
+          const order = new Map(ranked.map((x, i) => [Number(x.id), i]));
+          list = [...list].sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
+          api.post('/recommendations/impressions', { surface: 'gundua', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }).catch(() => {});
+        }
+        setItems(list.slice(0, SECTION_SIZE));
+      })
       .catch(() => { if (alive) setItems([]); });
     return () => { alive = false; };
   }, []);
@@ -157,9 +178,9 @@ export default function GunduaDiscover({ onNavigate = () => {}, isLoggedIn = fal
           <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} endpoint="/profiles/directory/people" limit={12} title="Watu wa kufuata" showMore={false} />
         </div>
         <CommunitiesRow isLoggedIn={isLoggedIn} onNavigate={onNavigate} onMore={more} />
-        <KindRow kind="businesses" title="Biashara" onNavigate={onNavigate} onMore={more} />
-        <KindRow kind="services" title="Huduma mpya" onNavigate={onNavigate} onMore={more} />
-        <KindRow kind="products" title="Bidhaa mpya" onNavigate={onNavigate} onMore={more} />
+        <KindRow kind="businesses" title="Biashara" onNavigate={onNavigate} onMore={more} isLoggedIn={isLoggedIn} />
+        <KindRow kind="services" title="Huduma mpya" onNavigate={onNavigate} onMore={more} isLoggedIn={isLoggedIn} />
+        <KindRow kind="products" title="Bidhaa mpya" onNavigate={onNavigate} onMore={more} isLoggedIn={isLoggedIn} />
         <KindRow kind="classifieds" title="Matangazo mapya" onNavigate={onNavigate} onMore={more} />
 
         <div style={{ margin: '0 16px', background: '#fff', border: `1px solid ${LINE}`, borderRadius: 16, padding: 16 }}>
