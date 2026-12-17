@@ -220,7 +220,8 @@ test('B: a guest can type a reply; sending it opens the invitation with real nam
   expect(screen.getByTestId('guest-join')).toBeInTheDocument();
   expect(screen.getByTestId('guest-draft')).toHaveValue('Mimi naona mayai');
   expect(screen.getByTestId('guest-join-people')).toHaveTextContent('Asha M., Kened na wengine 2 wanajadili hili');
-  expect(api.post).not.toHaveBeenCalled();
+  // Loading the post records an anonymous VIEW event; the guest reply must not be sent as a comment.
+  expect(api.post).not.toHaveBeenCalledWith('/feed/7/comments', expect.anything());
 });
 
 test('B: back after registering, the reply written as a guest is ready to send', async () => {
