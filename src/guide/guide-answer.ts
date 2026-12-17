@@ -41,7 +41,7 @@ export interface GuideAnswer {
   actionPage?: string;
 }
 
-const normalise = (s: string) => s.toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').replace(/\\s+/g, ' ').trim();
+const normalise = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\\s+/g, ' ').trim();
 
 /** Only approved claims are used. An action is attached only for one unambiguous feature. */
 export function answerFromKnowledge(
