@@ -1344,6 +1344,7 @@ function App() {
       case 'AgentScorecard':             return requireLogin(<AgentScorecard {...publicProps} />);
       case 'Wishlist':                   return requireLogin(<Wishlist {...publicProps} />);
       case 'SellerInbox':                return requireLogin(<SellerInbox {...publicProps} />);
+      case 'KentexaGuide':                return requireLogin(<KentexaGuide {...publicProps} />);
 
       case 'Services':                     return <Services {...publicProps} />;
       case 'PostService':                  return requireLogin(<PostService {...publicProps} />);
