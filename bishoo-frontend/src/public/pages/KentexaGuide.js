@@ -10,7 +10,6 @@ const QUICK_LINKS = [
   { label: 'Biashara zangu', description: 'Fungua au simamia biashara', page: 'MyBusinesses' },
   { label: 'Huduma', description: 'Tafuta watoa huduma', page: 'Services' },
   { label: 'Uza Tena', description: 'Vitu vilivyotumika', page: 'UzaTena' },
-  { label: 'Inbox', description: 'Ujumbe wako', page: 'SellerInbox' },
   { label: 'Arifa', description: 'Taarifa zako', page: 'Activity' },
 ];
 
