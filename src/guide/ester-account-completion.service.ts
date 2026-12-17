@@ -19,6 +19,8 @@ export class EsterAccountCompletionService {
   /** Once a day, Dar es Salaam time: remind new accounts with no phone and no verified email. */
   @Cron('0 10 * * *', { name: 'ester-account-completion', timeZone: 'Africa/Dar_es_Salaam' })
   async sendReminders(now = new Date()): Promise<number> {
+    // Safe by default: no proactive user messages until the owner explicitly enables the pilot.
+    if (process.env.ESTER_REMINDERS_ENABLED !== 'true') return 0;
     try {
       const candidates: Array<{ id: number; createdAt: Date; phone: string | null; emailVerifiedAt: Date | null }> =
         await this.db.query(
