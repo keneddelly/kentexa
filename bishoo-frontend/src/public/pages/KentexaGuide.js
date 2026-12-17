@@ -26,7 +26,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
     api.get('/guide/thread')
       .then(({ data }) => {
         if (!alive) return;
-        setMessages((data?.messages || []).map((m) => ({
+        setMessages((Array.isArray(data?.messages) ? data.messages : []).map((m) => ({
           from: m.sender === 'user' ? 'user' : 'guide',
           text: m.content,
           answered: m.answered,
@@ -112,7 +112,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
   }
 
   return (
-    <div data-testid="guide-page" style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh', background: '#fff' }}>
+    <div data-testid="guide-page" style={{ display: 'flex', flexDirection: 'column', height: '100dvh', minHeight: 0, overflow: 'hidden', background: '#fff' }}>
       <BackBar title="Ester" onBack={() => onNavigate('back')} />
       <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 16px 8px' }}>
         <button type="button" data-testid="guide-reminder-preference" onClick={toggleReminders} disabled={preferenceBusy}
@@ -126,7 +126,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
           {personalizedEnabled ? 'Zima mapendekezo binafsi' : 'Washa mapendekezo binafsi'}
         </button>
       </div>
-      <div data-testid="guide-thread" aria-live="polite" style={{ flex: 1, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
+      <div data-testid="guide-thread" aria-live="polite" style={{ flex: '1 1 auto', minHeight: 0, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {loading && <span role="status" style={{ color: '#536471', fontSize: 13 }}>Inapakia mazungumzo...</span>}
         {!loading && messages.length === 0 && <p data-testid="guide-intro" style={{ color: '#536471', fontSize: 14, margin: 0 }}>{t('guide.intro')}</p>}
         {messages.map((m, i) => (
@@ -146,7 +146,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
         ))}
         {busy && <span style={{ color: '#536471', fontSize: 13 }}>{t('guide.typing')}</span>}
       </div>
-      <form onSubmit={send} style={{ display: 'flex', gap: 8, padding: '10px 16px max(12px, env(safe-area-inset-bottom))', borderTop: '1px solid #eff3f4' }}>
+      <form onSubmit={send} style={{ display: 'flex', flex: '0 0 auto', gap: 8, padding: '10px 16px max(12px, env(safe-area-inset-bottom))', borderTop: '1px solid #eff3f4', background: '#fff', position: 'relative', zIndex: 1 }}>
         <input data-testid="guide-input" value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)}
           placeholder={t('guide.placeholder')} aria-label={t('guide.placeholder')}
           style={{ flex: 1, minWidth: 0, height: 42, borderRadius: 21, border: '1px solid #cfd9de', padding: '0 14px', fontSize: 15, fontFamily: 'inherit' }} />
