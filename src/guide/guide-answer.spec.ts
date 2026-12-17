@@ -110,6 +110,27 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r.actionPage).toBe('Home');
   });
 
+  it('teaches publish_product in numbered steps', () => {
+    const r = answerFromKnowledge("weka bidhaa dukani");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('SellerDashboard');
+  });
+
+  it('teaches seller_manage_orders in numbered steps', () => {
+    const r = answerFromKnowledge("shughulikia oda");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('SellerDashboard');
+  });
+
+  it('teaches resale_start in numbered steps', () => {
+    const r = answerFromKnowledge("anza uza tena");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('UzaTena');
+  });
+
   it('answers common POS questions and gives a useful next destination', () => {
     const r = answerFromKnowledge('Nawezaje kutumia POS kurekodi mauzo?');
     expect(r.answered).toBe(true);
@@ -169,7 +190,7 @@ describe('Kentexa Guide customer-care answers', () => {
   });
 
   it('keeps the catalogue approval state explicit and consistent', () => {
-    expect(KB_VERSION).toBe(5);
+    expect(KB_VERSION).toBe(6);
     expect(KB_FEATURES.filter((feature) => feature.approvalStatus === 'approved')).toHaveLength(8);
     expect(KB_FEATURES.filter((feature) => feature.approvalStatus === 'needs_review')).toHaveLength(4);
     expect(KB_APPROVED_FEATURES.every((feature) => feature.approvalStatus === 'approved' && feature.approvedClaims.length > 0)).toBe(true);
