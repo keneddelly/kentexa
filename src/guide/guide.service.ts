@@ -6,6 +6,8 @@ const MAX_QUESTION = 500;
 const INTERNAL_ACTION_PAGES = new Set([
   'CustomerProfile', 'MyProfile', 'Announcements', 'Home', 'Search', 'JumuiyaHome',
   'Workspace', 'MyBusinesses', 'MyServices', 'SellerDashboard', 'POS', 'Onboarding',
+  'ProductDetail', 'ClassifiedDetail', 'ServiceDetail', 'CommerceProfile', 'PostDetail',
+  'Community', 'Series', 'Topic', 'Tag',
 ]);
 
 export interface EsterProactiveMessage {
@@ -81,6 +83,7 @@ export class GuideService {
     const actionParam = input.actionParam ? String(input.actionParam) : null;
     const actionUrl = input.actionUrl ? String(input.actionUrl).trim() : null;
     if (actionPage && !INTERNAL_ACTION_PAGES.has(actionPage)) throw new BadRequestException('UNAPPROVED_ESTER_ACTION_PAGE');
+    if (actionParam && (!actionPage || !/^[A-Za-z0-9_-]{1,120}$/.test(actionParam))) throw new BadRequestException('INVALID_ESTER_ACTION_PARAM');
     if (actionUrl && !/^https:\/\/[^\s]+$/i.test(actionUrl)) throw new BadRequestException('INVALID_ESTER_ACTION_URL');
     if (actionPage && actionUrl) throw new BadRequestException('CHOOSE_ONE_ACTION_DESTINATION');
 
