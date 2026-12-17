@@ -1453,6 +1453,7 @@ function App() {
           userRole={userRole}
           activeContext={activeContext}
           currentUser={currentUser}
+          inboxUnread={inboxUnread}
           onPostClick={() => setShowPostModal(true)}
           activeProfile={activeProfile}
           activeBusinessName={activeBusinessNameFor(activeContext, roleOptions)}
