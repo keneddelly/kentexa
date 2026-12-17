@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import api from '../../api/api';
 import KentexaGuide from './KentexaGuide';
 
@@ -11,14 +11,20 @@ jest.mock('react-i18next', () => {
   };
   return { useTranslation: () => ({ t }) };
 });
-jest.mock('../../api/api', () => ({ __esModule: true, default: { post: jest.fn() } }));
+jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), patch: jest.fn() } }));
 jest.mock('../components/BackBar', () => ({ title }) => <div>{title}</div>);
 
-beforeEach(() => api.post.mockReset());
+beforeEach(() => {
+  api.get.mockReset().mockResolvedValue({ data: { messages: [], remindersEnabled: true } });
+  api.post.mockReset();
+  api.patch.mockReset();
+});
 
-test('asks a question and shows the approved answer', async () => {
+test('loads the saved Ester conversation and asks a question', async () => {
+  api.get.mockResolvedValue({ data: { remindersEnabled: true, messages: [{ id: 1, sender: 'ester', content: 'Karibu Kentexa.' }] } });
   api.post.mockResolvedValue({ data: { answered: true, text: 'POS inakusaidia kurekodi mauzo.' } });
   render(<KentexaGuide isLoggedIn onNavigate={() => {}} />);
+  expect(await screen.findByText('Karibu Kentexa.')).toBeTruthy();
   fireEvent.change(screen.getByTestId('guide-input'), { target: { value: 'POS ni nini?' } });
   await act(async () => { fireEvent.click(screen.getByTestId('guide-send')); });
   expect(api.post).toHaveBeenCalledWith('/guide/ask', { question: 'POS ni nini?' });
@@ -28,12 +34,33 @@ test('asks a question and shows the approved answer', async () => {
 test('shows the fallback when the guide has no approved answer', async () => {
   api.post.mockResolvedValue({ data: { answered: false, text: 'Samahani fallback' } });
   render(<KentexaGuide isLoggedIn onNavigate={() => {}} />);
-  fireEvent.change(screen.getByTestId('guide-input'), { target: { value: 'hali ya hewa' } });
+  fireEvent.change(await screen.findByTestId('guide-input'), { target: { value: 'hali ya hewa' } });
   await act(async () => { fireEvent.click(screen.getByTestId('guide-send')); });
   expect(screen.getByText('Samahani fallback')).toBeTruthy();
+});
+
+test('lets the user opt out of proactive reminders', async () => {
+  api.patch.mockResolvedValue({ data: { remindersEnabled: false } });
+  render(<KentexaGuide isLoggedIn onNavigate={() => {}} />);
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/guide/thread'));
+  fireEvent.click(screen.getByTestId('guide-reminder-preference'));
+  await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/guide/preferences', { remindersEnabled: false }));
 });
 
 test('asks visitors to sign in first', () => {
   render(<KentexaGuide isLoggedIn={false} onNavigate={() => {}} />);
   expect(screen.queryByTestId('guide-input')).toBeNull();
+});
+ 
+test('renders a proactive Ester message with a direct action button', async () => {
+  api.get.mockResolvedValue({ data: { remindersEnabled: true, messages: [{
+    id: 44, sender: 'ester', kind: 'account', title: 'Kamilisha akaunti yako',
+    content: 'Ongeza namba ya simu.', actionLabel: 'Ongeza namba ya simu',
+    actionPage: 'CustomerProfile', actionParam: 'phone',
+  }] } });
+  const onNavigate = jest.fn();
+  render(<KentexaGuide isLoggedIn onNavigate={onNavigate} />);
+  expect(await screen.findByText('Kamilisha akaunti yako')).toBeTruthy();
+  fireEvent.click(await screen.findByTestId('guide-action'));
+  expect(onNavigate).toHaveBeenCalledWith('CustomerProfile', { editField: 'phone' });
 });

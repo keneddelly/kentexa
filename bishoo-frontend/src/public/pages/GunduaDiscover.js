@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import api from '../../api/api';
 import WhoToFollow from '../components/WhoToFollow';
 import KentexaDirectory, { DIRECTORY } from '../components/KentexaDirectory';
+import { getBehaviourVisitorId } from '../hooks/useAnalytics';
 
 /* Gundua (approved mockup, 2026-12-07): the place to discover all of KenteXa, not only
    businesses. Search, the kinds of KenteXa, then a row per kind: people to follow,
@@ -40,16 +41,29 @@ function SectionHead({ title, onMore }) {
 }
 
 /** A row of the first few items of one KenteXa kind, read from the same lists as Home's catalogue. */
-function KindRow({ kind, title, onNavigate, onMore }) {
+function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
   const [items, setItems] = useState(null);
+  const [reasons, setReasons] = useState({});
   const spec = DIRECTORY[kind];
+  const recommendationType = kind === 'services' ? 'service' : kind === 'products' ? 'product' : kind === 'businesses' ? 'profile' : null;
   useEffect(() => {
     let alive = true;
-    spec.load(0)
-      .then((res) => { if (alive) setItems((res?.list || []).slice(0, SECTION_SIZE)); })
+    Promise.all([spec.load(0), api.get('/recommendations', { params: { surface: 'gundua' } }).catch(() => null)])
+      .then(([res, rec]) => {
+        if (!alive) return;
+        let list = res?.list || [];
+        const ranked = recommendationType ? (rec?.data?.items || []).filter((x) => x.type === recommendationType) : [];
+        if (ranked.length) {
+          setReasons(Object.fromEntries(ranked.map((x) => [Number(x.id), x.reason || ''])));
+          const order = new Map(ranked.map((x, i) => [Number(x.id), i]));
+          list = [...list].sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
+          api.post('/recommendations/impressions', { surface: 'gundua', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
+        }
+        setItems(list.slice(0, SECTION_SIZE));
+      })
       .catch(() => { if (alive) setItems([]); });
     return () => { alive = false; };
-  }, [kind, spec]);
+  }, [kind, spec, isLoggedIn, recommendationType]);
   if (!items || items.length === 0) return null;
   return (
     <div id={`gundua-${kind}`}>
@@ -58,7 +72,7 @@ function KindRow({ kind, title, onNavigate, onMore }) {
         {items.map((it) => {
           const c = spec.card(it);
           return (
-            <button key={c.key} type="button" onClick={() => onNavigate(c.page, c.params)} style={cardStyle}>
+            <button key={c.key} type="button" onClick={() => { if (recommendationType) api.post('/recommendations/click', { surface: 'gundua', type: recommendationType, id: Number(it.id) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {}); onNavigate(c.page, c.params); }} style={cardStyle}>
               <span style={{ height: 120, background: '#f1f5f9', display: 'block', overflow: 'hidden' }}>
                 {c.image && <img src={c.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
               </span>
@@ -66,6 +80,7 @@ function KindRow({ kind, title, onNavigate, onMore }) {
                 <span style={{ display: 'block', fontSize: 14, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                 <span style={{ display: 'block', fontSize: 13, fontWeight: 700, marginTop: 4 }}>{c.line}</span>
                 <span style={{ display: 'block', fontSize: 12, color: MUTED, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.sub}</span>
+                {reasons[it.id] && <span style={{ display: 'block', fontSize: 11, color: '#1d4ed8', marginTop: 4 }}>{reasons[it.id]}</span>}
               </span>
             </button>
           );
@@ -78,10 +93,22 @@ function KindRow({ kind, title, onNavigate, onMore }) {
 /** Jumuiya to join: the first few open communities, joined from the card's own button. */
 function CommunitiesRow({ isLoggedIn, onNavigate, onMore }) {
   const [items, setItems] = useState(null);
+  const [reasons, setReasons] = useState({});
   useEffect(() => {
     let alive = true;
-    api.get('/communities')
-      .then((r) => { if (alive) setItems((Array.isArray(r?.data) ? r.data : []).filter((c) => !c.myStatus).slice(0, SECTION_SIZE)); })
+    Promise.all([api.get('/communities'), api.get('/recommendations', { params: { surface: 'jumuiya' } }).catch(() => null)])
+      .then(([r, rec]) => {
+        if (!alive) return;
+        let list = (Array.isArray(r?.data) ? r.data : []).filter((c) => !c.myStatus);
+        const ranked = (rec?.data?.items || []).filter((x) => x.type === 'community');
+        if (ranked.length) {
+          setReasons(Object.fromEntries(ranked.map((x) => [Number(x.id), x.reason || ''])));
+          const order = new Map(ranked.map((x, i) => [Number(x.id), i]));
+          list = [...list].sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
+          api.post('/recommendations/impressions', { surface: 'jumuiya', items: ranked.slice(0, SECTION_SIZE).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
+        }
+        setItems(list.slice(0, SECTION_SIZE));
+      })
       .catch(() => { if (alive) setItems([]); });
     return () => { alive = false; };
   }, []);
@@ -89,6 +116,7 @@ function CommunitiesRow({ isLoggedIn, onNavigate, onMore }) {
     if (!isLoggedIn) { onNavigate('PublicLogin'); return; }
     try {
       const r = await api.post(`/communities/${c.id}/join`);
+      api.post('/recommendations/click', { surface: 'jumuiya', type: 'community', id: Number(c.id) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
       setItems((prev) => prev.map((x) => (x.id === c.id ? { ...x, ...r.data } : x)));
     } catch { /* stays as it was */ }
   };
@@ -105,6 +133,7 @@ function CommunitiesRow({ isLoggedIn, onNavigate, onMore }) {
               <button type="button" onClick={() => onNavigate(`Community-${c.id}`)} style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: INK }}>
                 <span style={{ display: 'block', fontSize: 14, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                 <span style={{ display: 'block', fontSize: 12, color: MUTED, marginTop: 4 }}>Wanachama {Number(c.memberCount || 0).toLocaleString('en-US')}</span>
+                {reasons[c.id] && <span style={{ display: 'block', fontSize: 11, color: '#1d4ed8', marginTop: 4 }}>{reasons[c.id]}</span>}
               </button>
               <button type="button" disabled={joined || pending} onClick={() => join(c)}
                 style={{ marginTop: 'auto', height: 34, borderRadius: 10, cursor: joined || pending ? 'default' : 'pointer', fontFamily: 'inherit', fontWeight: 800, fontSize: 13,
@@ -154,12 +183,12 @@ export default function GunduaDiscover({ onNavigate = () => {}, isLoggedIn = fal
 
       <div style={{ padding: '16px 0 40px', display: 'flex', flexDirection: 'column', gap: 22, maxWidth: 1120, margin: '0 auto' }}>
         <div id="gundua-people">
-          <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} endpoint="/profiles/directory/people" limit={12} title="Watu wa kufuata" showMore={false} />
+          <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} endpoint="/profiles/directory/people" limit={12} title="Watu wa kufuata" showMore={false} personalizedSurface="wafuate" />
         </div>
         <CommunitiesRow isLoggedIn={isLoggedIn} onNavigate={onNavigate} onMore={more} />
-        <KindRow kind="businesses" title="Biashara" onNavigate={onNavigate} onMore={more} />
-        <KindRow kind="services" title="Huduma mpya" onNavigate={onNavigate} onMore={more} />
-        <KindRow kind="products" title="Bidhaa mpya" onNavigate={onNavigate} onMore={more} />
+        <KindRow kind="businesses" title="Biashara" onNavigate={onNavigate} onMore={more} isLoggedIn={isLoggedIn} />
+        <KindRow kind="services" title="Huduma mpya" onNavigate={onNavigate} onMore={more} isLoggedIn={isLoggedIn} />
+        <KindRow kind="products" title="Bidhaa mpya" onNavigate={onNavigate} onMore={more} isLoggedIn={isLoggedIn} />
         <KindRow kind="classifieds" title="Matangazo mapya" onNavigate={onNavigate} onMore={more} />
 
         <div style={{ margin: '0 16px', background: '#fff', border: `1px solid ${LINE}`, borderRadius: 16, padding: 16 }}>

@@ -12,12 +12,14 @@ import { AccountRole } from '../role-context/entities/account-role.entity';
 import { Business } from '../business/entities/business.entity';
 import { Notification } from '../notifications/entities/notification.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { GuideModule } from '../guide/guide.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Announcement, User, SellerProfile, SuperAgent, AccountRole, Business, Notification]),
     SmsModule,
     NotificationsModule,
+    GuideModule,
   ],
   controllers: [AnnouncementsController],
   providers: [AnnouncementsService, KentexaMessagesService],

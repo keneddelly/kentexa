@@ -338,6 +338,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
   // This is a navigation hint; the integrations API still authorizes the request.
   const activeBusinessId = activeContext?.businessId ?? roleOptions?.find(option => Number(option.accountRoleId) === Number(activeContext?.accountRoleId))?.businessId;
   const [conversations, setConversations]   = useState([]);
+  const [esterUnreadCount, setEsterUnreadCount] = useState(0);
   const [active,        setActive]          = useState(null);
   const [messages,      setMessages]        = useState([]);
   const [loading,       setLoading]         = useState(true);
@@ -547,6 +548,14 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
   };
 
   useEffect(() => { fetchInbox(); }, [fetchInbox]);
+  useEffect(() => {
+    let alive = true;
+    if (inboxMode !== 'buyer') { setEsterUnreadCount(0); return undefined; }
+    api.get('/guide/unread-count')
+      .then(({ data }) => { if (alive) setEsterUnreadCount(Number(data?.unreadCount || 0)); })
+      .catch(() => { if (alive) setEsterUnreadCount(0); });
+    return () => { alive = false; };
+  }, [inboxMode]);
   useEffect(() => { messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' }); }, [messages]);
   useEffect(() => {
     // Seller-only CRM tool (the share-product/quick-invoice picker) — no
@@ -1018,6 +1027,10 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
                   <Icon d={IC.back} size={22} color={INK} sw={2.2} />
                 </button>
                 <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, flex: 1 }}>{t('seller_inbox.title')}</h1>
+                {inboxMode === 'buyer' && <button type="button" data-testid="inbox-ester-guide" onClick={() => onNavigate('KentexaGuide')}
+                  style={{ minHeight: 36, padding: '0 12px', borderRadius: 18, border: '1px solid #dbeafe', background: '#eff6ff', color: BLUE, fontSize: 13, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  Ester · Msaada
+                </button>}
                 {inboxMode === 'seller' && activeBusinessId && (
                   <button type="button" data-testid="inbox-integrations" onClick={() => onNavigate('BusinessIntegrations', { businessId: activeBusinessId, returnTo: 'SellerInbox' })}
                     style={{ minHeight: 36, padding: '0 12px', borderRadius: 18, border: '1px solid #dbeafe', background: '#eff6ff', color: BLUE, fontSize: 13, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
@@ -1043,6 +1056,21 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
                 })}
               </nav>
             </header>
+
+            {inboxMode === 'buyer' && (
+              <button type="button" data-testid="ester-inbox-thread" onClick={() => onNavigate('KentexaGuide')}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', border: 'none', borderBottom: `1px solid ${LINE}`, background: '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
+                <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 24, background: '#eff6ff', color: BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, fontWeight: 800 }}>E</span>
+                <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  <span style={{ color: INK, fontSize: 16, fontWeight: 800 }}>Ester · Kentexa Guide</span>
+                  <span style={{ color: MUTED, fontSize: 14 }}>Mwongozo wa kutumia Kentexa na kujibu maswali yako</span>
+                </span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {esterUnreadCount > 0 && <span data-testid="ester-unread-count" style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 10, background: '#dc2626', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>{esterUnreadCount > 99 ? '99+' : esterUnreadCount}</span>}
+                  <span style={{ color: BLUE, fontSize: 12, fontWeight: 800 }}>PINNED</span>
+                </span>
+              </button>
+            )}
 
             {loading ? (
               <div role="status" style={{ padding: 40, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, color: MUTED, fontSize: 15 }}>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../api/api';
+import { getBehaviourVisitorId } from '../hooks/useAnalytics';
 
 /**
  * "Wafuate" (owner 2026-10-26): businesses, offices, transport, service providers and
@@ -23,28 +24,41 @@ const shuffled = (items) => {
   return out;
 };
 
-export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, endpoint = '/profiles/suggestions', title = 'Wafuate', showMore = true }) {
+export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, endpoint = '/profiles/suggestions', title = 'Wafuate', showMore = true, personalizedSurface = null }) {
   const [list, setList] = useState(null);
   const [following, setFollowing] = useState({});
+  const [reasons, setReasons] = useState({});
   useEffect(() => {
-    api.get(endpoint, { params: endpoint === '/profiles/suggestions' ? { limit, ...(city ? { city } : {}) } : { limit } })
-      .then((r) => {
+    Promise.all([
+      api.get(endpoint, { params: endpoint === '/profiles/suggestions' ? { limit, ...(city ? { city } : {}) } : { limit } }),
+      personalizedSurface ? api.get('/recommendations', { params: { surface: personalizedSurface } }).catch(() => null) : Promise.resolve(null),
+    ]).then(([r, rec]) => {
         const all = Array.isArray(r.data) ? r.data : [];
+        const ranked = rec?.data?.items || [];
+        if (ranked.length) {
+          setReasons(Object.fromEntries(ranked.filter((x) => x.type === 'profile').map((x) => [Number(x.id), x.reason || ''])));
+          const order = new Map(ranked.filter((x) => x.type === 'profile').map((x) => [Number(x.id), Number(x.rank)]));
+          all.sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
+          api.post('/recommendations/impressions', { surface: personalizedSurface, items: ranked.filter((x) => x.type === 'profile').slice(0, limit).map((x) => ({ type: x.type, id: x.id, rank: x.rank })) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
+          setList(all.slice(0, limit));
+          return;
+        }
         // Contributors come first; inside each group the order is random (owner 2026-12-07).
         setList([...shuffled(all.filter((p) => p.isContributor)), ...shuffled(all.filter((p) => !p.isContributor))]);
       })
       .catch(() => setList([]));
-  }, [city, limit, endpoint]);
+  }, [city, limit, endpoint, isLoggedIn, personalizedSurface]);
   if (!list || list.length === 0) return null;
 
   const follow = async (p) => {
     if (!isLoggedIn) { onNavigate('PublicLogin'); return; }
     try {
       const res = await api.post(`/profiles/${p.id}/follow`);
+      if (personalizedSurface) api.post('/recommendations/click', { surface: personalizedSurface, type: 'profile', id: Number(p.id) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {});
       setFollowing((f) => ({ ...f, [p.id]: res.data?.following ?? !f[p.id] }));
     } catch { /* stays as it was */ }
   };
-  const open = (p) => onNavigate(`CommerceProfile-${p.ownerId}`, { commerceProfileId: p.id });
+  const open = (p) => { if (personalizedSurface) api.post('/recommendations/click', { surface: personalizedSurface, type: 'profile', id: Number(p.id) }, { headers: { 'x-kx-visitor': getBehaviourVisitorId() || '' } }).catch(() => {}); onNavigate(`CommerceProfile-${p.ownerId}`, { commerceProfileId: p.id }); };
 
   return (
     <section aria-label={title} data-testid="who-to-follow"
@@ -83,6 +97,7 @@ export default function WhoToFollow({ isLoggedIn, onNavigate, city, limit = 3, e
                   )}
                 </button>
                 <div style={{ fontSize: 12, color: MUTED, marginTop: 2, minHeight: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub}</div>
+                {reasons[p.id] && <div style={{ fontSize: 11, color: '#1d4ed8', marginTop: 5, lineHeight: 1.3 }}>{reasons[p.id]}</div>}
               </div>
               <div style={{ padding: 10 }}>
                 <button type="button" onClick={() => follow(p)} aria-pressed={isFollowing}

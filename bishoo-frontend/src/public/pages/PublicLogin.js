@@ -18,6 +18,13 @@ import { authErrorCode, authErrorText } from '../utils/authErrors';
 
 const forServer = (raw) => (isEmail(raw) ? String(raw).trim() : phoneForServer(raw));
 
+const claimGuestBehaviour = async () => {
+  try {
+    const visitorId = localStorage.getItem('kx_behaviour_visitor');
+    if (visitorId) await api.post('/behaviour/claim-visitor', { visitorId });
+  } catch { /* Guest history is optional and must never block sign-in. */ }
+};
+
 const PublicLogin = ({ onNavigate, onLoginSuccess }) => {
   const { t } = useTranslation();
   const [step, setStep] = useState('login'); // login | forgot | reset | verify
@@ -41,6 +48,7 @@ const PublicLogin = ({ onNavigate, onLoginSuccess }) => {
     if (data?.status === 'need_phone') { setSocial(data); return; }
     // A new account (owner 2026-11-17: no phone at sign-up) goes to the photo step when it has none.
     if (onLoginSuccess) await onLoginSuccess(data, data?.created && !data?.user?.avatarUrl ? { targetPage: 'AddProfilePhoto' } : undefined);
+    await claimGuestBehaviour();
   };
 
   const login = async (e) => {
@@ -52,6 +60,7 @@ const PublicLogin = ({ onNavigate, onLoginSuccess }) => {
       const payload = isEmail(identifier) ? { email: identifier.trim(), password } : { phone: phoneForServer(identifier), password };
       const res = await api.post('/auth/login', payload);
       if (onLoginSuccess) await onLoginSuccess(res.data);
+      await claimGuestBehaviour();
     } catch (err) {
       const data = err?.response?.data;
       if (data?.code === 'ACCOUNT_NOT_VERIFIED' && data.identifier) {
@@ -98,6 +107,7 @@ const PublicLogin = ({ onNavigate, onLoginSuccess }) => {
     try {
       const res = await api.post('/auth/verify-otp', { identifier: verifyId, otp: code });
       if (onLoginSuccess) await onLoginSuccess(res.data, { targetPage: 'AddProfilePhoto' });
+    await claimGuestBehaviour();
     } catch (err) {
       fail(err, 'signin.invalid_code');
     } finally { setBusy(false); }

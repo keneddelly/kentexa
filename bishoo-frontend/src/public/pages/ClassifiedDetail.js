@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 
 import api from '../../api/api';
+import { trackBehaviourView } from '../hooks/useAnalytics';
+
 
 import WishlistHeart   from '../components/WishlistHeart';
 import ReputationBadge from '../components/ReputationBadge';
@@ -148,6 +150,7 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
       setLoading(true);
       const res = await api.get(`/classifieds/${classifiedId}`);
       setClassified(res.data);
+      if (res.data?.id) trackBehaviourView('classified', res.data.id);
     } catch { setError(t('classified_detail.not_found')); }
     finally { setLoading(false); }
   };

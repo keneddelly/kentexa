@@ -2435,7 +2435,7 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
         ))
       ) : posts.length === 0 ? (
         <>
-        <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} city={currentUser?.city || currentUser?.businessLocation} limit={5} />
+        <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} city={currentUser?.city || currentUser?.businessLocation} limit={5} personalizedSurface="wafuate" />
         <div style={{ textAlign:'center', padding:'60px 24px' }}>
           <div style={{ fontSize:48, marginBottom:12 }}>
             {''}
@@ -2551,7 +2551,7 @@ const HomeFeed = ({ onNavigate, isLoggedIn, currentUser, onOpenMoment, momentRef
                   <ListTray testid="tray-hotels" title="Hoteli na chakula" sub="Agiza kutoka kwenye menyu" items={hotelCards} onOpen={(it) => onNavigate(it.page)} onSeeAll={() => setFilter('hotels')} />
                 )}
                 {i === 0 && (filter === 'for_you' || filter === 'following') && (
-                  <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} city={currentUser?.city || currentUser?.businessLocation} />
+                  <WhoToFollow isLoggedIn={isLoggedIn} onNavigate={onNavigate} city={currentUser?.city || currentUser?.businessLocation} personalizedSurface="wafuate" />
                 )}
               </React.Fragment>
             );

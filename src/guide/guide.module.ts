@@ -8,5 +8,6 @@ import { GuideService } from './guide.service';
   imports: [NotificationsModule],
   controllers: [GuideController],
   providers: [GuideService, EsterAccountCompletionService],
+  exports: [GuideService],
 })
 export class GuideModule {}

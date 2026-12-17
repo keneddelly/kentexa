@@ -9,6 +9,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/api';
+import { trackBehaviourView } from '../hooks/useAnalytics';
+
 import ReputationBadge from '../components/ReputationBadge';
 import WishlistHeart from '../components/WishlistHeart';
 import CommerceCommentSection from '../components/CommerceCommentSection';
@@ -80,7 +82,7 @@ const ServiceDetail = ({ onNavigate, isLoggedIn, serviceId, currentUser, onOpenM
   useEffect(() => {
     if (!serviceId) return;
     setLoading(true);
-    api.get(`/services/${serviceId}`).then((r) => setAd(r.data)).catch(() => setAd(null)).finally(() => setLoading(false));
+    api.get(`/services/${serviceId}`).then((r) => { setAd(r.data); if (r.data?.id) trackBehaviourView('service', r.data.id); }).catch(() => setAd(null)).finally(() => setLoading(false));
   }, [serviceId]);
 
   // Search discovery: service providers get a descriptive, shareable search result page.

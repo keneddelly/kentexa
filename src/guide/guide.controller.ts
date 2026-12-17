@@ -1,4 +1,4 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Patch, Post, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { GuideService } from './guide.service';
 
@@ -7,8 +7,20 @@ import { GuideService } from './guide.service';
 export class GuideController {
   constructor(private readonly guide: GuideService) {}
 
+  @Get('thread')
+  getThread(@Request() req) { return this.guide.getThread(Number(req.user.id)); }
+
+  @Get('unread-count')
+  getUnreadCount(@Request() req) { return this.guide.getUnreadCount(Number(req.user.id)); }
+
   @Post('ask')
-  ask(@Body() body: { question?: unknown }) {
-    return this.guide.ask(body?.question);
+  ask(@Request() req, @Body() body: { question?: unknown }) {
+    return this.guide.ask(Number(req.user.id), body?.question);
+  }
+
+  @Patch('preferences')
+  setPreferences(@Request() req, @Body() body: { remindersEnabled?: unknown }) {
+    if (typeof body?.remindersEnabled !== 'boolean') throw new BadRequestException('REMINDERS_ENABLED_MUST_BE_BOOLEAN');
+    return this.guide.setReminders(Number(req.user.id), body.remindersEnabled);
   }
 }

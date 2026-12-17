@@ -9,6 +9,8 @@
  */
 import React, { useEffect, useState } from 'react';
 import api from '../../api/api';
+import { trackBehaviourView } from '../hooks/useAnalytics';
+
 import { PostCard } from './HomeFeed';
 import { formatName } from '../utils/kentexaText';
 import ShareResult from '../components/ShareResult';
@@ -34,7 +36,7 @@ export default function PostDetail({ postId, onNavigate, isLoggedIn, currentUser
     api.get(`/feed/${postId}`)
       .then((r) => {
         if (!alive) return;
-        if (r.data && r.data.id) { setPost(r.data); setState('ready'); try { window.scrollTo(0, 0); } catch { /* not in a browser */ } }
+        if (r.data && r.data.id) { setPost(r.data); trackBehaviourView('post', r.data.id); setState('ready'); try { window.scrollTo(0, 0); } catch { /* not in a browser */ } }
         else setState('missing');
       })
       .catch(() => { if (alive) setState('missing'); });

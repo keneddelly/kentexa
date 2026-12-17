@@ -1,17 +1,51 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/api';
 import BackBar from '../components/BackBar';
 
-/**
- * Kentexa Guide: ask a question, get an answer from the approved feature list only.
- * Not linked from any screen yet; the owner decides where it appears. Answers come from POST /guide/ask.
- */
+/** Private, persistent support thread with Ester. Answers use the approved feature knowledge base. */
 export default function KentexaGuide({ onNavigate, isLoggedIn }) {
   const { t } = useTranslation();
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [remindersEnabled, setRemindersEnabled] = useState(true);
+  const [preferenceBusy, setPreferenceBusy] = useState(false);
+  const [personalizedEnabled, setPersonalizedEnabled] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    if (!isLoggedIn) {
+      setLoading(false);
+      return () => { alive = false; };
+    }
+    api.get('/recommendations/preferences').then(({ data }) => {
+      if (alive) setPersonalizedEnabled(data?.personalizedEnabled !== false);
+    }).catch(() => {});
+    api.get('/guide/thread')
+      .then(({ data }) => {
+        if (!alive) return;
+        setMessages((data?.messages || []).map((m) => ({
+          from: m.sender === 'user' ? 'user' : 'guide',
+          text: m.content,
+          answered: m.answered,
+          id: m.id,
+          kind: m.kind || 'chat',
+          title: m.title || '',
+          actionLabel: m.actionLabel || '',
+          actionPage: m.actionPage || '',
+          actionParam: m.actionParam || '',
+          actionUrl: m.actionUrl || '',
+        })));
+        setRemindersEnabled(data?.remindersEnabled !== false);
+      })
+      .catch(() => {
+        if (alive) setMessages([{ from: 'guide', text: t('guide.error'), answered: false }]);
+      })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [isLoggedIn, t]);
 
   const send = async (e) => {
     e?.preventDefault();
@@ -30,10 +64,48 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
     }
   };
 
+  const openAction = (m) => {
+    if (m.actionUrl) { window.location.assign(m.actionUrl); return; }
+    if (!m.actionPage) return;
+    if (m.actionPage === 'CustomerProfile') {
+      onNavigate('CustomerProfile', { editField: m.actionParam || 'phone' });
+      return;
+    }
+    onNavigate(m.actionParam ? `${m.actionPage}-${m.actionParam}` : m.actionPage);
+  };
+
+  const toggleReminders = async () => {
+    if (preferenceBusy) return;
+    setPreferenceBusy(true);
+    try {
+      const next = !remindersEnabled;
+      const { data } = await api.patch('/guide/preferences', { remindersEnabled: next });
+      setRemindersEnabled(data?.remindersEnabled === true);
+    } catch {
+      setMessages((m) => [...m, { from: 'guide', text: t('guide.error'), answered: false }]);
+    } finally {
+      setPreferenceBusy(false);
+    }
+  };
+
+  const togglePersonalization = async () => {
+    if (preferenceBusy) return;
+    setPreferenceBusy(true);
+    try {
+      const next = !personalizedEnabled;
+      const { data } = await api.patch('/recommendations/preferences', { personalizedEnabled: next });
+      setPersonalizedEnabled(data?.personalizedEnabled === true);
+    } catch {
+      setMessages((m) => [...m, { from: 'guide', text: t('guide.error'), answered: false }]);
+    } finally {
+      setPreferenceBusy(false);
+    }
+  };
+
   if (!isLoggedIn) {
     return (
       <div style={{ padding: 16 }}>
-        <BackBar title={t('guide.title')} onBack={() => onNavigate('back')} />
+        <BackBar title="Ester" onBack={() => onNavigate('back')} />
         <p style={{ fontSize: 15 }}>{t('guide.login')}</p>
       </div>
     );
@@ -41,15 +113,35 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
 
   return (
     <div data-testid="guide-page" style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh', background: '#fff' }}>
-      <BackBar title={t('guide.title')} onBack={() => onNavigate('back')} />
-      <div data-testid="guide-thread" style={{ flex: 1, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
-        {messages.length === 0 && <p data-testid="guide-intro" style={{ color: '#536471', fontSize: 14, margin: 0 }}>{t('guide.intro')}</p>}
+      <BackBar title="Ester" onBack={() => onNavigate('back')} />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 16px 8px' }}>
+        <button type="button" data-testid="guide-reminder-preference" onClick={toggleReminders} disabled={preferenceBusy}
+          style={{ border: 'none', background: 'transparent', color: '#536471', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>
+          {remindersEnabled ? 'Sitaki vikumbusho vya Ester' : 'Washa vikumbusho vya Ester'}
+        </button>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 16px 8px' }}>
+        <button type="button" data-testid="guide-personalization-preference" onClick={togglePersonalization} disabled={preferenceBusy}
+          style={{ border: 'none', background: 'transparent', color: '#536471', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>
+          {personalizedEnabled ? 'Zima mapendekezo binafsi' : 'Washa mapendekezo binafsi'}
+        </button>
+      </div>
+      <div data-testid="guide-thread" aria-live="polite" style={{ flex: 1, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
+        {loading && <span role="status" style={{ color: '#536471', fontSize: 13 }}>Inapakia mazungumzo...</span>}
+        {!loading && messages.length === 0 && <p data-testid="guide-intro" style={{ color: '#536471', fontSize: 14, margin: 0 }}>{t('guide.intro')}</p>}
         {messages.map((m, i) => (
           <div key={i} data-testid={m.from === 'user' ? 'guide-msg-user' : 'guide-msg-guide'}
             style={{ alignSelf: m.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', padding: '9px 12px', borderRadius: 14,
               background: m.from === 'user' ? '#1d4ed8' : '#f1f5f9', color: m.from === 'user' ? '#fff' : '#0f1419',
               fontSize: 15, lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            {m.title && <div style={{ fontWeight: 800, marginBottom: 5 }}>{m.title}</div>}
             {m.text}
+            {(m.actionLabel && (m.actionPage || m.actionUrl)) && (
+              <button type="button" data-testid="guide-action" onClick={() => openAction(m)}
+                style={{ display: 'block', marginTop: 10, minHeight: 38, padding: '0 14px', border: 'none', borderRadius: 20, background: '#1d4ed8', color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {m.actionLabel}
+              </button>
+            )}
           </div>
         ))}
         {busy && <span style={{ color: '#536471', fontSize: 13 }}>{t('guide.typing')}</span>}
@@ -58,7 +150,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
         <input data-testid="guide-input" value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)}
           placeholder={t('guide.placeholder')} aria-label={t('guide.placeholder')}
           style={{ flex: 1, minWidth: 0, height: 42, borderRadius: 21, border: '1px solid #cfd9de', padding: '0 14px', fontSize: 15, fontFamily: 'inherit' }} />
-        <button type="submit" data-testid="guide-send" disabled={busy || question.trim().length < 2}
+        <button type="submit" data-testid="guide-send" disabled={busy || loading || question.trim().length < 2}
           style={{ height: 42, padding: '0 16px', borderRadius: 21, border: 'none', background: '#1d4ed8', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
           {t('guide.send')}
         </button>
