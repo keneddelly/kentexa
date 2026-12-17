@@ -200,13 +200,13 @@ export class RecommendationsService {
       const offset = i * 6;
       values.push(userId, visitorId, surface, item.type, Number(item.id), Number(item.rank) || i + 1);
       return '($' + (offset + 1) + ',$' + (offset + 2) + ',$' + (offset + 3) + ',$' + (offset + 4) + ',$' + (offset + 5) + ',$' + (offset + 6) + ',NOW())';
+    });
     await this.db.query(
-      'INSERT INTO public.recommendation_impression (user_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
+      'INSERT INTO public.recommendation_impression (user_id, visitor_id, surface, target_type, target_id, rank, shown_at) VALUES ' + tuples.join(','),
       values,
     );
     return { recorded: valid.length };
   }
-
   async recordClick(userId: number, surface: string, type: string, id: number) {
     if (!SURFACES.has(surface) || !TARGETS.has(type) || !Number.isInteger(id) || id <= 0) throw new BadRequestException('INVALID_RECOMMENDATION_CLICK');
     const rows = await this.db.query(

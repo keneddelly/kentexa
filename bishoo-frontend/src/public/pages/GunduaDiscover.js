@@ -44,14 +44,14 @@ function SectionHead({ title, onMore }) {
 function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
   const [items, setItems] = useState(null);
   const spec = DIRECTORY[kind];
+  const recommendationType = kind === 'services' ? 'service' : kind === 'products' ? 'product' : kind === 'businesses' ? 'profile' : null;
   useEffect(() => {
     let alive = true;
     Promise.all([spec.load(0), api.get('/recommendations', { params: { surface: 'gundua' } }).catch(() => null)])
       .then(([res, rec]) => {
         if (!alive) return;
         let list = res?.list || [];
-        const type = kind === 'services' ? 'service' : kind === 'products' ? 'product' : kind === 'businesses' ? 'profile' : null;
-        const ranked = (rec?.data?.items || []).filter((x) => !type || x.type === type);
+        const ranked = recommendationType ? (rec?.data?.items || []).filter((x) => x.type === recommendationType) : [];
         if (ranked.length) {
           const order = new Map(ranked.map((x, i) => [Number(x.id), i]));
           list = [...list].sort((a, b) => (order.get(Number(a.id)) ?? 9999) - (order.get(Number(b.id)) ?? 9999));
@@ -61,7 +61,7 @@ function KindRow({ kind, title, onNavigate, onMore, isLoggedIn }) {
       })
       .catch(() => { if (alive) setItems([]); });
     return () => { alive = false; };
-  }, [kind, spec, isLoggedIn]);
+  }, [kind, spec, isLoggedIn, recommendationType]);
   if (!items || items.length === 0) return null;
   return (
     <div id={`gundua-${kind}`}>
