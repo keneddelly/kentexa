@@ -26,6 +26,7 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r.answered).toBe(true);
     expect(r.text).toContain('Wasifu → Fanya kazi na Kentexa → Muuzaji');
     expect(r.text).toContain('Kitambulisho');
+    expect(r.text).toContain('TIN na BRELA');
     expect(r.actionPage).toBe('MyProfile');
   });
 
@@ -34,6 +35,22 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r.answered).toBe(true);
     expect(r.text).toContain('waybill number');
     expect(r.text).toContain('does not need a Kentexa account');
+    expect(r.actionPage).toBe('TrackParcel');
+    expect(r.actionLabel).toBe('Track Parcel');
+  });
+
+  it('opens the actual shipment form rather than sending the user to Home', () => {
+    const r = answerFromKnowledge('How do I send a parcel?');
+    expect(r.answered).toBe(true);
+    expect(r.actionPage).toBe('SendShipment');
+    expect(r.actionLabel).toBe('Send a Parcel');
+  });
+
+  it('uses French for a French service-publishing question and localizes the action', () => {
+    const r = answerFromKnowledge('Comment publier un service sur Kentexa ?');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('Publier le service');
+    expect(r.actionLabel).toBe('Ouvrir le profil');
   });
 
   it('answers recipient handover safety in French', () => {
