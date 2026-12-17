@@ -66,6 +66,90 @@ const FEATURE_TRANSLATIONS: Record<string, Record<Language, string>> = {
 
 const KNOWLEDGE: KnowledgeEntry[] = [
   {
+    key: 'browse_products',
+    keywords: ['find a product', 'search for a product', 'browse products', 'look for a product', 'buy a product', 'nunua bidhaa', 'tafuta bidhaa', 'natafuta bidhaa', 'bidhaa kwenye kentexa', 'chercher un produit', 'acheter un produit'],
+    answers: {
+      sw: 'Kutafuta bidhaa: fungua Tafuta kwenye Kentexa, andika jina la bidhaa unayotaka (mfano simu, viatu au TV), kisha fungua bidhaa inayokuvutia. Unaweza pia kutumia makundi na vichujio vya bei au eneo vinavyoonekana kwenye matokeo. Fungua ukurasa wa bidhaa ili kuona picha, bei, maelezo, taarifa za muuzaji na upatikanaji kabla ya kuamua kununua.',
+      en: 'To find a product, open Search on Kentexa and type what you want, such as a phone, shoes, or a TV. You can also browse categories and use available filters such as price or location. Open a product to review its photos, price, description, seller information, and availability before deciding to buy.',
+      fr: 'Pour trouver un produit, ouvrez Recherche sur Kentexa et saisissez ce que vous cherchez, par exemple un téléphone, des chaussures ou un téléviseur. Vous pouvez aussi parcourir les catégories et utiliser les filtres disponibles, comme le prix ou la localisation. Ouvrez une fiche produit pour vérifier les photos, le prix, la description, le vendeur et la disponibilité avant d’acheter.',
+    },
+    actionLabels: { sw: 'Tafuta bidhaa', en: 'Search Products', fr: 'Rechercher des produits' },
+    actionLabel: 'Tafuta bidhaa',
+    actionPage: 'Search',
+  },
+  {
+    key: 'product_details',
+    keywords: ['product details', 'product information', 'check product price', 'seller information', 'maelezo ya bidhaa', 'bei ya bidhaa', 'muuzaji wa bidhaa', 'angalia bidhaa', 'details du produit', 'prix du produit', 'informations produit'],
+    answers: {
+      sw: 'Ukifungua bidhaa, soma bei na maelezo yake, angalia picha zote, chaguo za bidhaa kama zipo, kiasi kilichobaki na taarifa za duka/muuzaji. Ikiwa kuna jambo halijaeleweka, unaweza kutumia kitufe cha ujumbe kuwasiliana na muuzaji kabla ya kuagiza. Usilipe nje ya njia iliyoelekezwa kwenye checkout ya Kentexa bila kuthibitisha kwanza.',
+      en: 'On a product page, review the price and description, view the photos, check any available product options and stock, and review the shop or seller details. If something is unclear, use the message option to contact the seller before ordering. Do not pay outside the payment instructions shown in Kentexa checkout without verifying first.',
+      fr: 'Sur la fiche produit, vérifiez le prix et la description, consultez les photos, les options disponibles et le stock, puis examinez les informations du vendeur. Si un point n’est pas clair, utilisez l’option de message pour contacter le vendeur avant de commander. Ne payez pas en dehors des instructions affichées dans le paiement Kentexa sans vérification préalable.',
+    },
+    actionLabels: { sw: 'Tafuta bidhaa', en: 'Find Products', fr: 'Trouver des produits' },
+    actionLabel: 'Tafuta bidhaa',
+    actionPage: 'Search',
+  },
+  {
+    key: 'add_to_cart',
+    keywords: ['add to cart', 'put in cart', 'add product to cart', 'shopping cart', 'ongeza kwenye kapu', 'weka kwenye kapu', 'kapu la bidhaa', 'ongeza bidhaa', 'ajiri bidhaa', 'ajouter au panier', 'mettre au panier', 'panier'],
+    answers: {
+      sw: 'Kuweka bidhaa kwenye kapu: fungua ukurasa wa bidhaa, chagua idadi unayotaka kwa kutumia alama za kuongeza/kupunguza, kisha bonyeza kitufe cha kuongeza kwenye kapu. Bidhaa itahifadhiwa kwenye kapu lako ili uendelee kuchagua bidhaa nyingine. Unaweza kufungua Kapu wakati wowote kukagua bidhaa, kubadilisha idadi au kuondoa bidhaa. Bidhaa iliyokwisha stock haiwezi kuongezwa.',
+      en: 'To add an item to your cart, open its product page, choose the quantity using the plus/minus controls, then tap Add to Cart. The item stays in your cart while you continue browsing. Open Cart whenever you want to review items, change quantities, or remove something. A sold-out product cannot be added.',
+      fr: 'Pour ajouter un article au panier, ouvrez sa fiche, choisissez la quantité avec les boutons plus/moins, puis appuyez sur Ajouter au panier. L’article reste dans votre panier pendant que vous continuez vos recherches. Ouvrez le panier pour vérifier les articles, modifier les quantités ou en supprimer. Un produit épuisé ne peut pas être ajouté.',
+    },
+    actionLabels: { sw: 'Fungua kapu', en: 'Open Cart', fr: 'Ouvrir le panier' },
+    actionLabel: 'Fungua kapu',
+    actionPage: 'Cart',
+  },
+  {
+    key: 'place_product_order',
+    keywords: ['how to order a product', 'how do i order', 'place an order', 'order this product', 'buy now', 'purchase a product', 'nawezaje kuagiza bidhaa', 'nataka kuagiza bidhaa', 'kuagiza bidhaa', 'nunua hii bidhaa', 'namna ya kununua', 'agiza bidhaa', 'commander un produit', 'passer une commande', 'comment acheter'],
+    answers: {
+      sw: 'Kuagiza bidhaa Kentexa: 1) Tafuta bidhaa na fungua ukurasa wake. 2) Kagua bei, maelezo, picha, stock na muuzaji. 3) Chagua idadi unayotaka. 4) Bonyeza Agiza au ongeza kwenye kapu kisha fungua Kapu na uendelee Checkout. 5) Kwenye checkout, weka jina la mpokeaji (ikiwa ni mtu mwingine), namba ya simu na eneo sahihi la kupokea bidhaa; chagua njia ya delivery inayoonyeshwa. 6) Kagua jumla na njia za malipo zinazopatikana kisha thibitisha hatua za checkout. Ikiwa hujaingia, Kentexa inaweza kukuomba jina na simu na kuthibitisha simu kwa SMS; bidhaa zako za kapu hubaki wakati unaingia. Baada ya oda kuundwa, angalia My Orders kwa taarifa zake. Gharama na njia zinazopatikana hutegemea bidhaa, muuzaji na eneo.',
+      en: 'To order a product on Kentexa: 1) Search for the product and open its page. 2) Check the price, description, photos, stock, and seller. 3) Choose the quantity. 4) Tap Order Now, or add it to your cart, open Cart, and continue to Checkout. 5) At checkout, enter the recipient name if ordering for someone else, your phone number, and the correct delivery location; choose one of the delivery methods shown. 6) Review the total and the payment methods available, then complete the checkout steps. If you are not signed in, Kentexa may ask for your name and phone number and verify the phone by SMS; your cart is kept while you sign in. After the order is created, open My Orders to view it. Available delivery and payment options depend on the product, seller, and location.',
+      fr: 'Pour commander un produit sur Kentexa : 1) Recherchez le produit et ouvrez sa fiche. 2) Vérifiez le prix, la description, les photos, le stock et le vendeur. 3) Choisissez la quantité. 4) Appuyez sur Commander, ou ajoutez l’article au panier, ouvrez le panier et passez au paiement. 5) À l’étape de paiement, indiquez le nom du destinataire si vous commandez pour quelqu’un d’autre, votre téléphone et l’adresse de livraison exacte ; choisissez l’une des méthodes proposées. 6) Vérifiez le total et les moyens de paiement disponibles, puis terminez les étapes de paiement. Si vous n’êtes pas connecté, Kentexa peut demander votre nom et votre téléphone et vérifier le numéro par SMS ; votre panier est conservé pendant la connexion. Une fois la commande créée, ouvrez Mes commandes pour la consulter. Les options de livraison et de paiement dépendent du produit, du vendeur et de votre emplacement.',
+    },
+    actionLabels: { sw: 'Anza kutafuta bidhaa', en: 'Start Shopping', fr: 'Commencer les achats' },
+    actionLabel: 'Anza kutafuta bidhaa',
+    actionPage: 'Search',
+  },
+  {
+    key: 'checkout_delivery',
+    keywords: ['checkout delivery', 'delivery address', 'where do i enter address', 'delivery location', 'weka anwani ya delivery', 'eneo la kupokea bidhaa', 'gharama ya delivery', 'usafirishaji wa bidhaa', 'adresse de livraison', 'lieu de livraison', 'frais de livraison'],
+    answers: {
+      sw: 'Kwenye Checkout, weka namba ya simu inayopatikana na chagua eneo halisi la kupokea bidhaa kwa kutumia sehemu ya eneo inayotolewa. Mfumo utaonyesha njia za delivery zinazopatikana kulingana na bidhaa na eneo lako; chagua mojawapo ya zinazoonekana. Kagua gharama na jumla kabla ya kuthibitisha. Usidhani delivery ni bure—fuata bei inayoonyeshwa kwenye checkout.',
+      en: 'At Checkout, enter a reachable phone number and select the exact delivery area using the location picker. Kentexa shows delivery methods available for the products and your location; choose one of the options displayed. Review the delivery cost and total before confirming. Do not assume delivery is free—use the amount shown at checkout.',
+      fr: 'À l’étape de paiement, saisissez un numéro de téléphone joignable et sélectionnez l’emplacement exact avec le sélecteur de lieu. Kentexa affiche les méthodes de livraison disponibles selon les produits et votre emplacement ; choisissez l’une des options proposées. Vérifiez les frais de livraison et le total avant de confirmer. Ne supposez pas que la livraison est gratuite : fiez-vous au montant affiché.',
+    },
+    actionLabels: { sw: 'Endelea Checkout', en: 'Go to Checkout', fr: 'Passer au paiement' },
+    actionLabel: 'Endelea Checkout',
+    actionPage: 'Checkout',
+  },
+  {
+    key: 'checkout_payment',
+    keywords: ['how to pay for order', 'payment methods', 'pay for product', 'lipa vipi', 'namna ya kulipa', 'malipo ya oda', 'lipa namba', 'cash on delivery', 'kulipa bidhaa', 'moyen de paiement', 'comment payer', 'paiement commande'],
+    answers: {
+      sw: 'Njia za malipo huonyeshwa kwenye Checkout kulingana na bidhaa, muuzaji, eneo na mipangilio ya malipo ya Kentexa. Chagua tu njia inayoonekana na inayokubalika kwa bidhaa zote kwenye kapu. Ikiwa Lipa Namba inapatikana, fuata maelekezo ya checkout na pakia uthibitisho wa malipo unaotakiwa kwa kila muuzaji. Ikiwa COD inaonekana, soma kiasi cha kulipa mapema na salio litakalobaki. Usitume pesa kwa namba uliyopewa kwenye chat bila kuthibitisha kuwa ndiyo iliyoonyeshwa kwenye checkout.',
+      en: 'Payment methods appear at Checkout according to the products, sellers, your location, and Kentexa’s active payment settings. Choose only an option shown as available for the items in your cart. If Lipa Namba is offered, follow the checkout instructions and upload the required payment proof for each seller. If Cash on Delivery (COD) is offered, review any upfront amount and the remaining balance. Do not send money to a number shared in chat unless it matches the payment details shown at checkout.',
+      fr: 'Les moyens de paiement affichés dépendent des produits, des vendeurs, de votre emplacement et des paramètres de paiement actifs sur Kentexa. Choisissez uniquement une option proposée pour les articles de votre panier. Si Lipa Namba est disponible, suivez les instructions et téléversez la preuve de paiement demandée pour chaque vendeur. Si le paiement à la livraison (COD) est proposé, vérifiez tout montant à payer à l’avance et le solde restant. N’envoyez pas d’argent à un numéro reçu dans le chat s’il ne correspond pas aux coordonnées affichées au paiement.',
+    },
+    actionLabels: { sw: 'Fungua Checkout', en: 'Open Checkout', fr: 'Ouvrir le paiement' },
+    actionLabel: 'Fungua Checkout',
+    actionPage: 'Checkout',
+  },
+  {
+    key: 'view_orders',
+    keywords: ['my orders', 'order status', 'where is my order', 'check my order', 'oda zangu', 'agizo langu liko wapi', 'hali ya oda', 'fuatilia oda', 'angalia oda', 'mes commandes', 'statut de commande', 'où est ma commande'],
+    answers: {
+      sw: 'Kuangalia oda zako, fungua Wasifu au menyu ya akaunti kisha chagua My Orders (Oda Zangu). Hapo unaweza kuona oda ulizoweka na kufungua oda husika kwa maelezo yake. Ikiwa huioni oda, hakikisha umeingia kwa akaunti/namba ileile uliyotumia wakati wa kuagiza. Kwa tatizo la malipo au oda isiyoonekana, wasiliana na muuzaji kupitia Inbox au timu ya msaada wa Kentexa.',
+      en: 'To view your orders, open your Profile or account menu and select My Orders. You can see the orders you placed and open an order for its details. If an order is missing, make sure you are signed in with the same account or phone number used at checkout. For a payment issue or an order that still does not appear, contact the seller through Inbox or Kentexa support.',
+      fr: 'Pour consulter vos commandes, ouvrez votre profil ou le menu du compte, puis choisissez Mes commandes. Vous pouvez voir les commandes passées et ouvrir chacune pour ses détails. Si une commande manque, vérifiez que vous êtes connecté avec le même compte ou numéro utilisé au paiement. En cas de problème de paiement ou de commande introuvable, contactez le vendeur via la messagerie ou l’assistance Kentexa.',
+    },
+    actionLabels: { sw: 'Oda Zangu', en: 'My Orders', fr: 'Mes commandes' },
+    actionLabel: 'Oda Zangu',
+    actionPage: 'MyOrders',
+  },
+  {
     key: 'seller_registration',
     keywords: ['muuzaji', 'seller', 'sell on kentexa', 'start selling', 'open a shop', 'create a shop', 'kuuza bidhaa', 'kuuza kwenye kentexa', 'kuanza kuuza', 'fungua duka', 'seller account', 'vendeur', 'vendre sur kentexa'],
     answers: {
