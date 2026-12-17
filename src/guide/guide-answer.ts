@@ -66,7 +66,7 @@ const FEATURE_TRANSLATIONS: Record<string, Record<Language, string>> = {
 const KNOWLEDGE: KnowledgeEntry[] = [
   {
     key: 'seller_registration',
-    keywords: ['muuzaji', 'seller', 'sell on kentexa', 'kuanza kuuza', 'fungua duka', 'seller account', 'vendeur', 'vendre sur kentexa'],
+    keywords: ['muuzaji', 'seller', 'sell on kentexa', 'start selling', 'open a shop', 'create a shop', 'kuuza bidhaa', 'kuuza kwenye kentexa', 'kuanza kuuza', 'fungua duka', 'seller account', 'vendeur', 'vendre sur kentexa'],
     answers: {
       sw: 'Kuomba kuwa muuzaji: fungua Wasifu → Fanya kazi na Kentexa → Muuzaji. Chagua Muuzaji Binafsi au Biashara, jaza jina na aina ya biashara, kisha wasilisha ombi. Kitambulisho kinahitajika. Duka huonekana kwa wateja baada ya kitambulisho kuthibitishwa na ombi kuidhinishwa. Biashara rasmi inaweza kuhitaji nyaraka za TIN na BRELA; leseni ni hiari.',
       en: 'To apply as a seller, open Profile → Work with Kentexa → Seller. Choose Individual Seller or Business, enter the business name and type, then submit the application. Identity verification is required. Your shop becomes visible to customers after your ID is verified and the application is approved. A formally registered business may provide TIN and BRELA documents; a licence is optional.',
@@ -99,7 +99,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
   },
   {
     key: 'track_parcel',
-    keywords: ['fuatilia mzigo', 'mzigo wangu uko wapi', 'track parcel', 'track my parcel', 'track shipment', 'track my shipment', 'where is my parcel', 'suivre un colis', 'suivi colis'],
+    keywords: ['fuatilia mzigo', 'mzigo wangu uko wapi', 'track parcel', 'track my parcel', 'track shipment', 'track my shipment', 'track package', 'where is my parcel', 'where is my package', 'suivre un colis', 'suivi colis'],
     answers: {
       sw: 'Kufuatilia mzigo, fungua ukurasa wa kufuatilia wa Kentexa na uandike namba ya mzigo uliyopewa au uliyopokea kwa SMS. Unaweza kuandika namba ikiwa na nafasi au bila nafasi. Hali ya safari itaonekana kwenye ukurasa wa ufuatiliaji. Mpokeaji hahitaji akaunti ya Kentexa ili kufuatilia.',
       en: 'To track a parcel, open Kentexa’s tracking page and enter the waybill number you received or were sent by SMS. You can enter it with or without spaces. The shipment’s current progress will appear on the tracking page. The recipient does not need a Kentexa account to track it.',
@@ -117,7 +117,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
   },
   {
     key: 'agent_registration',
-    keywords: ['kuwa wakala', 'jiunge kama wakala', 'agent registration', 'delivery agent', 'courier agent', 'devenir agent', 'agent de livraison'],
+    keywords: ['kuwa wakala', 'jiunge kama wakala', 'agent registration', 'delivery agent', 'delivery driver', 'courier agent', 'devenir agent', 'agent de livraison'],
     answers: {
       sw: 'Kuomba kuwa wakala: fungua Wasifu → Fanya kazi na Kentexa → Wakala. Chagua mji unaofanyia kazi, weka kituo chako, chagua chombo unachotumia na uzito unaoweza kubeba, kisha tuma ombi. Kitambulisho kinahitajika na ombi husubiri uthibitisho pamoja na idhini ya Kentexa. Baada ya kuidhinishwa, utaweza kufungua dashibodi ya wakala.',
       en: 'To apply as a delivery agent, open Profile → Work with Kentexa → Agent. Choose your operating city, set your work starting point, select your vehicle and carrying capacity, then submit. Identity verification and Kentexa approval are required. Once approved, you can open the agent dashboard.',
@@ -128,7 +128,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
   },
   {
     key: 'office_registration',
-    keywords: ['kuwa ofisi', 'super agent', 'fungua hub', 'office registration', 'hub registration', 'devenir super agent', 'ouvrir un bureau'],
+    keywords: ['kuwa ofisi', 'super agent', 'fungua hub', 'parcel hub', 'office registration', 'hub registration', 'devenir super agent', 'ouvrir un bureau'],
     answers: {
       sw: 'Kuomba kuwa Ofisi (Super Agent): fungua Wasifu → Fanya kazi na Kentexa → Ofisi (Super Agent). Jaza jina la biashara/hub, eneo na mahali halisi pa ofisi kwa GPS, kisha wasilisha ombi. Kitambulisho cha mwenye ofisi lazima kithibitishwe na Kentexa iidhinishe ofisi kabla haijaonekana kwa wateja au kupokea mizigo.',
       en: 'To apply as an Office (Super Agent), open Profile → Work with Kentexa → Office (Super Agent). Enter the business or hub name, location, and the office’s precise GPS position, then submit. The owner’s identity must be verified and Kentexa must approve the office before it appears to customers or can receive parcels.',
