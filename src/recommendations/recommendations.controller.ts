@@ -1,13 +1,22 @@
-import { BadRequestException, Body, Controller, Get, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Injectable, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { VISITOR_RE } from '../behaviour/behaviour.service';
 import { RecommendationsService } from './recommendations.service';
+
+@Injectable()
+class OptionalJwtAuthGuard extends JwtAuthGuard {
+  handleRequest(err: any, user: any) {
+    if (err) throw err;
+    return user || null;
+  }
+}
 
 @Controller('recommendations')
 export class RecommendationsController {
   constructor(private readonly recommendations: RecommendationsService) {}
 
   @Get()
+  @UseGuards(OptionalJwtAuthGuard)
   get(@Request() req, @Query('surface') surface: string) {
     return this.recommendations.forUser(Number(req.user?.id) || 0, surface);
   }
@@ -26,6 +35,7 @@ export class RecommendationsController {
   }
 
   @Post('impressions')
+  @UseGuards(OptionalJwtAuthGuard)
   impressions(@Request() req, @Body() body: { surface?: string; items?: any[] }) {
     const userId = Number(req.user?.id) || null;
     const rawVisitor = req.headers?.['x-kx-visitor'];
@@ -34,6 +44,7 @@ export class RecommendationsController {
   }
 
   @Post('click')
+  @UseGuards(OptionalJwtAuthGuard)
   click(@Request() req, @Body() body: { surface?: string; type?: string; id?: number }) {
     const userId = Number(req.user?.id) || null;
     const rawVisitor = req.headers?.['x-kx-visitor'];
