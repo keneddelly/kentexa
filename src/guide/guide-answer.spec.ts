@@ -16,6 +16,8 @@ describe('Kentexa Guide answers', () => {
     expect(r.answered).toBe(true);
     expect(r.text).toBe('POS inakusaidia kurekodi mauzo.');
     expect(r.featureKeys).toEqual(['pos']);
+    expect(r.actionLabel).toBe('Angalia biashara zangu');
+    expect(r.actionPage).toBe('MyBusinesses');
   });
 
   it('never mentions a feature that has no approved claim', () => {

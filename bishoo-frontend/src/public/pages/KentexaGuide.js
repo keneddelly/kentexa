@@ -3,6 +3,16 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/api';
 import BackBar from '../components/BackBar';
 
+const QUICK_LINKS = [
+  { label: 'Mwanzo', description: 'Habari na machapisho', page: 'Home' },
+  { label: 'Gundua', description: 'Tafuta watu na biashara', page: 'Search' },
+  { label: 'Jumuiya', description: 'Jiunge na makundi', page: 'JumuiyaHome' },
+  { label: 'Biashara zangu', description: 'Fungua au simamia biashara', page: 'MyBusinesses' },
+  { label: 'Huduma', description: 'Tafuta watoa huduma', page: 'Services' },
+  { label: 'Uza Tena', description: 'Vitu vilivyotumika', page: 'UzaTena' },
+  { label: 'Arifa', description: 'Taarifa zako', page: 'Activity' },
+];
+
 /** Private, persistent support thread with Ester. Answers use the approved feature knowledge base. */
 export default function KentexaGuide({ onNavigate, isLoggedIn }) {
   const { t } = useTranslation();
@@ -56,7 +66,15 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
     setBusy(true);
     try {
       const r = await api.post('/guide/ask', { question: q });
-      setMessages((m) => [...m, { from: 'guide', text: r.data?.text || t('guide.fallback'), answered: !!r.data?.answered }]);
+      setMessages((m) => [...m, {
+        from: 'guide',
+        text: r.data?.text || t('guide.fallback'),
+        answered: !!r.data?.answered,
+        actionLabel: r.data?.actionLabel || '',
+        actionPage: r.data?.actionPage || '',
+        actionParam: r.data?.actionParam || '',
+        actionUrl: r.data?.actionUrl || '',
+      }]);
     } catch {
       setMessages((m) => [...m, { from: 'guide', text: t('guide.error'), answered: false }]);
     } finally {
@@ -126,6 +144,19 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
           {personalizedEnabled ? 'Zima mapendekezo binafsi' : 'Washa mapendekezo binafsi'}
         </button>
       </div>
+      <section aria-label="Sehemu za Kentexa" data-testid="guide-directory" style={{ padding: '4px 16px 12px', borderBottom: '1px solid #eff3f4' }}>
+        <div style={{ fontSize: 15, fontWeight: 800, color: '#0f172a', marginBottom: 3 }}>Unataka kufanya nini Kentexa?</div>
+        <div style={{ fontSize: 13, color: '#64748b', marginBottom: 9 }}>Chagua sehemu unayotaka kufungua. Unaweza pia kumuuliza Ester swali.</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+          {QUICK_LINKS.map((item) => (
+            <button key={item.page} type="button" data-testid="guide-directory-link" onClick={() => onNavigate(item.page)}
+              style={{ minWidth: 0, minHeight: 52, padding: '8px 10px', textAlign: 'left', border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff', cursor: 'pointer', fontFamily: 'inherit' }}>
+              <span style={{ display: 'block', color: '#1d4ed8', fontSize: 13, fontWeight: 800 }}>{item.label}</span>
+              <span style={{ display: 'block', color: '#64748b', fontSize: 11, marginTop: 2 }}>{item.description}</span>
+            </button>
+          ))}
+        </div>
+      </section>
       <div data-testid="guide-thread" aria-live="polite" style={{ flex: '1 1 auto', minHeight: 0, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {loading && <span role="status" style={{ color: '#536471', fontSize: 13 }}>Inapakia mazungumzo...</span>}
         {!loading && messages.length === 0 && <p data-testid="guide-intro" style={{ color: '#536471', fontSize: 14, margin: 0 }}>{t('guide.intro')}</p>}

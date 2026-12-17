@@ -64,3 +64,30 @@ test('renders a proactive Ester message with a direct action button', async () =
   fireEvent.click(await screen.findByTestId('guide-action'));
   expect(onNavigate).toHaveBeenCalledWith('CustomerProfile', { editField: 'phone' });
 });
+
+
+test('shows a working action link returned by a new Ester answer', async () => {
+  api.post.mockResolvedValue({ data: {
+    answered: true,
+    text: 'POS inakusaidia kurekodi mauzo.',
+    actionLabel: 'Angalia biashara zangu',
+    actionPage: 'MyBusinesses',
+  } });
+  const onNavigate = jest.fn();
+  render(<KentexaGuide isLoggedIn onNavigate={onNavigate} />);
+  fireEvent.change(await screen.findByTestId('guide-input'), { target: { value: 'POS ni nini?' } });
+  await act(async () => { fireEvent.click(screen.getByTestId('guide-send')); });
+  const action = await screen.findByTestId('guide-action');
+  expect(action.textContent).toBe('Angalia biashara zangu');
+  fireEvent.click(action);
+  expect(onNavigate).toHaveBeenCalledWith('MyBusinesses');
+});
+
+test('offers a quick directory of real Kentexa destinations', async () => {
+  const onNavigate = jest.fn();
+  render(<KentexaGuide isLoggedIn onNavigate={onNavigate} />);
+  const links = await screen.findAllByTestId('guide-directory-link');
+  expect(links.length).toBeGreaterThanOrEqual(7);
+  fireEvent.click(links.find((node) => node.textContent.includes('Jumuiya')));
+  expect(onNavigate).toHaveBeenCalledWith('JumuiyaHome');
+});
