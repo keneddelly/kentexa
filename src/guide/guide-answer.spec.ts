@@ -49,7 +49,7 @@ describe('Kentexa Guide customer-care answers', () => {
   it('uses French for a French service-publishing question and localizes the action', () => {
     const r = answerFromKnowledge('Comment publier un service sur Kentexa ?');
     expect(r.answered).toBe(true);
-    expect(r.text).toContain('Publier le service');
+    expect(r.text).toContain('Pour publier un service');
     expect(r.actionLabel).toBe('Ouvrir le profil');
   });
 
