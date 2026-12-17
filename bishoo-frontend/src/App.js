@@ -6,6 +6,7 @@ import { workAppPage } from './utils/posApp';
 import { usePWA, InstallBanner, InstallGuide, subscribeToPush, disablePushNotifications } from './public/hooks/usePWA';
 import AppPushCard from './public/components/AppPushCard';
 import api from './api/api';
+import { useSocket } from './context/SocketProvider';
 import { CartProvider } from './context/CartContext';
 import { OnboardingProvider } from './onboarding/OnboardingContext';
 import useAnalytics from './public/hooks/useAnalytics';
@@ -240,6 +241,7 @@ const isPosPath = () => { try { return /^\/pos\/?$/.test(window.location.pathnam
 function App() {
   const { t, i18n } = useTranslation();
   const roleContext = useRoleContext();
+  const { socket, connected: socketConnected } = useSocket();
   const {
     status: authStatus,
     isAuthenticated: isLoggedIn,
@@ -420,6 +422,36 @@ function App() {
   };
 
   useEffect(() => { fetchInboxUnread(); }, [isLoggedIn, contextEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep the app-wide Messages badge in sync with persisted conversation unread
+  // counts. The gateway emits inboxUpdated to the active buyer/seller role room
+  // whenever a new message is stored; refresh on that event and after reconnect
+  // so messages received while offline are reflected too.
+  useEffect(() => {
+    if (!isLoggedIn || !socket) return undefined;
+    const onInboxUpdated = () => fetchInboxUnread();
+    socket.on('inboxUpdated', onInboxUpdated);
+    return () => socket.off('inboxUpdated', onInboxUpdated);
+    // fetchInboxUnread is intentionally stable for this subscription lifetime.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn, socket, contextEpoch]);
+
+  // Reconcile after socket reconnects, covering events missed during a
+  // temporary network interruption.
+  useEffect(() => {
+    if (isLoggedIn && socketConnected) fetchInboxUnread();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn, socketConnected, contextEpoch]);
+
+  // Refresh when opening Inbox as well as when leaving it: reading a thread
+  // can clear its server-side unread count while the app-wide nav is mounted.
+  useEffect(() => {
+    if (isLoggedIn && typeof page === 'string'
+      && (page.startsWith('SellerInbox') || page.startsWith('MessageSeller') || page.startsWith('MessageOperational'))) {
+      fetchInboxUnread();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn, page, contextEpoch]);
 
   // Identity-verification architecture audit (2026-08-28): fetched once at
   // app level so requireVerifiedSeller() below can gate EVERY seller-
