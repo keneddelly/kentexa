@@ -66,6 +66,159 @@ const FEATURE_TRANSLATIONS: Record<string, Record<Language, string>> = {
 
 const KNOWLEDGE: KnowledgeEntry[] = [
   {
+    key: 'publish_product',
+    keywords: ["weka bidhaa dukani","chapisha bidhaa","ongeza bidhaa dukani","publish a product","list a product for sale","add product to my shop","publier un produit","ajouter un produit a ma boutique"],
+    answers: { sw: "Kuweka bidhaa kwenye duka lako:\n1. Fungua Wasifu wako wa biashara na uende kwenye Bidhaa Zangu.\n2. Chagua kuongeza bidhaa mpya.\n3. Andika jina la bidhaa.\n4. Chagua kundi na aina ndogo ya bidhaa.\n5. Jaza maelezo, bei ya kuuza na idadi ya stoo.\n6. Ongeza picha zinazohitajika na taarifa nyingine zinazoombwa.\n7. Kagua taarifa zote kisha hifadhi au chapisha bidhaa.\n8. Ikiwa akaunti au kitambulisho chako bado hakijathibitishwa, fuata ujumbe wa uthibitisho unaoonyeshwa.", en: "To add a product to your shop:\n1. Open your business profile and go to My Products.\n2. Choose to add a new product.\n3. Enter the product name.\n4. Select its category and subcategory.\n5. Add the description, selling price, and stock quantity.\n6. Upload the required photos and complete any other requested details.\n7. Review the information, then save or publish the product.\n8. If your account or identity is not yet verified, follow the verification message shown.", fr: "Pour ajouter un produit à votre boutique :\n1. Ouvrez le profil de votre entreprise et accédez à Mes produits.\n2. Choisissez Ajouter un produit.\n3. Saisissez le nom du produit.\n4. Sélectionnez sa catégorie et sa sous-catégorie.\n5. Ajoutez la description, le prix de vente et la quantité en stock.\n6. Téléversez les photos requises et renseignez les autres informations demandées.\n7. Vérifiez les informations puis enregistrez ou publiez le produit.\n8. Si votre compte ou votre identité n’est pas encore vérifié, suivez le message de vérification affiché." },
+    actionLabels: { sw: "Bidhaa Zangu", en: "My Products", fr: "Mes produits" },
+    actionPage: 'SellerDashboard',
+  },
+  {
+    key: 'seller_manage_orders',
+    keywords: ["shughulikia oda","simamia oda za wateja","maagizo ya wateja","manage customer orders","seller orders","process an order","handle orders","gerer les commandes","traiter une commande"],
+    answers: { sw: "Kusimamia oda za wateja kama muuzaji:\n1. Fungua Dashibodi ya Muuzaji.\n2. Chagua Maagizo (Seller Orders).\n3. Fungua oda unayotaka kushughulikia.\n4. Soma bidhaa, kiasi, taarifa za mpokeaji na njia ya usafirishaji iliyoagizwa.\n5. Fuata hatua ya oda inayoonyeshwa, kama kuandaa bidhaa au kuthibitisha malipo.\n6. Ikiwa unatuma mzigo, chagua njia ya usafirishaji inayopatikana na jaza taarifa au namba ya ufuatiliaji inapohitajika.\n7. Hifadhi mabadiliko na tumia Inbox kuwasiliana na mteja ikiwa unahitaji ufafanuzi.", en: "To manage customer orders as a seller:\n1. Open Seller Dashboard.\n2. Choose Orders (Seller Orders).\n3. Open the order you need to handle.\n4. Review the items, quantities, recipient details, and selected delivery method.\n5. Follow the next action shown for that order, such as preparing the item or confirming payment.\n6. If you are shipping it, choose an available shipping method and enter delivery or tracking details when required.\n7. Save the update and use Inbox to contact the customer if clarification is needed.", fr: "Pour gérer les commandes des clients en tant que vendeur :\n1. Ouvrez le tableau de bord du vendeur.\n2. Choisissez Commandes.\n3. Ouvrez la commande à traiter.\n4. Vérifiez les articles, les quantités, les coordonnées du destinataire et le mode de livraison choisi.\n5. Suivez l’action indiquée pour cette commande, par exemple préparer l’article ou confirmer le paiement.\n6. Pour expédier la commande, choisissez un mode disponible et renseignez les informations de livraison ou de suivi lorsqu’elles sont demandées.\n7. Enregistrez la mise à jour et utilisez la messagerie pour contacter le client si nécessaire." },
+    actionLabels: { sw: "Dashibodi ya Muuzaji", en: "Seller Dashboard", fr: "Tableau de bord vendeur" },
+    actionPage: 'SellerDashboard',
+  },
+  {
+    key: 'resale_start',
+    keywords: ["anza uza tena","kujiunga uza tena","uza tena","resell on kentexa","become a reseller","how does resale work","start reselling","devenir revendeur","revendre sur kentexa"],
+    answers: { sw: "Kuanza kuuza tena kupitia Kentexa:\n1. Fungua ukurasa wa Uza Tena.\n2. Bonyeza Jiunge bure ikiwa bado hujajiunga.\n3. Thibitisha namba ya simu na ukubali kanuni zinazoonyeshwa.\n4. Fungua Bidhaa za Kuuza na chagua bidhaa kutoka kwenye maduka yanayoshiriki.\n5. Angalia bei ya duka na weka bei yako ya kuuza; tofauti ndiyo faida yako.\n6. Tengeneza kiungo cha bidhaa yako na kishiriki kwa wateja, kwa mfano WhatsApp Status.\n7. Duka ndilo linaloshughulikia bidhaa, kufikisha oda na kupokea malipo ya mteja.\n8. Baada ya mteja kupokea bidhaa, fuatilia Faida Zangu. Duka linapaswa kukulipa ndani ya siku 3; thibitisha unapopokea.", en: "To start reselling through Kentexa:\n1. Open the Uza Tena page.\n2. Tap Join Free if you have not joined yet.\n3. Verify your phone number and accept the displayed rules.\n4. Open Products to Sell and choose an item from a participating shop.\n5. Check the shop's price and set your own selling price; the difference is your profit.\n6. Create your product link and share it with customers, for example on WhatsApp Status.\n7. The shop handles the product, fulfils the order, and receives the customer's payment.\n8. After the customer receives the item, check My Profits. The shop should pay your profit within 3 days; confirm when you receive it.", fr: "Pour commencer à revendre avec Kentexa :\n1. Ouvrez la page Uza Tena.\n2. Touchez Rejoindre gratuitement si vous n’êtes pas encore inscrit.\n3. Vérifiez votre numéro de téléphone et acceptez les règles affichées.\n4. Ouvrez Produits à vendre et choisissez un article d’une boutique participante.\n5. Consultez le prix de la boutique et fixez votre prix de vente ; la différence constitue votre bénéfice.\n6. Créez le lien du produit et partagez-le avec vos clients, par exemple dans votre statut WhatsApp.\n7. La boutique fournit le produit, prépare la commande et reçoit le paiement du client.\n8. Après réception par le client, consultez Mes bénéfices. La boutique doit vous verser votre bénéfice dans les 3 jours ; confirmez lorsque vous l’avez reçu." },
+    actionLabels: { sw: "Anza Uza Tena", en: "Start Uza Tena", fr: "Commencer Uza Tena" },
+    actionPage: 'UzaTena',
+  },
+  {
+    key: 'create_post',
+    keywords: ["chapisha post","andika post","weka post","tengeneza post","create a post","publish a post","write a post","post on kentexa","publier un post","creer une publication"],
+    answers: {
+      sw: "Kuchapisha post kwenye Mwanzo:\n1. Fungua Mwanzo (Home).\n2. Gusa kitufe cha Tengeneza (+).\n3. Chagua aina ya chapisho inayopatikana.\n4. Andika ujumbe wako na ongeza picha ikiwa unahitaji.\n5. Kagua maandishi na picha kabla ya kutuma.\n6. Bonyeza Chapisha.\n7. Rudi Mwanzo kuona chapisho lako. Unaweza kushiriki, kupenda na kujibu machapisho ya wengine.",
+      en: "To publish a post:\n1. Open Home.\n2. Tap Create (+).\n3. Choose an available post type.\n4. Write your message and add photos if needed.\n5. Review the text and photos.\n6. Tap Publish.\n7. Return to Home to see your post. You can also like, comment on, and share other posts.",
+      fr: "Pour publier une publication :\n1. Ouvrez Accueil.\n2. Touchez Créer (+).\n3. Choisissez un type de publication disponible.\n4. Rédigez votre message et ajoutez des photos si nécessaire.\n5. Vérifiez le texte et les photos.\n6. Touchez Publier.\n7. Revenez à l’accueil pour voir votre publication. Vous pouvez aussi aimer, commenter et partager celles des autres.",
+    },
+    actionLabels: { sw: "Fungua Mwanzo", en: "Open Home", fr: "Ouvrir l’accueil" },
+    actionPage: 'Home',
+  },
+  {
+    key: 'communities_join_create',
+    keywords: ["jiunge na jumuiya","fungua jumuiya","tengeneza jumuiya","join a community","create a community","start a community","community on kentexa","rejoindre une communaute","creer une communaute"],
+    answers: {
+      sw: "Kutafuta, kujiunga au kufungua Jumuiya:\n1. Fungua Jumuiya kutoka sehemu ya Mwanzo.\n2. Chunguza jumuiya zilizopo au tafuta mada unayoipenda.\n3. Fungua jumuiya ili kusoma lengo, kanuni na mijadala yake.\n4. Bonyeza Jiunge. Ikiwa jumuiya inahitaji ombi, subiri uamuzi wa msimamizi.\n5. Ukiwa mwanachama, shiriki mijadala, uliza swali au piga kura kulingana na chaguo linaloonekana.\n6. Kufungua jumuiya yako, chagua Fungua Jumuiya, jaza jina, lengo, mada na kanuni za hiari, kisha tuma.",
+      en: "To find, join, or create a Community:\n1. Open Communities from Home.\n2. Browse available communities or look for a topic you care about.\n3. Open a community and read its purpose, rules, and discussions.\n4. Tap Join. If approval is required, wait for the community moderator.\n5. As a member, take part in discussions, ask a question, or vote where those options are available.\n6. To create one, choose Create Community, enter its name, purpose, topic, and optional rules, then submit.",
+      fr: "Pour trouver, rejoindre ou créer une communauté :\n1. Ouvrez Communautés depuis l’accueil.\n2. Parcourez les communautés ou recherchez un sujet qui vous intéresse.\n3. Ouvrez une communauté et lisez son objectif, ses règles et ses discussions.\n4. Touchez Rejoindre. Si une approbation est requise, attendez la décision du modérateur.\n5. En tant que membre, participez aux discussions, posez une question ou votez lorsque ces options sont proposées.\n6. Pour en créer une, choisissez Créer une communauté, indiquez son nom, son objectif, son sujet et éventuellement ses règles, puis envoyez.",
+    },
+    actionLabels: { sw: "Gundua Jumuiya", en: "Explore Communities", fr: "Découvrir les communautés" },
+    actionPage: 'JumuiyaHome',
+  },
+  {
+    key: 'find_service',
+    keywords: ["tafuta huduma","kutafuta huduma","find a service","search services","hire a service provider","look for a service","chercher un service","trouver un prestataire"],
+    answers: {
+      sw: "Kutafuta huduma kwenye Kentexa:\n1. Fungua Tafuta (Soko).\n2. Chagua sehemu ya Huduma au fungua ukurasa wa Huduma.\n3. Chagua kundi la huduma au tafuta kwa maneno.\n4. Linganisha maelezo, eneo, bei au aina ya bei na mapitio yanayoonekana.\n5. Fungua tangazo la mtoa huduma unayemhitaji.\n6. Tumia njia ya mawasiliano inayoonyeshwa kwenye tangazo kuuliza maelezo au kupanga huduma.",
+      en: "To find a service on Kentexa:\n1. Open Search (Soko).\n2. Choose Services or open the Services page.\n3. Select a service category or search by keyword.\n4. Compare the description, service area, displayed price or pricing type, and available reviews.\n5. Open the listing you are interested in.\n6. Use the contact option shown on that listing to ask questions or arrange the service.",
+      fr: "Pour trouver un service sur Kentexa :\n1. Ouvrez Recherche (Soko).\n2. Choisissez Services ou ouvrez la page Services.\n3. Sélectionnez une catégorie ou recherchez par mot-clé.\n4. Comparez la description, la zone d’intervention, le prix ou son type, ainsi que les avis disponibles.\n5. Ouvrez l’annonce qui vous intéresse.\n6. Utilisez le moyen de contact affiché pour poser vos questions ou organiser le service.",
+    },
+    actionLabels: { sw: "Angalia Huduma", en: "Browse Services", fr: "Voir les services" },
+    actionPage: 'Services',
+  },
+  {
+    key: 'classifieds',
+    keywords: ["tangazo la kawaida","matangazo kentexa","weka tangazo","post a classified","create a classified","browse classifieds","find classified","petites annonces","publier une annonce"],
+    answers: {
+      sw: "Kutafuta au kuweka tangazo:\n1. Fungua Tafuta (Soko) au sehemu ya Matangazo.\n2. Tafuta kwa jina, maelezo au eneo; tumia kundi kuchuja matokeo.\n3. Fungua tangazo ili kusoma maelezo, hali ya bidhaa na mahali ilipo.\n4. Tumia kitufe cha mawasiliano kinachoonekana kuuliza muuzaji.\n5. Kuweka tangazo lako, bonyeza Weka Tangazo.\n6. Jaza kichwa, maelezo, kundi, bei na eneo; ongeza picha zinazohitajika.\n7. Kagua taarifa kisha wasilisha tangazo.",
+      en: "To browse or publish a classified listing:\n1. Open Search (Soko) or the Classifieds section.\n2. Search by title, description, or location; use a category to narrow results.\n3. Open a listing to review its details, item condition, and location.\n4. Use the contact option shown to ask the advertiser.\n5. To publish your own listing, tap Create Listing.\n6. Enter the title, description, category, price, and location; add the required photos.\n7. Review the details and submit the listing.",
+      fr: "Pour consulter ou publier une petite annonce :\n1. Ouvrez Recherche (Soko) ou la section Annonces.\n2. Recherchez par titre, description ou lieu ; utilisez une catégorie pour filtrer.\n3. Ouvrez une annonce pour vérifier les détails, l’état de l’article et son emplacement.\n4. Utilisez le moyen de contact affiché pour joindre l’annonceur.\n5. Pour publier votre annonce, touchez Créer une annonce.\n6. Saisissez le titre, la description, la catégorie, le prix et le lieu ; ajoutez les photos requises.\n7. Vérifiez les informations puis envoyez l’annonce.",
+    },
+    actionLabels: { sw: "Fungua Matangazo", en: "Open Classifieds", fr: "Ouvrir les annonces" },
+    actionPage: 'ClassifiedsPublic',
+  },
+  {
+    key: 'inbox_messages',
+    keywords: ["tuma ujumbe","ujumbe kwa muuzaji","fungua inbox","send a message","message a seller","where are my messages","open inbox","envoyer un message","boite de reception"],
+    answers: {
+      sw: "Kutumia Inbox kutuma na kusoma ujumbe:\n1. Fungua Inbox kwenye menyu ya chini.\n2. Chagua mazungumzo yaliyopo au anza mazungumzo kutoka kwenye wasifu/tangazo la mtu au biashara.\n3. Soma ujumbe wa awali ili kuelewa mazungumzo.\n4. Andika ujumbe wako kwenye sehemu ya kuandika.\n5. Bonyeza Tuma.\n6. Rudi kwenye orodha ya mazungumzo kuona ujumbe mpya na majibu. Hakikisha umechagua wasifu/nafasi sahihi ikiwa una zaidi ya moja.",
+      en: "To send and read messages in Inbox:\n1. Open Inbox from the bottom navigation.\n2. Select an existing conversation, or start one from a person's or business's profile or listing.\n3. Read the earlier messages for context.\n4. Type your message in the composer.\n5. Tap Send.\n6. Return to the conversation list to find new messages and replies. Check that you are using the intended profile or role if you have more than one.",
+      fr: "Pour envoyer et lire des messages dans la boîte de réception :\n1. Ouvrez la boîte de réception dans la navigation inférieure.\n2. Choisissez une conversation existante ou démarrez-en une depuis le profil ou l’annonce d’une personne ou d’une entreprise.\n3. Lisez les messages précédents.\n4. Saisissez votre message.\n5. Touchez Envoyer.\n6. Revenez à la liste des conversations pour voir les nouveaux messages et les réponses. Vérifiez le profil ou le rôle actif si vous en avez plusieurs.",
+    },
+    actionLabels: { sw: "Fungua Inbox", en: "Open Inbox", fr: "Ouvrir la messagerie" },
+    actionPage: 'SellerInbox',
+  },
+  {
+    key: 'pos_record_sale',
+    keywords: ["rekodi mauzo","tumia pos","kutumia pos","pos sale","record a sale","make a sale in pos","cashier pos","faire une vente pos","enregistrer une vente"],
+    answers: {
+      sw: "Kurekodi mauzo kwa POS:\n1. Fungua Kazi (Workspace) na uchague POS ya biashara yako.\n2. Hakikisha katalogi ya bidhaa na bei zimepakiwa.\n3. Tafuta bidhaa au chagua bidhaa kwenye orodha.\n4. Ongeza bidhaa kwenye kikapu cha mauzo na rekebisha idadi.\n5. Chagua mteja ikiwa inahitajika.\n6. Fungua sehemu ya malipo na chagua njia zinazoonyeshwa; unaweza kugawa malipo ikiwa chaguo hilo lipo.\n7. Thibitisha mauzo na toa risiti kwa njia zinazopatikana.\n8. Ikiwa POS iko offline, mauzo yanaweza kuhifadhiwa kwenye kifaa na kusawazishwa mtandao utakaporudi. Hakikisha usawazishaji umekamilika.",
+      en: "To record a sale in POS:\n1. Open Workspace and choose your business POS.\n2. Make sure the product catalogue and prices have loaded.\n3. Search for a product or select it from the list.\n4. Add it to the sale cart and adjust the quantity.\n5. Select a customer if needed.\n6. Open payment and choose the methods shown; split payment is available where offered.\n7. Confirm the sale and issue the receipt using an available method.\n8. If POS is offline, the sale can be saved on the device and synced when the connection returns. Check that syncing has completed.",
+      fr: "Pour enregistrer une vente dans le POS :\n1. Ouvrez Espace de travail et choisissez le POS de votre entreprise.\n2. Vérifiez que le catalogue et les prix sont chargés.\n3. Recherchez un produit ou sélectionnez-le dans la liste.\n4. Ajoutez-le au panier de vente et ajustez la quantité.\n5. Sélectionnez un client si nécessaire.\n6. Ouvrez le paiement et choisissez les moyens proposés ; le paiement fractionné est disponible lorsqu’il est proposé.\n7. Confirmez la vente et émettez le reçu par un moyen disponible.\n8. Si le POS est hors ligne, la vente peut être enregistrée sur l’appareil puis synchronisée au retour de la connexion. Vérifiez que la synchronisation est terminée.",
+    },
+    actionLabels: { sw: "Fungua Kazi", en: "Open Workspace", fr: "Ouvrir l’espace de travail" },
+    actionPage: 'Workspace',
+  },
+  {
+    key: 'notifications',
+    keywords: ["arifa zangu","notifications","taarifa za akaunti","sioni arifa","notification settings","mes notifications","alertes"],
+    answers: {
+      sw: "Kuangalia arifa zako:\n1. Fungua Taarifa (Activity) kutoka kwenye menyu au wasifu.\n2. Soma arifa mpya na gusa arifa husika ili kufungua ukurasa unaohusiana ikiwa kiungo kipo.\n3. Angalia kama arifa inahusu oda, ujumbe, wafuasi au shughuli nyingine.\n4. Ikiwa unataka arifa za simu, fungua Wasifu → Mipangilio ya arifa na ruhusu arifa kwenye simu yako.\n5. Ikiwa bado hazifiki, hakikisha ruhusa za arifa za Kentexa zimeruhusiwa kwenye mipangilio ya simu.",
+      en: "To check your notifications:\n1. Open Activity (Notifications) from the menu or profile.\n2. Read new alerts and tap one to open the related page when a link is available.\n3. Check whether it concerns an order, message, follower, or another account activity.\n4. For phone notifications, open Profile → Notification Settings and enable notifications on your device.\n5. If they still do not arrive, check that Kentexa is allowed to send notifications in your phone settings.",
+      fr: "Pour consulter vos notifications :\n1. Ouvrez Activité (Notifications) depuis le menu ou le profil.\n2. Lisez les alertes et touchez-en une pour ouvrir la page correspondante lorsqu’un lien est disponible.\n3. Vérifiez si elle concerne une commande, un message, un abonné ou une autre activité.\n4. Pour recevoir des notifications sur votre téléphone, ouvrez Profil → Paramètres des notifications et activez-les sur votre appareil.\n5. Si elles n’arrivent toujours pas, vérifiez que Kentexa est autorisé à envoyer des notifications dans les réglages du téléphone.",
+    },
+    actionLabels: { sw: "Angalia Arifa", en: "View Notifications", fr: "Voir les notifications" },
+    actionPage: 'Activity',
+  },
+  {
+    key: 'live_discussions',
+    keywords: ["jiunge live","mjadala wa moja kwa moja","live discussion","join a live discussion","find live discussions","participate live","discussion en direct","rejoindre un direct"],
+    answers: {
+      sw: "Kushiriki mjadala wa Live:\n1. Fungua Mwanzo (Home).\n2. Tafuta sehemu ya Live Discussions/Mijadala ya Moja kwa Moja.\n3. Chagua mjadala unaokuvutia ili kuona maelezo yake.\n4. Bonyeza kujiunga ikiwa mjadala bado uko wazi.\n5. Soma maelekezo ya chumba na utumie sehemu ya mazungumzo kushiriki kwa heshima.\n6. Mjadala unaweza kufungwa muda wake uliopangwa ukiisha; ukikosa kujiunga, tafuta mijadala mingine iliyo wazi.",
+      en: "To join a Live Discussion:\n1. Open Home.\n2. Find the Live Discussions section.\n3. Select a discussion to read its details.\n4. Tap Join if it is still open.\n5. Read the room guidance and use the discussion area to participate respectfully.\n6. A discussion closes when its scheduled time ends. If it has ended, look for another open discussion.",
+      fr: "Pour participer à une discussion en direct :\n1. Ouvrez Accueil.\n2. Repérez la section Discussions en direct.\n3. Sélectionnez une discussion pour lire ses détails.\n4. Touchez Rejoindre si elle est toujours ouverte.\n5. Lisez les consignes et participez avec respect dans l’espace de discussion.\n6. La discussion se ferme à la fin de la durée prévue. Si elle est terminée, recherchez-en une autre encore ouverte.",
+    },
+    actionLabels: { sw: "Fungua Mwanzo", en: "Open Home", fr: "Ouvrir l’accueil" },
+    actionPage: 'Home',
+  },
+  {
+    key: 'find_product',
+    keywords: ['tafuta bidhaa', 'kutafuta bidhaa', 'search for a product', 'find a product', 'find products', 'look for a product', 'where can i find products', 'chercher un produit', 'rechercher un produit', 'trouver un produit'],
+    answers: {
+      sw: 'Kutafuta bidhaa Kentexa:\n1. Fungua sehemu ya Tafuta (Soko).\n2. Andika jina la bidhaa unayotaka kwenye kisanduku cha utafutaji.\n3. Ikiwa matokeo ni mengi, chagua kichujio cha Bidhaa (Products).\n4. Angalia picha, jina na bei kwenye matokeo.\n5. Gusa bidhaa unayoipenda ili kufungua ukurasa wake.\n6. Soma maelezo, angalia upatikanaji na taarifa za muuzaji kabla ya kuendelea.',
+      en: 'To find a product on Kentexa:\n1. Open Search (Soko).\n2. Type the product name in the search box.\n3. If there are many types of results, select the Products filter.\n4. Review the product photos, name, and displayed price.\n5. Tap the product you want to open its details.\n6. Read the description and check availability and seller information before buying.',
+      fr: 'Pour trouver un produit sur Kentexa :\n1. Ouvrez Recherche (Soko).\n2. Saisissez le nom du produit dans la barre de recherche.\n3. Si plusieurs types de résultats apparaissent, choisissez le filtre Produits.\n4. Regardez les photos, le nom et le prix affiché.\n5. Touchez le produit pour ouvrir sa fiche.\n6. Lisez la description et vérifiez la disponibilité ainsi que les informations du vendeur avant l’achat.',
+    },
+    actionLabels: { sw: 'Fungua Tafuta', en: 'Open Search', fr: 'Ouvrir la recherche' },
+    actionPage: 'Search',
+  },
+  {
+    key: 'add_product_to_cart',
+    keywords: ['weka kwenye kikapu', 'ongeza kwenye kikapu', 'kuweka bidhaa kwenye kikapu', 'add to cart', 'add product to cart', 'put in cart', 'add it to my cart', 'ajouter au panier', 'ajouter dans le panier', 'mettre au panier'],
+    answers: {
+      sw: 'Kuongeza bidhaa kwenye kikapu:\n1. Fungua ukurasa wa bidhaa unayotaka.\n2. Kagua bei, maelezo na kama bidhaa bado ipo.\n3. Chagua idadi kwa kutumia alama ya + au − ikiwa inaonekana.\n4. Bonyeza kitufe cha kikapu (Add to Cart).\n5. Ujumbe wa kuthibitisha kuongezwa utaonekana.\n6. Fungua Kikapu (Cart) kukagua bidhaa na idadi yake.\nKumbuka: bidhaa iliyoisha stoo haiwezi kuongezwa.',
+      en: 'To add a product to your cart:\n1. Open the product page.\n2. Check its price, description, and availability.\n3. Choose the quantity using + or − if the controls are shown.\n4. Tap the cart button (Add to Cart).\n5. Kentexa displays a message confirming it was added.\n6. Open Cart to review the item and quantity.\nNote: a product that is out of stock cannot be added.',
+      fr: 'Pour ajouter un produit au panier :\n1. Ouvrez la fiche du produit.\n2. Vérifiez le prix, la description et la disponibilité.\n3. Choisissez la quantité avec + ou − si ces boutons sont affichés.\n4. Touchez le bouton du panier (Add to Cart).\n5. Kentexa affiche un message de confirmation.\n6. Ouvrez le Panier pour vérifier le produit et la quantité.\nRemarque : un produit en rupture de stock ne peut pas être ajouté.',
+    },
+    actionLabels: { sw: 'Fungua Kikapu', en: 'Open Cart', fr: 'Ouvrir le panier' },
+    actionPage: 'Cart',
+  },
+  {
+    key: 'place_product_order',
+    keywords: ['kuagiza bidhaa', 'nawezaje kuagiza', 'nataka kuagiza bidhaa', 'kununua bidhaa kentexa', 'jinsi ya kununua', 'order a product', 'order product', 'how do i order', 'how can i order', 'buy a product', 'buy products', 'purchase a product', 'place an order', 'product checkout', 'commander un produit', 'acheter un produit', 'comment acheter', 'passer une commande'],
+    answers: {
+      sw: 'Kuagiza bidhaa Kentexa:\n1. Fungua Tafuta (Soko) na utafute bidhaa kwa jina.\n2. Chagua bidhaa ili kufungua ukurasa wake.\n3. Kagua picha, maelezo, bei, idadi iliyopo na taarifa za muuzaji.\n4. Chagua idadi unayotaka.\n5. Bonyeza Agiza ili kwenda moja kwa moja kwenye Checkout, au bonyeza Add to Cart kisha ufungue Kikapu.\n6. Ukiwa Kikapuni, kagua bidhaa na idadi, kisha bonyeza Checkout.\n7. Chagua kama unaagiza kwa ajili yako au mtu mwingine. Ukiagiza kwa mtu mwingine, jaza jina la mpokeaji.\n8. Weka eneo/anwani ya kupokea na namba ya simu. Chagua eneo linalopendekezwa kwenye orodha ili mfumo utambue mahali.\n9. Chagua njia ya usafirishaji inayoonyeshwa kwa eneo lako; njia na gharama hutegemea upatikanaji.\n10. Chagua njia ya malipo inayoonyeshwa. Baadhi ya bidhaa zinaweza kuonyesha malipo ya mtandaoni, Lipa Namba au malipo wakati wa kupokea.\n11. Kagua taarifa zote na uthibitishe oda kwa kitufe kinachoonyeshwa. Fuata maelekezo ya malipo ikiwa yatahitajika.\n12. Baada ya oda kutengenezwa, fungua Oda Zangu (My Orders) kuona taarifa na hatua inayofuata.\n\nHuna akaunti? Unaweza kuendelea kwa kuweka jina na namba ya simu, kuthibitisha namba kwa SMS, kisha kurudi Checkout. Ikiwa namba tayari ina akaunti, utaombwa kuingia kwa nenosiri.',
+      en: 'To order a product on Kentexa:\n1. Open Search (Soko) and search for the product by name.\n2. Select the product to open its details.\n3. Check the photos, description, price, available stock, and seller information.\n4. Choose the quantity you want.\n5. Tap Order to go straight to Checkout, or tap Add to Cart and then open Cart.\n6. In Cart, review the products and quantities, then tap Checkout.\n7. Choose whether the order is for you or someone else. If it is for someone else, enter the recipient’s name.\n8. Enter the delivery place/address and phone number. Select a suggested place so Kentexa can identify the location.\n9. Choose a delivery method shown for your area; available methods and fees depend on the location.\n10. Choose one of the payment methods displayed. Depending on the product, options may include online payment, Lipa Namba, or payment on delivery.\n11. Review the details and confirm using the button shown. Follow any payment instructions presented.\n12. Once the order has been created, open My Orders to see its details and next steps.\n\nNo account yet? You can continue by entering your name and phone number, verifying the SMS code, and returning to Checkout. If the phone number already has an account, you will be asked to sign in with its password.',
+      fr: 'Pour commander un produit sur Kentexa :\n1. Ouvrez Recherche (Soko) et recherchez le produit par son nom.\n2. Sélectionnez le produit pour ouvrir sa fiche.\n3. Vérifiez les photos, la description, le prix, le stock disponible et les informations du vendeur.\n4. Choisissez la quantité souhaitée.\n5. Touchez Commander pour accéder directement au paiement, ou Ajouter au panier puis ouvrez le Panier.\n6. Dans le Panier, vérifiez les produits et les quantités, puis touchez Checkout.\n7. Indiquez si la commande est pour vous ou pour une autre personne. Dans ce dernier cas, saisissez le nom du destinataire.\n8. Saisissez le lieu/adresse de livraison et le numéro de téléphone. Choisissez un lieu proposé afin que Kentexa puisse identifier la destination.\n9. Choisissez un mode de livraison proposé pour votre zone ; les options et les frais dépendent de la disponibilité locale.\n10. Choisissez l’un des moyens de paiement affichés. Selon le produit, les options peuvent inclure le paiement en ligne, Lipa Namba ou le paiement à la livraison.\n11. Vérifiez les informations et confirmez avec le bouton affiché. Suivez les instructions de paiement si elles apparaissent.\n12. Une fois la commande créée, ouvrez Mes commandes (My Orders) pour consulter les détails et les étapes suivantes.\n\nVous n’avez pas encore de compte ? Vous pouvez continuer en saisissant votre nom et votre numéro de téléphone, puis en vérifiant le code reçu par SMS avant de revenir au paiement. Si ce numéro possède déjà un compte, vous devrez vous connecter avec son mot de passe.',
+    },
+    actionLabels: { sw: 'Tafuta Bidhaa', en: 'Find Products', fr: 'Trouver des produits' },
+    actionPage: 'Search',
+  },
+  {
+    key: 'track_product_order',
+    keywords: ['oda yangu iko wapi', 'fuatilia oda', 'kuangalia oda yangu', 'order status', 'track my order', 'where is my order', 'check my order', 'my orders', 'suivre ma commande', 'où est ma commande', 'état de ma commande'],
+    answers: {
+      sw: 'Kuangalia oda ya bidhaa:\n1. Fungua sehemu ya Oda Zangu (My Orders).\n2. Tafuta oda unayotaka kwa kutumia namba au taarifa zinazoonekana kwenye orodha.\n3. Fungua oda hiyo ili kuona hali yake, malipo na taarifa za usafirishaji.\n4. Ikiwa kuna hatua ya malipo inayosubiri, fungua oda na ufuate chaguo la malipo linaloonyeshwa.\n5. Ikiwa oda haionekani, hakikisha umeingia kwenye akaunti iliyotumika kuagiza. Kwa oda ya mgeni, tumia akaunti iliyounganishwa na namba ya simu uliyothibitisha.',
+      en: 'To check a product order:\n1. Open My Orders.\n2. Find the order using the order details shown in your list.\n3. Open it to review its status, payment, and delivery information.\n4. If payment is still pending, open the order and follow the payment option shown.\n5. If you cannot see the order, make sure you are signed in to the account used at checkout. For a guest checkout, use the account linked to the phone number you verified.',
+      fr: 'Pour consulter une commande de produit :\n1. Ouvrez Mes commandes (My Orders).\n2. Repérez la commande dans la liste à l’aide des informations affichées.\n3. Ouvrez-la pour vérifier son statut, le paiement et la livraison.\n4. Si un paiement est en attente, ouvrez la commande et suivez l’option de paiement affichée.\n5. Si la commande n’apparaît pas, vérifiez que vous êtes connecté au compte utilisé lors du paiement. Pour une commande invitée, utilisez le compte associé au numéro de téléphone vérifié.',
+    },
+    actionLabels: { sw: 'Oda Zangu', en: 'My Orders', fr: 'Mes commandes' },
+    actionPage: 'MyOrders',
+  },
+  {
     key: 'seller_registration',
     keywords: ['muuzaji', 'seller', 'sell on kentexa', 'start selling', 'open a shop', 'create a shop', 'kuuza bidhaa', 'kuuza kwenye kentexa', 'kuanza kuuza', 'fungua duka', 'seller account', 'vendeur', 'vendre sur kentexa'],
     answers: {
@@ -181,8 +334,8 @@ const normalise = (s: string) => s.toLowerCase()
 
 function detectLanguage(question: string): Language {
   const q = normalise(question);
-  if (/\b(comment|bonjour|colis|vendre|boutique|je veux|mon compte|suivre|recevoir|retirer|envoyer|publier|prestataire|entreprise|devenir|ouvrir|transporteur)\b/.test(q)) return 'fr';
-  if (/\b(how|what|where|why|please|help|business|parcel|track|sell|create|my account|can i)\b/.test(q)) return 'en';
+  if (/\b(comment|bonjour|colis|vendre|boutique|je veux|mon compte|suivre|recevoir|retirer|envoyer|publier|prestataire|entreprise|devenir|ouvrir|transporteur|acheter|commande|panier|produit|payer|livraison|adresse|commander|rejoindre|communaute|annonce|messagerie|trouver|chercher|petites|boite|faire|enregistrer|direct)\b/.test(q)) return 'fr';
+  if (/\b(how|what|where|why|please|help|business|parcel|track|sell|create|my account|can i|product|order|buy|cart|checkout|delivery|payment|shipping|community|classified|inbox|message|notification|live|discussion|service|post)\b/.test(q)) return 'en';
   return 'sw';
 }
 

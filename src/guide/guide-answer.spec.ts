@@ -12,6 +12,125 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
   });
 
+  it('teaches a buyer how to find a product in numbered steps', () => {
+    const r = answerFromKnowledge('Natafuta bidhaa kwenye Kentexa');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1. Fungua sehemu ya Tafuta');
+    expect(r.text).toContain('6. Soma maelezo');
+    expect(r.actionPage).toBe('Search');
+  });
+
+  it('teaches a buyer how to add a product to the cart', () => {
+    const r = answerFromKnowledge('How do I add a product to cart?');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1. Open the product page');
+    expect(r.text).toContain('6. Open Cart');
+    expect(r.actionPage).toBe('Cart');
+  });
+
+  it('explains the complete product order journey, including guest checkout', () => {
+    const r = answerFromKnowledge('How do I order a product on Kentexa?');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1. Open Search');
+    expect(r.text).toContain('7. Choose whether the order is for you');
+    expect(r.text).toContain('verifying the SMS code');
+    expect(r.actionPage).toBe('Search');
+  });
+
+  it('explains how to find an existing product order', () => {
+    const r = answerFromKnowledge('Where is my order?');
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1. Open My Orders');
+    expect(r.actionPage).toBe('MyOrders');
+  });
+
+  it('detects French for a French community question', () => {
+    const r = answerFromKnowledge('rejoindre une communaute');
+    expect(r.text).toContain('Pour trouver, rejoindre ou créer une communauté');
+  });
+
+  it('keeps English community questions in English', () => {
+    const r = answerFromKnowledge('join a community');
+    expect(r.text).toContain('To find, join, or create a Community');
+  });
+
+  it('teaches create_post in numbered steps', () => {
+    const r = answerFromKnowledge("chapisha post");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('Home');
+  });
+
+  it('teaches communities_join_create in numbered steps', () => {
+    const r = answerFromKnowledge("jiunge na jumuiya");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('JumuiyaHome');
+  });
+
+  it('teaches find_service in numbered steps', () => {
+    const r = answerFromKnowledge("tafuta huduma");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('Services');
+  });
+
+  it('teaches classifieds in numbered steps', () => {
+    const r = answerFromKnowledge("tangazo la kawaida");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('ClassifiedsPublic');
+  });
+
+  it('teaches inbox_messages in numbered steps', () => {
+    const r = answerFromKnowledge("tuma ujumbe");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('SellerInbox');
+  });
+
+  it('teaches pos_record_sale in numbered steps', () => {
+    const r = answerFromKnowledge("rekodi mauzo");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('Workspace');
+  });
+
+  it('teaches notifications in numbered steps', () => {
+    const r = answerFromKnowledge("arifa zangu");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('Activity');
+  });
+
+  it('teaches live_discussions in numbered steps', () => {
+    const r = answerFromKnowledge("jiunge live");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('Home');
+  });
+
+  it('teaches publish_product in numbered steps', () => {
+    const r = answerFromKnowledge("weka bidhaa dukani");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('SellerDashboard');
+  });
+
+  it('teaches seller_manage_orders in numbered steps', () => {
+    const r = answerFromKnowledge("shughulikia oda");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('SellerDashboard');
+  });
+
+  it('teaches resale_start in numbered steps', () => {
+    const r = answerFromKnowledge("anza uza tena");
+    expect(r.answered).toBe(true);
+    expect(r.text).toContain('1.');
+    expect(r.actionPage).toBe('UzaTena');
+  });
+
   it('answers common POS questions and gives a useful next destination', () => {
     const r = answerFromKnowledge('Nawezaje kutumia POS kurekodi mauzo?');
     expect(r.answered).toBe(true);
@@ -71,7 +190,7 @@ describe('Kentexa Guide customer-care answers', () => {
   });
 
   it('keeps the catalogue approval state explicit and consistent', () => {
-    expect(KB_VERSION).toBe(3);
+    expect(KB_VERSION).toBe(6);
     expect(KB_FEATURES.filter((feature) => feature.approvalStatus === 'approved')).toHaveLength(8);
     expect(KB_FEATURES.filter((feature) => feature.approvalStatus === 'needs_review')).toHaveLength(4);
     expect(KB_APPROVED_FEATURES.every((feature) => feature.approvalStatus === 'approved' && feature.approvedClaims.length > 0)).toBe(true);
