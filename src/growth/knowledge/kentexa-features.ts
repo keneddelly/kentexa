@@ -18,7 +18,7 @@ export type KbFeature = {
 export const KB_VERSION = 5;
 export const KB_LAST_REVIEWED = '2026-12-17';
 export const KB_APPROVAL_NOTE =
-  'Version 1 claims were owner-approved on 2026-12-16; version 2 records their explicit approval state; version 3 adds documented customer-care workflows checked against the current how-it-works guides.';
+  'Version 1 claims were owner-approved on 2026-12-16; version 2 records their explicit approval state; version 3 adds documented customer-care workflows checked against current how-it-works guides; version 5 adds numbered, multilingual lessons for core social, discovery, seller, POS, inbox, notification, and live-discussion journeys.';
 
 export const KB_FEATURES: KbFeature[] = [
   {
