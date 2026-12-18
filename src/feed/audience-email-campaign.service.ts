@@ -99,6 +99,10 @@ export class AudienceEmailCampaignService {
 
   @Cron('*/5 * * * *', { name: 'audience-email-campaign-dispatch' })
   async dispatch(): Promise<void> {
+    if (process.env.AUDIENCE_EMAIL_DISPATCH_PAUSED === 'true') {
+      this.logger.warn('Audience email dispatcher paused by AUDIENCE_EMAIL_DISPATCH_PAUSED.');
+      return;
+    }
     if (this.running) return;
     const missing = ['MAIL_USER', 'MAIL_PASS', 'JWT_SECRET'].filter(key => !process.env[key]);
     if (missing.length) {
