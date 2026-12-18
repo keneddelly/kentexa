@@ -29,6 +29,8 @@ test('greets a member by first name and opens Ester as a full-screen chat', asyn
   expect(panel.style.position).toBe('fixed');
   expect(panel.style.width).toBe('100vw');
   expect(panel.style.height).toBe('100vh');
+  // The overlay must escape App/page stacking contexts so the bottom nav cannot cover the composer.
+  expect(panel.parentElement).toBe(document.body);
   expect(await screen.findByTestId('mock-ester-chat')).toBeTruthy();
   expect(screen.getByText('Mambo Kened! Mimi naitwa Ester. Naweza kukusaidia kitu?')).toBeTruthy();
   expect(screen.queryByTestId('ester-floating-button')).toBeNull();
