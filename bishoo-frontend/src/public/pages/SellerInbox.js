@@ -14,6 +14,7 @@ import { Spinner } from '../components/Loading';
 import api from '../../api/api';
 import { useSocket } from '../../context/SocketProvider';
 import HashtagText from '../components/HashtagText';
+import EsterAvatar from '../components/EsterAvatar';
 
 const INK = '#0f1419';
 const MUTED = '#536471';
@@ -1060,7 +1061,7 @@ const SellerInbox = ({ onNavigate, initialCustomerId, initialConversationId, sel
             {inboxMode === 'buyer' && (
               <button type="button" data-testid="ester-inbox-thread" onClick={() => onNavigate('KentexaGuide')}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', border: 'none', borderBottom: `1px solid ${LINE}`, background: '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
-                <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 24, background: '#eff6ff', color: BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, fontWeight: 800 }}>E</span>
+                <EsterAvatar size={48} />
                 <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <span style={{ color: INK, fontSize: 16, fontWeight: 800 }}>Ester · Kentexa Guide</span>
                   <span style={{ color: MUTED, fontSize: 14 }}>Mwongozo wa kutumia Kentexa na kujibu maswali yako</span>

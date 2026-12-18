@@ -160,3 +160,11 @@ test('list times read like WhatsApp', () => {
   expect(dayLabel(d(0))).toBe('Leo');
   expect(listTime(new Date('2025-01-05T10:00:00'))).toBe('05/01/25');
 });
+
+
+test('personal inbox shows Ester portrait instead of the letter placeholder', async () => {
+  render(<SellerInbox onNavigate={jest.fn()} userRole="buyer" currentUser={{ id: 10 }} contextEpoch={1} />);
+  const esterThread = await screen.findByTestId('ester-inbox-thread');
+  expect(within(esterThread).getByRole('img', { name: 'Ester' })).toBeInTheDocument();
+  expect(within(esterThread).queryByText('E')).toBeNull();
+});
