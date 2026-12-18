@@ -152,7 +152,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
       {floating ? (
         <div style={{
           display: 'flex', flex: '0 0 auto', alignItems: 'center', gap: 10,
-          padding: '12px 14px', borderBottom: '1px solid #e8edf2', background: '#fff',
+          padding: 'calc(12px + env(safe-area-inset-top)) 14px 12px', borderBottom: '1px solid #e8edf2', background: '#fff',
         }}>
           <EsterChatAvatar size={42} />
           <div style={{ flex: 1, minWidth: 0 }}>
