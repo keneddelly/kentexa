@@ -26,7 +26,9 @@ test('greets a member by first name and opens Ester as a full-screen chat', asyn
   const panel = await screen.findByTestId('ester-floating-panel');
   expect(panel.getAttribute('role')).toBe('dialog');
   expect(panel.getAttribute('aria-modal')).toBe('true');
-  expect(panel.style.inset).toBe('0px');
+  expect(panel.style.position).toBe('fixed');
+  expect(panel.style.width).toBe('100vw');
+  expect(panel.style.height).toBe('100dvh');
   expect(await screen.findByTestId('mock-ester-chat')).toBeTruthy();
   expect(screen.getByText('Mambo Kened! Mimi naitwa Ester. Naweza kukusaidia kitu?')).toBeTruthy();
   expect(screen.queryByTestId('ester-floating-button')).toBeNull();
