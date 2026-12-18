@@ -58,6 +58,7 @@ import { WriterWeekController, FeedTraysController } from './writer-week.control
 import { WriterOutreachController } from './writer-outreach.controller';
 import { WriterOutreachService } from './writer-outreach.service';
 import { SeriesService } from './series.service';
+import { SeriesEmailNotificationService } from './series-email-notification.service';
 import { SeriesController } from './series.controller';
 import { TopicsAdminController } from './topics-admin.controller';
 
@@ -90,6 +91,7 @@ import { TopicsAdminController } from './topics-admin.controller';
   controllers: [FollowerDigestController, FeedController, EngagementsController, CommentsController, CommunitiesController, HashtagsController, MentionsController, WriterWeekController, FeedTraysController, PostViewsController, SeriesController, TopicsAdminController, WriterOutreachController],
   providers: [
     SeriesService,
+    SeriesEmailNotificationService,
     FollowerDigestService,
     WriterOutreachService,
     FeedService,

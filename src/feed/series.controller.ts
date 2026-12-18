@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query, Request, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/optional-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -158,6 +159,25 @@ export class SeriesController {
   @Delete(':id/follow')
   unfollow(@Param('id', ParseIntPipe) id: number, @Request() req: any) {
     return this.series.follow(req.user.id, id, false);
+  }
+
+
+  /** Public email-only opt-in for updates to new episodes; no account is required. */
+  @Post(':id/email-subscriptions')
+  subscribeByEmail(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
+    return this.series.subscribeByEmail(id, body?.email, body?.episodePostId);
+  }
+
+  @Get('email-subscriptions/unsubscribe')
+  async unsubscribeEmail(@Query('token') token: string, @Res() res: Response) {
+    const safeToken = String(token || '').replace(/[&<>"']/g, '');
+    return res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Arial,sans-serif;padding:24px;color:#0f1419"><h2>Unataka kujiondoa?</h2><p>Thibitisha ili usipokee tena taarifa za sehemu mpya za mfululizo huu.</p><form method="post" action="/series/email-subscriptions/unsubscribe"><input type="hidden" name="token" value="${safeToken}"><button type="submit" style="border:0;border-radius:22px;padding:12px 18px;background:#0f1419;color:#fff;font-weight:700">Thibitisha kujiondoa</button></form></body>`);
+  }
+
+  @Post('email-subscriptions/unsubscribe')
+  async oneClickUnsubscribeEmail(@Query('token') token: string, @Body() body: any, @Res() res: Response) {
+    const ok = await this.series.unsubscribeByEmailToken(token || body?.token);
+    return res.status(ok ? 200 : 400).send(ok ? 'Unsubscribed' : 'Invalid or expired unsubscribe token');
   }
 
   /** One published series (guests too): /series/12 or /series/12-business-conversations. */
