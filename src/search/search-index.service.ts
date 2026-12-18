@@ -9,7 +9,7 @@ export interface SimilarityMatch {
   entityType: SearchEntityType;
   entityId: number;
   score: number; // 1 - cosine distance; 1 = identical, 0 = unrelated
-  sourceText: string;
+  sourceText?: string;
 }
 
 // Raw SQL only — search_embeddings is deliberately not a TypeORM entity
