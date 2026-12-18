@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import EsterAvatar from './EsterAvatar';
 
@@ -37,7 +38,7 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
 
   if (hidden || !memberId) return null;
 
-  return (
+  return createPortal((
     <>
       {showWelcome && !open && (
         <div data-testid="ester-welcome-preview" style={{
@@ -90,5 +91,5 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
         </button>
       )}
     </>
-  );
+  ), document.body);
 }
