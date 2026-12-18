@@ -36,7 +36,9 @@ export class AudienceSubscribersService {
   }
   async reviewConsent(id:number,b:{decision?:string;consentSource?:string;evidence?:string}) {
     if(!['verified','rejected'].includes(String(b?.decision)))throw new BadRequestException('Chagua verified au rejected.');
-    const rows=await this.db.query(`UPDATE public.audience_subscriber SET "consentStatus"=$2,"consentSource"=COALESCE(NULLIF($3,''),"consentSource"),"consentEvidence"=COALESCE(NULLIF($4,''),"consentEvidence"),"consentedAt"=CASE WHEN $2='verified' THEN COALESCE("consentedAt",now()) ELSE "consentedAt" END,"updatedAt"=now() WHERE id=$1 RETURNING id,email,status,"consentStatus"`,[id,b.decision,String(b.consentSource??'').slice(0,160),String(b.evidence??'').slice(0,2000)]);
+    const consentSource=String(b.consentSource??'').trim().slice(0,160), evidence=String(b.evidence??'').trim().slice(0,2000);
+    if(b.decision==='verified'&&(!consentSource||evidence.length<10))throw new BadRequestException('Ili kuthibitisha ruhusa, weka chanzo na maandishi halisi ya ridhaa.');
+    const rows=await this.db.query(`UPDATE public.audience_subscriber SET "consentStatus"=$2,"consentSource"=COALESCE(NULLIF($3,''),"consentSource"),"consentEvidence"=COALESCE(NULLIF($4,''),"consentEvidence"),"consentedAt"=CASE WHEN $2='verified' THEN COALESCE("consentedAt",now()) ELSE "consentedAt" END,"updatedAt"=now() WHERE id=$1 RETURNING id,email,status,"consentStatus"`,[id,b.decision,consentSource,evidence]);
     if(!rows.length)throw new NotFoundException('Subscriber hajapatikana.');return rows[0];
   }
   async setStatus(id:number,status:string) {
