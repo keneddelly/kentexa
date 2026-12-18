@@ -350,7 +350,7 @@ const normalise = (s: string) => s.toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[^a-z0-9]+/g, ' ').replace(/ +/g, ' ').trim();
 
-function detectLanguage(question: string): Language {
+export function detectLanguage(question: string): Language {
   const q = normalise(question);
   if (/\b(comment|bonjour|colis|vendre|boutique|je veux|mon compte|suivre|recevoir|retirer|envoyer|publier|prestataire|entreprise|devenir|ouvrir|transporteur|acheter|commande|panier|produit|payer|livraison|adresse|commander|rejoindre|communaute|annonce|messagerie|trouver|chercher|petites|boite|faire|enregistrer|direct)\b/.test(q)) return 'fr';
   if (/\b(i|my|me|the|a|an|to|for|with|on|in|how|what|where|when|can|do|does|is|are|need|want|looking|please|help|business|parcel|package|track|sell|seller|shop|customer|create|product|order|buy|purchase|cart|checkout|delivery|payment|shipping|community|classified|inbox|message|notification|live|discussion|service|post|share|someone|professional|technician|plumber|arrive)\b/.test(q)) return 'en';

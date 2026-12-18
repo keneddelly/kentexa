@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { answerFromKnowledge, answerFromKnowledgeIntent, GuideAnswer } from './guide-answer';
+import { answerFromKnowledge, answerFromKnowledgeIntent, detectLanguage, GuideAnswer } from './guide-answer';
 import { EsterDiscoveryService } from './ester-discovery.service';
 import { EsterIntentService } from './ester-intent.service';
 
@@ -132,10 +132,23 @@ export class GuideService {
     // Discovery requests keep their real-listing result (including honest empty results).
     // For support questions the model only classifies wording into a reviewed lesson;
     // it never generates the customer-facing answer.
+    let intentKey: string | null = null;
+    let classifierFailed = false;
     if (!discoveryAnswer && !answer.answered) {
-      const intentKey = await this.intent.classify(q, userId).catch(() => null);
+      intentKey = await this.intent.classify(q, userId).catch(() => {
+        classifierFailed = true;
+        return null;
+      });
       if (intentKey) answer = answerFromKnowledgeIntent(q, intentKey) ?? answer;
     }
+    // Why an answer was not found, so unanswered questions can be reviewed (stored in metadata; no schema change).
+    const unanswered = answer.answered ? {} : {
+      unanswered: {
+        language: detectLanguage(q),
+        reason: discoveryAnswer ? 'discovery_no_match' : classifierFailed ? 'classifier_unavailable' : 'no_lesson_match',
+        intentKey,
+      },
+    };
     await this.db.transaction(async (manager) => {
       await manager.query(
         `INSERT INTO public.ester_guide_message (user_id, sender, content, answered, feature_keys)
@@ -151,6 +164,7 @@ export class GuideService {
           JSON.stringify({
             ...(answer.recommendations?.length ? { recommendations: answer.recommendations } : {}),
             ...(discoveryAnswer && !answer.answered ? { discovery: { attempted: true, noMatches: true } } : {}),
+            ...unanswered,
           })],
       );
     });
