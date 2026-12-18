@@ -4,6 +4,7 @@ import { ProductsService } from '../products/products.service';
 import { ClassifiedsService } from '../classifieds/classifieds.service';
 import { ServicesService } from '../services/services.service';
 import { GuideAnswer, GuideRecommendationCard } from './guide-answer';
+import { SearchIndexService } from '../search/search-index.service';
 
 type SearchDomain = 'product' | 'classified' | 'service' | 'all' | string;
 
@@ -14,26 +15,34 @@ export class EsterDiscoveryService {
     private readonly products: ProductsService,
     private readonly classifieds: ClassifiedsService,
     private readonly services: ServicesService,
+    private readonly searchIndex: SearchIndexService,
   ) {}
 
   private languageOf(value: string): 'sw' | 'en' | 'fr' {
     const q = value.toLowerCase();
     if (/\b(acheter|cherche|recherche|besoin|produit|service|annonce|caméra|maison|trouver)\b/.test(q)) return 'fr';
-    if (/\b(i need|looking for|find|search|buy|purchase|recommend|camera|security|product|service|classified|listing|near me|home)\b/.test(q)) return 'en';
+    if (/\b(i need|looking for|find|search|buy|purchase|recommend|camera|security|product|service|classified|listing|near me|home|voice|recorder|dictaphone|audio|scanner|microphone|speaker|tablet|laptop|phone|computer)\b/.test(q)) return 'en';
     return 'sw';
   }
 
   private isDiscoveryRequest(question: string): boolean {
-    const q = question.toLowerCase();
-    const item = /(camera|kamera|phone|simu|laptop|computer|tv|fridge|furniture|samani|car|gari|house|nyumba|land|kiwanja|property|camera|cctv|plumber|fund[iy]|electrician|fundi|cleaning|usafi|service|huduma|classified|tangazo|second hand|used item|product|bidhaa)/i.test(q);
-    const intent = /(i need|i want|looking for|searching for|find me|find|search for|search|recommend|suggest|buy|purchase|where can i get|nahitaji|nataka|natafuta|ninunue|unanishauri|nisaidie kupata|acheter|je cherche|j'ai besoin|trouver|recommander)/i.test(q);
-    // Short noun phrases are common search requests in chat ("camera",
-    // "camera for home", "used iPhone"). Treat them as discovery unless
-    // they are clearly asking an informational question.
-    const words = q.trim().split(/\s+/).filter(Boolean);
-    const shortSearch = words.length > 0 && words.length <= 6
-      && !/^(what|why|when|who|how|is|are|does|do|can|tell me|explain)\b/i.test(q.trim());
-    return item && (intent || shortSearch);
+    const q = question.toLowerCase().trim();
+    if (!q) return false;
+
+    // Explicit shopping/discovery intent is sufficient. Do not require a
+    // category keyword: new products and local terminology must reach the
+    // live catalogue even when Ester has never seen that category before.
+    const intent = /(i need|i want|looking for|searching for|find me|find|search for|search|recommend|suggest|buy|purchase|where can i get|nahitaji|nataka|natafuta|ninunue|unanishauri|nisaidie kupata|nunua|tafuta|acheter|je cherche|j'ai besoin|trouver|recommander)/i.test(q);
+    if (intent) return true;
+
+    // In chat, users commonly send only a product/service name ("camera",
+    // "voice recorder", "kinasa sauti"). Treat short noun-like phrases as
+    // discovery, without maintaining a brittle list of product categories.
+    const words = q.split(/\s+/).filter(Boolean);
+    if (words.length === 0 || words.length > 6) return false;
+    if (/^(what|why|when|who|how|is|are|does|do|can|tell me|explain|what is|what are|how does|how do|why is|why are)\b/i.test(q)) return false;
+    if (/^(hi|hello|hey|mambo|habari|thanks|thank you|asante|sawa|okay|ok|good morning|good afternoon|good evening)\b/i.test(q)) return false;
+    return true;
   }
 
   private plain(value: unknown): string {
@@ -110,11 +119,50 @@ export class EsterDiscoveryService {
     const classifieds: any[] = settled[1].status === 'fulfilled' ? settled[1].value as any[] : [];
     const serviceResult: any = settled[2].status === 'fulfilled' ? settled[2].value : { ads: [] };
     const services = Array.isArray(serviceResult) ? serviceResult : serviceResult?.ads || [];
+
+    // Semantic retrieval is only a query-expansion signal. Never render an
+    // indexed row directly: re-run its public domain search so current
+    // availability, visibility and normal serializers remain authoritative.
+    const hasEnoughLexicalResults = products.length + classifieds.length + services.length >= 6;
+    const semanticMatches = hasEnoughLexicalResults
+      ? []
+      : await this.searchIndex.similaritySearch(query, 18, 0.42).catch(() => []);
+    const semanticQueries = [...new Set(semanticMatches
+      .filter((match) =>
+        (match.entityType === 'product' && includeProducts) ||
+        (match.entityType === 'classified' && includeClassifieds) ||
+        (match.entityType === 'service' && includeServices),
+      )
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4)
+      .map((match) => String(match.sourceText || '').replace(/\s+/g, ' ').trim().slice(0, 180))
+      .filter((value) => value.length >= 4))];
+    const semanticResults = await Promise.all(semanticQueries.map(async (semanticQuery) => {
+      const [p, c, sv] = await Promise.allSettled([
+        includeProducts ? this.products.search(semanticQuery, filters) : Promise.resolve([]),
+        includeClassifieds ? this.classifieds.search(semanticQuery, filters) : Promise.resolve([]),
+        includeServices ? this.services.browse({ q: semanticQuery, city: filters.location, limit: 5 }) : Promise.resolve({ ads: [] }),
+      ]);
+      return {
+        products: p.status === 'fulfilled' ? p.value as any[] : [],
+        classifieds: c.status === 'fulfilled' ? c.value as any[] : [],
+        services: sv.status === 'fulfilled'
+          ? (Array.isArray(sv.value) ? sv.value : (sv.value as any)?.ads || [])
+          : [],
+      };
+    }));
+    for (const result of semanticResults) {
+      products.push(...result.products);
+      classifieds.push(...result.classifieds);
+      services.push(...result.services);
+    }
+
     const cards: GuideRecommendationCard[] = [
       ...products.map((row: any) => this.card('product', row, language)),
       ...classifieds.map((row: any) => this.card('classified', row, language)),
       ...services.map((row: any) => this.card('service', row, language)),
     ].filter((item) => Number.isInteger(item.id) && item.id > 0 && item.title)
+      .filter((item, index, all) => all.findIndex((candidate) => candidate.type === item.type && candidate.id === item.id) === index)
       .sort((a, b) => this.matchScore(b, question) - this.matchScore(a, question))
       .slice(0, 6);
     const text = cards.length
