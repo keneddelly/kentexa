@@ -1,4 +1,5 @@
 import { KB_APPROVED_FEATURES, KB_VERSION } from '../growth/knowledge/kentexa-features';
+import { answerFromExtendedResources } from './ester-knowledge-resources';
 
 type Language = 'sw' | 'en' | 'fr';
 type KnowledgeEntry = {
@@ -362,6 +363,8 @@ export function answerFromKnowledge(
   version = KB_VERSION,
 ): GuideAnswer {
   if (version < 1) return { answered: false, text: FALLBACK_SW, featureKeys: [] };
+  const extendedAnswer = answerFromExtendedResources(question);
+  if (extendedAnswer) return extendedAnswer;
   const q = normalise(question);
   const language = detectLanguage(question);
   if ((q.includes('huduma') && q.includes('biashara')) || (q.includes('services') && q.includes('business'))) {
