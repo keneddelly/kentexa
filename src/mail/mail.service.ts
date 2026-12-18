@@ -339,6 +339,30 @@ ${message}</p>
     }
   }
 
+
+  /** Marketing campaign email. Sender can be explicitly set to support@kentexa.com after domain authentication. */
+  async sendCampaignEmail(email: string, subject: string, html: string, text: string, unsubscribeUrl: string): Promise<boolean> {
+    try {
+      const sender = process.env.MAIL_FROM_EMAIL || process.env.MAIL_USER;
+      await this.transporter.sendMail({
+        from: `"Kentexa" <${sender}>`,
+        replyTo: process.env.MAIL_REPLY_TO || 'support@kentexa.com',
+        to: email,
+        subject,
+        html,
+        text,
+        headers: {
+          'List-Unsubscribe': `<${unsubscribeUrl}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
+      });
+      return true;
+    } catch (err) {
+      this.logger.warn('Audience campaign email failed: ' + (err as Error).message);
+      return false;
+    }
+  }
+
   // ── Follower post digest: one daily email, with one-click unsubscribe ────
   // Never logs the address. Returns false instead of throwing, so the digest can retry later.
   async sendPostDigest(email: string, subject: string, html: string, unsubscribeUrl: string): Promise<boolean> {
