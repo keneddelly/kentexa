@@ -220,6 +220,11 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r.actionPage).toBe(actionPage);
   });
 
+  it('keeps natural English service requests in English', () => {
+    const r = answerFromKnowledge('I need someone to fix my sink');
+    expect(r.text).toContain('To find a service on Kentexa');
+  });
+
   it('falls back when nothing in the question matches', () => {
     expect(answerFromKnowledge('hali ya hewa leo').answered).toBe(false);
   });
