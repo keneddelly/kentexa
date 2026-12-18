@@ -21,6 +21,21 @@ export default function AudienceSubscribers({activePage,onNavigate,onLogout}){
   useEffect(()=>{refresh();},[refresh]);
   const choose=async(e)=>{const f=e.target.files?.[0];if(!f)return;setError('');setMessage('');try{const rows=parseCsv(await f.text());const unique=new Map();rows.forEach(r=>{const email=r.email.trim().toLowerCase();if(email)unique.set(email,r);});setFileRows([...unique.values()]);setFileName(f.name);}catch(err){setFileRows([]);setError(err.message||'CSV haijasomeka.');}};
   const importRows=async()=>{if(!fileRows.length)return;setBusy(true);setError('');setMessage('');try{const r=await api.post('/audience-subscribers/admin/import',{rows:fileRows});setMessage('Import imekamilika: '+r.data.imported+' wapya, '+r.data.unchanged+' tayari walikuwepo, '+r.data.invalid+' si sahihi. Consent imewekwa pending review.');setFileRows([]);setFileName('');await refresh();}catch(e){setError(e?.response?.data?.message||'Import imeshindikana.');}finally{setBusy(false);}};
+  const confirmAllBishoo=async()=>{
+    const ok=window.confirm('Thibitisha kwamba subscribers wote wa Bishoo Tanzania walio active kwenye orodha hii walikubali kupokea email. Hatua hii itaweka consent kuwa verified kwa wote wanaosubiri ukaguzi, na itaweka kumbukumbu kuwa ni uthibitisho wako kama admin (si nakala ya maandishi ya popup ya zamani). Unaendelea?');
+    if(!ok)return;
+    setBusy(true);setError('');setMessage('');
+    try{
+      const r=await api.patch('/audience-subscribers/admin/bulk-consent',{
+        decision:'verified',
+        consentSource:'Bishoo Tanzania historical agreement — admin attestation',
+        evidence:'Admin attestation: account owner confirms that active legacy Bishoo Tanzania contacts agreed to receive email communications. This records the administrator confirmation, not the original popup wording.'
+      });
+      setMessage('Uthibitisho umerekodiwa: '+r.data.updated+' subscribers wamewekwa tayari kwa kampeni; '+r.data.unchanged+' hawakuhitaji mabadiliko.');
+      await refresh();
+    }catch(e){setError(e?.response?.data?.message||'Imeshindikana kuthibitisha subscribers.');}
+    finally{setBusy(false);}
+  };
   const review=async(row,decision)=>{let consentSource='',evidence='';if(decision==='verified'){consentSource=window.prompt('Chanzo cha ridhaa (mfano popup ya Bishoo Tanzania):')||'';if(!consentSource.trim())return;evidence=window.prompt('Bandika maandishi halisi yaliyoonyeshwa wakati wa kujiunga:')||'';if(evidence.trim().length<10){setError('Hatuwezi kuthibitisha bila maandishi halisi ya ridhaa.');return;}}else if(!window.confirm('Kataa ruhusa ya marketing kwa email hii?'))return;try{await api.patch('/audience-subscribers/admin/'+row.id+'/consent',{decision,consentSource,evidence});await refresh();}catch(e){setError(e?.response?.data?.message||'Imeshindikana kuhifadhi.');}};
   const counts=data.counts||{};
   return <div style={{display:'flex',minHeight:'100vh',background:'#f8fafc'}}><Sidebar activePage={activePage} onNavigate={onNavigate} onLogout={onLogout}/><main style={{marginLeft:250,flex:1,padding:28}}>
@@ -30,6 +45,11 @@ export default function AudienceSubscribers({activePage,onNavigate,onLogout}){
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(125px,1fr))',gap:10,marginBottom:20}}>
       { [['Jumla',counts.total],['Active',counts.active],['Consent imethibitishwa',counts.verified],['Inasubiri ukaguzi',counts.unverified],['Waliofungua akaunti',counts.converted]].map(([k,v])=><div key={k} style={{background:'#fff',border:'1px solid '+LINE,borderRadius:12,padding:14}}><div style={{fontSize:22,fontWeight:800,color:INK}}>{v??'—'}</div><div style={{fontSize:12,color:MUTED}}>{k}</div></div>)}
     </div>
+    <section style={{background:'#fff',border:'1px solid '+LINE,borderRadius:12,padding:16,marginBottom:18}}>
+      <h2 style={{fontSize:16,margin:'0 0 6px',color:INK}}>Bishoo Tanzania historical permission</h2>
+      <p style={{fontSize:13,color:MUTED,lineHeight:1.5}}>Ikiwa umethibitisha kwamba contacts wa zamani wa Bishoo Tanzania walikubali kupokea email, unaweza kurekodi uthibitisho huo kwa subscribers wote active wanaosubiri ukaguzi. Kentexa itaweka wazi kuwa huu ni uthibitisho wako kama admin, si nakala ya maandishi ya popup ya zamani.</p>
+      <button type="button" disabled={busy||!counts.unverified} onClick={confirmAllBishoo} style={{...btn,background:'#14532d',opacity:busy||!counts.unverified?0.55:1}}>{busy?'Inahifadhi...':'Confirm Bishoo agreement for all pending subscribers ('+(counts.unverified||0)+')'}</button>
+    </section>
     <section style={{background:'#fff',border:'1px solid '+LINE,borderRadius:12,padding:16,marginBottom:18}}>
       <h2 style={{fontSize:17,margin:'0 0 8px'}}>Import Bishoo Tanzania contacts</h2>
       <p style={{fontSize:13,color:MUTED,lineHeight:1.5}}>Chagua CSV yenye EMAIL, ADDED_TIME na MODIFIED_TIME. Email zitaingizwa kama subscribers, si users. Hazitakuwa tayari kwa marketing mpaka ruhusa ya awali ikaguliwe.</p>

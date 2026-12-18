@@ -34,6 +34,22 @@ export class AudienceSubscribersService {
     const m=String(v??'').trim().match(/^(\d{2})-(\d{2})-(\d{4})$/); if(!m)return null;
     const d=new Date(Date.UTC(Number(m[3]),Number(m[2])-1,Number(m[1])));return Number.isNaN(d.getTime())?null:d.toISOString();
   }
+  async bulkReviewConsent(b:{decision?:string;consentSource?:string;evidence?:string}) {
+    if(b?.decision!=='verified')throw new BadRequestException('Bulk action inaruhusu kuthibitisha ruhusa pekee.');
+    const consentSource=String(b.consentSource??'').trim().slice(0,160);
+    const evidence=String(b.evidence??'').trim().slice(0,2000);
+    if(!consentSource||evidence.length<10)throw new BadRequestException('Weka chanzo na maelezo ya uthibitisho wa admin.');
+    return this.db.transaction(async manager=>{
+      const updated=await manager.query(`UPDATE public.audience_subscriber
+        SET "consentStatus"='verified',"consentSource"=$1,"consentEvidence"=$2,
+          "consentedAt"=COALESCE("consentedAt",now()),"updatedAt"=now()
+        WHERE status='active' AND "consentStatus"='unverified'
+        RETURNING id`,[consentSource,evidence]);
+      const [remaining]=await manager.query(`SELECT COUNT(*)::int AS count FROM public.audience_subscriber
+        WHERE status='active' AND "consentStatus"='unverified'`);
+      return {updated:updated.length,unchanged:remaining.count,decision:'verified',scope:'active_unverified_subscribers'};
+    });
+  }
   async reviewConsent(id:number,b:{decision?:string;consentSource?:string;evidence?:string}) {
     if(!['verified','rejected'].includes(String(b?.decision)))throw new BadRequestException('Chagua verified au rejected.');
     const consentSource=String(b.consentSource??'').trim().slice(0,160), evidence=String(b.evidence??'').trim().slice(0,2000);
