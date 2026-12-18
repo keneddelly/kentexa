@@ -148,7 +148,10 @@ export class GuideService {
          VALUES ($1, 'ester', $2, $3, $4::jsonb, $5, $6, $7::jsonb)`,
         [userId, answer.text, answer.answered, JSON.stringify(answer.featureKeys),
           answer.actionLabel || null, answer.actionPage || null,
-          JSON.stringify(answer.recommendations?.length ? { recommendations: answer.recommendations } : {})],
+          JSON.stringify({
+            ...(answer.recommendations?.length ? { recommendations: answer.recommendations } : {}),
+            ...(discoveryAnswer && !answer.answered ? { discovery: { attempted: true, noMatches: true } } : {}),
+          })],
       );
     });
     return answer;
