@@ -39,7 +39,8 @@ export class AudienceEmailCampaignService {
       COUNT(d.id)::int AS "deliveryCount",
       COUNT(d.id) FILTER (WHERE d.status='pending')::int AS pending,
       COUNT(d.id) FILTER (WHERE d.status='sent')::int AS sent,
-      COUNT(d.id) FILTER (WHERE d.status='failed')::int AS failed
+      COUNT(d.id) FILTER (WHERE d.status='failed')::int AS failed,
+      COUNT(d.id) FILTER (WHERE d.status='unknown')::int AS unknown
       FROM public.audience_email_campaign c LEFT JOIN public.audience_email_campaign_delivery d ON d."campaignId"=c.id
       GROUP BY c.id ORDER BY c.id DESC LIMIT 100`);
   }
