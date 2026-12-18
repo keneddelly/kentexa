@@ -28,7 +28,7 @@ test('greets a member by first name and opens Ester as a full-screen chat', asyn
   expect(panel.getAttribute('aria-modal')).toBe('true');
   expect(panel.style.position).toBe('fixed');
   expect(panel.style.width).toBe('100vw');
-  expect(panel.style.height).toBe('100vh');
+  expect(panel.style.height).toBe('100dvh');
   // The overlay must escape App/page stacking contexts so the bottom nav cannot cover the composer.
   expect(panel.parentElement).toBe(document.body);
   expect(await screen.findByTestId('mock-ester-chat')).toBeTruthy();
