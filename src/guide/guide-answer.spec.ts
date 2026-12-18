@@ -12,6 +12,18 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
   });
 
+  it('teaches seller application in numbered steps in all supported languages', () => {
+    const en = answerFromKnowledge('How do I apply as a seller?');
+    const sw = answerFromKnowledge('Nawezaje kuwa muuzaji?');
+    const fr = answerFromKnowledge('Comment devenir vendeur sur Kentexa?');
+    expect(en.text).toContain('1. Open Profile');
+    expect(en.text).toContain('6. If your business is formally registered');
+    expect(sw.text).toContain('1. Fungua Wasifu');
+    expect(sw.text).toContain('6. Ikiwa una biashara');
+    expect(fr.text).toContain('1. Ouvrez Profil');
+    expect(fr.text).toContain('6. Si votre entreprise');
+  });
+
   it('teaches a buyer how to find a product in numbered steps', () => {
     const r = answerFromKnowledge('Natafuta bidhaa kwenye Kentexa');
     expect(r.answered).toBe(true);
