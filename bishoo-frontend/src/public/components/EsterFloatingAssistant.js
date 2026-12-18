@@ -61,7 +61,7 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
       {open && (
         <div data-testid="ester-floating-panel" role="dialog" aria-modal="true" aria-label="Ester customer care" style={{
           position: 'fixed', zIndex: 20000, inset: 0,
-          width: '100vw', height: '100vh', minHeight: 0,
+          width: '100vw', height: '100vh', minHeight: '100dvh', maxHeight: '100dvh',
           display: 'flex', flexDirection: 'column',
           background: '#fff', borderRadius: 0, overflow: 'hidden',
         }}>

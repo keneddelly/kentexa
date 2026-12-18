@@ -206,7 +206,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
       </div>
       <form onSubmit={send} style={{
         display: 'flex', flex: '0 0 auto', alignItems: 'center', gap: 8,
-        padding: '10px 12px max(12px, env(safe-area-inset-bottom))',
+        padding: '10px 12px calc(12px + env(safe-area-inset-bottom, 0px))',
         borderTop: '1px solid #eff3f4', background: '#fff', position: 'relative', zIndex: 2,
       }}>
         <input data-testid="guide-input" value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)}
