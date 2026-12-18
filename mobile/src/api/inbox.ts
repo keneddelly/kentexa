@@ -45,16 +45,16 @@ const toConvo = (c: any, mode: InboxMode): Convo => ({
   unread: Number((mode === 'buyer' ? c.buyerUnreadCount : c.unreadCount) || 0),
 });
 
-/** Both lists at once; a list the account is not allowed to see is simply left out. */
+/**
+ * The personal inbox only: the chats this person started with shops. Business inboxes are one role
+ * each (the web picks one by the active role, owner 2026-12-16); the native app has no role switch
+ * yet, so business chats stay on the web until it does. Never merge the two lists.
+ */
 export async function listConvos(): Promise<Convo[]> {
-  const [mine, biz] = await Promise.allSettled([
-    api.get(`${BASE.buyer}`, { limit: 30 }),
-    api.get(`${BASE.seller}`, { limit: 30 }),
-  ]);
-  const out: Convo[] = [];
-  if (biz.status === 'fulfilled') out.push(...(biz.value?.conversations || []).map((c: any) => toConvo(c, 'seller')));
-  if (mine.status === 'fulfilled') out.push(...(mine.value?.conversations || []).map((c: any) => toConvo(c, 'buyer')));
-  return out.sort((a, b) => (b.lastAt || '').localeCompare(a.lastAt || ''));
+  const r: any = await api.get(`${BASE.buyer}`, { limit: 30 });
+  return (r?.conversations || [])
+    .map((c: any) => toConvo(c, 'buyer'))
+    .sort((a: Convo, b: Convo) => (b.lastAt || '').localeCompare(a.lastAt || ''));
 }
 
 export async function listMessages(mode: InboxMode, id: number, before?: number) {
