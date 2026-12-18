@@ -4,7 +4,7 @@ import api from '../../api/api';
 import BackBar from '../components/BackBar';
 
 /** Private, persistent support thread with Ester. Answers use the approved feature knowledge base. */
-export default function KentexaGuide({ onNavigate, isLoggedIn }) {
+export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false, onClose, welcomeMessage = '' }) {
   const { t } = useTranslation();
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
@@ -122,23 +122,32 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
   }
 
   return (
-    <div data-testid="guide-page" style={{ display: 'flex', flexDirection: 'column', height: '100dvh', minHeight: 0, overflow: 'hidden', background: '#fff' }}>
-      <BackBar title="Ester" onBack={() => onNavigate('back')} />
-      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 16px 8px' }}>
+    <div data-testid="guide-page" style={{ display: 'flex', flexDirection: 'column', height: floating ? '100%' : '100dvh', minHeight: 0, overflow: 'hidden', background: '#fff', borderRadius: floating ? 18 : 0 }}>
+      {floating ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid #e8edf2', background: '#fff' }}>
+          <div aria-hidden="true" style={{ width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', background: '#1d4ed8', color: '#fff', fontWeight: 800 }}>E</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 800, color: '#0f1419' }}>Ester</div>
+            <div style={{ fontSize: 12, color: '#64748b' }}>Kentexa</div>
+          </div>
+          <button type="button" aria-label="Funga Ester" onClick={onClose} style={{ border: 0, background: 'transparent', color: '#64748b', fontSize: 24, cursor: 'pointer', padding: '2px 8px' }}>×</button>
+        </div>
+      ) : <BackBar title="Ester" onBack={() => onNavigate('back')} />}
+      {!floating && <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 16px 8px' }}>
         <button type="button" data-testid="guide-reminder-preference" onClick={toggleReminders} disabled={preferenceBusy}
           style={{ border: 'none', background: 'transparent', color: '#536471', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>
           {remindersEnabled ? 'Sitaki vikumbusho vya Ester' : 'Washa vikumbusho vya Ester'}
         </button>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 16px 8px' }}>
+      </div>}
+      {!floating && <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 16px 8px' }}>
         <button type="button" data-testid="guide-personalization-preference" onClick={togglePersonalization} disabled={preferenceBusy}
           style={{ border: 'none', background: 'transparent', color: '#536471', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>
           {personalizedEnabled ? 'Zima mapendekezo binafsi' : 'Washa mapendekezo binafsi'}
         </button>
-      </div>
+      </div>}
       <div data-testid="guide-thread" aria-live="polite" style={{ flex: '1 1 auto', minHeight: 0, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {loading && <span role="status" style={{ color: '#536471', fontSize: 13 }}>Inapakia mazungumzo...</span>}
-        {!loading && messages.length === 0 && <p data-testid="guide-intro" style={{ color: '#536471', fontSize: 14, margin: 0 }}>{t('guide.intro')}</p>}
+        {!loading && messages.length === 0 && <p data-testid="guide-intro" style={{ color: '#536471', fontSize: 14, margin: 0 }}>{welcomeMessage || t('guide.intro')}</p>}
         {messages.map((m, i) => (
           <div key={i} data-testid={m.from === 'user' ? 'guide-msg-user' : 'guide-msg-guide'}
             style={{ alignSelf: m.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', padding: '9px 12px', borderRadius: 14,
