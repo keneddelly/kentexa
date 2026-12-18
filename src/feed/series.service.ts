@@ -551,7 +551,7 @@ export class SeriesService {
   async subscribeByEmail(seriesId: number, rawEmail: unknown, episodePostId?: unknown) {
     if (!(await this.ready())) throw new NotFoundException(SERIES_TEXT.missing);
     const email = String(rawEmail ?? '').trim().toLowerCase();
-    if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new BadRequestException('Weka barua pepe sahihi.');
     }
     const [series] = await this.db.query(
