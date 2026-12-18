@@ -38,7 +38,7 @@ export class EsterDiscoveryService {
     // In chat, users commonly send only a product/service name ("camera",
     // "voice recorder", "kinasa sauti"). Treat short noun-like phrases as
     // discovery, without maintaining a brittle list of product categories.
-    const words = q.split(/\\s+/).filter(Boolean);
+    const words = q.split(/\s+/).filter(Boolean);
     if (words.length === 0 || words.length > 6) return false;
     if (/^(what|why|when|who|how|is|are|does|do|can|tell me|explain|what is|what are|how does|how do|why is|why are)\\b/i.test(q)) return false;
     if (/^(hi|hello|hey|mambo|habari|thanks|thank you|asante|sawa|okay|ok|good morning|good afternoon|good evening)\\b/i.test(q)) return false;
@@ -132,7 +132,7 @@ export class EsterDiscoveryService {
       )
       .sort((a, b) => b.score - a.score)
       .slice(0, 4)
-      .map((match) => String(match.sourceText || '').replace(/\\s+/g, ' ').trim().slice(0, 180))
+      .map((match) => String(match.sourceText || '').replace(/\s+/g, ' ').trim().slice(0, 180))
       .filter((value) => value.length >= 4))];
     const semanticResults = await Promise.all(semanticQueries.map(async (semanticQuery) => {
       const [p, c, sv] = await Promise.allSettled([
