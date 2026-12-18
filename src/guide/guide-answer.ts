@@ -1,5 +1,5 @@
 import { KB_APPROVED_FEATURES, KB_VERSION } from '../growth/knowledge/kentexa-features';
-import { answerFromExtendedResources } from './ester-knowledge-resources';
+import { answerFromExtendedResources, answerFromExtendedResourceIntent, getExtendedResourceIntents } from './ester-knowledge-resources';
 
 type Language = 'sw' | 'en' | 'fr';
 type KnowledgeEntry = {
