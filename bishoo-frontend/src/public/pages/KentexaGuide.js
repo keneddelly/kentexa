@@ -147,13 +147,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
       </div>}
       <div data-testid="guide-thread" aria-live="polite" style={{ flex: '1 1 auto', minHeight: 0, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {loading && <span role="status" style={{ color: '#536471', fontSize: 13 }}>Inapakia mazungumzo...</span>}
-        {!loading && messages.length === 0 && <p data-testid="guide-intro" style={{ color: '#536471', fontSize: 14, margin: 0 }}>{welcomeMessage || (() => {
-          const name = String(currentUser?.firstName || currentUser?.displayName || currentUser?.fullName || currentUser?.name || '').trim().split(/\\s+/)[0];
-          const lang = String(i18n?.language || '').toLowerCase();
-          if (lang.startsWith('fr')) return name ? `Bonjour ${name} ! Je suis Ester. Comment puis-je vous aider ?` : 'Bonjour ! Je suis Ester. Comment puis-je vous aider ?';
-          if (lang.startsWith('en')) return name ? `Hi ${name}! I'm Ester. How can I help?` : "Hi! I'm Ester. How can I help?";
-          return name ? `Mambo ${name}! Mimi naitwa Ester. Naweza kukusaidia kitu?` : 'Mambo! Mimi naitwa Ester. Naweza kukusaidia kitu?';
-        })()}</p>}
+        {!loading && messages.length === 0 && <p data-testid="guide-intro" style={{ color: '#536471', fontSize: 14, margin: 0 }}>{welcomeMessage || t('guide.intro')}</p>}
         {messages.map((m, i) => (
           <div key={i} data-testid={m.from === 'user' ? 'guide-msg-user' : 'guide-msg-guide'}
             style={{ alignSelf: m.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', padding: '9px 12px', borderRadius: 14,
