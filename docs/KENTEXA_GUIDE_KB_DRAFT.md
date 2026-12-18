@@ -22,7 +22,11 @@ Ester answers only from:
 
 Answers are available in Swahili, English, and French for the topics with reviewed translations. A destination button is shown only when the target is a known in-app page. Some account workflows depend on identity verification, role approval, and the user's permissions.
 
-## Intent recognition\n\nEster first checks exact reviewed lessons and live catalogue discovery. If a support question uses unfamiliar wording, an AI classifier may map it to one of the reviewed lesson keys. The classifier does not write the customer-facing answer: the answer is always retrieved from the reviewed Swahili, English, or French lesson. Low-confidence, ambiguous, or unknown questions keep the honest fallback. If AI is unavailable, exact matching and catalogue discovery continue to work.\n\n## Support behavior
+## Intent recognition
+
+Ester first checks exact reviewed lessons and live catalogue discovery. If a support question uses unfamiliar wording, an AI classifier may map it to one of the reviewed lesson keys. The classifier does not write the customer-facing answer: the answer is always retrieved from the reviewed Swahili, English, or French lesson. Low-confidence, ambiguous, or unknown questions keep the honest fallback. If AI is unavailable, exact matching and catalogue discovery continue to work.
+
+## Support behavior
 
 1. Keep the existing persistent Ester conversation as the only user-facing help interface.
 2. Answer the user's actual question directly, in the language detected from the question.
