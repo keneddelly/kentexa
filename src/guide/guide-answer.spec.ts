@@ -211,7 +211,7 @@ describe('Kentexa Guide customer-care answers', () => {
     ['Natafuta fundi', 'find_service', 'Services'],
     ['Nawezaje kuwasiliana na biashara?', 'inbox_messages', 'SellerInbox'],
     ['Naangalia wapi oda nilizoweka?', 'track_product_order', 'MyOrders'],
-    ['Natakakufungua biashara Kentexa', 'seller_registration', 'MyProfile'],
+    ['Nataka kufungua biashara Kentexa', 'seller_registration', 'MyProfile'],
     ['Comment proposer mes services', 'service_provider_registration', 'MyProfile'],
   ])('recognises natural phrasing: %s', (question, featureKey, actionPage) => {
     const r = answerFromKnowledge(question);
