@@ -1395,6 +1395,8 @@ function App() {
           onNavigate={handleNavigate}
           hidden={page === 'KentexaGuide' || page === 'POS' || page === 'TeamPOS'
             || page === 'Onboarding' || page === 'AddProfilePhoto'
+            || showPostModal || showMomentModal || showProfileSwitcher || !!articleStart
+            || showLangPicker || showNotificationPrompt || showEmailPrompt || postedSheet
             || (typeof page === 'string' && (page.startsWith('SellerInbox')
               || page.startsWith('MessageSeller') || page.startsWith('MessageOperational')
               || page.startsWith('SendShipment') || page.startsWith('SellerShipment')))}
