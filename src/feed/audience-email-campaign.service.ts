@@ -111,8 +111,11 @@ export class AudienceEmailCampaignService {
     }
     this.running=true;
     try {
-      await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='failed',"claimedAt"=NULL,"lastError"=COALESCE("lastError",'Delivery expired')
-        WHERE status='sending' AND attempts >= $1 AND "claimedAt" < now()-interval '20 minutes'`,[MAX_ATTEMPTS]);
+      // A stale in-flight delivery has an ambiguous SMTP outcome. Never retry it automatically:
+      // SMTP may have accepted the message immediately before the worker restarted.
+      await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='unknown',"claimedAt"=NULL,
+        "lastError"=COALESCE("lastError",'Worker stopped before delivery outcome was recorded')
+        WHERE status='sending' AND "claimedAt" < now()-interval '20 minutes'`);
       const jobs=await this.db.transaction(async manager=>manager.query(`WITH picked AS (
         SELECT d.id FROM public.audience_email_campaign_delivery d JOIN public.audience_email_campaign c ON c.id=d."campaignId"
         WHERE (d.status='pending' OR (d.status='sending' AND d."claimedAt" < now()-interval '20 minutes')) AND d.attempts < $1 AND c.status='sending'
@@ -134,12 +137,19 @@ export class AudienceEmailCampaignService {
           const unsubscribeUrl=process.env.BACKEND_URL + '/audience-subscribers/unsubscribe?token=' + encodeURIComponent(token);
           const paragraphs=String(row.body).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>'<p style="font-size:15px;line-height:1.65;color:#273449;margin:0 0 14px">'+escapeHtml(x)+'</p>').join('');
           const html='<div style="font-family:Arial,Helvetica,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:#111827"><div style="font-size:25px;font-weight:800">Kentexa</div><div style="padding:20px 0">'+paragraphs+'<p style="margin-top:24px"><a href="'+FRONTEND_URL+'/" style="color:#1d4ed8;font-weight:700">Tembelea Kentexa</a></p></div><hr style="border:0;border-top:1px solid #e5e7eb"><p style="font-size:12px;color:#64748b">Umepokea ujumbe huu kwa sababu ulijiunga na taarifa za Bishoo Tanzania. <a href="'+escapeHtml(unsubscribeUrl)+'" style="color:#64748b">Jiondoe kwenye email za matangazo</a>.</p></div>';
-          const ok=await this.mail.sendCampaignEmail(String(row.email),String(row.subject),html,String(row.body),unsubscribeUrl);
-          if (!ok) throw new Error('SMTP delivery failed');
-          await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='sent',"sentAt"=now(),"claimedAt"=NULL,"lastError"=NULL WHERE id=$1`,[job.id]);
+          const result=await this.mail.sendCampaignEmailWithResult(String(row.email),String(row.subject),html,String(row.body),unsubscribeUrl);
+          if (!result.accepted) {
+            // A failed/timeout SMTP call can still be ambiguous; hold for manual reconciliation.
+            await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='unknown',"claimedAt"=NULL,
+              "lastError"=$2 WHERE id=$1`,[job.id,String(result.error || 'SMTP outcome unknown').slice(0,500)]);
+            this.logger.warn('Audience campaign delivery ' + job.id + ' requires SMTP outcome review.');
+            continue;
+          }
+          await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='sent',"sentAt"=now(),"claimedAt"=NULL,
+            "smtpAcceptedAt"=now(),"smtpMessageId"=$2,"lastError"=NULL WHERE id=$1`,[job.id,result.messageId || null]);
         } catch(error:any) {
-          await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status=CASE WHEN attempts >= $2 THEN 'failed' ELSE 'pending' END,
-            "lastError"=$3,"claimedAt"=NULL WHERE id=$1`,[job.id,MAX_ATTEMPTS,String(error?.message||error).slice(0,500)]);
+          await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='unknown',
+            "lastError"=$2,"claimedAt"=NULL WHERE id=$1`,[job.id,String(error?.message||error).slice(0,500)]);
           this.logger.warn(
             'Audience campaign delivery ' + job.id + ' failed (attempt ' +
             job.attempts + '/' + MAX_ATTEMPTS + '): ' +
@@ -150,7 +160,7 @@ export class AudienceEmailCampaignService {
       await this.db.query(`UPDATE public.audience_email_campaign c SET
         "sentCount"=(SELECT COUNT(*)::int FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status='sent'),
         "failedCount"=(SELECT COUNT(*)::int FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status='failed'),
-        status=CASE WHEN NOT EXISTS(SELECT 1 FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status IN ('pending','sending')) THEN 'completed' ELSE c.status END,
+        status=CASE WHEN NOT EXISTS(SELECT 1 FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status IN ('pending','sending','unknown')) THEN 'completed' ELSE c.status END,
         "completedAt"=CASE WHEN NOT EXISTS(SELECT 1 FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status IN ('pending','sending')) THEN COALESCE(c."completedAt",now()) ELSE c."completedAt" END
         WHERE c.status='sending'`);
     } catch(error:any) { this.logger.error('Audience email dispatcher failed: '+String(error?.message||error)); }
