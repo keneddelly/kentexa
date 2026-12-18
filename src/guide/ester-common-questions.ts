@@ -1,4 +1,4 @@
-import { GuideAnswer } from './guide-answer';
+import type { GuideAnswer } from './guide-answer';
 
 type Language = 'sw' | 'en' | 'fr';
 
