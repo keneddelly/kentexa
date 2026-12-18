@@ -11,6 +11,20 @@ type Resource = {
 
 const RESOURCES: Resource[] = [
   {
+    key: 'platform_overview',
+    phrases: [
+      'what is kentexa', 'what can i do on kentexa', 'tell me about kentexa',
+      'how does kentexa work', 'kentexa ni nini', 'naweza kufanya nini kentexa',
+      'kentexa inafanya kazi vipi', 'nieleze kuhusu kentexa',
+      'qu est ce que kentexa', 'que puis je faire sur kentexa',
+    ],
+    answers: {
+      sw: 'Kentexa ni mtandao wa kijamii na biashara unaounganisha watu, biashara, bidhaa, huduma na jumuiya. Unaweza kushiriki post na mijadala, kufuatilia watu au biashara, kugundua bidhaa na huduma, kuwasiliana na wauzaji na kutumia zana za biashara kulingana na nafasi ya akaunti yako.',
+      en: 'Kentexa is a social commerce network connecting people, businesses, products, services, and communities. You can share posts and discussions, follow people or businesses, discover products and services, contact sellers, and use business tools available to your account.',
+      fr: 'Kentexa est un réseau social et commercial qui relie les personnes, les entreprises, les produits, les services et les communautés. Vous pouvez publier et discuter, suivre des personnes ou des entreprises, découvrir des produits et services, contacter des vendeurs et utiliser les outils professionnels disponibles pour votre compte.',
+    },
+  },
+  {
     key: 'account_access',
     phrases: [
       'create an account', 'sign up on kentexa', 'register on kentexa', 'join kentexa',
