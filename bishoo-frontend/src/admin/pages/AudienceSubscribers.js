@@ -34,7 +34,7 @@ export default function AudienceSubscribers({activePage,onNavigate,onLogout}){
       <p style={{fontSize:13,color:MUTED,lineHeight:1.5}}>Chagua CSV yenye EMAIL, ADDED_TIME na MODIFIED_TIME. Email zitaingizwa kama subscribers, si users. Hazitakuwa tayari kwa marketing mpaka ruhusa ya awali ikaguliwe.</p>
       <input type="file" accept=".csv,text/csv" onChange={choose} aria-label="Chagua CSV ya subscribers"/>
       {fileName&&<p style={{fontSize:13,color:INK}}>Faili: {fileName} · {fileRows.length} email za kipekee</p>}
-      <button type="button" style={{...btn,opacity:busy||!fileRows.length?.65:1}} disabled={busy||!fileRows.length} onClick={importRows}>{busy?'Inaingiza...':'Import subscribers'}</button>
+      <button type="button" style={{...btn,opacity:busy||!fileRows.length?0.65:1}} disabled={busy||!fileRows.length} onClick={importRows}>{busy?'Inaingiza...':'Import subscribers'}</button>
     </section>
     <div style={{display:'flex',gap:10,marginBottom:12}}><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tafuta email..." style={{flex:1,minWidth:0,padding:11,border:'1px solid #cbd5e1',borderRadius:9}}/><button onClick={refresh} style={btn}>Refresh</button></div>
     <div style={{background:'#fff',border:'1px solid '+LINE,borderRadius:12,overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:720}}><thead><tr>{['Email','Chanzo','Status','Consent','Akaunti','Ukaguzi'].map(x=><th key={x} style={{textAlign:'left',padding:12,fontSize:12,color:MUTED,borderBottom:'1px solid '+LINE}}>{x}</th>)}</tr></thead><tbody>
