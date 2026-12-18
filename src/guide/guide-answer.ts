@@ -332,6 +332,7 @@ export interface GuideRecommendationCard {
   destination: string;
   why: string;
   facts: string[];
+  viewLabel: string;
 }
 
 export interface GuideAnswer {
