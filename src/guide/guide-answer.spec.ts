@@ -225,6 +225,46 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r.text).toContain('To find a service on Kentexa');
   });
 
+  it.each([
+    ['Nimesahau nenosiri', 'account_access'],
+    ['How can I create my account?', 'account_access'],
+    ['Comment modifier mon profil', 'edit_profile'],
+    ['How do I change my profile picture?', 'edit_profile'],
+    ['Nataka kushare post', 'social_engagement'],
+    ['How do I save a post?', 'social_engagement'],
+    ['Naangalia Moments wapi?', 'moments'],
+    ['How do I upload a moment?', 'moments'],
+    ['Namfuataje mtu?', 'follow_people'],
+    ['How do I follow a business?', 'follow_people'],
+    ['Nataka kuweka biashara yangu', 'business_profile'],
+    ['How do I create a business profile?', 'business_profile'],
+    ['Nalipaje oda?', 'payment_guidance'],
+    ['Is payment safe?', 'payment_guidance'],
+    ['Linda akaunti yangu', 'privacy_safety'],
+    ['How do I report an account?', 'privacy_safety'],
+    ['Nahitaji msaada wa Kentexa', 'contact_support'],
+    ['Contact Kentexa support', 'contact_support'],
+    ['Duka langu halionekani', 'seller_verification'],
+    ['Why is my shop not visible?', 'seller_verification'],
+  ])('answers expanded customer-care question: %s', (question, featureKey) => {
+    const r = answerFromKnowledge(question);
+    expect(r.answered).toBe(true);
+    expect(r.featureKeys).toContain(featureKey);
+    expect(r.text.length).toBeGreaterThan(30);
+  });
+
+  it('gives a safe payment answer without inventing a payment method', () => {
+    const r = answerFromKnowledge('How do I pay for my order?');
+    expect(r.text).toContain('methods shown');
+    expect(r.text).toContain('My Orders');
+    expect(r.text).toContain('PIN');
+  });
+
+  it('does not answer an unrelated question with an expanded resource', () => {
+    const r = answerFromKnowledge('What is the weather today?');
+    expect(r.answered).toBe(false);
+  });
+
   it('falls back when nothing in the question matches', () => {
     expect(answerFromKnowledge('hali ya hewa leo').answered).toBe(false);
   });
