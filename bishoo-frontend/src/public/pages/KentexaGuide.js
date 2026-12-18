@@ -5,7 +5,7 @@ import BackBar from '../components/BackBar';
 
 /** Private, persistent support thread with Ester. Answers use the approved feature knowledge base. */
 export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false, onClose, currentUser, welcomeMessage = '' }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
