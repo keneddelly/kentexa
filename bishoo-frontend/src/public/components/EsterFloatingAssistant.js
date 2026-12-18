@@ -85,12 +85,14 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
         </div>
       )}
       {open && (
-        <div data-testid="ester-floating-panel" role="dialog" aria-modal="true" aria-label="Ester customer care" style={{
-          position: 'fixed', zIndex: 20000, inset: 0,
-          width: '100vw', height: '100vh', minHeight: 0,
-          display: 'flex', flexDirection: 'column',
-          background: '#fff', borderRadius: 0, overflow: 'hidden',
-        }}>
+        <>
+          <style>{'@supports (height: 100dvh) { [data-testid="ester-floating-panel"] { height: 100dvh !important; max-height: 100dvh !important; } }'}</style>
+          <div data-testid="ester-floating-panel" role="dialog" aria-modal="true" aria-label="Ester customer care" style={{
+            position: 'fixed', zIndex: 20000, top: 0, right: 0, bottom: 0, left: 0,
+            width: '100vw', height: '100vh', maxHeight: '100vh', minHeight: 0,
+            boxSizing: 'border-box', display: 'flex', flexDirection: 'column',
+            background: '#fff', borderRadius: 0, overflow: 'hidden',
+          }}>
           <Suspense fallback={<div style={{ padding: 20, color: '#64748b' }}>Ester...</div>}>
             <EsterChat
               floating
@@ -100,7 +102,8 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
               welcomeMessage={showWelcome ? welcomeMessage : ''}
             />
           </Suspense>
-        </div>
+          </div>
+        </>
       )}
       {!open && (
         <button type="button" data-testid="ester-floating-button" aria-label="Ongea na Ester"
