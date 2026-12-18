@@ -4,6 +4,7 @@ import { ProductsService } from '../products/products.service';
 import { ClassifiedsService } from '../classifieds/classifieds.service';
 import { ServicesService } from '../services/services.service';
 import { GuideAnswer, GuideRecommendationCard } from './guide-answer';
+import { SearchIndexService } from '../search/search-index.service';
 
 type SearchDomain = 'product' | 'classified' | 'service' | 'all' | string;
 
@@ -14,6 +15,7 @@ export class EsterDiscoveryService {
     private readonly products: ProductsService,
     private readonly classifieds: ClassifiedsService,
     private readonly services: ServicesService,
+    private readonly searchIndex: SearchIndexService,
   ) {}
 
   private languageOf(value: string): 'sw' | 'en' | 'fr' {
@@ -117,11 +119,47 @@ export class EsterDiscoveryService {
     const classifieds: any[] = settled[1].status === 'fulfilled' ? settled[1].value as any[] : [];
     const serviceResult: any = settled[2].status === 'fulfilled' ? settled[2].value : { ads: [] };
     const services = Array.isArray(serviceResult) ? serviceResult : serviceResult?.ads || [];
+
+    // Semantic retrieval is only a query-expansion signal. Never render an
+    // indexed row directly: re-run its public domain search so current
+    // availability, visibility and normal serializers remain authoritative.
+    const semanticMatches = await this.searchIndex.similaritySearch(query, 18, 0.42).catch(() => []);
+    const semanticQueries = [...new Set(semanticMatches
+      .filter((match) =>
+        (match.entityType === 'product' && includeProducts) ||
+        (match.entityType === 'classified' && includeClassifieds) ||
+        (match.entityType === 'service' && includeServices),
+      )
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4)
+      .map((match) => String(match.sourceText || '').replace(/\\s+/g, ' ').trim().slice(0, 180))
+      .filter((value) => value.length >= 4))];
+    const semanticResults = await Promise.all(semanticQueries.map(async (semanticQuery) => {
+      const [p, c, sv] = await Promise.allSettled([
+        includeProducts ? this.products.search(semanticQuery, filters) : Promise.resolve([]),
+        includeClassifieds ? this.classifieds.search(semanticQuery, filters) : Promise.resolve([]),
+        includeServices ? this.services.browse({ q: semanticQuery, city: filters.location, limit: 5 }) : Promise.resolve({ ads: [] }),
+      ]);
+      return {
+        products: p.status === 'fulfilled' ? p.value as any[] : [],
+        classifieds: c.status === 'fulfilled' ? c.value as any[] : [],
+        services: sv.status === 'fulfilled'
+          ? (Array.isArray(sv.value) ? sv.value : (sv.value as any)?.ads || [])
+          : [],
+      };
+    }));
+    for (const result of semanticResults) {
+      products.push(...result.products);
+      classifieds.push(...result.classifieds);
+      services.push(...result.services);
+    }
+
     const cards: GuideRecommendationCard[] = [
       ...products.map((row: any) => this.card('product', row, language)),
       ...classifieds.map((row: any) => this.card('classified', row, language)),
       ...services.map((row: any) => this.card('service', row, language)),
     ].filter((item) => Number.isInteger(item.id) && item.id > 0 && item.title)
+      .filter((item, index, all) => all.findIndex((candidate) => candidate.type === item.type && candidate.id === item.id) === index)
       .sort((a, b) => this.matchScore(b, question) - this.matchScore(a, question))
       .slice(0, 6);
     const text = cards.length
