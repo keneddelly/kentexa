@@ -99,7 +99,12 @@ export class AudienceEmailCampaignService {
 
   @Cron('*/5 * * * *', { name: 'audience-email-campaign-dispatch' })
   async dispatch(): Promise<void> {
-    if (this.running || !process.env.MAIL_USER || !process.env.MAIL_PASS || !process.env.JWT_SECRET) return;
+    if (this.running) return;
+    const missing = ['MAIL_USER', 'MAIL_PASS', 'JWT_SECRET'].filter(key => !process.env[key]);
+    if (missing.length) {
+      this.logger.error('Audience email dispatcher disabled; missing configuration: ' + missing.join(', '));
+      return;
+    }
     this.running=true;
     try {
       await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='failed',"claimedAt"=NULL,"lastError"=COALESCE("lastError",'Delivery expired')
@@ -110,6 +115,7 @@ export class AudienceEmailCampaignService {
         ORDER BY d.id LIMIT $2 FOR UPDATE OF d SKIP LOCKED
       ) UPDATE public.audience_email_campaign_delivery d SET status='sending',attempts=d.attempts+1,"claimedAt"=now()
         FROM picked WHERE d.id=picked.id RETURNING d.id,d."campaignId",d."subscriberId",d.attempts`,[MAX_ATTEMPTS,BATCH]));
+      if (jobs.length) this.logger.log('Audience email dispatcher claimed ' + jobs.length + ' delivery job(s).');
       for (const job of jobs) {
         try {
           const [row]=await this.db.query(`SELECT c.subject,c.body,s.email,s.id AS "subscriberId"
@@ -130,7 +136,11 @@ export class AudienceEmailCampaignService {
         } catch(error:any) {
           await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status=CASE WHEN attempts >= $2 THEN 'failed' ELSE 'pending' END,
             "lastError"=$3,"claimedAt"=NULL WHERE id=$1`,[job.id,MAX_ATTEMPTS,String(error?.message||error).slice(0,500)]);
-          this.logger.warn('Audience campaign delivery '+job.id+' failed');
+          this.logger.warn(
+            'Audience campaign delivery ' + job.id + ' failed (attempt ' +
+            job.attempts + '/' + MAX_ATTEMPTS + '): ' +
+            String(error?.code || '') + ' ' + String(error?.message || error).slice(0, 400),
+          );
         }
       }
       await this.db.query(`UPDATE public.audience_email_campaign c SET
