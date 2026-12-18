@@ -70,6 +70,11 @@ describe('EsterDiscoveryService', () => {
     ]));
   });
 
+  it('answers an English voice-recorder search in English', async () => {
+    const result = await discovery.discover('voice recorder');
+    expect(result?.text).toMatch(/^I found /);
+  });
+
   it.each([
     'What is a voice recorder?',
     'How does a camera work?',
