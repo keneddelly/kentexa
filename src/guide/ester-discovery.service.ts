@@ -30,9 +30,9 @@ export class EsterDiscoveryService {
     // Short noun phrases are common search requests in chat ("camera",
     // "camera for home", "used iPhone"). Treat them as discovery unless
     // they are clearly asking an informational question.
-    const words = q.trim().split(/\\s+/).filter(Boolean);
+    const words = q.trim().split(/\s+/).filter(Boolean);
     const shortSearch = words.length > 0 && words.length <= 6
-      && !/^(what|why|when|who|how|is|are|does|do|can|tell me|explain)\\b/i.test(q.trim());
+      && !/^(what|why|when|who|how|is|are|does|do|can|tell me|explain)\b/i.test(q.trim());
     return item && (intent || shortSearch);
   }
 
