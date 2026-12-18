@@ -160,6 +160,13 @@ export class SeriesController {
     return this.series.follow(req.user.id, id, false);
   }
 
+
+  /** Public email-only opt-in for updates to new episodes; no account is required. */
+  @Post(':id/email-subscriptions')
+  subscribeByEmail(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
+    return this.series.subscribeByEmail(id, body?.email, body?.episodePostId);
+  }
+
   /** One published series (guests too): /series/12 or /series/12-business-conversations. */
   @UseGuards(OptionalJwtAuthGuard)
   @Get(':ref')

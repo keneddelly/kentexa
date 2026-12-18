@@ -11,6 +11,7 @@ import GetAppStrip from '../components/GetAppStrip';
 import { SeriesMark } from '../components/SeriesBar';
 import { formatName, formatTitle } from '../utils/kentexaText';
 import { coverImage, coverFallback } from '../utils/seriesCover';
+import SeriesEmailSubscribe from '../components/SeriesEmailSubscribe';
 
 const INK = '#0f1419';
 const MUTED = '#536471';
@@ -180,6 +181,8 @@ export default function SeriesPage({ seriesId, onNavigate, isLoggedIn }) {
               </section>
             );
           })()}
+
+          <SeriesEmailSubscribe seriesId={s.id} seriesTitle={s.title} />
 
           <section data-testid="series-episodes">
             {s.episodeList.length === 0 && <div style={{ padding: 24, color: MUTED, textAlign: 'center' }}>Bado hakuna sehemu iliyochapishwa.</div>}
