@@ -196,6 +196,35 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(KB_APPROVED_FEATURES.every((feature) => feature.approvalStatus === 'approved' && feature.approvedClaims.length > 0)).toBe(true);
   });
 
+
+  it.each([
+    ['How do I share something on Kentexa?', 'create_post', 'Home'],
+    ['Where can I see customer orders?', 'seller_manage_orders', 'SellerDashboard'],
+    ['I need someone to fix my sink', 'find_service', 'Services'],
+    ['How can I contact the seller?', 'inbox_messages', 'SellerInbox'],
+    ['What is the buying process?', 'place_product_order', 'Search'],
+    ['When will my order arrive?', 'track_product_order', 'MyOrders'],
+    ['I want to open an online business', 'seller_registration', 'MyProfile'],
+    ['I need to deliver a package to someone', 'send_parcel', 'SendShipment'],
+    ['Where is the package I sent?', 'track_parcel', 'TrackParcel'],
+    ['Nataka kuweka bidhaa zangu', 'publish_product', 'SellerDashboard'],
+    ['Natafuta fundi', 'find_service', 'Services'],
+    ['Nawezaje kuwasiliana na biashara?', 'inbox_messages', 'SellerInbox'],
+    ['Naangalia wapi oda nilizoweka?', 'track_product_order', 'MyOrders'],
+    ['Nataka kufungua biashara Kentexa', 'seller_registration', 'MyProfile'],
+    ['Comment proposer mes services', 'service_provider_registration', 'MyProfile'],
+  ])('recognises natural phrasing: %s', (question, featureKey, actionPage) => {
+    const r = answerFromKnowledge(question);
+    expect(r.answered).toBe(true);
+    expect(r.featureKeys).toContain(featureKey);
+    expect(r.actionPage).toBe(actionPage);
+  });
+
+  it('keeps natural English service requests in English', () => {
+    const r = answerFromKnowledge('I need someone to fix my sink');
+    expect(r.text).toContain('To find a service on Kentexa');
+  });
+
   it('falls back when nothing in the question matches', () => {
     expect(answerFromKnowledge('hali ya hewa leo').answered).toBe(false);
   });

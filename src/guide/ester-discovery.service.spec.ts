@@ -47,6 +47,21 @@ describe('EsterDiscoveryService', () => {
     ]));
   });
 
+  it.each([
+    'looking for camera',
+    'looking for a camera',
+    'camera for home',
+    'need camera',
+  ])('treats a short product phrase as a live discovery request: %s', async (question) => {
+    const result = await discovery.discover(question);
+    expect(parser.parse).toHaveBeenCalledWith(question);
+    expect(products.search).toHaveBeenCalled();
+    expect(result?.featureKeys).toContain('live_discovery');
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'product', title: 'Home security camera' }),
+    ]));
+  });
+
   it('does not query other listing types when the search intent is specifically a product', async () => {
     await discovery.discover('I need to buy a camera for home security');
     expect(classifieds.search).not.toHaveBeenCalled();
