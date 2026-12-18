@@ -1,35 +1,8 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 
-const EsterChat = React.lazy(() => import('../pages/KentexaGuide'));
+import EsterAvatar from './EsterAvatar';
 
-function EsterAvatar({ size = 42 }) {
-  return (
-    <svg
-      aria-label="Ester"
-      role="img"
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      style={{ display: 'block', flex: '0 0 auto', borderRadius: '50%' }}
-    >
-      <defs>
-        <linearGradient id="ester-avatar-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#eaf2ff" />
-          <stop offset="100%" stopColor="#c9dcff" />
-        </linearGradient>
-      </defs>
-      <circle cx="24" cy="24" r="24" fill="url(#ester-avatar-bg)" />
-      <path d="M9 46c.8-8.8 6.8-13.5 15-13.5S38.2 37.2 39 46" fill="#244b91" />
-      <path d="M12 23c0-10.4 4.9-16.3 12-16.3S36 12.6 36 23v8.2c-2.6 4.3-7.2 6.5-12 6.5s-9.4-2.2-12-6.5z" fill="#202b43" />
-      <path d="M16 20.2c0-6.1 3.2-9.8 8-9.8s8 3.7 8 9.8v5.1c0 6-3.6 10.1-8 10.1s-8-4.1-8-10.1z" fill="#b97859" />
-      <path d="M13.8 22.2c.1-9.5 4.3-15.2 10.2-15.2 6.7 0 10.4 5.7 10.3 15.2-2.1-1.2-3.7-3.8-4.4-6.4-3.3 2.6-8.6 4.1-15.4 3.7z" fill="#202b43" />
-      <path d="M18.5 25.2h.1m10.8 0h.1" stroke="#3d2928" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M21 30c1.8 1.4 4.2 1.4 6 0" fill="none" stroke="#8f4d45" strokeWidth="1.4" strokeLinecap="round" />
-      <path d="M19 35.2c1.5 1.1 3.2 1.6 5 1.6s3.5-.5 5-1.6l5.4 3.2L38 48H10l3.6-9.6z" fill="#fff" />
-      <path d="M21 36.4 24 40l3-3.6" fill="none" stroke="#d8e5ff" strokeWidth="1.5" />
-    </svg>
-  );
-}
+const EsterChat = React.lazy(() => import('../pages/KentexaGuide'));
 
 function firstNameOf(user) {
   const value = user?.firstName || user?.displayName || user?.fullName || user?.name || '';
