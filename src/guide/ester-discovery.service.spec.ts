@@ -62,6 +62,18 @@ describe('EsterDiscoveryService', () => {
     ]));
   });
 
+  it.each([
+    'I want to sell my phone',
+    'Nataka kuuza simu yangu',
+    'I only want to post an advert for my old laptop',
+    'Je veux vendre mon téléphone',
+  ])('does not mistake a seller goal for a buyer search: %s', async (question) => {
+    const result = await discovery.discover(question);
+    expect(result).toBeNull();
+    expect(parser.parse).not.toHaveBeenCalled();
+    expect(products.search).not.toHaveBeenCalled();
+  });
+
   it('does not query other listing types when the search intent is specifically a product', async () => {
     await discovery.discover('I need to buy a camera for home security');
     expect(classifieds.search).not.toHaveBeenCalled();
