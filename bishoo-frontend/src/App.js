@@ -58,6 +58,7 @@ import useIdentityRefresh from './utils/useIdentityRefresh';
 import useAgentPresence from './utils/useAgentPresence';
 import LineIcon from './public/components/LineIcon';
 import AndroidAppPromo from './public/components/AndroidAppPromo';
+import EsterFloatingAssistant from './public/components/EsterFloatingAssistant';
 
 // Light first load (owner 2026-11-16: a Samsung S23 on mobile data saw a blank page): each page
 // downloads when it is opened, not all ~100 at start. Home, sign-in, sign-up and the POS (it must
@@ -1388,6 +1389,17 @@ function App() {
         </Suspense>
       </PageErrorBoundary>
       <SlowNetworkNotice page={page} />
+      {isLoggedIn && currentUser && !needsProfilePhoto && !needsOnboarding && (
+        <EsterFloatingAssistant
+          currentUser={currentUser}
+          onNavigate={handleNavigate}
+          hidden={page === 'KentexaGuide' || page === 'POS' || page === 'TeamPOS'
+            || page === 'Onboarding' || page === 'AddProfilePhoto'
+            || (typeof page === 'string' && (page.startsWith('SellerInbox')
+              || page.startsWith('MessageSeller') || page.startsWith('MessageOperational')
+              || page.startsWith('SendShipment') || page.startsWith('SellerShipment')))}
+        />
+      )}
 
       {/* A phone that kept the app open gets a new website version by itself, never mid-form. */}
       <UpdateNotice page={page}
