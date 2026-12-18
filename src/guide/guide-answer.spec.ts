@@ -20,6 +20,14 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(candidates.some((candidate) => candidate.key === 'platform_overview')).toBe(true);
   });
 
+
+  it('explains what Kentexa is and what members can do', () => {
+    const r = answerFromKnowledge('What can I do on Kentexa?');
+    expect(r.answered).toBe(true);
+    expect(r.featureKeys).toContain('platform_overview');
+    expect(r.text).toContain('social commerce network');
+  });
+
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
