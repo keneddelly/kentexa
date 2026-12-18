@@ -12,6 +12,7 @@
  * Finishing marks onboardingCompleted, the town and onboardingState.goals. Only real records.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import api from '../../api/api';
 import { AUTH } from '../components/AuthShell';
 import { GOALS } from '../../utils/goals';
@@ -33,6 +34,7 @@ const pill = (dark = true, small = false) => ({ height: small ? 32 : 46, padding
 const row = { display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid #eff3f4' };
 
 const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) => {
+  const { t } = useTranslation();
   // Owner 2026-11-10 ("do as you recommend"): goal first, then town and topics on one screen, then
   // one step that fits the goal; then Home. Someone who signed up from a link (a product, a
   // reseller's offer) answers the goal only and goes straight back to it.
@@ -97,7 +99,7 @@ const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) =>
       try {
         await api.post('/feed/topics/follow', { keys: chosen });
         try { localStorage.setItem('kentexa_topics_asked', '1'); } catch { /* storage blocked */ }
-      } catch (err) { setError(err?.response?.data?.message || 'Mada hazikuhifadhiwa. Jaribu tena.'); setBusy(null); return; }
+      } catch (err) { setError(err?.response?.data?.message || t('onboard_page.err_topics')); setBusy(null); return; }
       setBusy(null);
     }
     // Whether topics were chosen or skipped, the Home topics card is not shown again.
@@ -110,7 +112,7 @@ const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) =>
     try {
       const r = await api.post(`/communities/${c.id}/join`);
       setCommunities((list) => list.map((x) => (x.id === c.id ? { ...x, ...r.data } : x)));
-    } catch (err) { setError(err?.response?.data?.message || 'Imeshindikana kujiunga. Jaribu tena.'); } finally { setBusy(null); }
+    } catch (err) { setError(err?.response?.data?.message || t('onboard_page.err_join')); } finally { setBusy(null); }
   };
 
   const follow = async (p) => {
@@ -118,7 +120,7 @@ const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) =>
     try {
       const r = await api.post(`/profiles/${p.id}/follow`);
       setProfiles((list) => list.map((x) => (x.id === p.id ? { ...x, isFollowing: !!r.data?.following } : x)));
-    } catch { setError('Imeshindikana kufuata. Jaribu tena.'); } finally { setBusy(null); }
+    } catch { setError(t('onboard_page.err_follow')); } finally { setBusy(null); }
   };
 
   /** Marks the welcome done; then does what the person chose (or goes where they were going). */
@@ -133,7 +135,7 @@ const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) =>
       if (after) onNavigate(after);
       else if (then) then();
       else onNavigate('Home');
-    } catch { setError('Imeshindikana kumaliza. Jaribu tena.'); } finally { setBusy(null); }
+    } catch { setError(t('onboard_page.err_finish')); } finally { setBusy(null); }
   };
 
   const afterGoal = () => (intended ? finish(null) : go('place'));
@@ -191,7 +193,7 @@ const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) =>
 
         {step === 'goal' && (
           <>
-            {title(`Karibu${currentUser?.name ? `, ${currentUser.name.split(' ')[0]}` : ''}. Unataka kufanya nini KenteXa?`, 'Chagua moja. Tutakuonyesha hatua fupi inayofuata.')}
+            {title(t('onboard_page.welcome_title', { name: currentUser?.name ? `, ${currentUser.name.split(' ')[0]}` : '' }), t('onboard_page.welcome_sub'))}
             <div role="radiogroup" aria-label="Lengo" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {GOALS.map((g) => {
                 const on = goal === g.key;
@@ -207,7 +209,7 @@ const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) =>
               })}
             </div>
             <div style={{ flex: 1 }} />
-            <button type="button" data-testid="welcome-next" disabled={busy === 'finish'} onClick={afterGoal} style={pill()}>{goal ? 'Endelea' : 'Ruka'}</button>
+            <button type="button" data-testid="welcome-next" disabled={busy === 'finish'} onClick={afterGoal} style={pill()}>{goal ? t('onboard_page.next') : t('onboard_page.skip')}</button>
           </>
         )}
 
@@ -230,16 +232,16 @@ const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) =>
             <div style={{ flex: 1 }} />
             <button type="button" data-testid="welcome-next" disabled={(chosen.length > 0 && chosen.length < MIN_TOPICS) || busy === 'topics'} onClick={savePlace}
               style={{ ...pill(), opacity: chosen.length > 0 && chosen.length < MIN_TOPICS ? 0.5 : 1 }}>
-              {chosen.length > 0 && chosen.length < MIN_TOPICS ? `Chagua mada ${MIN_TOPICS - chosen.length} zaidi` : 'Endelea'}
+              {chosen.length > 0 && chosen.length < MIN_TOPICS ? t('onboard_page.pick_more', { n: MIN_TOPICS - chosen.length }) : t('onboard_page.next')}
             </button>
-            <button type="button" onClick={() => { try { localStorage.setItem('kentexa_topics_asked', '1'); } catch { /* storage blocked */ } setChosen([]); go('next'); }} style={pill(false)}>Ruka</button>
+            <button type="button" onClick={() => { try { localStorage.setItem('kentexa_topics_asked', '1'); } catch { /* storage blocked */ } setChosen([]); go('next'); }} style={pill(false)}>{t('onboard_page.skip')}</button>
           </>
         )}
 
         {step === 'next' && goal === 'resell' && (
           <>
             {title('Pata kipato bila duka', 'Jiunge na Uza tena, kisha chagua bidhaa, weka bei yako na shiriki kiungo.')}
-            {member === null && <p style={{ color: AUTH.MUTED }}>Inapakia...</p>}
+            {member === null && <p style={{ color: AUTH.MUTED }}>{t('onboard_page.loading')}</p>}
             {member === false && <JoinResale onJoined={(m) => setMember(!!m?.member)} />}
             {member && <ResaleCatalogue onNavigate={onNavigate} />}
             <div style={{ flex: 1 }} />
@@ -253,9 +255,9 @@ const Onboarding = ({ onNavigate, currentUser, onUserUpdated, onOpenMoment }) =>
           <>
             {title('Jumuiya na watu wa kufuata', 'Wa karibu nawe na wa mada zako. Unaweza kuongeza zaidi baadaye.')}
             <ContactDiscovery compact />
-            {communities === null || profiles === null ? <p style={{ color: AUTH.MUTED }}>Inapakia...</p> : (
+            {communities === null || profiles === null ? <p style={{ color: AUTH.MUTED }}>{t('onboard_page.loading')}</p> : (
               communities.length + profiles.length === 0
-                ? <p data-testid="welcome-follow-empty" style={{ color: AUTH.MUTED, fontSize: 15 }}>Bado hakuna wa kupendekeza{city ? ` ${city}` : ''}. Utawapata Mwanzo.</p>
+                ? <p data-testid="welcome-follow-empty" style={{ color: AUTH.MUTED, fontSize: 15 }}>{t('onboard_page.empty_follow', { city: city ? ` ${city}` : '' })}</p>
                 : <div data-testid="welcome-social">{communities.map(communityRow)}{profiles.map(profileRow)}</div>
             )}
             <div style={{ flex: 1 }} />

@@ -4,6 +4,24 @@ import api from '../../api/api';
 import POS, { payTotals, receiptText, stockStop } from './POS';
 import { listQueue, enqueueSale, __resetPosOfflineForTests, saveCatalog, saveSession } from '../../utils/posOffline';
 
+jest.mock('react-i18next', () => {
+  const texts = require('../../locales/sw.json');
+  const t = (key, opts) => {
+    const v = key.split('.').reduce((o, k) => (o ? o[k] : undefined), texts) ?? key;
+    return typeof v === 'string' && opts ? v.replace(/{{(\w+)}}/g, (_, k) => String(opts[k] ?? '')) : v;
+  };
+  return { useTranslation: () => ({ t }) };
+});
+jest.mock('react-i18next', () => {
+  const texts = require('../../locales/sw.json');
+  const t = (key, opts) => {
+    const v = key.split('.').reduce((o, k) => (o ? o[k] : undefined), texts) ?? key;
+    return typeof v === 'string' && opts ? v.replace(/{{(\w+)}}/g, (_, k) => String(opts[k] ?? '')) : v;
+  };
+  return { useTranslation: () => ({ t }) };
+});
+// The receipt slip reads translations through the app's i18n instance; keep that module out of this test.
+jest.mock('../../i18n', () => ({ __esModule: true, default: { t: (key) => key } }));
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('../components/BackBar', () => ({ title }) => <div>{title}</div>);
 jest.mock('../../onboarding/FeatureTour', () => () => null);

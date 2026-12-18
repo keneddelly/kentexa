@@ -5,6 +5,14 @@ import NewcomerNudge from '../components/NewcomerNudge';
 import api from '../../api/api';
 import { firstPostStart } from '../../utils/firstPost';
 
+jest.mock('react-i18next', () => {
+  const texts = require('../../locales/sw.json');
+  const t = (key, opts) => {
+    const v = key.split('.').reduce((o, k) => (o ? o[k] : undefined), texts) ?? key;
+    return typeof v === 'string' && opts ? v.replace(/{{(\w+)}}/g, (_, k) => String(opts[k] ?? '')) : v;
+  };
+  return { useTranslation: () => ({ t }) };
+});
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), patch: jest.fn() } }));
 beforeEach(() => { jest.clearAllMocks(); localStorage.clear(); });
 

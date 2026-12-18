@@ -23,6 +23,7 @@
  * which adds the sale (order, pay-on-delivery, the customer's SMS) and starts it.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import api from '../../api/api';
 import PlaceSearchField, { placeLabel, fromCandidate } from '../components/PlaceSearchField';
 import IntelligentLocationInput from '../components/IntelligentLocationInput';
@@ -116,6 +117,7 @@ const Row = ({ left, right, strong }) => (
 );
 
 const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileId }) => {
+  const { t } = useTranslation();
   // A marketplace order (from Oda zangu) is known like a POS sale: items, customer, paid.
   const fromOrder = Boolean(prefill?.orderId);
   const quote = fromOrder && prefill?.shippingQuote?.officeId ? prefill.shippingQuote : null;
@@ -280,7 +282,7 @@ const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileI
       const paidFor = quotedOfficeId ? list.find((o) => Number(o.officeId) === quotedOfficeId) : null;
       setOffers(list); setChosen(paidFor || list[0] || null);
     // A failed search is said as such (owner 2026-11-08): never shown as "no agent".
-    }).catch((e) => { if (live) { setOffers([]); setFindError(e?.response?.data?.message || 'Imeshindikana kutafuta usafiri. Angalia mtandao, kisha jaribu tena.'); } })
+    }).catch((e) => { if (live) { setOffers([]); setFindError(e?.response?.data?.message || t('ship_page.err_find')); } })
       .finally(() => { if (live) setFinding(false); });
     return () => { live = false; };
   }, [findKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -379,7 +381,7 @@ const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileI
       });
       setResult(res.data);
     } catch (e) {
-      setError(e?.response?.data?.message || 'Haikutumwa. Jaribu tena.');
+      setError(e?.response?.data?.message || t('ship_page.err_send'));
     } finally { setBusy(false); }
   };
 
@@ -409,7 +411,7 @@ const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileI
           <div style={{ width: '100%', maxWidth: 480, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 15 }}>
             <div>{fromOrder ? `Oda #${prefill.orderId} imeanza safari; ${name || 'mteja'} anafuatilia kwa namba hii.`
               : `${name || 'Mteja'} amepata SMS yenye ${cod ? 'bei na ' : ''}namba ya kufuatilia.`}</div>
-            {(chosen?.own || !sentShipmentId) && <div>{chosen?.own ? 'Tuma mzigo kwa njia yako na umpe mteja namba hii ya kufuatilia.'
+            {(chosen?.own || !sentShipmentId) && <div>{chosen?.own ? t('ship_page.own_note')
               : chosen?.direct ? 'Mawakala wa karibu wameambiwa; wa kwanza kukubali anakuja dukani kwako.'
               : `Peleka mzigo ${chosen?.officeAddress || chosen?.officeCity || 'ofisini'} (${chosen?.providerName || 'ofisi'}).`}</div>}
             {/* Who is coming, live (owner 2026-11-08: "like Bolt", intercity too). */}
@@ -417,7 +419,7 @@ const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileI
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 16px 24px', background: WHITE, borderTop: `1px solid ${LINE}` }}>
-          <button type="button" onClick={fromOrder ? () => onNavigate('SellerOrders') : restart} style={{ height: 54, border: 0, borderRadius: 14, background: BLUE, color: WHITE, fontFamily: FONT, fontSize: 17, fontWeight: 800, cursor: 'pointer' }}>{fromOrder ? 'Rudi kwenye oda' : 'Tuma nyingine'}</button>
+          <button type="button" onClick={fromOrder ? () => onNavigate('SellerOrders') : restart} style={{ height: 54, border: 0, borderRadius: 14, background: BLUE, color: WHITE, fontFamily: FONT, fontSize: 17, fontWeight: 800, cursor: 'pointer' }}>{fromOrder ? t('ship_page.back_orders') : t('ship_page.send_another')}</button>
           <button type="button" onClick={() => onNavigate(`TrackParcel-${result.trackingNumber}`)}
             style={{ height: 54, borderRadius: 14, border: `1px solid ${FIELD}`, background: WHITE, color: INK, fontFamily: FONT, fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>Fuatilia mzigo</button>
         </div>
@@ -437,7 +439,7 @@ const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileI
           <button type="button" aria-label="Rudi" onClick={back} style={{ width: 44, height: 44, border: 0, background: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
           </button>
-          <div style={{ fontSize: 20, fontWeight: 800, flexGrow: 1 }}>Tuma bidhaa</div>
+          <div style={{ fontSize: 20, fontWeight: 800, flexGrow: 1 }}>{t('ship_page.title')}</div>
           <div style={{ fontSize: 14, color: GREY, fontWeight: 600 }}>Hatua {step} kati ya {STEPS}</div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${STEPS}, minmax(0, 1fr))`, gap: 6 }}>
@@ -480,7 +482,7 @@ const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileI
                 <div><label htmlFor="typed-price" style={label}>Bei (TZS)</label>
                   <input id="typed-price" inputMode="numeric" value={withCommas(typedPrice)} onChange={(e) => setTypedPrice(digits(e.target.value))} placeholder="300,000" style={input} /></div>
                 <button type="button" onClick={addTyped} disabled={!typedName.trim() || !(Number(digits(typedPrice)) > 0)}
-                  style={{ height: 48, border: 0, borderRadius: 12, background: BLUE, color: WHITE, fontFamily: FONT, fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>Chagua</button>
+                  style={{ height: 48, border: 0, borderRadius: 12, background: BLUE, color: WHITE, fontFamily: FONT, fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>{t('ship_page.choose')}</button>
               </div>
             ) : (
               <button type="button" onClick={() => setTyping(true)} style={{ ...linkBtn, marginTop: 8 }}>+ Andika kitu kingine</button>
@@ -601,7 +603,7 @@ const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileI
             </div>
             {!inCity && !cod && (
               <div data-testid="intercity-pickup" style={{ marginBottom: 6 }}>
-                <span style={{ ...label, display: 'block', marginBottom: 8 }}>Mzigo ufikeje ofisini?</span>
+                <span style={{ ...label, display: 'block', marginBottom: 8 }}>{t('ship_page.drop_question')}</span>
                 <Choice testId="pickup-self" selected={!pickAtShop} onClick={() => setPickAtShop(false)}
                   title="Nitaupeleka ofisini mwenyewe" hint="Bure: unaupeleka ofisi utakayochagua" />
                 <Choice testId="pickup-shop" selected={pickAtShop} onClick={() => setPickAtShop(true)}
@@ -632,7 +634,7 @@ const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileI
 ) : findError ? (
               <div data-testid="delivery-error" role="alert" style={{ ...card, borderColor: '#fecaca', background: '#fef2f2', fontSize: 14, marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span>{String(findError)}</span>
-                <button type="button" onClick={() => setRetry((n) => n + 1)} style={{ alignSelf: 'flex-start', height: 36, padding: '0 16px', borderRadius: 18, border: 'none', background: '#0f1419', color: '#fff', fontWeight: 700, cursor: 'pointer', fontFamily: FONT }}>Jaribu tena</button>
+                <button type="button" onClick={() => setRetry((n) => n + 1)} style={{ alignSelf: 'flex-start', height: 36, padding: '0 16px', borderRadius: 18, border: 'none', background: '#0f1419', color: '#fff', fontWeight: 700, cursor: 'pointer', fontFamily: FONT }}>{t('ship_page.retry')}</button>
               </div>
             ) : offers.length === 0 ? (
               <div data-testid="delivery-none" style={{ marginBottom: 12 }}>
@@ -686,7 +688,7 @@ const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileI
               <div><label htmlFor="notes" style={label}>Maelezo (hiari)</label>
                 <input id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Mfano: kitu kinavunjika" style={input} /></div>
             ) : (
-              <button type="button" onClick={() => setShowNotes(true)} style={linkBtn}>+ Ongeza maelezo (hiari)</button>
+              <button type="button" onClick={() => setShowNotes(true)} style={linkBtn}>{t('ship_page.add_notes')}</button>
             )}
           </>
         )}
@@ -698,7 +700,7 @@ const SellerShipment = ({ onNavigate, isLoggedIn, prefill = null, activeProfileI
         <button type="button" data-testid={`next-${step}`} onClick={next} disabled={!ok[step] || busy}
           style={{ display: 'block', width: '100%', maxWidth: 520, margin: '0 auto', height: 54, border: 0, borderRadius: 14, background: BLUE, color: WHITE,
             fontFamily: FONT, fontSize: 17, fontWeight: 800, cursor: ok[step] && !busy ? 'pointer' : 'not-allowed', opacity: ok[step] && !busy ? 1 : 0.5 }}>
-          {step === STEPS ? (busy ? 'Inatuma…' : 'Tuma') : 'Endelea'}
+          {step === STEPS ? (busy ? t('ship_page.sending') : t('ship_page.send')) : t('ship_page.next')}
         </button>
       </div>
     </div>

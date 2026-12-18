@@ -6568,5 +6568,53 @@
     "typing": "Typing…",
     "fallback": "Sorry, I do not have a confirmed answer to this yet. Please contact Kentexa support.",
     "error": "Something went wrong. Please try again."
+  },
+  "onboard_page": {
+    "err_topics": "Topics could not be saved. Try again.",
+    "err_join": "Could not join. Try again.",
+    "err_follow": "Could not follow. Try again.",
+    "err_finish": "Could not finish. Try again.",
+    "welcome_title": "Welcome{{name}}. What do you want to do on KenteXa?",
+    "welcome_sub": "Choose one. We will show you the next short step.",
+    "next": "Continue",
+    "skip": "Skip",
+    "pick_more": "Choose {{n}} more topic(s)",
+    "loading": "Loading...",
+    "empty_follow": "No one to suggest yet{{city}}. You will find them in Home."
+  },
+  "ship_page": {
+    "err_find": "Could not search for transport. Check your connection and try again.",
+    "err_send": "Not sent. Try again.",
+    "own_note": "Send the parcel with your own transport and give the customer this tracking number.",
+    "back_orders": "Back to orders",
+    "send_another": "Send another",
+    "title": "Send goods",
+    "choose": "Choose",
+    "drop_question": "Will the parcel reach the office?",
+    "retry": "Try again",
+    "add_notes": "+ Add notes (optional)",
+    "sending": "Sending…",
+    "send": "Send",
+    "next": "Continue"
+  },
+  "pos_page": {
+    "subtotal": "Subtotal",
+    "parked": "Sale set aside.",
+    "over_noncash": "The phone or bank amount is more than the total.",
+    "err_sale": "Sale not completed. Try again.",
+    "err_balance": "Could not receive the balance.",
+    "online": "Online",
+    "offline_saved": "No internet: sales are saved on this computer",
+    "remove": "Remove",
+    "loading_items": "Loading items",
+    "no_items_online": "No items to sell in the shop yet. Add items in Stock.",
+    "no_items_offline": "No items saved on this computer. Open POS once with internet.",
+    "offline_note": "No internet: sales will be saved here and sent when the internet returns.",
+    "saved_offline": "Saved on this computer",
+    "sale_done": "Sale completed",
+    "err_receipt": "Could not send the receipt. Try again.",
+    "ship": "Send goods to the customer",
+    "loading": "Loading",
+    "no_sales": "No sales yet."
   }
 }

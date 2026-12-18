@@ -18,6 +18,8 @@ import { enterPosApp } from '../../utils/posApp';
 import WorkAppInstall from '../components/WorkAppInstall';
 import { savePosTeam } from '../../utils/posTeam';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import BackBar from '../components/BackBar';
 import PosToday from '../components/PosToday';
 import PosCashierSwitch from '../components/PosCashierSwitch';
@@ -124,7 +126,7 @@ export const ReceiptSlip = ({ receipt: r }) => (
     <span style={rcpt.rule} />
     {Number(r.discount) > 0 && (
       <>
-        <span style={rcpt.row}><span style={rcpt.label}>Jumla ndogo</span><span style={rcpt.value}>{money(r.subtotal)}</span></span>
+        <span style={rcpt.row}><span style={rcpt.label}>{i18n.t('pos_page.subtotal')}</span><span style={rcpt.value}>{money(r.subtotal)}</span></span>
         <span style={rcpt.row}><span style={rcpt.label}>Punguzo</span><span style={rcpt.value}>-{money(r.discount)}</span></span>
       </>
     )}
@@ -163,6 +165,7 @@ export const stockStop = (p, inCart) => {
 };
 
 const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineBoot = false, canInstallKentexa, onInstallKentexa, installEnv, installReady, posTeam = null }) => {
+  const { t } = useTranslation();
   const session = useMemo(() => loadSession(), []);
   // A cashier selling for a business she was invited to (owner 2026-11-03): that business's name.
   // A cashier's till reads the business's products from the profile the server says holds them
@@ -391,7 +394,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
     await parkSale({ id: newSaleId(), at: new Date().toISOString(), cart, customer, discount });
     setParked(await listParked());
     resetSale();
-    setNotice('Mauzo yamewekwa kando.');
+    setNotice(t('pos_page.parked'));
   };
   const resume = async (p) => {
     setCart(p.cart || []); setCustomer(p.customer || { name: '', phone: '' }); setDiscount(p.discount || '');
@@ -408,7 +411,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
     if (!owes && totals.left > 0) { setError(`Bado ${tzs(totals.left)}. Ongeza malipo au chagua Deni.`); return; }
     if (owes && totals.left <= 0) { setError('Amelipa yote: hakuna deni.'); return; }
     if (toShip && !cod && (!customer.name.trim() || !customer.phone.trim())) { setError('Mzigo wa kutuma unahitaji jina na simu ya mteja.'); setShowCustomer(true); return; }
-    if (totals.overNonCash) { setError('Kiasi cha simu au benki kimezidi jumla.'); return; }
+    if (totals.overNonCash) { setError(t('pos_page.over_noncash')); return; }
     const amountPaid = Math.min(totals.paid, total);
     // The server keeps the parts as paid; change given back is not part of the payment.
     const payments = totals.change > 0
@@ -455,7 +458,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
     } catch (err) {
       if (!err?.response) { setOnline(false); await keepOffline(); return; }
       const m = err?.response?.data?.message;
-      setError(Array.isArray(m) ? m.join(', ') : m || 'Mauzo hayakukamilika. Jaribu tena.');
+      setError(Array.isArray(m) ? m.join(', ') : m || t('pos_page.err_sale'));
     } finally { setSubmitting(false); }
   };
 
@@ -464,7 +467,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
     try {
       const r = await api.post(`/sales/${receipt.server.id}/collect-cod-balance`);
       setReceipt((x) => ({ ...x, server: r.data, balanceDue: 0 }));
-    } catch (err) { setError(err?.response?.data?.message || 'Imeshindikana kupokea salio.'); }
+    } catch (err) { setError(err?.response?.data?.message || t('pos_page.err_balance')); }
   };
   const shipIt = () => {
     const s = receipt?.server;
@@ -515,7 +518,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
         {posTeam && <span data-testid="pos-team" style={{ fontSize: 13, fontWeight: 800 }}>Unauzia {team?.businessName || posTeam.businessName}</span>}
         <span data-testid="pos-network" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: online && !offlineBoot ? GREEN : AMBER }}>
           <span style={{ width: 8, height: 8, borderRadius: 4, background: online && !offlineBoot ? GREEN : AMBER }} />
-          {online && !offlineBoot ? 'Mtandao upo' : 'Hakuna mtandao: mauzo yanahifadhiwa kwenye kompyuta hii'}
+          {online && !offlineBoot ? t('pos_page.online') : t('pos_page.offline_saved')}
         </span>
         {queue.waiting > 0 && (
           <button type="button" data-testid="pos-queue" onClick={sendQueue} disabled={!online || offlineBoot} style={{ ...pill, borderColor: AMBER, color: AMBER }}>
@@ -550,7 +553,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           {queue.failed.map((f) => (
             <div key={f.clientSaleId} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
               <span style={{ flex: 1 }}>{tzs(f.summary?.total)} · {new Date(f.createdAt).toLocaleString('sw-TZ')} · {f.error}</span>
-              <button type="button" style={pill} onClick={async () => { await dropFailed(f.clientSaleId); refreshQueue(); }}>Ondoa</button>
+              <button type="button" style={pill} onClick={async () => { await dropFailed(f.clientSaleId); refreshQueue(); }}>{t('pos_page.remove')}</button>
             </div>
           ))}
         </div>
@@ -568,10 +571,10 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
                 {cats.map((c) => <button key={c} type="button" style={chip(cat === c)} onClick={() => setCat(c)}>{c}</button>)}
               </nav>
             )}
-            {loading && <div style={{ color: MUTED, padding: 24 }}>Inapakia bidhaa</div>}
+            {loading && <div style={{ color: MUTED, padding: 24 }}>{t('pos_page.loading_items')}</div>}
             {!loading && products.length === 0 && (
               <div style={{ color: MUTED, padding: 24, lineHeight: 1.5 }}>
-                {online && !offlineBoot ? 'Bado huna bidhaa za kuuza dukani. Ongeza bidhaa kwenye Stoo.' : 'Hakuna bidhaa zilizohifadhiwa kwenye kompyuta hii. Fungua POS ikiwa na mtandao mara moja.'}
+                {online && !offlineBoot ? t('pos_page.no_items_online') : t('pos_page.no_items_offline')}
               </div>
             )}
             {(!online || offlineBoot) && catalogAt && <span style={{ fontSize: 12, color: MUTED }}>Bidhaa na idadi kama zilivyokuwa {new Date(catalogAt).toLocaleString('sw-TZ')}</span>}
@@ -693,7 +696,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
             <span>{totals.left > 0 ? (credit ? `Deni ${tzs(totals.left)}` : cod ? `Atalipa akipokea ${tzs(totals.left)}` : `Bado ${tzs(totals.left)}`) : 'Imelipwa yote'}</span>
             <span>Chenji {tzs(totals.change)}</span>
           </div>
-          {!online || offlineBoot ? <span style={{ fontSize: 13, color: AMBER }}>Hakuna mtandao: mauzo yatahifadhiwa hapa na kutumwa mtandao ukirudi.</span> : null}
+          {!online || offlineBoot ? <span style={{ fontSize: 13, color: AMBER }}>{t('pos_page.offline_note')}</span> : null}
           <button type="button" data-testid="pos-confirm" onClick={confirm} disabled={submitting}
             style={{ height: 58, borderRadius: 29, border: 'none', background: BLUE, color: '#fff', fontSize: 18, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
             {submitting ? 'Inahifadhi' : 'Kamilisha mauzo'}
@@ -704,13 +707,13 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
 
       {step === 'receipt' && receipt && (
         <div style={{ maxWidth: 520, width: '100%', margin: '0 auto', padding: 16, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <strong className="pos-no-print" style={{ fontSize: 22 }}>{receipt.offline ? 'Imehifadhiwa kwenye kompyuta hii' : 'Mauzo yamekamilika'}</strong>
+          <strong className="pos-no-print" style={{ fontSize: 22 }}>{receipt.offline ? t('pos_page.saved_offline') : t('pos_page.sale_done')}</strong>
           {receipt.offline && <span className="pos-no-print" style={{ fontSize: 14, color: AMBER }}>Yatatumwa yenyewe mtandao ukirudi. Namba ya risiti ya KenteXa itatoka hapo.</span>}
           <ReceiptSlip receipt={receipt} />
           <div className="pos-no-print" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
             <button type="button" style={{ ...pill, justifyContent: 'center' }} onClick={() => window.print()}>Chapisha</button>
             <button type="button" data-testid="pos-whatsapp" style={{ ...pill, justifyContent: 'center' }}
-              onClick={() => { shareReceiptPdf(receipt, waPhone).catch(() => setError('Imeshindwa kutuma risiti. Jaribu tena.')); }}>WhatsApp (PDF)</button>
+              onClick={() => { shareReceiptPdf(receipt, waPhone).catch(() => setError(t('pos_page.err_receipt'))); }}>WhatsApp (PDF)</button>
             <button type="button" data-testid="pos-pdf" style={{ ...pill, justifyContent: 'center' }} onClick={() => downloadReceiptPdf(receipt)}>Pakua PDF</button>
             <span style={{ ...pill, justifyContent: 'center', cursor: 'default', color: MUTED }}>
               {receipt.offline ? 'SMS mtandao ukirudi' : customer.phone ? 'SMS imetumwa' : 'SMS: hakuna simu'}
@@ -719,7 +722,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           {receipt.server && Number(receipt.balanceDue) > 0 && (
             <button type="button" className="pos-no-print" style={pill} onClick={collectBalance}>Amelipa salio {tzs(receipt.balanceDue)}</button>
           )}
-          {receipt.server && <button type="button" className="pos-no-print" style={pill} onClick={shipIt}>Tuma mzigo kwa mteja</button>}
+          {receipt.server && <button type="button" className="pos-no-print" style={pill} onClick={shipIt}>{t('pos_page.ship')}</button>}
           <button type="button" data-testid="pos-new-sale" className="pos-no-print" onClick={resetSale}
             style={{ height: 56, borderRadius: 28, border: 'none', background: BLUE, color: '#fff', fontSize: 17, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
             Mauzo mapya
@@ -734,7 +737,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
               <strong style={{ fontSize: 17 }}>Historia ya mauzo</strong>
               <button type="button" aria-label="Funga" style={pill} onClick={() => setHistory(null)}>×</button>
             </div>
-            {history.loading && <div style={{ color: MUTED }}>Inapakia</div>}
+            {history.loading && <div style={{ color: MUTED }}>{t('pos_page.loading')}</div>}
             {history.rows.map((s) => (
               <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '10px 0', borderBottom: `1px solid ${LINE}`, fontSize: 14 }}>
                 <span style={{ display: 'flex', flexDirection: 'column' }}>
@@ -747,7 +750,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
                 </span>
               </div>
             ))}
-            {!history.loading && history.rows.length === 0 && <div style={{ color: MUTED }}>Bado hakuna mauzo.</div>}
+            {!history.loading && history.rows.length === 0 && <div style={{ color: MUTED }}>{t('pos_page.no_sales')}</div>}
           </div>
         </div>
       )}
