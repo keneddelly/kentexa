@@ -1,0 +1,145 @@
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { DataSource } from 'typeorm';
+import { createHmac, timingSafeEqual } from 'crypto';
+import { MailService } from '../mail/mail.service';
+import { FRONTEND_URL } from '../config/urls.config';
+
+const BATCH = 20;
+const MAX_ATTEMPTS = 4;
+const clean = (v: unknown) => String(v ?? '').trim();
+const escapeHtml = (v: string) => v.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] as string));
+@Injectable()
+export class AudienceEmailCampaignService {
+  private readonly logger = new Logger(AudienceEmailCampaignService.name);
+  private running = false;
+  constructor(private readonly db: DataSource, private readonly mail: MailService) {}
+
+  private token(subscriberId: number): string {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) throw new Error('JWT_SECRET is not configured');
+    const payload = Buffer.from(String(subscriberId)).toString('base64url');
+    const signature = createHmac('sha256', secret).update(payload).digest('base64url');
+    return payload + '.' + signature;
+  }
+  private verifyToken(token: string): number | null {
+    try {
+      const [payload, signature] = String(token || '').split('.');
+      if (!payload || !signature || !process.env.JWT_SECRET) return null;
+      const expected = createHmac('sha256', process.env.JWT_SECRET).update(payload).digest();
+      const actual = Buffer.from(signature, 'base64url');
+      if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
+      const id = Number(Buffer.from(payload, 'base64url').toString('utf8'));
+      return Number.isSafeInteger(id) && id > 0 ? id : null;
+    } catch { return null; }
+  }
+
+  async list() {
+    return this.db.query(`SELECT c.id,c.name,c.subject,c.status,c."recipientCount",c."sentCount",c."failedCount",c."queuedAt",c."completedAt",c."createdAt",
+      COUNT(d.id)::int AS "deliveryCount",
+      COUNT(d.id) FILTER (WHERE d.status='pending')::int AS pending,
+      COUNT(d.id) FILTER (WHERE d.status='sent')::int AS sent,
+      COUNT(d.id) FILTER (WHERE d.status='failed')::int AS failed
+      FROM public.audience_email_campaign c LEFT JOIN public.audience_email_campaign_delivery d ON d."campaignId"=c.id
+      GROUP BY c.id ORDER BY c.id DESC LIMIT 100`);
+  }
+
+  async create(body: any, adminId?: number) {
+    const name=clean(body?.name).slice(0,160), subject=clean(body?.subject).slice(0,200), message=clean(body?.body);
+    if (!name || !subject || !message) throw new BadRequestException('Jaza jina la kampeni, subject na ujumbe.');
+    if (message.length > 12000) throw new BadRequestException('Ujumbe ni mrefu sana (kiwango ni herufi 12,000).');
+    const rows=await this.db.query(`INSERT INTO public.audience_email_campaign(name,subject,body,"createdBy") VALUES($1,$2,$3,$4) RETURNING id,name,subject,body,status,"createdAt"`,[name,subject,message,adminId || null]);
+    return rows[0];
+  }
+
+  async preview(id: number) {
+    const rows=await this.db.query(`SELECT id,name,subject,body,status FROM public.audience_email_campaign WHERE id=$1`,[id]);
+    if (!rows.length) throw new NotFoundException('Kampeni haijapatikana.');
+    const [eligible]=await this.db.query(`SELECT COUNT(*)::int AS count FROM public.audience_subscriber
+      WHERE status='active' AND "consentStatus"='verified' AND "consentedAt" IS NOT NULL AND "consentEvidence" IS NOT NULL`);
+    return {campaign:rows[0],eligibleRecipients:eligible.count};
+  }
+
+  async queue(id: number) {
+    return this.db.transaction(async manager => {
+      const rows=await manager.query(`SELECT * FROM public.audience_email_campaign WHERE id=$1 FOR UPDATE`,[id]);
+      const campaign=rows[0];
+      if (!campaign) throw new NotFoundException('Kampeni haijapatikana.');
+      if (campaign.status !== 'draft') throw new BadRequestException('Kampeni hii tayari imewekwa kwenye foleni au imefungwa.');
+      const inserted=await manager.query(`INSERT INTO public.audience_email_campaign_delivery("campaignId","subscriberId")
+        SELECT $1,s.id FROM public.audience_subscriber s
+        WHERE s.status='active' AND s."consentStatus"='verified' AND s."consentedAt" IS NOT NULL AND s."consentEvidence" IS NOT NULL
+        ON CONFLICT("campaignId","subscriberId") DO NOTHING RETURNING id`,[id]);
+      if (!inserted.length) throw new BadRequestException('Hakuna subscriber mwenye ruhusa ya marketing iliyothibitishwa. Hakuna email iliyotumwa.');
+      await manager.query(`UPDATE public.audience_email_campaign SET status='sending',"recipientCount"=$2,"queuedAt"=now(),"updatedAt"=now() WHERE id=$1`,[id,inserted.length]);
+      return {id,queued:inserted.length,status:'sending'};
+    });
+  }
+
+  async cancel(id: number) {
+    const rows=await this.db.query(`UPDATE public.audience_email_campaign SET status='cancelled',"updatedAt"=now()
+      WHERE id=$1 AND status IN ('draft','sending') RETURNING id,status`,[id]);
+    if (!rows.length) throw new BadRequestException('Kampeni haiwezi kusitishwa katika hali yake ya sasa.');
+    await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='failed',"lastError"='Campaign cancelled',"claimedAt"=NULL
+      WHERE "campaignId"=$1 AND status='pending'`,[id]);
+    return rows[0];
+  }
+
+  async unsubscribePage(token: string): Promise<string> {
+    if (!this.verifyToken(token)) return '<!doctype html><html><body><h2>Link si sahihi au imeisha muda.</h2></body></html>';
+    return '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="font-family:Arial;max-width:520px;margin:48px auto;padding:20px"><h2>Unsubscribe from Kentexa emails</h2><p>Confirm below to stop marketing emails from Kentexa.</p><form method="post" action="/audience-subscribers/unsubscribe"><input type="hidden" name="token" value="'+escapeHtml(token)+'"><button style="padding:12px 18px;background:#111827;color:white;border:0;border-radius:8px">Unsubscribe</button></form></body></html>';
+  }
+  async unsubscribe(token: string) {
+    const id=this.verifyToken(token);
+    if (!id) throw new BadRequestException('Unsubscribe link si sahihi.');
+    const rows=await this.db.query(`UPDATE public.audience_subscriber SET status='unsubscribed',"updatedAt"=now() WHERE id=$1 RETURNING id`,[id]);
+    if (!rows.length) throw new NotFoundException('Subscriber hajapatikana.');
+    return {unsubscribed:true};
+  }
+
+  @Cron('*/5 * * * *', { name: 'audience-email-campaign-dispatch' })
+  async dispatch(): Promise<void> {
+    if (this.running || !process.env.MAIL_USER || !process.env.MAIL_PASS || !process.env.JWT_SECRET) return;
+    this.running=true;
+    try {
+      await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='failed',"claimedAt"=NULL,"lastError"=COALESCE("lastError",'Delivery expired')
+        WHERE status='sending' AND attempts >= $1 AND "claimedAt" < now()-interval '20 minutes'`,[MAX_ATTEMPTS]);
+      const jobs=await this.db.transaction(async manager=>manager.query(`WITH picked AS (
+        SELECT d.id FROM public.audience_email_campaign_delivery d JOIN public.audience_email_campaign c ON c.id=d."campaignId"
+        WHERE (d.status='pending' OR (d.status='sending' AND d."claimedAt" < now()-interval '20 minutes')) AND d.attempts < $1 AND c.status='sending'
+        ORDER BY d.id LIMIT $2 FOR UPDATE OF d SKIP LOCKED
+      ) UPDATE public.audience_email_campaign_delivery d SET status='sending',attempts=d.attempts+1,"claimedAt"=now()
+        FROM picked WHERE d.id=picked.id RETURNING d.id,d."campaignId",d."subscriberId",d.attempts`,[MAX_ATTEMPTS,BATCH]));
+      for (const job of jobs) {
+        try {
+          const [row]=await this.db.query(`SELECT c.subject,c.body,s.email,s.id AS "subscriberId"
+            FROM public.audience_email_campaign c JOIN public.audience_subscriber s ON s.id=$2
+            WHERE c.id=$1 AND c.status='sending' AND s.status='active' AND s."consentStatus"='verified'
+              AND s."consentedAt" IS NOT NULL AND s."consentEvidence" IS NOT NULL`,[job.campaignId,job.subscriberId]);
+          if (!row) {
+            await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='failed',"lastError"='Subscriber no longer eligible',"claimedAt"=NULL WHERE id=$1`,[job.id]);
+            continue;
+          }
+          const token=this.token(Number(row.subscriberId));
+          const unsubscribeUrl=process.env.BACKEND_URL + '/audience-subscribers/unsubscribe?token=' + encodeURIComponent(token);
+          const paragraphs=String(row.body).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>'<p style="font-size:15px;line-height:1.65;color:#273449;margin:0 0 14px">'+escapeHtml(x)+'</p>').join('');
+          const html='<div style="font-family:Arial,Helvetica,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:#111827"><div style="font-size:25px;font-weight:800">Kentexa</div><div style="padding:20px 0">'+paragraphs+'<p style="margin-top:24px"><a href="'+FRONTEND_URL+'/" style="color:#1d4ed8;font-weight:700">Tembelea Kentexa</a></p></div><hr style="border:0;border-top:1px solid #e5e7eb"><p style="font-size:12px;color:#64748b">Umepokea ujumbe huu kwa sababu ulijiunga na taarifa za Bishoo Tanzania. <a href="'+escapeHtml(unsubscribeUrl)+'" style="color:#64748b">Jiondoe kwenye email za matangazo</a>.</p></div>';
+          const ok=await this.mail.sendCampaignEmail(String(row.email),String(row.subject),html,String(row.body),unsubscribeUrl);
+          if (!ok) throw new Error('SMTP delivery failed');
+          await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='sent',"sentAt"=now(),"claimedAt"=NULL,"lastError"=NULL WHERE id=$1`,[job.id]);
+        } catch(error:any) {
+          await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status=CASE WHEN attempts >= $2 THEN 'failed' ELSE 'pending' END,
+            "lastError"=$3,"claimedAt"=NULL WHERE id=$1`,[job.id,MAX_ATTEMPTS,String(error?.message||error).slice(0,500)]);
+          this.logger.warn('Audience campaign delivery '+job.id+' failed');
+        }
+      }
+      await this.db.query(`UPDATE public.audience_email_campaign c SET
+        "sentCount"=(SELECT COUNT(*)::int FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status='sent'),
+        "failedCount"=(SELECT COUNT(*)::int FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status='failed'),
+        status=CASE WHEN NOT EXISTS(SELECT 1 FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status IN ('pending','sending')) THEN 'completed' ELSE c.status END,
+        "completedAt"=CASE WHEN NOT EXISTS(SELECT 1 FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status IN ('pending','sending')) THEN COALESCE(c."completedAt",now()) ELSE c."completedAt" END
+        WHERE c.status='sending'`);
+    } catch(error:any) { this.logger.error('Audience email dispatcher failed: '+String(error?.message||error)); }
+    finally { this.running=false; }
+  }
+}

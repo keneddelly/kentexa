@@ -62,6 +62,8 @@ import { SeriesEmailNotificationService } from './series-email-notification.serv
 import { SeriesController } from './series.controller';
 import { AudienceSubscribersController } from './audience-subscribers.controller';
 import { AudienceSubscribersService } from './audience-subscribers.service';
+import { AudienceEmailCampaignController, AudienceEmailUnsubscribeController } from './audience-email-campaign.controller';
+import { AudienceEmailCampaignService } from './audience-email-campaign.service';
 import { TopicsAdminController } from './topics-admin.controller';
 
 @Module({
@@ -90,10 +92,11 @@ import { TopicsAdminController } from './topics-admin.controller';
     ActivityModule,
     SearchModule,
   ],
-  controllers: [FollowerDigestController, FeedController, EngagementsController, CommentsController, CommunitiesController, HashtagsController, MentionsController, WriterWeekController, FeedTraysController, PostViewsController, SeriesController, AudienceSubscribersController, TopicsAdminController, WriterOutreachController],
+  controllers: [FollowerDigestController, FeedController, EngagementsController, CommentsController, CommunitiesController, HashtagsController, MentionsController, WriterWeekController, FeedTraysController, PostViewsController, SeriesController, AudienceSubscribersController, AudienceEmailCampaignController, AudienceEmailUnsubscribeController, TopicsAdminController, WriterOutreachController],
   providers: [
     SeriesService,
     AudienceSubscribersService,
+    AudienceEmailCampaignService,
     SeriesEmailNotificationService,
     FollowerDigestService,
     WriterOutreachService,

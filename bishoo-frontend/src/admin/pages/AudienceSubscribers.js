@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import Sidebar from '../components/Sidebar';
 import api from '../../api/api';
+import AudienceEmailCampaigns from './AudienceEmailCampaigns';
 const INK='#0f1419',MUTED='#536471',LINE='#e5e7eb';
 const btn={border:0,borderRadius:9,padding:'10px 15px',background:INK,color:'#fff',fontWeight:700,cursor:'pointer'};
 function parseCsv(text){
@@ -36,6 +37,7 @@ export default function AudienceSubscribers({activePage,onNavigate,onLogout}){
       {fileName&&<p style={{fontSize:13,color:INK}}>Faili: {fileName} · {fileRows.length} email za kipekee</p>}
       <button type="button" style={{...btn,opacity:busy||!fileRows.length?0.65:1}} disabled={busy||!fileRows.length} onClick={importRows}>{busy?'Inaingiza...':'Import subscribers'}</button>
     </section>
+    <AudienceEmailCampaigns />
     <div style={{display:'flex',gap:10,marginBottom:12}}><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tafuta email..." style={{flex:1,minWidth:0,padding:11,border:'1px solid #cbd5e1',borderRadius:9}}/><button onClick={refresh} style={btn}>Refresh</button></div>
     <div style={{background:'#fff',border:'1px solid '+LINE,borderRadius:12,overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:720}}><thead><tr>{['Email','Chanzo','Status','Consent','Akaunti','Ukaguzi'].map(x=><th key={x} style={{textAlign:'left',padding:12,fontSize:12,color:MUTED,borderBottom:'1px solid '+LINE}}>{x}</th>)}</tr></thead><tbody>
       {loading?<tr><td colSpan="6" style={{padding:24,textAlign:'center'}}>Inapakia...</td></tr>:data.rows?.length?data.rows.map(row=><tr key={row.id}><td style={{padding:12,borderBottom:'1px solid '+LINE,fontSize:13}}>{row.email}</td><td style={{padding:12,borderBottom:'1px solid '+LINE,fontSize:12}}>{row.sourceLabel||row.source}</td><td style={{padding:12,borderBottom:'1px solid '+LINE,fontSize:12}}>{row.status}</td><td style={{padding:12,borderBottom:'1px solid '+LINE,fontSize:12}}>{row.consentStatus}</td><td style={{padding:12,borderBottom:'1px solid '+LINE,fontSize:12}}>{row.userId?'Registered':'Subscriber'}</td><td style={{padding:12,borderBottom:'1px solid '+LINE}}>{row.consentStatus==='unverified'?<div style={{display:'flex',gap:6}}><button onClick={()=>review(row,'verified')} style={{...btn,padding:'6px 9px',fontSize:11}}>Verify</button><button onClick={()=>review(row,'rejected')} style={{...btn,padding:'6px 9px',fontSize:11,background:'#991b1b'}}>Reject</button></div>:<span style={{fontSize:12,color:MUTED}}>—</span>}</td></tr>):<tr><td colSpan="6" style={{padding:24,textAlign:'center',color:MUTED}}>Hakuna subscribers bado.</td></tr>}
