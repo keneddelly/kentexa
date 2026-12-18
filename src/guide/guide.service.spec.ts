@@ -2,10 +2,10 @@ import { GuideService } from './guide.service';
 
 describe('GuideService semantic intent priority', () => {
   it('uses the understood goal before an overlapping keyword lesson', async () => {
-    const manager = { query: jest.fn().mockResolvedValue([]) };
+    const transactionManager = { query: jest.fn().mockResolvedValue([]) };
     const db = {
       query: jest.fn().mockResolvedValue([]),
-      transaction: jest.fn((work: (manager: typeof manager) => Promise<unknown>) => work(manager)),
+      transaction: jest.fn((work: (manager: typeof transactionManager) => Promise<unknown>) => work(transactionManager)),
     };
     const discovery = { discover: jest.fn().mockResolvedValue(null) };
     const intent = { classify: jest.fn().mockResolvedValue('create_post') };
@@ -22,10 +22,10 @@ describe('GuideService semantic intent priority', () => {
   });
 
   it('keeps deterministic phrase matching when semantic classification is unavailable', async () => {
-    const manager = { query: jest.fn().mockResolvedValue([]) };
+    const transactionManager = { query: jest.fn().mockResolvedValue([]) };
     const db = {
       query: jest.fn().mockResolvedValue([]),
-      transaction: jest.fn((work: (manager: typeof manager) => Promise<unknown>) => work(manager)),
+      transaction: jest.fn((work: (manager: typeof transactionManager) => Promise<unknown>) => work(transactionManager)),
     };
     const discovery = { discover: jest.fn().mockResolvedValue(null) };
     const intent = { classify: jest.fn().mockResolvedValue(null) };
