@@ -26,8 +26,14 @@ export class EsterDiscoveryService {
   private isDiscoveryRequest(question: string): boolean {
     const q = question.toLowerCase();
     const item = /(camera|kamera|phone|simu|laptop|computer|tv|fridge|furniture|samani|car|gari|house|nyumba|land|kiwanja|property|camera|cctv|plumber|fund[iy]|electrician|fundi|cleaning|usafi|service|huduma|classified|tangazo|second hand|used item|product|bidhaa)/i.test(q);
-    const intent = /(i need|i want|looking for|find me|search for|recommend|suggest|buy|purchase|where can i get|nahitaji|nataka|natafuta|ninunue|unanishauri|nisaidie kupata|acheter|je cherche|j'ai besoin|trouver|recommander)/i.test(q);
-    return item && intent;
+    const intent = /(i need|i want|looking for|searching for|find me|find|search for|search|recommend|suggest|buy|purchase|where can i get|nahitaji|nataka|natafuta|ninunue|unanishauri|nisaidie kupata|acheter|je cherche|j'ai besoin|trouver|recommander)/i.test(q);
+    // Short noun phrases are common search requests in chat ("camera",
+    // "camera for home", "used iPhone"). Treat them as discovery unless
+    // they are clearly asking an informational question.
+    const words = q.trim().split(/\\s+/).filter(Boolean);
+    const shortSearch = words.length > 0 && words.length <= 6
+      && !/^(what|why|when|who|how|is|are|does|do|can|tell me|explain)\\b/i.test(q.trim());
+    return item && (intent || shortSearch);
   }
 
   private plain(value: unknown): string {
