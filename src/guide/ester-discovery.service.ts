@@ -29,7 +29,7 @@ export class EsterDiscoveryService {
     // A person describing an item they want to SELL or advertise is asking
     // how to use Kentexa as a seller, not asking Ester to find that item.
     // Route those requests to the reviewed seller/classified lessons.
-    const sellerIntent = /\b(i want to sell|i need to sell|sell my|selling my|list my|put .* up for sale|post (an ad|an advert|a listing)|advertise my|for sale|nataka kuuza|ninataka kuuza|nauza|kuuza bidhaa|kuuza kitu|weka tangazo|tangaza bidhaa|tangaza kitu|vendre mon|je veux vendre|mettre .* en vente|publier une annonce)\b/i.test(q);
+    const sellerIntent = /\b(i want to sell|i need to sell|sell my|selling my|list my|put .* up for sale|post (an ad|an advert|a listing)|advertise my|nataka kuuza|ninataka kuuza|nauza|kuuza bidhaa|kuuza kitu|weka tangazo|tangaza bidhaa|tangaza kitu|vendre mon|je veux vendre|mettre .* en vente|publier une annonce)\b/i.test(q);
     if (sellerIntent) return false;
     const intent = /(i need|i want|looking for|searching for|find me|find|search for|search|recommend|suggest|buy|purchase|where can i get|nahitaji|nataka|natafuta|ninunue|unanishauri|nisaidie kupata|acheter|je cherche|j'ai besoin|trouver|recommander)/i.test(q);
     // Short noun phrases are common search requests in chat ("camera",
