@@ -157,7 +157,7 @@ export function answerFromLogisticsResources(question: string): GuideAnswer | nu
 }
 
 export function getLogisticsResourceIntents(): Array<{ key: string; examples: string[] }> {
-  return LESSONS.map((lesson) => ({ key: lesson.key, examples: lesson.phrases.slice(0, 3) }));
+  return LESSONS.map((lesson) => ({ key: lesson.key, examples: lesson.phrases.slice(0, 10) }));
 }
 
 export function answerFromLogisticsResourceIntent(question: string, key: string): GuideAnswer | null {
