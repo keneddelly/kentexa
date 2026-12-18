@@ -42,7 +42,7 @@ export class SeriesEmailNotificationService {
       );
       const claimed: Array<{ id: string; subscriptionId: number; postId: number; attempts: number }> =
         await this.db.transaction(async (manager) => manager.query(
-          \`WITH picked AS (
+          `WITH picked AS (
              SELECT id FROM public.content_series_email_delivery
               WHERE attempts < $1
                 AND (status = 'pending' OR (status = 'sending' AND "claimedAt" < now() - interval '15 minutes'))
@@ -54,26 +54,26 @@ export class SeriesEmailNotificationService {
               SET status = 'sending', "claimedAt" = now(), attempts = d.attempts + 1
              FROM picked
             WHERE d.id = picked.id
-           RETURNING d.id::text, d."subscriptionId", d."postId", d.attempts\`,
+           RETURNING d.id::text, d."subscriptionId", d."postId", d.attempts`,
           [MAX_ATTEMPTS, BATCH_SIZE],
         ));
 
       for (const job of claimed) {
         try {
           const [row] = await this.db.query(
-            \`SELECT sub.email, sub.id AS "subscriptionId", s.id AS "seriesId", s.title AS "seriesTitle",
+            `SELECT sub.email, sub.id AS "subscriptionId", s.id AS "seriesId", s.title AS "seriesTitle",
                     e.title AS "episodeTitle", x.title AS "postTitle"
                FROM public.content_series_email_subscription sub
                JOIN public.content_series s ON s.id = sub."seriesId"
                JOIN public.content_series_episode e ON e."seriesId" = s.id AND e."postId" = $2::int
                JOIN public.business_feed_item x ON x.id = e."postId"
               WHERE sub.id = $1::int AND sub.status = 'active' AND s.status = 'published'
-                AND \` + PUBLIC_TO_GUESTS('x'),
+                AND ` + PUBLIC_TO_GUESTS('x'),
             [job.subscriptionId, job.postId],
           );
           if (!row) {
             await this.db.query(
-              \`UPDATE public.content_series_email_delivery SET status = 'failed', "lastError" = 'Subscription or episode is no longer eligible', "claimedAt" = NULL WHERE id = $1::bigint\`,
+              `UPDATE public.content_series_email_delivery SET status = 'failed', "lastError" = 'Subscription or episode is no longer eligible', "claimedAt" = NULL WHERE id = $1::bigint`,
               [job.id],
             );
             result.skipped += 1;
@@ -104,17 +104,17 @@ export class SeriesEmailNotificationService {
           );
           if (!ok) throw new Error('SMTP delivery failed');
           await this.db.query(
-            \`UPDATE public.content_series_email_delivery SET status = 'sent', "sentAt" = now(), "claimedAt" = NULL, "lastError" = NULL WHERE id = $1::bigint\`,
+            `UPDATE public.content_series_email_delivery SET status = 'sent', "sentAt" = now(), "claimedAt" = NULL, "lastError" = NULL WHERE id = $1::bigint`,
             [job.id],
           );
           result.sent += 1;
         } catch (error: any) {
           const message = String(error?.message || error).slice(0, 500);
           await this.db.query(
-            \`UPDATE public.content_series_email_delivery
+            `UPDATE public.content_series_email_delivery
                 SET status = CASE WHEN attempts >= $2 THEN 'failed' ELSE 'pending' END,
                     "lastError" = $3, "claimedAt" = NULL
-              WHERE id = $1::bigint\`,
+              WHERE id = $1::bigint`,
             [job.id, MAX_ATTEMPTS, message],
           ).catch(() => undefined);
           this.logger.warn('Series email delivery job ' + job.id + ' failed: ' + message);
