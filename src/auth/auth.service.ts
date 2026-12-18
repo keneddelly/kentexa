@@ -338,6 +338,7 @@ export class AuthService {
     } as any);
 
     await this.userRepo.save(user);
+    await this.linkAudienceSubscriber(user as unknown as User);
     if (referrer) {
       await this.verification.recordReferralRegistration(referrer, user as unknown as User).catch(() => {});
     } else if (dto.referralCode && this.advertisers) {
