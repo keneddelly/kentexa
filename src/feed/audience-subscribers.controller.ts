@@ -13,6 +13,7 @@ export class AudienceSubscribersController{
     return this.service.adminList({search,status,consentStatus,limit:Number(limit)||50,offset:Number(offset)||0});
   }
   @Post('admin/import') import(@Body() body:any){return this.service.importLegacy(body?.rows);}
+  @Patch('admin/bulk-consent') bulkConsent(@Body() body:any){return this.service.bulkReviewConsent(body);}
   @Patch('admin/:id/consent') consent(@Param('id',ParseIntPipe) id:number,@Body() body:any){return this.service.reviewConsent(id,body);}
   @Patch('admin/:id/status') status(@Param('id',ParseIntPipe) id:number,@Body('status') status:string){return this.service.setStatus(id,status);}
 }
