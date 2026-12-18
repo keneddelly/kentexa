@@ -85,15 +85,11 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
         </div>
       )}
       {open && (
-        <div data-testid="ester-floating-panel" style={{
-          position: 'fixed', zIndex: 1502, right: 12,
-          top: 'max(12px, env(safe-area-inset-top))',
-          bottom: 'calc(76px + env(safe-area-inset-bottom))',
-          width: 'min(400px, calc(100vw - 24px))',
-          maxHeight: 620, minHeight: 0, display: 'flex', flexDirection: 'column',
-          background: '#fff', borderRadius: 18,
-          boxShadow: '0 14px 48px rgba(15,23,42,0.24)', overflow: 'hidden',
-          border: '1px solid #e2e8f0',
+        <div data-testid="ester-floating-panel" role="dialog" aria-modal="true" aria-label="Ester customer care" style={{
+          position: 'fixed', zIndex: 20000, inset: 0,
+          width: '100vw', height: '100dvh', minHeight: 0,
+          display: 'flex', flexDirection: 'column',
+          background: '#fff', borderRadius: 0, overflow: 'hidden',
         }}>
           <Suspense fallback={<div style={{ padding: 20, color: '#64748b' }}>Ester...</div>}>
             <EsterChat
