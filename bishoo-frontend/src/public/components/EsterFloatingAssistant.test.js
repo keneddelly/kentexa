@@ -1,0 +1,35 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import EsterFloatingAssistant from './EsterFloatingAssistant';
+
+jest.mock('../pages/KentexaGuide', () => ({
+  __esModule: true,
+  default: ({ welcomeMessage, onClose }) => (
+    <div data-testid="mock-ester-chat">
+      <span>{welcomeMessage}</span>
+      <button type="button" onClick={onClose}>close</button>
+    </div>
+  ),
+}));
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+test('greets a member by first name and opens Ester in a floating chat', async () => {
+  render(<EsterFloatingAssistant currentUser={{ id: 7, firstName: 'Kened' }} onNavigate={jest.fn()} />);
+
+  expect(screen.getByTestId('ester-welcome-preview').textContent).toContain('Mambo Kened!');
+  fireEvent.click(screen.getByTestId('ester-floating-button'));
+
+  expect(await screen.findByTestId('mock-ester-chat')).toBeTruthy();
+  expect(screen.getByText('Mambo Kened! Mimi naitwa Ester. Naweza kukusaidia kitu?')).toBeTruthy();
+  fireEvent.click(screen.getByText('close'));
+  await waitFor(() => expect(screen.queryByTestId('ester-floating-panel')).toBeNull());
+});
+
+test('does not repeat the first greeting for a returning member', () => {
+  window.localStorage.setItem('kentexa_ester_greeted_8', '1');
+  render(<EsterFloatingAssistant currentUser={{ id: 8, name: 'Kened M.' }} onNavigate={jest.fn()} />);
+  expect(screen.queryByTestId('ester-welcome-preview')).toBeNull();
+});
