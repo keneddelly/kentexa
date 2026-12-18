@@ -64,6 +64,8 @@ import { AudienceSubscribersController } from './audience-subscribers.controller
 import { AudienceSubscribersService } from './audience-subscribers.service';
 import { AudienceEmailCampaignController, AudienceEmailUnsubscribeController } from './audience-email-campaign.controller';
 import { AudienceEmailCampaignService } from './audience-email-campaign.service';
+import { AudienceCampaignRecoveryController } from './audience-campaign-recovery.controller';
+import { AudienceCampaignRecoveryService } from './audience-campaign-recovery.service';
 import { AudienceSmtpTestController } from './audience-smtp-test.controller';
 import { AudienceSmtpTestService } from './audience-smtp-test.service';
 import { TopicsAdminController } from './topics-admin.controller';
@@ -94,11 +96,12 @@ import { TopicsAdminController } from './topics-admin.controller';
     ActivityModule,
     SearchModule,
   ],
-  controllers: [FollowerDigestController, FeedController, EngagementsController, CommentsController, CommunitiesController, HashtagsController, MentionsController, WriterWeekController, FeedTraysController, PostViewsController, SeriesController, AudienceSubscribersController, AudienceEmailCampaignController, AudienceEmailUnsubscribeController, AudienceSmtpTestController, TopicsAdminController, WriterOutreachController],
+  controllers: [FollowerDigestController, FeedController, EngagementsController, CommentsController, CommunitiesController, HashtagsController, MentionsController, WriterWeekController, FeedTraysController, PostViewsController, SeriesController, AudienceSubscribersController, AudienceEmailCampaignController, AudienceEmailUnsubscribeController, AudienceCampaignRecoveryController, AudienceSmtpTestController, TopicsAdminController, WriterOutreachController],
   providers: [
     SeriesService,
     AudienceSubscribersService,
     AudienceEmailCampaignService,
+    AudienceCampaignRecoveryService,
     AudienceSmtpTestService,
     SeriesEmailNotificationService,
     FollowerDigestService,
