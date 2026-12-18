@@ -201,6 +201,20 @@ export class AuthService {
     };
   }
 
+  /** Link an existing audience subscriber when this email becomes part of a Kentexa account. */
+  private async linkAudienceSubscriber(user: User): Promise<void> {
+    if (!user?.id || !user.email) return;
+    try {
+      await this.userRepo.manager.query(
+        `UPDATE public.audience_subscriber SET "userId" = $1::int, "updatedAt" = now()
+          WHERE lower(email) = lower($2::varchar) AND "userId" IS NULL`,
+        [user.id, user.email],
+      );
+    } catch {
+      // The audience migration may not yet be deployed; account registration must never fail.
+    }
+  }
+
   // ── REGISTER WITH PHONE ───────────────────────────────────────────────
   async registerWithPhone(dto: {
     phone: string;
@@ -240,6 +254,7 @@ export class AuthService {
     } as any);
 
     await this.userRepo.save(user);
+    await this.linkAudienceSubscriber(user as unknown as User);
     if (referrer) {
       await this.verification.recordReferralRegistration(referrer, user as unknown as User).catch(() => {});
     } else if (dto.referralCode && this.advertisers) {
@@ -323,6 +338,7 @@ export class AuthService {
     } as any);
 
     await this.userRepo.save(user);
+    await this.linkAudienceSubscriber(user as unknown as User);
     if (referrer) {
       await this.verification.recordReferralRegistration(referrer, user as unknown as User).catch(() => {});
     } else if (dto.referralCode && this.advertisers) {
@@ -676,6 +692,7 @@ export class AuthService {
       ...terms,
     } as any) as unknown as User;
     await this.userRepo.save(user);
+    await this.linkAudienceSubscriber(user);
     await this.linkSocial(user, p);
     await this.welcomeNewAccount(user).catch(() => undefined);
     return user;
@@ -820,6 +837,7 @@ export class AuthService {
     const [taken] = await this.userRepo.manager.query(`SELECT id FROM public."user" WHERE LOWER(email) = $1::varchar AND id <> $2::int LIMIT 1`, [t.email, userId]);
     if (taken) throw authError(ConflictException, 'EMAIL_TAKEN', 'Barua pepe hii tayari inatumiwa na akaunti nyingine.');
     await this.userRepo.update(userId, { email: t.email, emailVerifiedAt: new Date(), otp: null, otpExpiry: null, otpAttempts: 0 } as any);
+    await this.linkAudienceSubscriber({ ...user, email: t.email } as User);
     this.journey('EMAIL_ADDED', userId, {});
     const fresh = await this.userRepo.findOne({ where: { id: userId } });
     return { user: this.serializeUser(fresh as User) };
