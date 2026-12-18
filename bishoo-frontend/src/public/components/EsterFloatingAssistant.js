@@ -4,7 +4,7 @@ const EsterChat = React.lazy(() => import('../pages/KentexaGuide'));
 
 function firstNameOf(user) {
   const value = user?.firstName || user?.displayName || user?.fullName || user?.name || '';
-  return String(value).trim().split(/\\s+/)[0] || '';
+  return String(value).trim().split(' ').filter(Boolean)[0] || '';
 }
 
 function greetingFor(user) {
@@ -68,14 +68,14 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
               isLoggedIn
               currentUser={currentUser}
               onNavigate={onNavigate}
-              onClose={() => setOpen(false)}
-              welcomeMessage={welcomeMessage}
+              onClose={() => { setOpen(false); setShowWelcome(false); }}
+              welcomeMessage={showWelcome ? welcomeMessage : ''}
             />
           </Suspense>
         </div>
       )}
       <button type="button" data-testid="ester-floating-button" aria-label="Ongea na Ester"
-        onClick={() => { setOpen((value) => !value); setShowWelcome(false); }}
+        onClick={() => setOpen((value) => !value)}
         style={{
           position: 'fixed', right: 16, bottom: 88, zIndex: 1303,
           width: 56, height: 56, borderRadius: '50%', border: '3px solid #fff',
