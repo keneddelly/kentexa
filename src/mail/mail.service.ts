@@ -12,6 +12,10 @@ export class MailService {
       host: process.env.MAIL_HOST || 'smtp.gmail.com',
       port: parseInt(process.env.MAIL_PORT || '587', 10),
       secure: process.env.MAIL_SECURE === 'true', // true for 465, false for 587
+      // Bound SMTP waits so a stalled connection cannot lock the campaign worker forever.
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 45_000,
       auth: {
         user: process.env.MAIL_USER,
         pass: process.env.MAIL_PASS,
@@ -358,7 +362,13 @@ ${message}</p>
       });
       return true;
     } catch (err) {
-      this.logger.warn('Audience campaign email failed: ' + (err as Error).message);
+      const error = err as any;
+      this.logger.error(
+        'Audience campaign SMTP failure: ' +
+        String(error?.code || 'UNKNOWN') + ' ' +
+        String(error?.responseCode || '') + ' ' +
+        String(error?.message || err).slice(0, 500),
+      );
       return false;
     }
   }
