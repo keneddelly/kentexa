@@ -127,7 +127,7 @@ export class GuideService {
     if (q.length > MAX_QUESTION) throw new BadRequestException('QUESTION_TOO_LONG');
     await this.ensureThread(userId);
     const discoveryAnswer = await this.discovery.discover(q).catch(() => null);
-    let answer = discoveryAnswer;
+    let answer: GuideAnswer = discoveryAnswer ?? answerFromKnowledge(q);
 
     // Product/service/classified discovery stays first so real catalogue results
     // (including honest no-results responses) are never replaced by generic lessons.
