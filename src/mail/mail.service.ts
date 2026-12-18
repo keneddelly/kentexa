@@ -345,10 +345,10 @@ ${message}</p>
 
 
   /** Marketing campaign email. Sender can be explicitly set to support@kentexa.com after domain authentication. */
-  async sendCampaignEmail(email: string, subject: string, html: string, text: string, unsubscribeUrl: string): Promise<boolean> {
+  async sendCampaignEmailWithResult(email: string, subject: string, html: string, text: string, unsubscribeUrl: string): Promise<{accepted:boolean;messageId?:string;error?:string}> {
     try {
       const sender = process.env.MAIL_FROM_EMAIL || process.env.MAIL_USER;
-      await this.transporter.sendMail({
+      const info = await this.transporter.sendMail({
         from: `"Kentexa" <${sender}>`,
         replyTo: process.env.MAIL_REPLY_TO || 'support@kentexa.com',
         to: email,
@@ -360,17 +360,19 @@ ${message}</p>
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
         },
       });
-      return true;
+      this.logger.log('Audience campaign SMTP accepted; messageId=' + String(info.messageId || 'unavailable'));
+      return { accepted: true, messageId: info.messageId };
     } catch (err) {
       const error = err as any;
-      this.logger.error(
-        'Audience campaign SMTP failure: ' +
-        String(error?.code || 'UNKNOWN') + ' ' +
-        String(error?.responseCode || '') + ' ' +
-        String(error?.message || err).slice(0, 500),
-      );
-      return false;
+      const detail = String(error?.code || 'UNKNOWN') + ' ' + String(error?.responseCode || '') + ' ' + String(error?.message || err).slice(0, 400);
+      this.logger.error('Audience campaign SMTP outcome requires review: ' + detail);
+      return { accepted: false, error: detail };
     }
+  }
+
+  async sendCampaignEmail(email: string, subject: string, html: string, text: string, unsubscribeUrl: string): Promise<boolean> {
+    const result = await this.sendCampaignEmailWithResult(email, subject, html, text, unsubscribeUrl);
+    return result.accepted;
   }
 
   // ── Follower post digest: one daily email, with one-click unsubscribe ────
