@@ -18,9 +18,10 @@ Ester answers only from:
 - Sending parcels, delivery options, waybill numbers, and tracking.
 - Recipient pickup and six-digit handover-code safety.
 - Applying as a delivery agent, Super Agent office, and intercity carrier.
+- Detailed parcel journeys: creating a shipment, requesting doorstep pickup, tracking by waybill, recipient office collection and six-digit handover safety, agent pickup/delivery workflow, office operations, and carrier route pricing after approval.
 - Approved product features: storefronts, POS, Uza Tena, service profiles, communities, Inbox, Live discussions, and alerts.
 
-Answers are available in Swahili, English, and French for the topics with reviewed translations. A destination button is shown only when the target is a known in-app page. Some account workflows depend on identity verification, role approval, and the user's permissions.
+Logistics lessons are grounded in `docs/how-it-works/` guides (`mtumaji.md`, `mpokeaji.md`, `wakala.md`, `ofisi.md`, `msafirishaji.md`, `muuzaji-na-huduma.md`, and `hali-za-maombi.md`). Answers are available in Swahili, English, and French for the topics with reviewed translations. A destination button is shown only when the target is a known in-app page. Some account workflows depend on identity verification, role approval, and the user's permissions.
 
 ## Intent recognition
 
@@ -42,3 +43,15 @@ Ester first checks exact reviewed lessons and live catalogue discovery. If a sup
 - Keep the answer catalogue and tests synchronized.
 - Review translations for meaning, not literal word-for-word equivalence.
 - Do not claim a feature is available to every user if it depends on account role, identity checks, or approval.
+
+
+## Current expansion: verified logistics lessons
+
+The logistics lesson module is separate from the general resource catalogue and is connected to the same exact-match and semantic-intent flow. It covers the sender, recipient, agent, office (Super Agent), and intercity carrier journeys. The intent classifier only selects one of these reviewed lesson keys; it does not generate operational instructions.
+
+Safety and accuracy rules:
+- Never ask a user to share a handover code before the parcel and the relevant person are physically present.
+- Do not claim Ester can see a parcel's live tracking status from the chat; direct the user to the Track Parcel page and waybill.
+- Do not promise a pickup, route, price, or delivery time. Availability depends on what the app displays for the route.
+- Agent, office, and carrier dashboards require the relevant role to be approved. Identity verification and role approval are separate steps.
+- Bus, truck, and van operators apply as Carriers; motorbike and courier operators apply as Agents.
