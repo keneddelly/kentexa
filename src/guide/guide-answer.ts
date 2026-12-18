@@ -1,5 +1,6 @@
 import { KB_APPROVED_FEATURES, KB_VERSION } from '../growth/knowledge/kentexa-features';
 import { answerFromExtendedResources, answerFromExtendedResourceIntent, getExtendedResourceIntents } from './ester-knowledge-resources';
+import { answerFromLogisticsResources, answerFromLogisticsResourceIntent, getLogisticsResourceIntents } from './ester-logistics-resources';
 
 type Language = 'sw' | 'en' | 'fr';
 type KnowledgeEntry = {
@@ -365,6 +366,8 @@ export function answerFromKnowledge(
   if (version < 1) return { answered: false, text: FALLBACK_SW, featureKeys: [] };
   const extendedAnswer = answerFromExtendedResources(question);
   if (extendedAnswer) return extendedAnswer;
+  const logisticsAnswer = answerFromLogisticsResources(question);
+  if (logisticsAnswer) return logisticsAnswer;
   const q = normalise(question);
   const language = detectLanguage(question);
   if ((q.includes('huduma') && q.includes('biashara')) || (q.includes('services') && q.includes('business'))) {
@@ -423,6 +426,7 @@ export function getGuideIntentCandidates(): Array<{ key: string; examples: strin
   return [
     ...KNOWLEDGE.map((entry) => ({ key: entry.key, examples: entry.keywords.slice(0, 3) })),
     ...getExtendedResourceIntents(),
+    ...getLogisticsResourceIntents(),
   ];
 }
 
@@ -441,5 +445,6 @@ export function answerFromKnowledgeIntent(question: string, intentKey: string): 
       } : {}),
     };
   }
-  return answerFromExtendedResourceIntent(question, intentKey);
+  return answerFromExtendedResourceIntent(question, intentKey)
+    ?? answerFromLogisticsResourceIntent(question, intentKey);
 }
