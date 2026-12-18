@@ -30,6 +30,10 @@ import { evaluateDestination } from './navigation/navigationPolicy';
 import { unavailableNotice } from './navigation/unavailableNotice';
 import HomeFeed           from './public/pages/HomeFeed';
 import { photoSkipped }   from './utils/photoLater';
+import { peekGuestJoin, takeGuestJoin } from './public/utils/guestJoin';
+
+// True while a sign-up that began from a comment is finishing: the photo and onboarding steps wait.
+let guestJoinSignup = false;
 import { isReturningVisitor } from './utils/visits';
 import { holdWelcomeSteps, isCheckoutBuyer } from './utils/checkoutBuyer';
 import BottomNav      from './public/components/BottomNav';
@@ -660,6 +664,7 @@ function App() {
   }, [navigation]);
 
   const handleLoginSuccess = async (data, options = {}) => {
+    guestJoinSignup = !!peekGuestJoin();
     try {
       if (data) await acceptAuthResponse(data);
       if (options.refreshOnly) await refreshContext();
@@ -687,6 +692,13 @@ function App() {
         setNavParams(null);
         // Signed in from the checkout: straight on to the order; photo and welcome wait for Home.
         const fromCheckout = isCheckoutBuyer();
+        // Owner-approved 2026-12-13: a guest who signed up from a comment returns straight to that post.
+        const guestJoin = fromCheckout ? null : takeGuestJoin();
+        if (guestJoin) {
+          try { localStorage.removeItem('kentexa_after_login'); } catch { /* storage blocked */ }
+          setPage(guestJoin.destination);
+          return;
+        }
         // A new account (photo or welcome still to come) keeps its sign-up choice: it is handed to
         // the photo and welcome steps through kentexa_after_login, which both already honour.
         // Without this a new ad sign-up landed on Home and the chosen service was lost.
@@ -773,6 +785,7 @@ function App() {
         setCurrentUser(res.data);
         localStorage.setItem('kentexa_user', JSON.stringify(res.data));
         if (isCheckoutBuyer()) return; // signed in from the checkout: these wait for Home
+        if (guestJoinSignup) return; // signed up from a comment: back to the post first
         if (!res.data.avatarUrl && !photoSkipped(res.data.id)) setPage('AddProfilePhoto');
         else if (res.data.onboardingCompleted === false) setPage('Onboarding');
       }).catch(() => {});

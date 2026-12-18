@@ -17,14 +17,36 @@ export const askToJoin = (detail) => {
   return true;
 };
 
+const GUEST_JOIN_KEY = 'kx_guest_join';
+
 /** Where to come back after registering (the existing kentexa_after_login step), and the reply. */
 export const rememberGuestPlace = (destination, draft) => {
   try {
     if (destination) window.localStorage.setItem('kentexa_after_login', destination);
+    // Owner-approved 2026-12-13: a guest who signs up from a comment goes straight back to the post.
+    // The photo and onboarding steps are skipped for that sign-up; Home reminds them later.
+    if (destination) window.localStorage.setItem(GUEST_JOIN_KEY, JSON.stringify({ destination, at: Date.now() }));
     if (draft && String(draft.body || '').trim()) {
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, body: String(draft.body).slice(0, 2000), at: Date.now() }));
     }
   } catch { /* storage off: they come back to Home instead */ }
+};
+
+/** The guest-join destination, if a guest started signing up from a comment (fresh only). Does not clear it. */
+export const peekGuestJoin = () => {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(GUEST_JOIN_KEY) || 'null');
+    if (!v || !v.destination) return null;
+    if (Date.now() - Number(v.at) > DRAFT_MS) { window.localStorage.removeItem(GUEST_JOIN_KEY); return null; }
+    return v;
+  } catch { return null; }
+};
+
+/** Reads and clears the guest-join destination once the sign-up has finished. */
+export const takeGuestJoin = () => {
+  const v = peekGuestJoin();
+  try { window.localStorage.removeItem(GUEST_JOIN_KEY); } catch { /* storage off */ }
+  return v;
 };
 
 /** The reply a guest wrote on this post before registering (fresh only); read once. */
