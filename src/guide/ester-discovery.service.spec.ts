@@ -52,7 +52,13 @@ describe('EsterDiscoveryService', () => {
     'looking for a camera',
     'camera for home',
     'need camera',
-  ])('treats a short product phrase as a live discovery request: %s', async (question) => {
+    'voice recorder',
+    'dictaphone',
+    'audio recorder',
+    'kinasa sauti',
+    'portable document scanner',
+    'looking for a voice recorder',
+  ])('treats a product phrase, including an unfamiliar category, as live discovery: %s', async (question) => {
     const result = await discovery.discover(question);
     expect(parser.parse).toHaveBeenCalledWith(question);
     expect(products.search).toHaveBeenCalled();
@@ -60,6 +66,17 @@ describe('EsterDiscoveryService', () => {
     expect(result?.recommendations).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: 'product', title: 'Home security camera' }),
     ]));
+  });
+
+  it.each([
+    'What is a voice recorder?',
+    'How does a camera work?',
+    'Hello',
+    'Asante',
+  ])('does not treat ordinary conversation or an information question as discovery: %s', async (question) => {
+    expect(await discovery.discover(question)).toBeNull();
+    expect(parser.parse).not.toHaveBeenCalled();
+    expect(products.search).not.toHaveBeenCalled();
   });
 
   it('does not query other listing types when the search intent is specifically a product', async () => {
