@@ -162,7 +162,7 @@ export class AudienceEmailCampaignService {
         "sentCount"=(SELECT COUNT(*)::int FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status='sent'),
         "failedCount"=(SELECT COUNT(*)::int FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status='failed'),
         status=CASE WHEN NOT EXISTS(SELECT 1 FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status IN ('pending','sending','unknown')) THEN 'completed' ELSE c.status END,
-        "completedAt"=CASE WHEN NOT EXISTS(SELECT 1 FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status IN ('pending','sending')) THEN COALESCE(c."completedAt",now()) ELSE c."completedAt" END
+        "completedAt"=CASE WHEN NOT EXISTS(SELECT 1 FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status IN ('pending','sending','unknown')) THEN COALESCE(c."completedAt",now()) ELSE c."completedAt" END
         WHERE c.status='sending'`);
     } catch(error:any) { this.logger.error('Audience email dispatcher failed: '+String(error?.message||error)); }
     finally { this.running=false; }
