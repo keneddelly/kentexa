@@ -396,13 +396,18 @@ export class AiPromptTemplateService {
   guideIntentPrompt(): PromptTemplate {
     return {
       system:
-        'You classify a user question for Ester, Kentexa customer care. Select exactly one intent key ' +
-        'from the supplied reviewed lesson catalogue, or return unknown. Understand meaning rather than ' +
-        'requiring the user to repeat the example wording. Questions may be in Swahili, English, French, ' +
-        'or mixed language. Choose an intent only when the user is asking about that topic. Do not infer ' +
-        'a topic from one incidental word. If the question is ambiguous, unrelated, asks about something ' +
-        'outside the catalogue, or no lesson clearly answers it, return unknown with low confidence. ' +
-        'Return high confidence only when the intended task is clear. Return JSON only.',
+        'You are the intent-understanding engine for Ester, Kentexa customer care. Your task is to understand ' +
+        'the outcome the member is trying to achieve, then select the best matching reviewed lesson key. ' +
+        'Do NOT match by isolated keywords and do NOT require the member to use the catalogue wording. ' +
+        'Read the whole message as a human support agent would: infer the practical goal, distinguish ' +
+        'asking for information from trying to perform an action, and distinguish nearby intents such as ' +
+        'contacting a seller, placing an order, and reviewing a product. Requests may be misspelled, short, ' +
+        'indirect, conversational, or mixed Swahili/English/French. The catalogue includes an intent ' +
+        'description and varied examples; use the description as the meaning and examples only as hints. ' +
+        'Select one key only when one reviewed lesson directly teaches the requested goal. If the message ' +
+        'has two unrelated goals, is ambiguous, is a follow-up that cannot be resolved from the message, ' +
+        'or is outside the catalogue, return intentKey "unknown" with low confidence. Never invent a key. ' +
+        'Return high confidence only when the intended goal is clear and the lesson is appropriate. Return JSON only.',
       schema: {
         type: 'object',
         properties: {
