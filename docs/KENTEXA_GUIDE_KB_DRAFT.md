@@ -67,6 +67,6 @@ The common-question lessons add these verified buyer/member journeys:
 
 ## Intent understanding improvements
 
-The intent catalogue now sends a plain-language description of the member's goal together with up to ten varied examples per lesson. Examples are hints, not required phrases. The classifier is instructed to read the whole request, understand the outcome, and distinguish related goals such as messaging a seller, ordering, and reviewing a product. The model still selects only a reviewed key; all teaching instructions are retrieved from the verified lesson.
+The intent catalogue now sends a plain-language description of the member's goal together with up to ten varied examples per lesson. Examples are hints, not required phrases. The classifier is instructed to read the whole request, understand the outcome, and distinguish related goals such as messaging a seller, ordering, and reviewing a product. The model still selects only a reviewed key; all teaching instructions are retrieved from the verified lesson. For non-discovery support questions, this semantic intent step now runs before exact phrase matching. Exact matching remains a fallback when the classifier is unavailable, uncertain, or finds no reviewed lesson. Live catalogue discovery still runs first.
 
 This is a first curriculum expansion based on common tasks in Kentexa's current product journeys, not a claim that these are ranked by measured support-ticket frequency. Future lesson priorities should be refined using anonymized unanswered-question themes and reviewed by the product owner.
