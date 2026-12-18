@@ -26,6 +26,21 @@ import HashtagSuggestions from './HashtagSuggestions';
 import MentionSuggestions from './MentionSuggestions';
 import { MAX_MENTIONS, insertMention, mentionsForPayload, mentionsFromReferences, shiftMentions } from '../utils/mentions';
 
+// The server accepts at most 5 files per /upload/images request (upload.controller FilesInterceptor).
+const UPLOAD_BATCH = 5;
+
+/**
+ * Sends files in batches of `size` (one `upload(batch)` call each, in order) and returns every URL
+ * the server gave back, in the same order. The caller checks the count.
+ */
+export async function uploadInBatches(files, upload, size = UPLOAD_BATCH) {
+  let urls = [];
+  for (let start = 0; start < files.length; start += size) {
+    urls = urls.concat(await upload(files.slice(start, start + size)));
+  }
+  return urls;
+}
+
 const B  = '#2563EB';
 const DK = '#0F1419';
 const GR = '#536471';
@@ -311,17 +326,16 @@ const CreateMomentModal = ({ onClose, onPosted, currentUser, initialMode, active
   const actor = actorLabelParts(activeProfile, t);
   const actorUnresolved = !isEdit && !activeProfileId;
 
-  /** Uploads the new photos (one call) and returns the full list in order. */
+  /** Uploads the new photos in batches of UPLOAD_BATCH (the server takes 5 files per request) and returns the full list in order. */
   const uploadPhotos = async () => {
     const fresh = photos.filter((p) => p.file);
-    let urls = [];
-    if (fresh.length) {
+    const urls = await uploadInBatches(fresh.map((p) => p.file), async (files) => {
       const form = new FormData();
-      fresh.forEach((p) => form.append('files', p.file));
+      files.forEach((f) => form.append('files', f));
       const up = await api.post('/upload/images', form, { headers: { 'Content-Type': 'multipart/form-data' } });
-      urls = up.data?.urls || [];
-      if (urls.length < fresh.length) throw new Error(t('create_moment_modal.upload_failed'));
-    }
+      return up.data?.urls || [];
+    });
+    if (urls.length < fresh.length) throw new Error(t('create_moment_modal.upload_failed'));
     let k = 0;
     return photos.map((p) => ({ url: p.file ? urls[k++] : p.url, width: p.width ?? null, height: p.height ?? null }));
   };
