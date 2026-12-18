@@ -87,8 +87,6 @@ describe('migration timestamps', () => {
     expect(l1).toBe('1788291000000-AddJourneyFoundation.ts');
     expect(stamp(l1)).toBeGreaterThan(1788290400000);
   });
-});
-
 
   it('Ester discovery metadata migration is included after the current production startup bound', () => {
     const discovery = files.find((f) => f.includes('AddEsterDiscoveryMetadata'))!;
@@ -96,3 +94,4 @@ describe('migration timestamps', () => {
     expect(stamp(discovery)).toBe(1799900000000);
     expect(stamp(discovery)).toBeGreaterThan(1799800000000);
   });
+});
