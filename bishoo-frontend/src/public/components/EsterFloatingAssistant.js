@@ -66,8 +66,7 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
             <EsterChat
               floating
               isLoggedIn
-              currentUser={currentUser}
-              onNavigate={onNavigate}
+              onNavigate={(...args) => { setOpen(false); setShowWelcome(false); onNavigate(...args); }}
               onClose={() => { setOpen(false); setShowWelcome(false); }}
               welcomeMessage={showWelcome ? welcomeMessage : ''}
             />
