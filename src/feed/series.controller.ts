@@ -170,8 +170,8 @@ export class SeriesController {
 
   @Get('email-subscriptions/unsubscribe')
   async unsubscribeEmail(@Query('token') token: string, @Res() res: Response) {
-    const ok = await this.series.unsubscribeByEmailToken(token);
-    return res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Arial,sans-serif;padding:24px;color:#0f1419"><h2>${ok ? 'Umejiondoa kikamilifu.' : 'Kiungo hiki si sahihi au tayari kimetumika.'}</h2><p>${ok ? 'Hutapokea tena taarifa za sehemu mpya za mfululizo huu.' : 'Unaweza kufunga ukurasa huu.'}</p></body>`);
+    const safeToken = String(token || '').replace(/[&<>"']/g, '');
+    return res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Arial,sans-serif;padding:24px;color:#0f1419"><h2>Unataka kujiondoa?</h2><p>Thibitisha ili usipokee tena taarifa za sehemu mpya za mfululizo huu.</p><form method="post" action="/series/email-subscriptions/unsubscribe"><input type="hidden" name="token" value="${safeToken}"><button type="submit" style="border:0;border-radius:22px;padding:12px 18px;background:#0f1419;color:#fff;font-weight:700">Thibitisha kujiondoa</button></form></body>`);
   }
 
   @Post('email-subscriptions/unsubscribe')
