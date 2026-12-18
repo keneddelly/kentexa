@@ -100,9 +100,9 @@ export class EsterDiscoveryService {
       includeClassifieds ? this.classifieds.search(query, filters) : Promise.resolve([]),
       includeServices ? this.services.browse({ q: query, city: filters.location, limit: 12 }) : Promise.resolve({ ads: [] }),
     ]);
-    const products = settled[0].status === 'fulfilled' ? settled[0].value : [];
-    const classifieds = settled[1].status === 'fulfilled' ? settled[1].value : [];
-    const serviceResult = settled[2].status === 'fulfilled' ? settled[2].value : { ads: [] };
+    const products: any[] = settled[0].status === 'fulfilled' ? settled[0].value as any[] : [];
+    const classifieds: any[] = settled[1].status === 'fulfilled' ? settled[1].value as any[] : [];
+    const serviceResult: any = settled[2].status === 'fulfilled' ? settled[2].value : { ads: [] };
     const services = Array.isArray(serviceResult) ? serviceResult : serviceResult?.ads || [];
     const cards: GuideRecommendationCard[] = [
       ...products.map((row: any) => this.card('product', row, language)),
