@@ -391,4 +391,28 @@ export class AiPromptTemplateService {
       schemaName: 'seller_profile_enrich',
     };
   }
+
+  /** Classifies a support question into a reviewed Ester lesson; it never drafts the answer. */
+  guideIntentPrompt(): PromptTemplate {
+    return {
+      system:
+        'You classify a user question for Ester, Kentexa customer care. Select exactly one intent key ' +
+        'from the supplied reviewed lesson catalogue, or return unknown. Understand meaning rather than ' +
+        'requiring the user to repeat the example wording. Questions may be in Swahili, English, French, ' +
+        'or mixed language. Choose an intent only when the user is asking about that topic. Do not infer ' +
+        'a topic from one incidental word. If the question is ambiguous, unrelated, asks about something ' +
+        'outside the catalogue, or no lesson clearly answers it, return unknown with low confidence. ' +
+        'Return high confidence only when the intended task is clear. Return JSON only.',
+      schema: {
+        type: 'object',
+        properties: {
+          intentKey: { type: 'string' },
+          confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+        },
+        required: ['intentKey', 'confidence'],
+        additionalProperties: false,
+      },
+      schemaName: 'ester_intent_classification',
+    };
+  }
 }

@@ -13,6 +13,7 @@ export type AiTask =
   | 'product-listing'
   | 'category-suggest'
   | 'search-parse'
+  | 'guide-intent'
   | 'search-explain'
   | 'seller-profile-enrich'
   | 'listing-description'
@@ -31,6 +32,7 @@ const TASK_TIER: Record<AiTask, AiTier> = {
   'product-listing': 'simple',
   'category-suggest': 'simple',
   'search-parse': 'simple',
+  'guide-intent': 'simple',
   'search-explain': 'simple',
   'business-insight': 'simple',
   'seller-profile-enrich': 'simple',

@@ -11,6 +11,20 @@ type Resource = {
 
 const RESOURCES: Resource[] = [
   {
+    key: 'platform_overview',
+    phrases: [
+      'what is kentexa', 'what can i do on kentexa', 'tell me about kentexa',
+      'how does kentexa work', 'kentexa ni nini', 'naweza kufanya nini kentexa',
+      'kentexa inafanya kazi vipi', 'nieleze kuhusu kentexa',
+      'qu est ce que kentexa', 'que puis je faire sur kentexa',
+    ],
+    answers: {
+      sw: 'Kentexa ni mtandao wa kijamii na biashara unaounganisha watu, biashara, bidhaa, huduma na jumuiya. Unaweza kushiriki post na mijadala, kufuatilia watu au biashara, kugundua bidhaa na huduma, kuwasiliana na wauzaji na kutumia zana za biashara kulingana na nafasi ya akaunti yako.',
+      en: 'Kentexa is a social commerce network connecting people, businesses, products, services, and communities. You can share posts and discussions, follow people or businesses, discover products and services, contact sellers, and use business tools available to your account.',
+      fr: 'Kentexa est un réseau social et commercial qui relie les personnes, les entreprises, les produits, les services et les communautés. Vous pouvez publier et discuter, suivre des personnes ou des entreprises, découvrir des produits et services, contacter des vendeurs et utiliser les outils professionnels disponibles pour votre compte.',
+    },
+  },
+  {
     key: 'account_access',
     phrases: [
       'create an account', 'sign up on kentexa', 'register on kentexa', 'join kentexa',
@@ -198,6 +212,31 @@ export function answerFromExtendedResources(question: string): GuideAnswer | nul
 
   if (!matches.length || (matches.length > 1 && matches[0].score === matches[1].score)) return null;
   const { resource } = matches[0];
+  const language = languageOf(question);
+  return {
+    answered: true,
+    text: resource.answers[language],
+    featureKeys: [resource.key],
+    ...(resource.actionPage ? {
+      actionPage: resource.actionPage,
+      actionLabel: resource.labels?.[language],
+    } : {}),
+  };
+}
+
+
+/** Public, compact examples used only to classify a question into a reviewed lesson. */
+export function getExtendedResourceIntents(): Array<{ key: string; examples: string[] }> {
+  return RESOURCES.map((resource) => ({
+    key: resource.key,
+    examples: resource.phrases.slice(0, 3),
+  }));
+}
+
+/** Resolve a classified intent to its reviewed answer; the model never writes the answer itself. */
+export function answerFromExtendedResourceIntent(question: string, key: string): GuideAnswer | null {
+  const resource = RESOURCES.find((item) => item.key === key);
+  if (!resource) return null;
   const language = languageOf(question);
   return {
     answered: true,

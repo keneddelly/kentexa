@@ -1,5 +1,5 @@
 import { KB_APPROVED_FEATURES, KB_FEATURES, KB_VERSION } from '../growth/knowledge/kentexa-features';
-import { answerFromKnowledge, FALLBACK_SW } from './guide-answer';
+import { answerFromKnowledge, answerFromKnowledgeIntent, getGuideIntentCandidates, FALLBACK_SW } from './guide-answer';
 
 const FEATURES = [
   { key: 'pos', title: 'POS', summary: '', approvalStatus: 'approved' as const, approvedClaims: ['POS inakusaidia kurekodi mauzo.'] },
@@ -7,6 +7,27 @@ const FEATURES = [
 ];
 
 describe('Kentexa Guide customer-care answers', () => {
+
+  it('resolves a natural paraphrase through a reviewed intent without generating an answer', () => {
+    const r = answerFromKnowledgeIntent('I want to tell people what happened today', 'create_post');
+    expect(r?.answered).toBe(true);
+    expect(r?.text).toContain('To publish a post');
+    expect(r?.actionPage).toBe('Home');
+  });
+
+  it('includes the platform overview in the reviewed intent catalogue', () => {
+    const candidates = getGuideIntentCandidates();
+    expect(candidates.some((candidate) => candidate.key === 'platform_overview')).toBe(true);
+  });
+
+
+  it('explains what Kentexa is and what members can do', () => {
+    const r = answerFromKnowledge('What can I do on Kentexa?');
+    expect(r.answered).toBe(true);
+    expect(r.featureKeys).toContain('platform_overview');
+    expect(r.text).toContain('social commerce network');
+  });
+
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
