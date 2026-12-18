@@ -50,7 +50,7 @@ export class EsterDiscoveryService {
     return [...new Set(facts)].filter((v) => v.length > 2).slice(0, 3);
   }
 
-  private card(type: 'product' | 'classified' | 'service', row: any, question: string, language: 'sw' | 'en' | 'fr'): GuideRecommendationCard {
+  private card(type: 'product' | 'classified' | 'service', row: any, language: 'sw' | 'en' | 'fr'): GuideRecommendationCard {
     const title = String(row.name || row.title || 'Kentexa listing').trim();
     const id = Number(row.id);
     const facts = this.factsOf(row);
@@ -70,7 +70,14 @@ export class EsterDiscoveryService {
       location: location ? String(location) : null,
       destination: `${type === 'product' ? 'ProductDetail' : type === 'classified' ? 'ClassifiedDetail' : 'ServiceDetail'}-${id}`,
       why, facts,
+      viewLabel: ({ sw: 'Fungua tangazo', en: 'View listing', fr: 'Voir l’annonce' }[language]),
     };
+  }
+
+  private matchScore(card: GuideRecommendationCard, question: string): number {
+    const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 2 && !['the', 'for', 'and', 'with', 'need', 'want', 'looking', 'home', 'please'].includes(term));
+    const haystack = [card.title, ...card.facts].join(' ').toLowerCase();
+    return terms.reduce((score, term) => score + (haystack.includes(term) ? 1 : 0), 0);
   }
 
   async discover(question: string): Promise<GuideAnswer | null> {
@@ -98,10 +105,11 @@ export class EsterDiscoveryService {
     const serviceResult = settled[2].status === 'fulfilled' ? settled[2].value : { ads: [] };
     const services = Array.isArray(serviceResult) ? serviceResult : serviceResult?.ads || [];
     const cards: GuideRecommendationCard[] = [
-      ...products.map((row: any) => this.card('product', row, question, language)),
-      ...classifieds.map((row: any) => this.card('classified', row, question, language)),
-      ...services.map((row: any) => this.card('service', row, question, language)),
+      ...products.map((row: any) => this.card('product', row, language)),
+      ...classifieds.map((row: any) => this.card('classified', row, language)),
+      ...services.map((row: any) => this.card('service', row, language)),
     ].filter((item) => Number.isInteger(item.id) && item.id > 0 && item.title)
+      .sort((a, b) => this.matchScore(b, question) - this.matchScore(a, question))
       .slice(0, 6);
     const text = cards.length
       ? ({
