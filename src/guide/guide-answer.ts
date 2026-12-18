@@ -421,7 +421,7 @@ export function answerFromKnowledge(
  */
 export function getGuideIntentCandidates(): Array<{ key: string; examples: string[] }> {
   return [
-    ...KNOWLEDGE.map((entry) => ({ key: entry.key, examples: entry.keywords.slice(0, 14) })),
+    ...KNOWLEDGE.map((entry) => ({ key: entry.key, examples: entry.keywords.slice(0, 3) })),
     ...getExtendedResourceIntents(),
   ];
 }
