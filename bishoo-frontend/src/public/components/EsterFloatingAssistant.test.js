@@ -16,13 +16,17 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
-test('greets a member by first name and opens Ester in a floating chat', async () => {
+test('greets a member by first name and opens Ester as a full-screen chat', async () => {
   render(<EsterFloatingAssistant currentUser={{ id: 7, firstName: 'Kened' }} onNavigate={jest.fn()} />);
 
   expect(screen.getByTestId('ester-welcome-preview').textContent).toContain('Mambo Kened!');
   expect(screen.getAllByRole('img', { name: 'Ester' }).length).toBeGreaterThan(0);
   fireEvent.click(screen.getByTestId('ester-floating-button'));
 
+  const panel = await screen.findByTestId('ester-floating-panel');
+  expect(panel.getAttribute('role')).toBe('dialog');
+  expect(panel.getAttribute('aria-modal')).toBe('true');
+  expect(panel.style.inset).toBe('0px');
   expect(await screen.findByTestId('mock-ester-chat')).toBeTruthy();
   expect(screen.getByText('Mambo Kened! Mimi naitwa Ester. Naweza kukusaidia kitu?')).toBeTruthy();
   expect(screen.queryByTestId('ester-floating-button')).toBeNull();
