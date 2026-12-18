@@ -2,30 +2,25 @@ import React from 'react';
 
 export default function EsterAvatar({ size = 42, className = '', style = {} }) {
   return (
-    <div
+    <img
+      src="/ester-avatar.webp"
+      alt="Ester"
       role="img"
-      aria-label="Ester"
       className={className}
+      width={size}
+      height={size}
       style={{
-        display: 'flex',
+        display: 'block',
         flex: '0 0 auto',
-        alignItems: 'center',
-        justifyContent: 'center',
         width: size,
         height: size,
+        objectFit: 'cover',
+        objectPosition: 'center',
         borderRadius: '50%',
-        background: '#123B72',
-        color: '#FFFFFF',
-        fontSize: Math.max(16, Math.round(size * 0.48)),
-        fontWeight: 700,
-        lineHeight: 1,
-        fontFamily: 'Arial, sans-serif',
         border: '1px solid rgba(15, 23, 42, 0.12)',
         boxSizing: 'border-box',
         ...style,
       }}
-    >
-      E
-    </div>
+    />
   );
 }
