@@ -9,6 +9,7 @@ export interface SimilarityMatch {
   entityType: SearchEntityType;
   entityId: number;
   score: number; // 1 - cosine distance; 1 = identical, 0 = unrelated
+  sourceText: string;
 }
 
 // Raw SQL only — search_embeddings is deliberately not a TypeORM entity
@@ -71,15 +72,16 @@ export class SearchIndexService {
     try {
       const vector = await this.embeddings.embed(query);
       if (!vector) return [];
-      const rows: { entity_type: string; entity_id: number; score: string }[] =
+      const rows: { entity_type: string; entity_id: number; score: string; source_text: string }[] =
         await this.dataSource.query(
           `WITH ranked AS (
              SELECT entity_type, entity_id, 1 - (embedding <=> $1) AS score,
                     ROW_NUMBER() OVER (PARTITION BY entity_type ORDER BY embedding <=> $1) AS domain_rank
                FROM search_embeddings
            )
-           SELECT entity_type, entity_id, score
+           SELECT ranked.entity_type, ranked.entity_id, ranked.score, indexed.source_text
              FROM ranked
+             JOIN search_embeddings indexed USING (entity_type, entity_id)
             WHERE domain_rank <= GREATEST(1, CEIL($2::numeric / 6))
             ORDER BY score DESC
             LIMIT $2`,
@@ -90,6 +92,7 @@ export class SearchIndexService {
           entityType: r.entity_type as SearchEntityType,
           entityId: r.entity_id,
           score: Number(r.score),
+          sourceText: r.source_text,
         }))
         .filter((r) => r.score >= minScore);
     } catch (err) {
