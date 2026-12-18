@@ -8,7 +8,6 @@ export default function EsterAvatar({ size = 42, className = '', style = {} }) {
     <img
       src={ESTER_AVATAR_SRC}
       alt="Ester"
-      role="img"
       className={className}
       width={size}
       height={size}

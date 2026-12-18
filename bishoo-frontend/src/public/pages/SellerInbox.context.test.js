@@ -162,10 +162,10 @@ test('list times read like WhatsApp', () => {
 });
 
 
-test('personal inbox shows Ester’s original letter avatar', async () => {
+test('personal inbox shows Ester’s portrait avatar', async () => {
   render(<SellerInbox onNavigate={jest.fn()} userRole="buyer" currentUser={{ id: 10 }} contextEpoch={1} />);
   const esterThread = await screen.findByTestId('ester-inbox-thread');
   const avatar = within(esterThread).getByRole('img', { name: 'Ester' });
   expect(avatar).toBeInTheDocument();
-  expect(avatar).toHaveTextContent('E');
+  expect(avatar).toHaveAttribute('src', expect.stringMatching(/^data:image\/webp;base64,/));
 });
