@@ -40,8 +40,8 @@ export class EsterDiscoveryService {
     // discovery, without maintaining a brittle list of product categories.
     const words = q.split(/\s+/).filter(Boolean);
     if (words.length === 0 || words.length > 6) return false;
-    if (/^(what|why|when|who|how|is|are|does|do|can|tell me|explain|what is|what are|how does|how do|why is|why are)\\b/i.test(q)) return false;
-    if (/^(hi|hello|hey|mambo|habari|thanks|thank you|asante|sawa|okay|ok|good morning|good afternoon|good evening)\\b/i.test(q)) return false;
+    if (/^(what|why|when|who|how|is|are|does|do|can|tell me|explain|what is|what are|how does|how do|why is|why are)\b/i.test(q)) return false;
+    if (/^(hi|hello|hey|mambo|habari|thanks|thank you|asante|sawa|okay|ok|good morning|good afternoon|good evening)\b/i.test(q)) return false;
     return true;
   }
 
@@ -123,7 +123,10 @@ export class EsterDiscoveryService {
     // Semantic retrieval is only a query-expansion signal. Never render an
     // indexed row directly: re-run its public domain search so current
     // availability, visibility and normal serializers remain authoritative.
-    const semanticMatches = await this.searchIndex.similaritySearch(query, 18, 0.42).catch(() => []);
+    const hasEnoughLexicalResults = products.length + classifieds.length + services.length >= 6;
+    const semanticMatches = hasEnoughLexicalResults
+      ? []
+      : await this.searchIndex.similaritySearch(query, 18, 0.42).catch(() => []);
     const semanticQueries = [...new Set(semanticMatches
       .filter((match) =>
         (match.entityType === 'product' && includeProducts) ||
