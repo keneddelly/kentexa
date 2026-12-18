@@ -90,7 +90,7 @@ describe('storefront service', () => {
       const mig = readFileSync(join(__dirname, '../database/migrations/', f), 'utf8');
       expect(mig.slice(0, mig.indexOf('public async down'))).not.toMatch(/\bDROP\b|DELETE FROM|\bUPDATE\b/);
     }
-    const pin = Number((readFileSync(join(__dirname, '../../package.json'), 'utf8').match(/MIGRATION_RUN_UPTO=(\d+)/) || [])[1]);
+    const pin = Number((readFileSync(join(__dirname, '../../package.json'), 'utf8').match(/MIGRATION_RUN_UPTO=(?:\$\{MIGRATION_RUN_UPTO:-)?(\d+)/) || [])[1]);
     expect(pin).toBeGreaterThanOrEqual(1797600000000);
   });
 });
