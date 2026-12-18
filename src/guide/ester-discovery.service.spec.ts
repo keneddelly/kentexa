@@ -66,6 +66,7 @@ describe('EsterDiscoveryService', () => {
     'I want to sell my phone',
     'Nataka kuuza simu yangu',
     'I only want to post an advert for my old laptop',
+    'I want to advertise a plumbing service',
     'Je veux vendre mon téléphone',
   ])('does not mistake a seller goal for a buyer search: %s', async (question) => {
     const result = await discovery.discover(question);
