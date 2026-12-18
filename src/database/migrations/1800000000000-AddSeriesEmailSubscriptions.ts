@@ -23,9 +23,26 @@ export class AddSeriesEmailSubscriptions1800000000000 implements MigrationInterf
       )`);
     await q.query(`CREATE INDEX IF NOT EXISTS "IDX_content_series_email_subscription_active"
       ON public.content_series_email_subscription ("seriesId", status) WHERE status = 'active'`);
+    await q.query(`
+      CREATE TABLE IF NOT EXISTS public.content_series_email_delivery (
+        id bigserial PRIMARY KEY,
+        "subscriptionId" integer NOT NULL REFERENCES public.content_series_email_subscription(id) ON DELETE CASCADE,
+        "postId" integer NOT NULL REFERENCES public.business_feed_item(id) ON DELETE CASCADE,
+        status varchar(12) NOT NULL DEFAULT 'pending',
+        attempts integer NOT NULL DEFAULT 0,
+        "lastError" text NULL,
+        "claimedAt" timestamptz NULL,
+        "sentAt" timestamptz NULL,
+        "createdAt" timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT "UQ_content_series_email_delivery" UNIQUE ("subscriptionId", "postId"),
+        CONSTRAINT "CHK_content_series_email_delivery_status" CHECK (status IN ('pending', 'sending', 'sent', 'failed'))
+      )`);
+    await q.query(`CREATE INDEX IF NOT EXISTS "IDX_content_series_email_delivery_pending"
+      ON public.content_series_email_delivery (status, "createdAt") WHERE status IN ('pending', 'sending')`);
   }
 
   public async down(q: QueryRunner): Promise<void> {
+    await q.query(`DROP TABLE IF EXISTS public.content_series_email_delivery`);
     await q.query(`DROP TABLE IF EXISTS public.content_series_email_subscription`);
   }
 }

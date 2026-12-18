@@ -8,6 +8,7 @@ import { CREATOR_MAX_SERIES, CREATOR_MIN_POSTS, SERIES_STATUSES, SERIES_TEXT, Se
 import { stripArticle } from './article-text';
 import { SellerScopeService, SellerPermission } from '../business/seller-scope.service';
 import { User } from '../users/entities/user.entity';
+import { verifySeriesEmailToken } from './series-email-token';
 
 /**
  * Mfululizo (Topic Series, issue #410, owner approved 2026-11-17): ordered episodes ("Sehemu")
@@ -412,13 +413,20 @@ export class SeriesService {
     if (creator && Number(post.businessId) !== Number(adminUserId)) throw new BadRequestException(SERIES_TEXT.notYours);
     const title = typeof body?.title === 'string' && body.title.trim() ? body.title.replace(/\s+/g, ' ').trim().slice(0, 120) : null;
     await this.db.transaction(async (m) => {
-      const [s] = await m.query(`SELECT id, "ownerUserId" FROM public.content_series WHERE id = $1::int FOR UPDATE`, [seriesId]);
+      const [s] = await m.query(`SELECT id, "ownerUserId", status FROM public.content_series WHERE id = $1::int FOR UPDATE`, [seriesId]);
       if (!s || (creator && Number(s.ownerUserId) !== Number(adminUserId))) throw new NotFoundException(SERIES_TEXT.missing);
       const [dupe] = await m.query(`SELECT 1 AS ok FROM public.content_series_episode WHERE "seriesId" = $1::int AND "postId" = $2::int`, [seriesId, postId]);
       if (dupe) throw new ConflictException(SERIES_TEXT.already);
       await m.query(`INSERT INTO public.content_series_episode ("seriesId", "postId", position, title, "addedByUserId")
         VALUES ($1::int, $2::int, COALESCE((SELECT MAX(position) FROM public.content_series_episode WHERE "seriesId" = $1::int), 0) + 1, $3::varchar, $4::int)`,
         [seriesId, postId, title, adminUserId]);
+      if (s.status === 'published') {
+        await m.query(`INSERT INTO public.content_series_email_delivery ("subscriptionId", "postId", status, "createdAt")
+          SELECT sub.id, $2::int, 'pending', now()
+            FROM public.content_series_email_subscription sub
+           WHERE sub."seriesId" = $1::int AND sub.status = 'active'
+          ON CONFLICT ("subscriptionId", "postId") DO NOTHING`, [seriesId, postId]);
+      }
       await m.query(`UPDATE public.content_series SET "updatedAt" = now() WHERE id = $1::int`, [seriesId]);
     });
     this.event('SERIES_EPISODE_ADDED', adminUserId, seriesId, { postId });
@@ -581,6 +589,19 @@ export class SeriesService {
       [seriesId, email, episodeId],
     );
     return { subscribed: true };
+  }
+
+  async unsubscribeByEmailToken(rawToken: unknown): Promise<boolean> {
+    const parsed = verifySeriesEmailToken(rawToken, process.env.JWT_SECRET || '');
+    if (!parsed) return false;
+    const rows = await this.db.query(
+      `UPDATE public.content_series_email_subscription
+          SET status = 'unsubscribed', "updatedAt" = now()
+        WHERE id = $1::int AND "seriesId" = $2::int AND status <> 'unsubscribed'
+        RETURNING id`,
+      [parsed.subscriptionId, parsed.seriesId],
+    );
+    return Array.isArray(rows) && rows.length > 0;
   }
 
 

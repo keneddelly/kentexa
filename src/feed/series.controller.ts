@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query, Request, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/optional-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -165,6 +166,18 @@ export class SeriesController {
   @Post(':id/email-subscriptions')
   subscribeByEmail(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
     return this.series.subscribeByEmail(id, body?.email, body?.episodePostId);
+  }
+
+  @Get('email-subscriptions/unsubscribe')
+  async unsubscribeEmail(@Query('token') token: string, @Res() res: Response) {
+    const ok = await this.series.unsubscribeByEmailToken(token);
+    return res.type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Arial,sans-serif;padding:24px;color:#0f1419"><h2>${ok ? 'Umejiondoa kikamilifu.' : 'Kiungo hiki si sahihi au tayari kimetumika.'}</h2><p>${ok ? 'Hutapokea tena taarifa za sehemu mpya za mfululizo huu.' : 'Unaweza kufunga ukurasa huu.'}</p></body>`);
+  }
+
+  @Post('email-subscriptions/unsubscribe')
+  async oneClickUnsubscribeEmail(@Query('token') token: string, @Body() body: any, @Res() res: Response) {
+    const ok = await this.series.unsubscribeByEmailToken(token || body?.token);
+    return res.status(ok ? 200 : 400).send(ok ? 'Unsubscribed' : 'Invalid or expired unsubscribe token');
   }
 
   /** One published series (guests too): /series/12 or /series/12-business-conversations. */
