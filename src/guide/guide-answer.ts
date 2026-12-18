@@ -110,7 +110,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
   },
   {
     key: 'find_service',
-    keywords: ["tafuta huduma","kutafuta huduma","find a service","search services","hire a service provider","look for a service","chercher un service","trouver un prestataire", "i need someone to fix something", "find a professional near me", "look for a technician", "i need a plumber", "natafuta fundi", "nahitaji mtu wa kunifanyia kazi", "nipate wapi mtoa huduma", "je cherche un professionnel"],
+    keywords: ["tafuta huduma","kutafuta huduma","find a service","search services","hire a service provider","look for a service","chercher un service","trouver un prestataire", "i need someone to fix my", "find a professional near me", "look for a technician", "i need a plumber", "natafuta fundi", "nahitaji mtu wa kunifanyia kazi", "nipate wapi mtoa huduma", "je cherche un professionnel"],
     answers: {
       sw: "Kutafuta huduma kwenye Kentexa:\n1. Fungua Tafuta (Soko).\n2. Chagua sehemu ya Huduma au fungua ukurasa wa Huduma.\n3. Chagua kundi la huduma au tafuta kwa maneno.\n4. Linganisha maelezo, eneo, bei au aina ya bei na mapitio yanayoonekana.\n5. Fungua tangazo la mtoa huduma unayemhitaji.\n6. Tumia njia ya mawasiliano inayoonyeshwa kwenye tangazo kuuliza maelezo au kupanga huduma.",
       en: "To find a service on Kentexa:\n1. Open Search (Soko).\n2. Choose Services or open the Services page.\n3. Select a service category or search by keyword.\n4. Compare the description, service area, displayed price or pricing type, and available reviews.\n5. Open the listing you are interested in.\n6. Use the contact option shown on that listing to ask questions or arrange the service.",
