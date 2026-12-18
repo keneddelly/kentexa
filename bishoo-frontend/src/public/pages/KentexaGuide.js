@@ -158,7 +158,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
                       {item.location && <div style={{ color: '#536471', fontSize: 12 }}>{item.location}</div>}
                       <div style={{ fontSize: 13, lineHeight: 1.4, marginTop: 7 }}>{item.why}</div>
                       {Array.isArray(item.facts) && item.facts.length > 0 && <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.4 }}>{item.facts.map((fact, index) => <li key={index}>{fact}</li>)}</ul>}
-                      <button type="button" data-testid="guide-recommendation-open" onClick={() => onNavigate(item.destination)} style={{ display: 'block', marginTop: 10, minHeight: 36, padding: '0 13px', border: 'none', borderRadius: 18, background: '#1d4ed8', color: '#fff', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>View listing</button>
+                      <button type="button" data-testid="guide-recommendation-open" onClick={() => onNavigate(item.destination)} style={{ display: 'block', marginTop: 10, minHeight: 36, padding: '0 13px', border: 'none', borderRadius: 18, background: '#1d4ed8', color: '#fff', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{item.viewLabel || 'View listing'}</button>
                     </div>
                   </div>
                 ))}
