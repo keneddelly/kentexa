@@ -55,3 +55,18 @@ Safety and accuracy rules:
 - Do not promise a pickup, route, price, or delivery time. Availability depends on what the app displays for the route.
 - Agent, office, and carrier dashboards require the relevant role to be approved. Identity verification and role approval are separate steps.
 - Bus, truck, and van operators apply as Carriers; motorbike and courier operators apply as Agents.
+
+
+## Everyday customer questions expansion
+
+The common-question lessons add these verified buyer/member journeys:
+- Contact a seller from a product page; the conversation is tagged to the product.
+- Leave a product rating and written review; a member must be signed in.
+- Publish a one-off classified listing without first applying for the Seller role.
+- Search and filter classified listings by title, description, location, and category.
+
+## Intent understanding improvements
+
+The intent catalogue now sends a plain-language description of the member's goal together with up to ten varied examples per lesson. Examples are hints, not required phrases. The classifier is instructed to read the whole request, understand the outcome, and distinguish related goals such as messaging a seller, ordering, and reviewing a product. The model still selects only a reviewed key; all teaching instructions are retrieved from the verified lesson. For non-discovery support questions, this semantic intent step now runs before exact phrase matching. Exact matching remains a fallback when the classifier is unavailable, uncertain, or finds no reviewed lesson. Live catalogue discovery still runs first.
+
+This is a first curriculum expansion based on common tasks in Kentexa's current product journeys, not a claim that these are ranked by measured support-ticket frequency. Future lesson priorities should be refined using anonymized unanswered-question themes and reviewed by the product owner.

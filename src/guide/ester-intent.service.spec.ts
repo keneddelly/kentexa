@@ -46,4 +46,19 @@ describe('EsterIntentService', () => {
     const service = new EsterIntentService(ai as any, prompts as any);
     await expect(service.classify('please do something')).resolves.toBeNull();
   });
+  it('sends goal descriptions and varied examples rather than only keyword labels', async () => {
+    const ai = {
+      generate: jest.fn().mockResolvedValue({
+        data: { intentKey: 'buyer_message_seller', confidence: 'high' },
+      }),
+    };
+    const service = new EsterIntentService(ai as any, prompts as any);
+
+    await expect(service.classify('I need to ask if the item is still available')).resolves.toBe('buyer_message_seller');
+    const sentPrompt = ai.generate.mock.calls[0][0].prompt as string;
+    expect(sentPrompt).toContain('the buyer wants to contact a seller about a specific product');
+    expect(sentPrompt).toContain('message the seller');
+    expect(sentPrompt).toContain('nawezaje kuwasiliana na muuzaji');
+  });
+
 });

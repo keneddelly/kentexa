@@ -15,6 +15,31 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r?.actionPage).toBe('Home');
   });
 
+  it('understands a buyer asking how to contact the seller', () => {
+    const r = answerFromKnowledgeIntent('I want to ask the owner if this is still available', 'buyer_message_seller');
+    expect(r?.answered).toBe(true);
+    expect(r?.text).toContain('Message Seller');
+  });
+
+  it('teaches a member to post a one-off classified without applying as a seller', () => {
+    const r = answerFromKnowledgeIntent('I only want to sell my old phone', 'create_classified_listing');
+    expect(r?.answered).toBe(true);
+    expect(r?.text).toContain('does not require you to first apply for the Seller role');
+    expect(r?.actionPage).toBe('ClassifiedsPublic');
+  });
+
+  it('teaches how to search classified listings by words and category', () => {
+    const r = answerFromKnowledgeIntent('Natafuta kitu kwenye matangazo', 'search_classified_listings');
+    expect(r?.answered).toBe(true);
+    expect(r?.text).toContain('kichwa, maelezo, eneo na kundi');
+  });
+
+  it('adds clear goal descriptions and more than three varied examples per intent', () => {
+    const candidate = getGuideIntentCandidates().find((item) => item.key === 'buyer_message_seller');
+    expect(candidate?.intent).toContain('contact a seller');
+    expect(candidate?.examples.length).toBeGreaterThan(3);
+  });
+
   it('includes the platform overview in the reviewed intent catalogue', () => {
     const candidates = getGuideIntentCandidates();
     expect(candidates.some((candidate) => candidate.key === 'platform_overview')).toBe(true);

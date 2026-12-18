@@ -229,7 +229,7 @@ export function answerFromExtendedResources(question: string): GuideAnswer | nul
 export function getExtendedResourceIntents(): Array<{ key: string; examples: string[] }> {
   return RESOURCES.map((resource) => ({
     key: resource.key,
-    examples: resource.phrases.slice(0, 3),
+    examples: resource.phrases.slice(0, 10),
   }));
 }
 

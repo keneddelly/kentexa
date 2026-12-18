@@ -20,7 +20,7 @@ export class EsterIntentService {
     const candidates = getGuideIntentCandidates();
     const allowed = new Set(candidates.map((candidate) => candidate.key));
     const catalogue = candidates
-      .map((candidate) => `- ${candidate.key}: ${candidate.examples.join(' | ')}`)
+      .map((candidate) => `- INTENT ${candidate.key}: ${candidate.intent}. Example user requests: ${candidate.examples.join(' | ')}`)
       .join('\n');
     const template = this.prompts.guideIntentPrompt();
     const result = await this.ai.generate<IntentResult>({

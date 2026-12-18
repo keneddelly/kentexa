@@ -127,14 +127,17 @@ export class GuideService {
     if (q.length > MAX_QUESTION) throw new BadRequestException('QUESTION_TOO_LONG');
     await this.ensureThread(userId);
     const discoveryAnswer = await this.discovery.discover(q).catch(() => null);
-    let answer = discoveryAnswer ?? answerFromKnowledge(q);
+    let answer: GuideAnswer = discoveryAnswer ?? answerFromKnowledge(q);
 
-    // Discovery requests keep their real-listing result (including honest empty results).
-    // For support questions the model only classifies wording into a reviewed lesson;
-    // it never generates the customer-facing answer.
-    if (!discoveryAnswer && !answer.answered) {
+    // Product/service/classified discovery stays first so real catalogue results
+    // (including honest no-results responses) are never replaced by generic lessons.
+    // For all other questions, understand the member's goal first. Exact phrase
+    // matching is only a compatibility fallback when no reviewed semantic intent fits.
+    // AI selects a reviewed lesson key; it never writes the customer-facing answer.
+    if (!discoveryAnswer) {
       const intentKey = await this.intent.classify(q, userId).catch(() => null);
-      if (intentKey) answer = answerFromKnowledgeIntent(q, intentKey) ?? answer;
+      const intentAnswer = intentKey ? answerFromKnowledgeIntent(q, intentKey) : null;
+      answer = intentAnswer ?? answerFromKnowledge(q);
     }
     await this.db.transaction(async (manager) => {
       await manager.query(

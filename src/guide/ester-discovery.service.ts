@@ -25,7 +25,12 @@ export class EsterDiscoveryService {
 
   private isDiscoveryRequest(question: string): boolean {
     const q = question.toLowerCase();
-    const item = /(camera|kamera|phone|simu|laptop|computer|tv|fridge|furniture|samani|car|gari|house|nyumba|land|kiwanja|property|camera|cctv|plumber|fund[iy]|electrician|fundi|cleaning|usafi|service|huduma|classified|tangazo|second hand|used item|product|bidhaa)/i.test(q);
+    const item = /(camera|kamera|phone|simu|laptop|computer|tv|fridge|furniture|samani|car|gari|house|nyumba|land|kiwanja|property|cctv|plumber|fund[iy]|electrician|fundi|cleaning|usafi|service|huduma|classified|tangazo|second hand|used item|product|bidhaa)/i.test(q);
+    // A person describing an item they want to SELL or advertise is asking
+    // how to use Kentexa as a seller, not asking Ester to find that item.
+    // Route those requests to the reviewed seller/classified lessons.
+    const sellerIntent = /\b(i want to sell|i need to sell|sell my|selling my|list my|put .* up for sale|post (a classified|classified ad|an ad|an advert|a listing|my service)|publish (an ad|a listing|my service)|advertise (my|a|an)|nataka kutangaza|kutangaza huduma|weka huduma yangu|nataka kuuza|ninataka kuuza|nauza|kuuza bidhaa|kuuza kitu|weka tangazo|tangaza bidhaa|tangaza kitu|vendre mon|je veux vendre|mettre .* en vente|publier une annonce|publier mon service)\b/i.test(q);
+    if (sellerIntent) return false;
     const intent = /(i need|i want|looking for|searching for|find me|find|search for|search|recommend|suggest|buy|purchase|where can i get|nahitaji|nataka|natafuta|ninunue|unanishauri|nisaidie kupata|acheter|je cherche|j'ai besoin|trouver|recommander)/i.test(q);
     // Short noun phrases are common search requests in chat ("camera",
     // "camera for home", "used iPhone"). Treat them as discovery unless
