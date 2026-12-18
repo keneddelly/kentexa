@@ -1,9 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { answerFromKnowledge, GuideAnswer } from './guide-answer';
+import { answerFromKnowledge, answerFromKnowledgeIntent, GuideAnswer } from './guide-answer';
 import { EsterDiscoveryService } from './ester-discovery.service';
 import { EsterIntentService } from './ester-intent.service';
-import { answerFromKnowledgeIntent } from './guide-answer';
 
 const MAX_QUESTION = 500;
 const INTERNAL_ACTION_PAGES = new Set([
