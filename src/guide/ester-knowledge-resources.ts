@@ -25,6 +25,23 @@ const RESOURCES: Resource[] = [
     },
   },
   {
+    key: 'social_features_overview',
+    phrases: [
+      'kentexa social features', 'social features on kentexa', 'what social features does kentexa have',
+      'what can i do socially on kentexa', 'explain kentexa social features', 'how do i use kentexa social features',
+      'sehemu za kijamii kentexa', 'vipengele vya kijamii', 'social za kentexa', 'naweza kufanya nini kijamii',
+      'nataka kujua social features', 'nieleze kuhusu social features', 'fonctionnalites sociales kentexa',
+      'reseau social kentexa', 'que peut on faire sur kentexa',
+    ],
+    answers: {
+      sw: 'Kentexa ina sehemu kadhaa za kijamii:\\n1. Mwanzo (Home): angalia machapisho na mijadala, kisha unaweza kupenda, kutoa maoni au kushiriki post.\\n2. Moments: weka picha au video fupi na tazama Moments za wengine.\\n3. Fuata: fuatilia watu au biashara ili kuona machapisho yao Mwanzo.\\n4. Jumuiya: jiunge na makundi yanayohusu mada unazopenda, shiriki mijadala au fungua jumuiya ikiwa chaguo hilo linapatikana.\\n5. Live: shiriki mijadala ya moja kwa moja pale inapopatikana.\\nUnaweza kuanza kwa kufungua Mwanzo na kuchagua sehemu unayotaka kutumia.',
+      en: 'Kentexa has several social features:\\n1. Home: discover posts and discussions, then like, comment on, or share posts.\\n2. Moments: publish photos or short videos and view other people’s Moments.\\n3. Follow: follow people or businesses to see their posts in Home.\\n4. Communities: join groups around topics you care about, take part in discussions, or create a community where that option is available.\\n5. Live: take part in live discussions when they are available.\\nYou can start by opening Home and choosing the area you want to explore.',
+      fr: 'Kentexa propose plusieurs fonctions sociales :\\n1. Accueil : découvrez les publications et les discussions, puis aimez, commentez ou partagez.\\n2. Moments : publiez des photos ou de courtes vidéos et consultez les Moments des autres.\\n3. Suivre : suivez des personnes ou des entreprises pour voir leurs publications dans Accueil.\\n4. Communautés : rejoignez des groupes autour de vos centres d’intérêt, participez aux discussions ou créez une communauté lorsque cette option est disponible.\\n5. Live : participez aux discussions en direct lorsqu’elles sont disponibles.\\nCommencez par ouvrir Accueil et choisissez la rubrique à découvrir.',
+    },
+    actionPage: 'Home',
+    labels: { sw: 'Fungua Mwanzo', en: 'Open Home', fr: 'Ouvrir Accueil' },
+  },
+  {
     key: 'account_access',
     phrases: [
       'create an account', 'sign up on kentexa', 'register on kentexa', 'join kentexa',
