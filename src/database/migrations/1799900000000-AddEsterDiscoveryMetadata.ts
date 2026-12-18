@@ -2,7 +2,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /** Store structured listing cards alongside Ester's persistent chat messages. */
 export class AddEsterDiscoveryMetadata1799900000000 implements MigrationInterface {
-  name = 'AddEsterDiscoveryMetadata1799900000';
+  name = 'AddEsterDiscoveryMetadata1799900000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

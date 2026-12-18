@@ -1,3 +1,4 @@
+import { AddEsterDiscoveryMetadata1799900000000 } from './migrations/1799900000000-AddEsterDiscoveryMetadata';
 import {
   parseUpperBound,
   migrationTimestamp,
@@ -31,6 +32,12 @@ describe('run-migrations-direct — bounded selection', () => {
     it('extracts the trailing 13-digit timestamp exactly like TypeORM\'s own MigrationExecutor', () => {
       expect(migrationTimestamp(named('HardenFinancialHistoryForeignKeys1788267000000'))).toBe(1788267000000);
       expect(migrationTimestamp(named('AddFinancialReconciliationJournal1788266400000'))).toBe(1788266400000);
+    });
+
+    it('recognizes the actual Ester discovery migration name and timestamp', () => {
+      const migration = new AddEsterDiscoveryMetadata1799900000000();
+      expect(migration.name).toBe('AddEsterDiscoveryMetadata1799900000000');
+      expect(migrationTimestamp(migration)).toBe(1799900000000);
     });
 
     it('throws for a class name with no valid trailing timestamp', () => {
