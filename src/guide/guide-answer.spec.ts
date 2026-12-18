@@ -8,6 +8,54 @@ const FEATURES = [
 
 describe('Kentexa Guide customer-care answers', () => {
 
+  it.each([
+    ['Mambo', 'Poa kabisa!'],
+    ['Habari', 'Nzuri sana'],
+    ['Habari za asubuhi', 'Nzuri sana'],
+    ['Hujambo', 'Salama kabisa'],
+    ['Shikamoo', 'Marahaba'],
+    ['Hello', 'Hello!'],
+    ['Good morning', 'Hello!'],
+  ])('responds naturally to a greeting: %s', (question, expected) => {
+    const r = answerFromKnowledge(question);
+    expect(r.answered).toBe(true);
+    expect(r.featureKeys).toContain('conversation_greeting');
+    expect(r.text).toContain(expected);
+  });
+
+  it.each([
+    ['Asante', 'Karibu sana'],
+    ['Asante sana', 'Karibu sana'],
+    ['Thank you', 'You’re very welcome'],
+    ['Thanks', 'You’re very welcome'],
+  ])('responds naturally to thanks: %s', (question, expected) => {
+    const r = answerFromKnowledge(question);
+    expect(r.answered).toBe(true);
+    expect(r.featureKeys).toContain('conversation_thanks');
+    expect(r.text).toContain(expected);
+  });
+
+  it.each([
+    ['Sawa', 'Sawa kabisa'],
+    ['Poa', 'Sawa kabisa'],
+    ['Okay', 'Great!'],
+  ])('acknowledges a short conversational reply: %s', (question, expected) => {
+    const r = answerFromKnowledge(question);
+    expect(r.answered).toBe(true);
+    expect(r.featureKeys).toContain('conversation_acknowledgement');
+    expect(r.text).toContain(expected);
+  });
+
+  it('explains the main Kentexa social features with a useful destination', () => {
+    const r = answerFromKnowledge('Tell me about Kentexa social features');
+    expect(r.answered).toBe(true);
+    expect(r.featureKeys).toContain('social_features_overview');
+    expect(r.text).toContain('Moments');
+    expect(r.text).toContain('Communities');
+    expect(r.text).toContain('Follow');
+    expect(r.actionPage).toBe('Home');
+  });
+
   it('resolves a natural paraphrase through a reviewed intent without generating an answer', () => {
     const r = answerFromKnowledgeIntent('I want to tell people what happened today', 'create_post');
     expect(r?.answered).toBe(true);

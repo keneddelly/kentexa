@@ -357,6 +357,66 @@ function detectLanguage(question: string): Language {
   return 'sw';
 }
 
+/** Short conversational replies are handled deterministically before discovery or the support fallback. */
+function answerToGreeting(question: string): GuideAnswer | null {
+  const q = normalise(question);
+  if (!q) return null;
+
+  const thanks = new Set([
+    'asante', 'asante sana', 'ahsante', 'shukrani', 'nashukuru',
+    'thank you', 'thanks', 'thank you so much', 'many thanks',
+    'merci', 'merci beaucoup',
+  ]);
+  if (thanks.has(q)) {
+    const language = /^(thank|thanks)/.test(q) ? 'en' : q.startsWith('merci') ? 'fr' : 'sw';
+    return {
+      answered: true,
+      text: language === 'en' ? 'You’re very welcome! I’m happy to help.' :
+        language === 'fr' ? 'Avec plaisir ! Je suis là pour vous aider.' :
+        'Karibu sana! Nipo hapa kukusaidia.',
+      featureKeys: ['conversation_thanks'],
+    };
+  }
+
+  const acknowledgements = new Set(['sawa', 'sawa kabisa', 'poa', 'freshi', 'okay', 'ok', 'alright', 'got it', 'understood', 'd accord']);
+  if (acknowledgements.has(q)) {
+    const language = ['okay', 'ok', 'alright', 'got it', 'understood'].includes(q) ? 'en' :
+      q === 'd accord' ? 'fr' : 'sw';
+    return {
+      answered: true,
+      text: language === 'en' ? 'Great! What would you like help with next?' :
+        language === 'fr' ? 'Parfait ! Que souhaitez-vous faire ensuite ?' :
+        'Sawa kabisa! Ungependa nikusaidie nini kingine?',
+      featureKeys: ['conversation_acknowledgement'],
+    };
+  }
+
+  const swGreetings = new Set([
+    'mambo', 'mambo vipi', 'habari', 'habari yako', 'habari zenu',
+    'hujambo', 'hamjambo', 'shikamoo', 'salama', 'za asubuhi',
+    'habari za asubuhi', 'habari za mchana', 'habari za jioni',
+  ]);
+  const enGreetings = new Set([
+    'hello', 'hi', 'hey', 'good morning', 'good afternoon',
+    'good evening', 'how are you', 'how are you doing',
+  ]);
+  const frGreetings = new Set(['bonjour', 'bonsoir', 'salut', 'coucou', 'comment allez vous']);
+  if (swGreetings.has(q)) {
+    const reply = q === 'shikamoo' ? 'Marahaba! Karibu Kentexa. Mimi ni Ester, naweza kukusaidia nini leo?' :
+      q === 'mambo' || q === 'mambo vipi' ? 'Poa kabisa! Mimi ni Ester. Naweza kukusaidia nini leo?' :
+      q.startsWith('habari') || q === 'za asubuhi' ? 'Nzuri sana, asante! Mimi ni Ester. Wewe unaendeleaje, na nikusaidie nini leo?' :
+      'Salama kabisa! Mimi ni Ester. Naweza kukusaidia nini leo?';
+    return { answered: true, text: reply, featureKeys: ['conversation_greeting'] };
+  }
+  if (enGreetings.has(q)) {
+    return { answered: true, text: 'Hello! I’m Ester, your Kentexa assistant. How can I help you today?', featureKeys: ['conversation_greeting'] };
+  }
+  if (frGreetings.has(q)) {
+    return { answered: true, text: 'Bonjour ! Je suis Ester, votre assistante Kentexa. Comment puis-je vous aider aujourd’hui ?', featureKeys: ['conversation_greeting'] };
+  }
+  return null;
+}
+
 /** Match the most specific verified support topic; do not guess when topics tie. */
 export function answerFromKnowledge(
   question: string,
@@ -364,6 +424,8 @@ export function answerFromKnowledge(
   version = KB_VERSION,
 ): GuideAnswer {
   if (version < 1) return { answered: false, text: FALLBACK_SW, featureKeys: [] };
+  const conversationalAnswer = answerToGreeting(question);
+  if (conversationalAnswer) return conversationalAnswer;
   const extendedAnswer = answerFromExtendedResources(question);
   if (extendedAnswer) return extendedAnswer;
   const logisticsAnswer = answerFromLogisticsResources(question);
