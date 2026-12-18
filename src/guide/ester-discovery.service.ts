@@ -21,7 +21,7 @@ export class EsterDiscoveryService {
   private languageOf(value: string): 'sw' | 'en' | 'fr' {
     const q = value.toLowerCase();
     if (/\b(acheter|cherche|recherche|besoin|produit|service|annonce|caméra|maison|trouver)\b/.test(q)) return 'fr';
-    if (/\b(i need|looking for|find|search|buy|purchase|recommend|camera|security|product|service|classified|listing|near me|home)\b/.test(q)) return 'en';
+    if (/\b(i need|looking for|find|search|buy|purchase|recommend|camera|security|product|service|classified|listing|near me|home|voice|recorder|dictaphone|audio|scanner|microphone|speaker|tablet|laptop|phone|computer)\b/.test(q)) return 'en';
     return 'sw';
   }
 
