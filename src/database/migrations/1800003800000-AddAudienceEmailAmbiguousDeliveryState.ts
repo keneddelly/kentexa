@@ -12,11 +12,6 @@ export class AddAudienceEmailAmbiguousDeliveryState1800003800000 implements Migr
     await q.query(`ALTER TABLE public.audience_email_campaign_delivery
       ADD COLUMN IF NOT EXISTS "smtpAcceptedAt" timestamptz NULL,
       ADD COLUMN IF NOT EXISTS "smtpMessageId" varchar(500) NULL`);
-    // Existing stale claims have an unknown outcome. Preserve them for manual review.
-    await q.query(`UPDATE public.audience_email_campaign_delivery
-      SET status='unknown', "claimedAt"=NULL,
-          "lastError"=COALESCE("lastError",'Legacy in-flight delivery requires SMTP reconciliation')
-      WHERE status='sending' AND "claimedAt" < now()-interval '20 minutes'`);
   }
 
   async down(q: QueryRunner): Promise<void> {
