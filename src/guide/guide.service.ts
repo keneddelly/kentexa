@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { answerFromKnowledge, GuideAnswer } from './guide-answer';
+import { EsterDiscoveryService } from './ester-discovery.service';
 
 const MAX_QUESTION = 500;
 const INTERNAL_ACTION_PAGES = new Set([
@@ -26,7 +27,7 @@ export interface EsterProactiveMessage {
 
 @Injectable()
 export class GuideService {
-  constructor(private readonly db: DataSource) {}
+  constructor(private readonly db: DataSource, private readonly discovery: EsterDiscoveryService) {}
 
   private async ensureThread(userId: number): Promise<void> {
     await this.db.query(
@@ -51,7 +52,7 @@ export class GuideService {
     const messages = await this.db.query(
       `SELECT id, sender, content, answered, message_kind AS "kind",
               title, action_label AS "actionLabel", action_page AS "actionPage",
-              action_param AS "actionParam", action_url AS "actionUrl",
+              action_param AS "actionParam", action_url AS "actionUrl", metadata,
               created_at AS "createdAt", read_at AS "readAt"
          FROM public.ester_guide_message
         WHERE user_id = $1
@@ -120,7 +121,7 @@ export class GuideService {
     if (q.length < 2) throw new BadRequestException('QUESTION_TOO_SHORT');
     if (q.length > MAX_QUESTION) throw new BadRequestException('QUESTION_TOO_LONG');
     await this.ensureThread(userId);
-    const answer = answerFromKnowledge(q);
+    const answer = await this.discovery.discover(q).catch(() => null) || answerFromKnowledge(q);
     await this.db.transaction(async (manager) => {
       await manager.query(
         `INSERT INTO public.ester_guide_message (user_id, sender, content, answered, feature_keys)
@@ -129,10 +130,11 @@ export class GuideService {
       );
       await manager.query(
         `INSERT INTO public.ester_guide_message
-          (user_id, sender, content, answered, feature_keys, action_label, action_page)
-         VALUES ($1, 'ester', $2, $3, $4::jsonb, $5, $6)`,
+          (user_id, sender, content, answered, feature_keys, action_label, action_page, metadata)
+         VALUES ($1, 'ester', $2, $3, $4::jsonb, $5, $6, $7::jsonb)`,
         [userId, answer.text, answer.answered, JSON.stringify(answer.featureKeys),
-          answer.actionLabel || null, answer.actionPage || null],
+          answer.actionLabel || null, answer.actionPage || null,
+          JSON.stringify(answer.recommendations?.length ? { recommendations: answer.recommendations } : {})],
       );
     });
     return answer;

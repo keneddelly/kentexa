@@ -320,10 +320,26 @@ const FALLBACK_EN =
 const FALLBACK_FR =
   'Désolé, je n’ai pas encore de réponse vérifiée à ce sujet. Reformulez votre question ou dites-moi ce que vous essayez de faire afin que je puisse vous guider correctement. Si l’intervention de l’assistance est nécessaire, je vous le préciserai.';
 
+export interface GuideRecommendationCard {
+  id: number;
+  type: 'product' | 'classified' | 'service';
+  title: string;
+  imageUrl: string | null;
+  price: number | null;
+  currency: string;
+  sellerName: string | null;
+  location: string | null;
+  destination: string;
+  why: string;
+  facts: string[];
+  viewLabel: string;
+}
+
 export interface GuideAnswer {
   answered: boolean;
   text: string;
   featureKeys: string[];
+  recommendations?: GuideRecommendationCard[];
   actionLabel?: string;
   actionPage?: string;
 }

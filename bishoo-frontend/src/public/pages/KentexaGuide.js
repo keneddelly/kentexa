@@ -37,6 +37,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
           actionPage: m.actionPage || '',
           actionParam: m.actionParam || '',
           actionUrl: m.actionUrl || '',
+          recommendations: m.metadata?.recommendations || [],
         })));
         setRemindersEnabled(data?.remindersEnabled !== false);
       })
@@ -64,6 +65,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
         actionPage: r.data?.actionPage || '',
         actionParam: r.data?.actionParam || '',
         actionUrl: r.data?.actionUrl || '',
+        recommendations: r.data?.recommendations || [],
       }]);
     } catch {
       setMessages((m) => [...m, { from: 'guide', text: t('guide.error'), answered: false }]);
@@ -144,6 +146,24 @@ export default function KentexaGuide({ onNavigate, isLoggedIn }) {
               fontSize: 15, lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {m.title && <div style={{ fontWeight: 800, marginBottom: 5 }}>{m.title}</div>}
             {m.text}
+            {Array.isArray(m.recommendations) && m.recommendations.length > 0 && (
+              <div data-testid="guide-recommendations" style={{ display: 'grid', gap: 10, marginTop: 10, width: 'min(100%, 340px)' }}>
+                {m.recommendations.map((item) => (
+                  <div key={`${item.type}-${item.id}`} data-testid="guide-recommendation-card" style={{ border: '1px solid #dbe3ea', borderRadius: 12, overflow: 'hidden', background: '#fff', color: '#0f1419' }}>
+                    {item.imageUrl && <img src={item.imageUrl} alt={item.title} loading="lazy" style={{ width: '100%', maxHeight: 170, objectFit: 'cover', display: 'block' }} />}
+                    <div style={{ padding: 10 }}>
+                      <div style={{ fontWeight: 800 }}>{item.title}</div>
+                      {item.price != null && <div style={{ fontWeight: 700, marginTop: 4 }}>TZS {Number(item.price).toLocaleString('en-US')}</div>}
+                      {item.sellerName && <div style={{ color: '#536471', fontSize: 12, marginTop: 3 }}>{item.sellerName}</div>}
+                      {item.location && <div style={{ color: '#536471', fontSize: 12 }}>{item.location}</div>}
+                      <div style={{ fontSize: 13, lineHeight: 1.4, marginTop: 7 }}>{item.why}</div>
+                      {Array.isArray(item.facts) && item.facts.length > 0 && <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.4 }}>{item.facts.map((fact, index) => <li key={index}>{fact}</li>)}</ul>}
+                      <button type="button" data-testid="guide-recommendation-open" onClick={() => onNavigate(item.destination)} style={{ display: 'block', marginTop: 10, minHeight: 36, padding: '0 13px', border: 'none', borderRadius: 18, background: '#1d4ed8', color: '#fff', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{item.viewLabel || 'View listing'}</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             {(m.actionLabel && (m.actionPage || m.actionUrl)) && (
               <button type="button" data-testid="guide-action" onClick={() => openAction(m)}
                 style={{ display: 'block', marginTop: 10, minHeight: 38, padding: '0 14px', border: 'none', borderRadius: 20, background: '#1d4ed8', color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>

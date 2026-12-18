@@ -83,11 +83,23 @@ test('shows a working action link returned by a new Ester answer', async () => {
   expect(onNavigate).toHaveBeenCalledWith('MyBusinesses');
 });
 
-test('offers a quick directory of real Kentexa destinations', async () => {
+test('renders live listing cards returned by Ester and opens the real listing destination', async () => {
+  api.post.mockResolvedValue({ data: {
+    answered: true,
+    text: 'I found one matching listing.',
+    recommendations: [{
+      id: 81, type: 'product', title: 'Home security camera', imageUrl: 'https://example.com/camera.jpg',
+      price: 85000, sellerName: 'Example Store', location: 'Dar es Salaam',
+      why: 'The listing states night vision.', facts: ['Night vision'], destination: 'ProductDetail-81',
+      viewLabel: 'View listing',
+    }],
+  } });
   const onNavigate = jest.fn();
   render(<KentexaGuide isLoggedIn onNavigate={onNavigate} />);
-  const links = await screen.findAllByTestId('guide-directory-link');
-  expect(links.length).toBeGreaterThanOrEqual(7);
-  fireEvent.click(links.find((node) => node.textContent.includes('Jumuiya')));
-  expect(onNavigate).toHaveBeenCalledWith('JumuiyaHome');
+  fireEvent.change(await screen.findByTestId('guide-input'), { target: { value: 'I need to buy a camera' } });
+  await act(async () => { fireEvent.click(screen.getByTestId('guide-send')); });
+  expect(await screen.findByText('Home security camera')).toBeTruthy();
+  expect(screen.getByText('The listing states night vision.')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('guide-recommendation-open'));
+  expect(onNavigate).toHaveBeenCalledWith('ProductDetail-81');
 });
