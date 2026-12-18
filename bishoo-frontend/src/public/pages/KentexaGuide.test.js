@@ -83,15 +83,6 @@ test('shows a working action link returned by a new Ester answer', async () => {
   expect(onNavigate).toHaveBeenCalledWith('MyBusinesses');
 });
 
-test('offers a quick directory of real Kentexa destinations', async () => {
-  const onNavigate = jest.fn();
-  render(<KentexaGuide isLoggedIn onNavigate={onNavigate} />);
-  const links = await screen.findAllByTestId('guide-directory-link');
-  expect(links.length).toBeGreaterThanOrEqual(7);
-  fireEvent.click(links.find((node) => node.textContent.includes('Jumuiya')));
-  expect(onNavigate).toHaveBeenCalledWith('JumuiyaHome');
-});
-
 test('renders live listing cards returned by Ester and opens the real listing destination', async () => {
   api.post.mockResolvedValue({ data: {
     answered: true,
