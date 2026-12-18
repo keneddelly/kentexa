@@ -209,3 +209,28 @@ export function answerFromExtendedResources(question: string): GuideAnswer | nul
     } : {}),
   };
 }
+
+
+/** Public, compact examples used only to classify a question into a reviewed lesson. */
+export function getExtendedResourceIntents(): Array<{ key: string; examples: string[] }> {
+  return RESOURCES.map((resource) => ({
+    key: resource.key,
+    examples: resource.phrases.slice(0, 12),
+  }));
+}
+
+/** Resolve a classified intent to its reviewed answer; the model never writes the answer itself. */
+export function answerFromExtendedResourceIntent(question: string, key: string): GuideAnswer | null {
+  const resource = RESOURCES.find((item) => item.key === key);
+  if (!resource) return null;
+  const language = languageOf(question);
+  return {
+    answered: true,
+    text: resource.answers[language],
+    featureKeys: [resource.key],
+    ...(resource.actionPage ? {
+      actionPage: resource.actionPage,
+      actionLabel: resource.labels?.[language],
+    } : {}),
+  };
+}
