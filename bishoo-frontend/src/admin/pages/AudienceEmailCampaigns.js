@@ -11,7 +11,6 @@ export default function AudienceEmailCampaigns(){
 
   const send=async()=>{
     if(busy||!subject.trim()||!body.trim())return;
-    if(!window.confirm('Tuma email hii kwa subscribers wote 498 wa Bishoo Tanzania ambao wana ruhusa ya kupokea email?'))return;
     setBusy(true);setError('');setMessage('');
     try{
       const created=await api.post('/audience-email-campaigns/admin',{
@@ -22,6 +21,7 @@ export default function AudienceEmailCampaigns(){
       const preview=await api.get('/audience-email-campaigns/admin/'+id+'/preview');
       const count=Number(preview.data?.eligibleRecipients||0);
       if(!count)throw new Error('Hakuna subscribers wenye ruhusa iliyothibitishwa. Hakuna email iliyotumwa.');
+      if(!window.confirm('Tuma email hii kwa '+count+' subscribers wenye ruhusa ya kupokea email?')){setMessage('Draft imehifadhiwa. Hakuna email iliyotumwa.');return;}
       const queued=await api.post('/audience-email-campaigns/admin/'+id+'/queue');
       setMessage('Email imewekwa kwenye foleni kwa '+Number(queued.data?.queued||count)+' recipients. Kentexa itatuma kupitia mfumo wake wa email.');
     }catch(e){setError(e?.response?.data?.message||e?.message||'Imeshindikana kuanzisha utumaji.');}
