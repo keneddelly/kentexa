@@ -1,16 +1,15 @@
 /**
  * Lightweight social conversation for Ester.
  *
- * These replies cover ordinary greetings and acknowledgements before product
- * discovery or support intent classification. Match only short standalone
- * messages so a greeting inside a real question does not swallow the question.
+ * Match only short standalone messages so a greeting inside a real question
+ * does not swallow the question.
  */
 const normalise = (value: string): string => value
   .toLowerCase()
   .normalize('NFD')
-  .replace(/[\\u0300-\\u036f]/g, '')
+  .replace(/[\u0300-\u036f]/g, '')
   .replace(/[^a-z0-9!?' ]+/g, ' ')
-  .replace(/\\s+/g, ' ')
+  .replace(/\s+/g, ' ')
   .trim()
   .replace(/[!?]+$/g, '')
   .trim();
@@ -19,9 +18,9 @@ const SWAHILI: Record<string, string> = {
   mambo: 'Mambo! Habari yako leo?',
   'mambo vipi': 'Poa kabisa! Wewe mambo yako vipi?',
   vipi: 'Poa! Unaendeleaje?',
-  'niaje': 'Fresh kabisa! Wewe uko aje?',
+  niaje: 'Fresh kabisa! Wewe uko aje?',
   'uko aje': 'Niko vizuri, asante. Wewe uko aje?',
-  'habari': 'Nzuri kabisa, asante! Habari zako?',
+  habari: 'Nzuri kabisa, asante! Habari zako?',
   'habari yako': 'Nzuri kabisa, asante! Wewe unaendeleaje?',
   'habari za leo': 'Nzuri kabisa! Siku yako inaendeleaje?',
   hujambo: 'Sijambo, asante! Wewe hujambo?',
@@ -34,7 +33,7 @@ const SWAHILI: Record<string, string> = {
   asante: 'Karibu sana! Nimefurahi kusaidia.',
   'asante sana': 'Karibu sana! Wakati wowote.',
   shukrani: 'Karibu! Asante na wewe.',
-  'upo': 'Nipo hapa! Tuongee, unahitaji nini?',
+  upo: 'Nipo hapa! Tuongee, unahitaji nini?',
   'upo hapo': 'Nipo kabisa. Nakusikiliza.',
   'uko hapo': 'Ndiyo, nipo hapa. Tuendelee.',
   'za kwako': 'Nzuri kabisa, asante! Za kwako?',
@@ -57,7 +56,7 @@ const ENGLISH: Record<string, string> = {
   'thank you so much': "You're very welcome. I'm glad I could help.",
   okay: 'Okay! Sounds good.',
   ok: 'Okay! Sounds good.',
-  'all right': 'Alright. I'm here whenever you need me.',
+  'all right': "Alright. I'm here whenever you need me.",
   'are you there': "Yes, I'm here. What would you like to talk about?",
   'you there': "I'm here! Go ahead, I'm listening.",
 };
