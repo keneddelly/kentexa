@@ -537,9 +537,21 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
       ...keywordMomentResults,
       ...semanticByType.moment.filter(m => !m.communityId && !keywordMomentResults.some(k => k.id === m.id)),
     ];
+    // Public community posts are indexed as moments for semantic retrieval.
+    // Keep them in Jumuiya results instead of silently discarding them here.
+    const mergedCommunityPosts = [
+      ...(communityResults.discussions || []),
+      ...semanticByType.moment
+        .filter(m => m.communityId && !(communityResults.discussions || []).some(k => k.id === m.id))
+        .map(m => ({
+          ...m,
+          _type: 'community_post',
+          communityName: (communityResults.communities || []).find(c => Number(c.id) === Number(m.communityId))?.name || m.communityName || null,
+        })),
+    ];
     setMoments(mergedMoments);
     setCommunities(communityResults.communities || []);
-    setCommunityPosts(communityResults.discussions || []);
+    setCommunityPosts(mergedCommunityPosts);
     setSemanticRoutes(semanticByType.transport_route);
 
     // finish() closes out every branch below: merges in semantic-only
@@ -570,7 +582,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
         (finalServices.length - servicesList.length) +
         (mergedProfiles.length - profileResults.length) +
         mergedMoments.length + semanticByType.transport_route.length +
-        (communityResults.communities?.length || 0) + (communityResults.discussions?.length || 0);
+        (communityResults.communities?.length || 0) + mergedCommunityPosts.length;
 
       setLoading(false);
       if (typeof track === 'function') {
@@ -594,7 +606,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
         ...(communityResults.communities || []).slice(0, 2).map(c => ({
           type: 'community', name: c.name, subtitle: c.purpose,
         })),
-        ...(communityResults.discussions || []).slice(0, 2).map(p => ({
+        ...mergedCommunityPosts.slice(0, 2).map(p => ({
           type: 'community discussion', name: p.title || p.body, subtitle: p.communityName,
         })),
       ].slice(0, 6);
@@ -603,7 +615,7 @@ const Search = ({ onNavigate, isLoggedIn, onLogout, userRole, initialQuery, init
         q: rawQ,
         resultSummary: {
           domain: intent?.domain ?? 'all',
-          counts: { ...domainCounts, people: mergedProfiles.length, moments: mergedMoments.length, communities: (communityResults.communities?.length || 0), discussions: (communityResults.discussions?.length || 0) },
+          counts: { ...domainCounts, people: mergedProfiles.length, moments: mergedMoments.length, communities: (communityResults.communities?.length || 0), discussions: mergedCommunityPosts.length },
           topItems: allTopItems,
         },
       }).then(r => {
