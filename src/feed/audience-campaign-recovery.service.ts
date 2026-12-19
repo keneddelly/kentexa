@@ -21,10 +21,10 @@ export class AudienceCampaignRecoveryService {
            AND "claimedAt" IS NULL AND "lastError" = $2`,
         [CAMPAIGN_ID, REASON],
       );
-      if (already[0]?.count === EXPECTED_STALLED_COUNT) {
+      if (Number(already[0]?.count) === EXPECTED_STALLED_COUNT) {
         return { campaignId: CAMPAIGN_ID, updated: 0, alreadyReconciled: true, status: 'unknown' };
       }
-      if (already[0]?.count !== 0) {
+      if (Number(already[0]?.count) !== 0) {
         throw new ConflictException('Recovery stopped: matching unknown records already exist but the count is not the expected 100.');
       }
 
@@ -44,16 +44,19 @@ export class AudienceCampaignRecoveryService {
         );
       }
 
-      const ids = rows.map((row: { id: number }) => row.id);
+      // PostgreSQL bigint columns are returned by node-postgres as strings.
+      // Keep IDs as strings and compare against bigint[], not int[].
+      const ids = rows.map((row: { id: string | number }) => String(row.id));
       const updated = await manager.query(
         `UPDATE public.audience_email_campaign_delivery
          SET status = 'unknown', "claimedAt" = NULL, "lastError" = $3
-         WHERE "campaignId" = $1 AND id = ANY($2::int[])
+         WHERE "campaignId" = $1 AND id = ANY($2::bigint[])
            AND status = 'sending'
+           AND "claimedAt" < $4
            AND "smtpAcceptedAt" IS NULL AND "smtpMessageId" IS NULL
            AND "sentAt" IS NULL
          RETURNING id`,
-        [CAMPAIGN_ID, ids, REASON],
+        [CAMPAIGN_ID, ids, REASON, STALLED_BEFORE],
       );
       if (updated.length !== EXPECTED_STALLED_COUNT) {
         throw new ConflictException('Recovery stopped: not all 100 locked records matched the safety conditions.');
