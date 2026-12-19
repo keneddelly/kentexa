@@ -7,6 +7,7 @@ import { ClassifiedsService } from '../classifieds/classifieds.service';
 import { ServicesService } from '../services/services.service';
 
 type Language = 'sw' | 'en' | 'fr';
+type DiscoveryType = 'product' | 'classified' | 'service' | 'profile' | 'moment' | 'transport_route';
 
 @Injectable()
 export class EsterDiscoveryService {
@@ -21,7 +22,7 @@ export class EsterDiscoveryService {
   private languageOf(value: string): Language {
     const q = value.toLowerCase();
     if (/\b(acheter|cherche|recherche|besoin|produit|service|annonce|caméra|maison|trouver)\b/.test(q)) return 'fr';
-    if (/\b(i need|looking for|find|search|buy|purchase|recommend|camera|security|product|service|classified|listing|near me|home|voice|recorder|dictaphone|audio|scanner|microphone|speaker|tablet|laptop|phone|computer)\b/.test(q)) return 'en';
+    if (/\b(i need|looking for|find|search|buy|purchase|recommend|camera|security|product|service|classified|listing|near me|home|voice|recorder|dictaphone|audio|scanner|microphone|speaker|tablet|laptop|phone|computer|person|people|business|moment|post|route|transport|from|to)\b/.test(q)) return 'en';
     return 'sw';
   }
 
@@ -46,33 +47,53 @@ export class EsterDiscoveryService {
     return String(value);
   }
 
-  private card(type: 'product' | 'classified' | 'service', row: any, language: Language): GuideRecommendationCard {
-    const title = String(row.name || row.title || 'Kentexa listing').trim();
+  private card(type: DiscoveryType, row: any, language: Language): GuideRecommendationCard {
     const id = Number(row.id);
+    const title = String(
+      row.name || row.title || row.displayName || row.businessName ||
+      row.content || row.caption || row.routeName ||
+      (type === 'profile' ? 'Kentexa profile' : type === 'moment' ? 'Kentexa Moment' : type === 'transport_route' ? 'Transport route' : 'Kentexa listing'),
+    ).replace(/\s+/g, ' ').trim().slice(0, 140);
     const facts: string[] = [];
     const featureText = this.plain(row.features);
     if (featureText) facts.push(...featureText.split(/[,;|]/).map((v) => v.trim()).filter(Boolean));
     const specsText = this.plain(row.specs);
     if (specsText) facts.push(...specsText.split(/[,;|]/).map((v) => v.trim()).filter(Boolean));
     if (!facts.length && row.description) facts.push(String(row.description).replace(/\s+/g, ' ').slice(0, 180));
+    if (!facts.length && type === 'moment' && (row.text || row.body)) facts.push(String(row.text || row.body).replace(/\s+/g, ' ').slice(0, 180));
+    if (!facts.length && type === 'transport_route') {
+      const route = [row.fromCity || row.origin || row.fromLocation, row.toCity || row.destination || row.toLocation].filter(Boolean).join(' → ');
+      if (route) facts.push(route);
+    }
     const uniqueFacts = [...new Set(facts)].filter((v) => v.length > 2).slice(0, 3);
     const seller = row.commerceProfile?.displayName || row.seller?.storeName || row.seller?.name
-      || row.provider?.commerceProfile?.displayName || row.provider?.storeName || row.provider?.name || null;
+      || row.provider?.commerceProfile?.displayName || row.provider?.storeName || row.provider?.name
+      || (type === 'profile' ? row.displayName || row.businessName || row.name : null);
     const priceValue = type === 'product' ? (row.displayPrice ?? row.basePrice) : row.price;
     const price = priceValue == null || !Number.isFinite(Number(priceValue)) ? null : Number(priceValue);
-    const location = row.location || row.coverageCity || row.seller?.businessLocation || null;
+    const location = row.location || row.coverageCity || row.seller?.businessLocation || row.city || null;
+    const destination = row.intentRef?.destination || (
+      type === 'product' ? `ProductDetail-${id}` :
+      type === 'classified' ? `ClassifiedDetail-${id}` :
+      type === 'service' ? `ServiceDetail-${id}` :
+      type === 'profile' ? `CommerceProfile-${Number(row.ownerId || row.userId || id)}` :
+      type === 'moment' ? 'Home' : 'Search'
+    );
     const why = uniqueFacts.length
-      ? ({ sw: `Imechaguliwa kwa sababu tangazo linaonyesha: ${uniqueFacts.join('; ')}.`, en: `Selected because the listing states: ${uniqueFacts.join('; ')}.`, fr: `Sélectionné car l’annonce indique : ${uniqueFacts.join('; ')}.` }[language])
-      : ({ sw: 'Linaendana na utafutaji wako. Fungua tangazo kuthibitisha maelezo.', en: 'It matches your search. Open the listing to verify the details.', fr: 'Cette annonce correspond à votre recherche. Consultez les détails.' }[language]);
+      ? ({ sw: `Imechaguliwa kwa sababu taarifa inasema: ${uniqueFacts.join('; ')}.`, en: `Selected because the available details say: ${uniqueFacts.join('; ')}.`, fr: `Sélectionné selon les informations disponibles : ${uniqueFacts.join('; ')}.` }[language])
+      : ({ sw: 'Inaweza kuendana na unachotafuta. Fungua ili uthibitishe maelezo.', en: 'This may match what you need. Open it to check the details.', fr: 'Cela peut correspondre à votre recherche. Ouvrez pour vérifier les détails.' }[language]);
     return {
       id, type, title,
-      imageUrl: row.images?.[0] || row.imageUrl || row.image || null,
+      imageUrl: row.images?.[0] || row.imageUrl || row.image || row.coverImage || null,
       price, currency: 'TZS',
       sellerName: seller ? String(seller) : null,
       location: location ? String(location) : null,
-      destination: `${type === 'product' ? 'ProductDetail' : type === 'classified' ? 'ClassifiedDetail' : 'ServiceDetail'}-${id}`,
-      why, facts: uniqueFacts,
-      viewLabel: ({ sw: 'Fungua tangazo', en: 'View listing', fr: 'Voir l’annonce' }[language]),
+      destination, why, facts: uniqueFacts,
+      viewLabel: ({
+        sw: type === 'profile' ? 'Fungua wasifu' : type === 'moment' ? 'Tazama Moment' : type === 'transport_route' ? 'Angalia njia' : 'Fungua tangazo',
+        en: type === 'profile' ? 'View profile' : type === 'moment' ? 'View Moment' : type === 'transport_route' ? 'View route' : 'View listing',
+        fr: type === 'profile' ? 'Voir le profil' : type === 'moment' ? 'Voir le Moment' : type === 'transport_route' ? 'Voir l’itinéraire' : 'Voir l’annonce',
+      }[language]),
     };
   }
 
@@ -81,8 +102,6 @@ export class EsterDiscoveryService {
     const language = this.languageOf(question);
     const parsed = await this.parser.parse(question).catch(() => null);
     const query = String(parsed?.keywords || question).trim() || question;
-    // Keep ordinary catalogue discovery working even when an item has no semantic embedding.
-    // Semantic retrieval is additive; it must never replace the live lexical catalogue search.
     const domain = parsed?.domain || 'all';
     const filters = {
       minPrice: parsed?.minPrice ?? undefined,
@@ -106,31 +125,31 @@ export class EsterDiscoveryService {
       ...serviceRows.map((row: any) => ({ ...row, _type: 'service' })),
       ...semanticRows,
     ];
-    const allowed = new Set(
+    const allowed = new Set<DiscoveryType>(
       domain === 'product' ? ['product'] :
       domain === 'classified' ? ['classified'] :
       domain === 'service' ? ['service'] :
-      domain === 'transport' ? ['transport_route'] :
+      domain === 'transport' || domain === 'hub' ? ['transport_route'] :
       domain === 'people' || domain === 'business' ? ['profile'] :
       domain === 'moment' ? ['moment'] :
       ['product', 'classified', 'service', 'profile', 'moment', 'transport_route'],
     );
     const cards: GuideRecommendationCard[] = results
-      .filter((row: any) => allowed.has(row._type) && ['product', 'classified', 'service'].includes(row._type))
-      .map((row: any) => this.card(row._type, row, language))
+      .filter((row: any) => allowed.has(row._type) && ['product', 'classified', 'service', 'profile', 'moment', 'transport_route'].includes(row._type))
+      .map((row: any) => this.card(row._type as DiscoveryType, row, language))
       .filter((item) => Number.isInteger(item.id) && item.id > 0 && item.title)
       .filter((item, index, all) => all.findIndex((candidate) => candidate.type === item.type && candidate.id === item.id) === index)
       .slice(0, 6);
     const text = cards.length
       ? ({
-          sw: `Nimepata matangazo ${cards.length} yanayoweza kuendana na unachotafuta. Linganisha maelezo kabla ya kuamua.`,
-          en: `I found ${cards.length} Kentexa listings that may match what you need. Compare the listing details before deciding.`,
-          fr: `J’ai trouvé ${cards.length} annonces Kentexa susceptibles de répondre à votre besoin. Comparez les détails avant de choisir.`,
+          sw: `Nimepata matokeo ${cards.length} yanayoweza kuendana na unachotafuta. Fungua matokeo kuona maelezo zaidi.`,
+          en: `I found ${cards.length} Kentexa results that may match what you need. Open a result to see more details.`,
+          fr: `J’ai trouvé ${cards.length} résultats Kentexa susceptibles de répondre à votre besoin. Ouvrez un résultat pour en savoir plus.`,
         }[language])
       : ({
-          sw: 'Sijapata tangazo linalolingana kwa sasa. Jaribu kueleza unachotafuta kwa maneno tofauti.',
-          en: 'I could not find a matching listing right now. Try describing what you need in different words.',
-          fr: 'Je n’ai pas trouvé d’annonce correspondante pour le moment. Essayez de décrire votre besoin autrement.',
+          sw: 'Sijapata matokeo yanayolingana kwa sasa. Jaribu kueleza unachotafuta kwa maneno tofauti.',
+          en: 'I could not find a matching result right now. Try describing what you need in different words.',
+          fr: 'Je n’ai pas trouvé de résultat correspondant pour le moment. Essayez de décrire votre besoin autrement.',
         }[language]);
     return { answered: cards.length > 0, text, featureKeys: ['live_discovery'], recommendations: cards };
   }
