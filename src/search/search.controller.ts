@@ -292,7 +292,7 @@ export class SearchController {
             [moments.map((m) => Number(m.id)), viewerId],
           )).map((row: any) => Number(row.id)))
         : new Set<number>();
-      const visibleMoments = moments.filter((m) => permittedMomentIds.has(Number(m.id)));
+      const visibleMoments = (moments as any[]).filter((m) => permittedMomentIds.has(Number(m.id)));
 
       return [
         ...products.map((p) => this.intentResult('product', p, scoreOf.get(`product:${p.id}`))),
