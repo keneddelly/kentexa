@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { MailService } from '../mail/mail.service';
 import { FRONTEND_URL } from '../config/urls.config';
 
-const BATCH = 20;
+const BATCH = 4;
 const MAX_ATTEMPTS = 4;
 const clean = (v: unknown) => String(v ?? '').trim();
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] as string));
@@ -110,6 +110,23 @@ export class AudienceEmailCampaignService {
       this.logger.error('Audience email dispatcher disabled; missing configuration: ' + missing.join(', '));
       return;
     }
+    // A PostgreSQL session advisory lock prevents overlapping dispatchers across
+    // process restarts or multiple service instances. Keep this QueryRunner connected
+    // for the entire dispatch so the session lock cannot be returned to the pool.
+    const dispatchLock = this.db.createQueryRunner();
+    try {
+      await dispatchLock.connect();
+      const lockRows = await dispatchLock.query('SELECT pg_try_advisory_lock($1) AS locked', [81273420261219]);
+      if (!lockRows?.[0]?.locked) {
+        await dispatchLock.release();
+        this.logger.log('Audience email dispatcher skipped; another worker holds the dispatch lock.');
+        return;
+      }
+    } catch (lockError: any) {
+      try { await dispatchLock.release(); } catch {}
+      this.logger.error('Audience email dispatcher could not acquire its database lock: ' + String(lockError?.message || lockError));
+      return;
+    }
     this.running=true;
     try {
       // A stale in-flight delivery has an ambiguous SMTP outcome. Never retry it automatically:
@@ -124,7 +141,9 @@ export class AudienceEmailCampaignService {
       ) UPDATE public.audience_email_campaign_delivery d SET status='sending',attempts=d.attempts+1,"claimedAt"=now()
         FROM picked WHERE d.id=picked.id RETURNING d.id,d."campaignId",d."subscriberId",d.attempts`,[MAX_ATTEMPTS,BATCH]));
       if (jobs.length) this.logger.log('Audience email dispatcher claimed ' + jobs.length + ' delivery job(s).');
-      for (const job of jobs) {
+      // Process a small number concurrently so a slow SMTP connection cannot
+      // hold the whole batch for many minutes. Each job records its own outcome.
+      await Promise.all(jobs.map(async (job) => {
         try {
           const [row]=await this.db.query(`SELECT c.subject,c.body,s.email,s.id AS "subscriberId"
             FROM public.audience_email_campaign c JOIN public.audience_subscriber s ON s.id=$2
@@ -157,7 +176,7 @@ export class AudienceEmailCampaignService {
             String(error?.code || '') + ' ' + String(error?.message || error).slice(0, 400),
           );
         }
-      }
+      }));
       await this.db.query(`UPDATE public.audience_email_campaign c SET
         "sentCount"=(SELECT COUNT(*)::int FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status='sent'),
         "failedCount"=(SELECT COUNT(*)::int FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status='failed'),
@@ -165,6 +184,15 @@ export class AudienceEmailCampaignService {
         "completedAt"=CASE WHEN NOT EXISTS(SELECT 1 FROM public.audience_email_campaign_delivery d WHERE d."campaignId"=c.id AND d.status IN ('pending','sending','unknown')) THEN COALESCE(c."completedAt",now()) ELSE c."completedAt" END
         WHERE c.status='sending'`);
     } catch(error:any) { this.logger.error('Audience email dispatcher failed: '+String(error?.message||error)); }
-    finally { this.running=false; }
+    finally {
+      this.running=false;
+      try {
+        await dispatchLock.query('SELECT pg_advisory_unlock($1)', [81273420261219]);
+      } catch (unlockError: any) {
+        this.logger.error('Audience email dispatcher lock release failed: ' + String(unlockError?.message || unlockError));
+      } finally {
+        await dispatchLock.release();
+      }
+    }
   }
 }
