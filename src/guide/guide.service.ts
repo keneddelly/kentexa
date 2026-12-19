@@ -126,7 +126,7 @@ export class GuideService {
     if (q.length < 2) throw new BadRequestException('QUESTION_TOO_SHORT');
     if (q.length > MAX_QUESTION) throw new BadRequestException('QUESTION_TOO_LONG');
     await this.ensureThread(userId);
-    const discoveryAnswer = await this.discovery.discover(q).catch(() => null);
+    const discoveryAnswer = await this.discovery.discover(q, userId).catch(() => null);
     let answer = discoveryAnswer ?? answerFromKnowledge(q);
 
     // Discovery requests keep their real-listing result (including honest empty results).
