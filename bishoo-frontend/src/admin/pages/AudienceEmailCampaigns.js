@@ -7,7 +7,18 @@ const button={border:0,borderRadius:9,padding:'11px 16px',background:ink,color:'
 export default function AudienceEmailCampaigns(){
   const [subject,setSubject]=useState('Bishoo Tanzania is now Kentexa — we have grown together');
   const [body,setBody]=useState('Habari,\n\nUnaweza kutukumbuka kama Bishoo Tanzania. Tulianza kama tovuti ya matangazo ambapo watu waliweza kutangaza na kugundua bidhaa.\n\nSafari yetu imekua. Tumejenga Kentexa, mtandao wa social commerce unaowaunganisha watu, biashara, wauzaji na watoa huduma. Sasa unaweza kugundua bidhaa na huduma, kujiunga na jumuiya, kushiriki maarifa, kufanya biashara na kutumia huduma za biashara na usafirishaji sehemu moja.\n\nBishoo Tanzania haijatoweka; safari yake imeendelea na kukua kuwa Kentexa.\n\nKaribu uitembelee: https://kentexa.com\n\nTimu ya Kentexa');
-  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+  const [busy,setBusy]=useState(false),[testBusy,setTestBusy]=useState(false),[message,setMessage]=useState(''),[testMessage,setTestMessage]=useState(''),[error,setError]=useState('');
+
+  const testSmtp=async()=>{
+    if(testBusy)return;
+    setTestBusy(true);setError('');setTestMessage('');
+    try{
+      const result=await api.post('/audience-email-campaigns/admin/test-smtp');
+      if(!result.data?.sent)throw new Error('SMTP test haikuthibitishwa.');
+      setTestMessage('Test email imekubaliwa na SMTP. Angalia inbox na Spam ya anwani ya majaribio.');
+    }catch(e){setError(e?.response?.data?.message||e?.message||'SMTP test imeshindikana.');}
+    finally{setTestBusy(false);}
+  };
 
   const send=async()=>{
     if(busy||!subject.trim()||!body.trim())return;
@@ -33,6 +44,7 @@ export default function AudienceEmailCampaigns(){
     <p style={{fontSize:13,color:muted,lineHeight:1.5,margin:'0 0 14px'}}>CSV ya email inaingizwa kwenye sehemu ya Import hapo juu. Hariri ujumbe huu kisha bonyeza Send.</p>
     {error&&<p role="alert" style={{color:'#b91c1c',fontSize:13}}>{error}</p>}
     {message&&<p role="status" style={{color:'#166534',fontSize:13}}>{message}</p>}
+    {testMessage&&<p role="status" style={{color:'#166534',fontSize:13}}>{testMessage}</p>}
     <div style={{display:'grid',gap:10}}>
       <label style={{fontSize:13,color:muted}}>Subject
         <input value={subject} onChange={e=>setSubject(e.target.value)} maxLength={200} style={{display:'block',width:'100%',boxSizing:'border-box',padding:11,border:'1px solid #cbd5e1',borderRadius:8,marginTop:5,fontSize:14}}/>
@@ -40,7 +52,10 @@ export default function AudienceEmailCampaigns(){
       <label style={{fontSize:13,color:muted}}>Email message
         <textarea value={body} onChange={e=>setBody(e.target.value)} rows={12} maxLength={12000} style={{display:'block',width:'100%',boxSizing:'border-box',padding:11,border:'1px solid #cbd5e1',borderRadius:8,marginTop:5,fontFamily:'inherit',fontSize:14,lineHeight:1.6}}/>
       </label>
-      <div><button type="button" disabled={busy||!subject.trim()||!body.trim()} onClick={send} style={{...button,opacity:busy?0.6:1}}>{busy?'Sending…':'Send email'}</button></div>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+        <button type="button" disabled={testBusy} onClick={testSmtp} style={{...button,background:'#2563eb',opacity:testBusy?0.6:1}}>{testBusy?'Testing…':'Test email'}</button>
+        <button type="button" disabled={busy||!subject.trim()||!body.trim()} onClick={send} style={{...button,opacity:busy?0.6:1}}>{busy?'Sending…':'Send email'}</button>
+      </div>
     </div>
   </section>;
 }
