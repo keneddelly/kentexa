@@ -145,11 +145,13 @@ export class AudienceEmailCampaignService {
       // hold the whole batch for many minutes. Each job records its own outcome.
       await Promise.all(jobs.map(async (job) => {
         try {
+          this.logger.log('Audience campaign delivery ' + job.id + ': worker started; loading eligible subscriber.');
           const [row]=await this.db.query(`SELECT c.subject,c.body,s.email,s.id AS "subscriberId"
             FROM public.audience_email_campaign c JOIN public.audience_subscriber s ON s.id=$2
             WHERE c.id=$1 AND c.status='sending' AND s.status='active' AND s."consentStatus"='verified'
               AND s."consentedAt" IS NOT NULL AND s."consentEvidence" IS NOT NULL`,[job.campaignId,job.subscriberId]);
           if (!row) {
+            this.logger.warn('Audience campaign delivery ' + job.id + ': subscriber is no longer eligible; marking failed.');
             await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='failed',"lastError"='Subscriber no longer eligible',"claimedAt"=NULL WHERE id=$1`,[job.id]);
             return;
           }
@@ -179,6 +181,7 @@ export class AudienceEmailCampaignService {
           }
           await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='sent',"sentAt"=now(),"claimedAt"=NULL,
             "smtpAcceptedAt"=now(),"smtpMessageId"=$2,"lastError"=NULL WHERE id=$1`,[job.id,result.messageId || null]);
+          this.logger.log('Audience campaign delivery ' + job.id + ': recorded sent; SMTP messageId=' + String(result.messageId || 'unavailable') + '.');
         } catch(error:any) {
           await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='unknown',
             "lastError"=$2,"claimedAt"=NULL WHERE id=$1`,[job.id,String(error?.message||error).slice(0,500)]);
