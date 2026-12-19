@@ -14,8 +14,8 @@ export class EsterDiscoveryService {
 
   private languageOf(value: string): Language {
     const q = value.toLowerCase();
-    if (/\\b(acheter|cherche|recherche|besoin|produit|service|annonce|caméra|maison|trouver)\\b/.test(q)) return 'fr';
-    if (/\\b(i need|looking for|find|search|buy|purchase|recommend|camera|security|product|service|classified|listing|near me|home|voice|recorder|dictaphone|audio|scanner|microphone|speaker|tablet|laptop|phone|computer)\\b/.test(q)) return 'en';
+    if (/\b(acheter|cherche|recherche|besoin|produit|service|annonce|caméra|maison|trouver)\b/.test(q)) return 'fr';
+    if (/\b(i need|looking for|find|search|buy|purchase|recommend|camera|security|product|service|classified|listing|near me|home|voice|recorder|dictaphone|audio|scanner|microphone|speaker|tablet|laptop|phone|computer)\b/.test(q)) return 'en';
     return 'sw';
   }
 
@@ -23,10 +23,10 @@ export class EsterDiscoveryService {
     const q = question.toLowerCase().trim();
     if (!q) return false;
     if (/(i need|i want|looking for|searching for|find me|find|search for|search|recommend|suggest|buy|purchase|where can i get|nahitaji|nataka|natafuta|ninunue|unanishauri|nisaidie kupata|nunua|tafuta|acheter|je cherche|j'ai besoin|trouver|recommander)/i.test(q)) return true;
-    const words = q.split(/\\s+/).filter(Boolean);
+    const words = q.split(/\s+/).filter(Boolean);
     if (words.length === 0 || words.length > 6) return false;
-    if (/^(what|why|when|who|how|is|are|does|do|can|tell me|explain)\\b/i.test(q)) return false;
-    if (/^(hi|hello|hey|mambo|habari|thanks|thank you|asante|sawa|okay|ok|good morning|good afternoon|good evening)\\b/i.test(q)) return false;
+    if (/^(what|why|when|who|how|is|are|does|do|can|tell me|explain)\b/i.test(q)) return false;
+    if (/^(hi|hello|hey|mambo|habari|thanks|thank you|asante|sawa|okay|ok|good morning|good afternoon|good evening)\b/i.test(q)) return false;
     return true;
   }
 
@@ -48,7 +48,7 @@ export class EsterDiscoveryService {
     if (featureText) facts.push(...featureText.split(/[,;|]/).map((v) => v.trim()).filter(Boolean));
     const specsText = this.plain(row.specs);
     if (specsText) facts.push(...specsText.split(/[,;|]/).map((v) => v.trim()).filter(Boolean));
-    if (!facts.length && row.description) facts.push(String(row.description).replace(/\\s+/g, ' ').slice(0, 180));
+    if (!facts.length && row.description) facts.push(String(row.description).replace(/\s+/g, ' ').slice(0, 180));
     const uniqueFacts = [...new Set(facts)].filter((v) => v.length > 2).slice(0, 3);
     const seller = row.commerceProfile?.displayName || row.seller?.storeName || row.seller?.name
       || row.provider?.commerceProfile?.displayName || row.provider?.storeName || row.provider?.name || null;
