@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { AiSearchParserService } from '../ai/ai-search-parser.service';
 import { GuideAnswer, GuideRecommendationCard } from './guide-answer';
 import { UnifiedSearchService } from '../search/unified-search.service';
+import { ProductsService } from '../products/products.service';
+import { ClassifiedsService } from '../classifieds/classifieds.service';
+import { ServicesService } from '../services/services.service';
 
 type Language = 'sw' | 'en' | 'fr';
 
@@ -10,6 +13,9 @@ export class EsterDiscoveryService {
   constructor(
     private readonly parser: AiSearchParserService,
     private readonly unifiedSearch: UnifiedSearchService,
+    private readonly products: ProductsService,
+    private readonly classifieds: ClassifiedsService,
+    private readonly services: ServicesService,
   ) {}
 
   private languageOf(value: string): Language {
@@ -75,9 +81,31 @@ export class EsterDiscoveryService {
     const language = this.languageOf(question);
     const parsed = await this.parser.parse(question).catch(() => null);
     const query = String(parsed?.keywords || question).trim() || question;
-    // Use the exact semantic retrieval and live visibility checks used by /search/semantic.
-    const results = await this.unifiedSearch.semanticSearch(query, viewerId).catch(() => []);
+    // Keep ordinary catalogue discovery working even when an item has no semantic embedding.
+    // Semantic retrieval is additive; it must never replace the live lexical catalogue search.
     const domain = parsed?.domain || 'all';
+    const filters = {
+      minPrice: parsed?.minPrice ?? undefined,
+      maxPrice: parsed?.maxPrice ?? undefined,
+      location: parsed?.location ?? undefined,
+      category: parsed?.category ?? undefined,
+    };
+    const includeProducts = domain === 'all' || domain === 'product';
+    const includeClassifieds = domain === 'all' || domain === 'classified';
+    const includeServices = domain === 'all' || domain === 'service';
+    const [productRows, classifiedRows, serviceResult, semanticRows] = await Promise.all([
+      includeProducts ? this.products.search(query, filters).catch(() => []) : Promise.resolve([]),
+      includeClassifieds ? this.classifieds.search(query, filters).catch(() => []) : Promise.resolve([]),
+      includeServices ? this.services.browse({ q: query, city: filters.location, limit: 12 }).catch(() => ({ ads: [] })) : Promise.resolve({ ads: [] }),
+      this.unifiedSearch.semanticSearch(query, viewerId).catch(() => []),
+    ]);
+    const serviceRows: any[] = Array.isArray(serviceResult) ? serviceResult : (serviceResult as any)?.ads || [];
+    const results = [
+      ...productRows.map((row: any) => ({ ...row, _type: 'product' })),
+      ...classifiedRows.map((row: any) => ({ ...row, _type: 'classified' })),
+      ...serviceRows.map((row: any) => ({ ...row, _type: 'service' })),
+      ...semanticRows,
+    ];
     const allowed = new Set(
       domain === 'product' ? ['product'] :
       domain === 'classified' ? ['classified'] :
@@ -91,6 +119,7 @@ export class EsterDiscoveryService {
       .filter((row: any) => allowed.has(row._type) && ['product', 'classified', 'service'].includes(row._type))
       .map((row: any) => this.card(row._type, row, language))
       .filter((item) => Number.isInteger(item.id) && item.id > 0 && item.title)
+      .filter((item, index, all) => all.findIndex((candidate) => candidate.type === item.type && candidate.id === item.id) === index)
       .slice(0, 6);
     const text = cards.length
       ? ({
