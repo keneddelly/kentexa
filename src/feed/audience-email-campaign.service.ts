@@ -151,7 +151,7 @@ export class AudienceEmailCampaignService {
               AND s."consentedAt" IS NOT NULL AND s."consentEvidence" IS NOT NULL`,[job.campaignId,job.subscriberId]);
           if (!row) {
             await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='failed',"lastError"='Subscriber no longer eligible',"claimedAt"=NULL WHERE id=$1`,[job.id]);
-            continue;
+            return;
           }
           const token=this.token(Number(row.subscriberId));
           const unsubscribeUrl=process.env.BACKEND_URL + '/audience-subscribers/unsubscribe?token=' + encodeURIComponent(token);
