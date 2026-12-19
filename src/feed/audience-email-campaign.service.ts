@@ -157,7 +157,19 @@ export class AudienceEmailCampaignService {
           const unsubscribeUrl=process.env.BACKEND_URL + '/audience-subscribers/unsubscribe?token=' + encodeURIComponent(token);
           const paragraphs=String(row.body).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>'<p style="font-size:15px;line-height:1.65;color:#273449;margin:0 0 14px">'+escapeHtml(x)+'</p>').join('');
           const html='<div style="font-family:Arial,Helvetica,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:#111827"><div style="font-size:25px;font-weight:800">Kentexa</div><div style="padding:20px 0">'+paragraphs+'<p style="margin-top:24px"><a href="'+FRONTEND_URL+'/" style="color:#1d4ed8;font-weight:700">Tembelea Kentexa</a></p></div><hr style="border:0;border-top:1px solid #e5e7eb"><p style="font-size:12px;color:#64748b">Umepokea ujumbe huu kwa sababu ulijiunga na taarifa za Bishoo Tanzania. <a href="'+escapeHtml(unsubscribeUrl)+'" style="color:#64748b">Jiondoe kwenye email za matangazo</a>.</p></div>';
-          const result=await this.mail.sendCampaignEmailWithResult(String(row.email),String(row.subject),html,String(row.body),unsubscribeUrl);
+          this.logger.log('Audience campaign delivery ' + job.id + ': subscriber loaded; starting SMTP submission.');
+          let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+          const result = await Promise.race([
+            this.mail.sendCampaignEmailWithResult(String(row.email),String(row.subject),html,String(row.body),unsubscribeUrl),
+            new Promise<{ accepted: false; error: string }>((resolve) => {
+              timeoutHandle = setTimeout(
+                () => resolve({ accepted: false, error: 'SMTP submission exceeded 60 seconds; delivery outcome is ambiguous' }),
+                60_000,
+              );
+            }),
+          ]);
+          if (timeoutHandle) clearTimeout(timeoutHandle);
+          this.logger.log('Audience campaign delivery ' + job.id + ': SMTP submission returned; accepted=' + String(result.accepted) + '.');
           if (!result.accepted) {
             // A failed/timeout SMTP call can still be ambiguous; hold for manual reconciliation.
             await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='unknown',"claimedAt"=NULL,
