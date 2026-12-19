@@ -39,6 +39,18 @@ export class VectorSchemaService implements OnApplicationBootstrap {
           UNIQUE (entity_type, entity_id)
         )
       `);
+      // HNSW keeps cosine-nearest-neighbour lookups responsive as the index grows.
+      // Index creation is best-effort: older pgvector builds may not support HNSW,
+      // but that must never disable the existing exact semantic-search fallback.
+      try {
+        await this.dataSource.query(`
+          CREATE INDEX IF NOT EXISTS search_embeddings_embedding_hnsw_idx
+          ON search_embeddings USING hnsw (embedding vector_cosine_ops)
+          WITH (m = 16, ef_construction = 64)
+        `);
+      } catch (indexErr) {
+        this.logger.warn(`Semantic vector index unavailable; exact search remains enabled (${indexErr.message}).`);
+      }
       this._ready = true;
       this.logger.log('Semantic search ready (pgvector extension + search_embeddings table).');
     } catch (err) {
