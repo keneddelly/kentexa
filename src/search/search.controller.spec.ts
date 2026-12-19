@@ -60,3 +60,55 @@ describe('SearchController community discovery', () => {
     }
   });
 });
+
+
+describe('SearchController semantic visibility', () => {
+  it('re-checks viewer visibility before returning semantic community posts', async () => {
+    const controller = Object.create(SearchController.prototype) as SearchController;
+    (controller as any).searchIndex = {
+      similaritySearch: jest.fn().mockResolvedValue([
+        { entityType: 'moment', entityId: 27, score: 0.91 },
+      ]),
+    };
+    (controller as any).productRepo = { find: jest.fn().mockResolvedValue([]) };
+    (controller as any).classifiedRepo = { find: jest.fn().mockResolvedValue([]) };
+    (controller as any).serviceAdRepo = { find: jest.fn().mockResolvedValue([]) };
+    (controller as any).profileRepo = { find: jest.fn().mockResolvedValue([]) };
+    (controller as any).momentRepo = {
+      find: jest.fn().mockResolvedValue([{ id: 27, communityId: 4, visibility: 'public' }]),
+    };
+    (controller as any).routeRepo = { find: jest.fn().mockResolvedValue([]) };
+    const query = jest.fn().mockResolvedValue([{ id: 27 }]);
+    (controller as any).dataSource = { query };
+
+    const result = await controller.semantic('business advice', { user: { id: 8 } });
+
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][1]).toEqual([[27], 8]);
+    expect(query.mock.calls[0][0]).toContain('public.community_member');
+    expect(query.mock.calls[0][0]).toContain('public.profile_mute');
+    expect(query.mock.calls[0][0]).toContain('public.commerce_profile');
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ id: 27, _type: 'moment' });
+  });
+
+  it('does not return semantic social content that fails the visibility re-check', async () => {
+    const controller = Object.create(SearchController.prototype) as SearchController;
+    (controller as any).searchIndex = {
+      similaritySearch: jest.fn().mockResolvedValue([
+        { entityType: 'moment', entityId: 27, score: 0.91 },
+      ]),
+    };
+    (controller as any).productRepo = { find: jest.fn().mockResolvedValue([]) };
+    (controller as any).classifiedRepo = { find: jest.fn().mockResolvedValue([]) };
+    (controller as any).serviceAdRepo = { find: jest.fn().mockResolvedValue([]) };
+    (controller as any).profileRepo = { find: jest.fn().mockResolvedValue([]) };
+    (controller as any).momentRepo = {
+      find: jest.fn().mockResolvedValue([{ id: 27, communityId: 4, visibility: 'public' }]),
+    };
+    (controller as any).routeRepo = { find: jest.fn().mockResolvedValue([]) };
+    (controller as any).dataSource = { query: jest.fn().mockResolvedValue([]) };
+
+    await expect(controller.semantic('business advice', { user: null })).resolves.toEqual([]);
+  });
+});
