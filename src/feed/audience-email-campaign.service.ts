@@ -163,7 +163,7 @@ export class AudienceEmailCampaignService {
             await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='unknown',"claimedAt"=NULL,
               "lastError"=$2 WHERE id=$1`,[job.id,String(result.error || 'SMTP outcome unknown').slice(0,500)]);
             this.logger.warn('Audience campaign delivery ' + job.id + ' requires SMTP outcome review.');
-            continue;
+            return;
           }
           await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='sent',"sentAt"=now(),"claimedAt"=NULL,
             "smtpAcceptedAt"=now(),"smtpMessageId"=$2,"lastError"=NULL WHERE id=$1`,[job.id,result.messageId || null]);
