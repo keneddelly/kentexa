@@ -344,6 +344,26 @@ ${message}</p>
   }
 
 
+  /** One-off SMTP test through the same production transporter used by all mail flows. */
+  async sendSmtpTest(email: string): Promise<{ accepted: boolean; messageId?: string; error?: string }> {
+    try {
+      const info = await this.transporter.sendMail({
+        from: this.from,
+        to: email,
+        subject: 'Kentexa email delivery test',
+        text: 'This is a one-time technical email test from Kentexa. No action is required.',
+        html: '<div style="font-family:Arial,sans-serif;max-width:520px;margin:24px auto;padding:24px"><h2>Kentexa email test</h2><p>This is a one-time technical email test from Kentexa.</p><p>No action is required.</p></div>',
+      });
+      this.logger.log('SMTP test accepted by shared MailService transporter; messageId=' + String(info.messageId || 'unavailable'));
+      return { accepted: true, messageId: info.messageId };
+    } catch (err) {
+      const error = err as any;
+      const detail = String(error?.code || 'UNKNOWN') + ' ' + String(error?.responseCode || '') + ' ' + String(error?.message || err).slice(0, 400);
+      this.logger.error('SMTP test failed through shared MailService transporter: ' + detail);
+      return { accepted: false, error: detail };
+    }
+  }
+
   /** Marketing campaign email. Sender can be explicitly set to support@kentexa.com after domain authentication. */
   async sendCampaignEmailWithResult(email: string, subject: string, html: string, text: string, unsubscribeUrl: string): Promise<{accepted:boolean;messageId?:string;error?:string}> {
     try {
