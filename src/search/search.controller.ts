@@ -11,7 +11,6 @@ import {
   ExplainedSearch,
   SearchResultSummary,
 } from '../ai/ai-search-explainer.service';
-import { SearchIndexService } from './search-index.service';
 import { SearchBackfillService } from './search-backfill.service';
 import { UnifiedSearchService } from './unified-search.service';
 import { normalizeSearchQuery } from './search-term-normalizer.util';
