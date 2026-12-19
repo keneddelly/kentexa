@@ -5,13 +5,30 @@ import AudienceEmailCampaigns from './AudienceEmailCampaigns';
 const INK='#0f1419',MUTED='#536471',LINE='#e5e7eb';
 const btn={border:0,borderRadius:9,padding:'10px 15px',background:INK,color:'#fff',fontWeight:700,cursor:'pointer'};
 function parseCsv(text){
-  const lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());
-  if(!lines.length)return [];
-  const split=(line)=>line.split(';').map(x=>x.trim().replace(/^"|"$/g,''));
-  const headers=split(lines[0]).map(x=>x.toLowerCase());
+  const source=String(text||'').replace(/^\\uFEFF/,'');
+  const firstLine=source.split(/\\r?\\n/,1)[0]||'';
+  const commaCount=(firstLine.match(/,/g)||[]).length,semicolonCount=(firstLine.match(/;/g)||[]).length;
+  const delimiter=semicolonCount>commaCount?';':',';
+  const rows=[];let row=[],cell='',quoted=false;
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(ch==='"'&&quoted&&source[i+1]==='"'){cell+='"';i++;continue;}
+    if(ch==='"'){quoted=!quoted;continue;}
+    if(ch===delimiter&&!quoted){row.push(cell.trim());cell='';continue;}
+    if((ch==='\\n'||ch==='\\r')&&!quoted){
+      if(ch==='\\r'&&source[i+1]==='\\n')i++;
+      row.push(cell.trim());cell='';
+      if(row.some(value=>value.trim()))rows.push(row);
+      row=[];continue;
+    }
+    cell+=ch;
+  }
+  row.push(cell.trim());if(row.some(value=>value.trim()))rows.push(row);
+  if(!rows.length)return [];
+  const headers=rows[0].map(x=>x.toLowerCase().replace(/^\\uFEFF/,'').trim());
   const emailIndex=headers.indexOf('email'),addedIndex=headers.indexOf('added_time'),modifiedIndex=headers.indexOf('modified_time');
   if(emailIndex<0)throw new Error('CSV lazima iwe na safu ya EMAIL.');
-  return lines.slice(1).map(line=>{const c=split(line);return {email:c[emailIndex]||'',addedAt:addedIndex>=0?c[addedIndex]:'',modifiedAt:modifiedIndex>=0?c[modifiedIndex]:''};}).filter(x=>x.email);
+  return rows.slice(1).map(cols=>({email:cols[emailIndex]||'',addedAt:addedIndex>=0?cols[addedIndex]:'',modifiedAt:modifiedIndex>=0?cols[modifiedIndex]:''})).filter(x=>x.email);
 }
 export default function AudienceSubscribers({activePage,onNavigate,onLogout}){
   const [data,setData]=useState({rows:[],counts:{}}),[fileRows,setFileRows]=useState([]),[fileName,setFileName]=useState('');
