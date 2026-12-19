@@ -134,32 +134,37 @@ export class AudienceEmailCampaignService {
       await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='unknown',"claimedAt"=NULL,
         "lastError"=COALESCE("lastError",'Worker stopped before delivery outcome was recorded')
         WHERE status='sending' AND "claimedAt" < now()-interval '20 minutes'`);
-      const jobs=await this.db.transaction(async manager=>manager.query(`WITH picked AS (
+      const rawJobs=await this.db.transaction(async manager=>manager.query(`WITH picked AS (
         SELECT d.id FROM public.audience_email_campaign_delivery d JOIN public.audience_email_campaign c ON c.id=d."campaignId"
         WHERE (d.status='pending' OR (d.status='sending' AND d."claimedAt" < now()-interval '20 minutes')) AND d.attempts < $1 AND c.status='sending'
         ORDER BY d.id LIMIT $2 FOR UPDATE OF d SKIP LOCKED
       ) UPDATE public.audience_email_campaign_delivery d SET status='sending',attempts=d.attempts+1,"claimedAt"=now()
-        FROM picked WHERE d.id=picked.id RETURNING d.id,d."campaignId",d."subscriberId",d.attempts`,[MAX_ATTEMPTS,BATCH]));
+        FROM picked WHERE d.id=picked.id
+        RETURNING d.id AS "deliveryId",d."campaignId" AS "campaignId",d."subscriberId" AS "subscriberId",d.attempts AS "attempts"`,[MAX_ATTEMPTS,BATCH]));
+      // Normalize the PostgreSQL result before dispatch. Some TypeORM/driver combinations
+      // expose raw query rows as [rows, metadata]; iterating that wrapper treats metadata
+      // as a delivery and leaves job identifiers undefined.
+      const jobs: any[] = Array.isArray(rawJobs?.[0]) ? rawJobs[0] : rawJobs;
       if (jobs.length) this.logger.log('Audience email dispatcher claimed ' + jobs.length + ' delivery job(s).');
       // Process a small number concurrently so a slow SMTP connection cannot
       // hold the whole batch for many minutes. Each job records its own outcome.
       await Promise.all(jobs.map(async (job) => {
         try {
-          this.logger.log('Audience campaign delivery ' + job.id + ': worker started; loading eligible subscriber.');
+          this.logger.log('Audience campaign delivery ' + job.deliveryId + ': worker started; loading eligible subscriber.');
           const [row]=await this.db.query(`SELECT c.subject,c.body,s.email,s.id AS "subscriberId"
             FROM public.audience_email_campaign c JOIN public.audience_subscriber s ON s.id=$2
             WHERE c.id=$1 AND c.status='sending' AND s.status='active' AND s."consentStatus"='verified'
               AND s."consentedAt" IS NOT NULL AND s."consentEvidence" IS NOT NULL`,[job.campaignId,job.subscriberId]);
           if (!row) {
-            this.logger.warn('Audience campaign delivery ' + job.id + ': subscriber is no longer eligible; marking failed.');
-            await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='failed',"lastError"='Subscriber no longer eligible',"claimedAt"=NULL WHERE id=$1`,[job.id]);
+            this.logger.warn('Audience campaign delivery ' + job.deliveryId + ': subscriber is no longer eligible; marking failed.');
+            await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='failed',"lastError"='Subscriber no longer eligible',"claimedAt"=NULL WHERE id=$1`,[job.deliveryId]);
             return;
           }
           const token=this.token(Number(row.subscriberId));
           const unsubscribeUrl=process.env.BACKEND_URL + '/audience-subscribers/unsubscribe?token=' + encodeURIComponent(token);
           const paragraphs=String(row.body).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>'<p style="font-size:15px;line-height:1.65;color:#273449;margin:0 0 14px">'+escapeHtml(x)+'</p>').join('');
           const html='<div style="font-family:Arial,Helvetica,sans-serif;max-width:580px;margin:0 auto;padding:24px;color:#111827"><div style="font-size:25px;font-weight:800">Kentexa</div><div style="padding:20px 0">'+paragraphs+'<p style="margin-top:24px"><a href="'+FRONTEND_URL+'/" style="color:#1d4ed8;font-weight:700">Tembelea Kentexa</a></p></div><hr style="border:0;border-top:1px solid #e5e7eb"><p style="font-size:12px;color:#64748b">Umepokea ujumbe huu kwa sababu ulijiunga na taarifa za Bishoo Tanzania. <a href="'+escapeHtml(unsubscribeUrl)+'" style="color:#64748b">Jiondoe kwenye email za matangazo</a>.</p></div>';
-          this.logger.log('Audience campaign delivery ' + job.id + ': subscriber loaded; starting SMTP submission.');
+          this.logger.log('Audience campaign delivery ' + job.deliveryId + ': subscriber loaded; starting SMTP submission.');
           let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
           const result = await Promise.race([
             this.mail.sendCampaignEmailWithResult(String(row.email),String(row.subject),html,String(row.body),unsubscribeUrl),
@@ -171,22 +176,22 @@ export class AudienceEmailCampaignService {
             }),
           ]);
           if (timeoutHandle) clearTimeout(timeoutHandle);
-          this.logger.log('Audience campaign delivery ' + job.id + ': SMTP submission returned; accepted=' + String(result.accepted) + '.');
+          this.logger.log('Audience campaign delivery ' + job.deliveryId + ': SMTP submission returned; accepted=' + String(result.accepted) + '.');
           if (!result.accepted) {
             // A failed/timeout SMTP call can still be ambiguous; hold for manual reconciliation.
             await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='unknown',"claimedAt"=NULL,
-              "lastError"=$2 WHERE id=$1`,[job.id,String(result.error || 'SMTP outcome unknown').slice(0,500)]);
-            this.logger.warn('Audience campaign delivery ' + job.id + ' requires SMTP outcome review.');
+              "lastError"=$2 WHERE id=$1`,[job.deliveryId,String(result.error || 'SMTP outcome unknown').slice(0,500)]);
+            this.logger.warn('Audience campaign delivery ' + job.deliveryId + ' requires SMTP outcome review.');
             return;
           }
           await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='sent',"sentAt"=now(),"claimedAt"=NULL,
-            "smtpAcceptedAt"=now(),"smtpMessageId"=$2,"lastError"=NULL WHERE id=$1`,[job.id,result.messageId || null]);
-          this.logger.log('Audience campaign delivery ' + job.id + ': recorded sent; SMTP messageId=' + String(result.messageId || 'unavailable') + '.');
+            "smtpAcceptedAt"=now(),"smtpMessageId"=$2,"lastError"=NULL WHERE id=$1`,[job.deliveryId,result.messageId || null]);
+          this.logger.log('Audience campaign delivery ' + job.deliveryId + ': recorded sent; SMTP messageId=' + String(result.messageId || 'unavailable') + '.');
         } catch(error:any) {
           await this.db.query(`UPDATE public.audience_email_campaign_delivery SET status='unknown',
-            "lastError"=$2,"claimedAt"=NULL WHERE id=$1`,[job.id,String(error?.message||error).slice(0,500)]);
+            "lastError"=$2,"claimedAt"=NULL WHERE id=$1`,[job.deliveryId,String(error?.message||error).slice(0,500)]);
           this.logger.warn(
-            'Audience campaign delivery ' + job.id + ' failed (attempt ' +
+            'Audience campaign delivery ' + job.deliveryId + ' failed (attempt ' +
             job.attempts + '/' + MAX_ATTEMPTS + '): ' +
             String(error?.code || '') + ' ' + String(error?.message || error).slice(0, 400),
           );
