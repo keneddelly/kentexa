@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { answerFromKnowledge, answerFromKnowledgeIntent, GuideAnswer } from './guide-answer';
 import { EsterDiscoveryService } from './ester-discovery.service';
 import { EsterIntentService } from './ester-intent.service';
+import { answerEsterSmallTalk } from './ester-small-talk';
 
 const MAX_QUESTION = 500;
 const INTERNAL_ACTION_PAGES = new Set([
@@ -126,13 +127,17 @@ export class GuideService {
     if (q.length < 2) throw new BadRequestException('QUESTION_TOO_SHORT');
     if (q.length > MAX_QUESTION) throw new BadRequestException('QUESTION_TOO_LONG');
     await this.ensureThread(userId);
-    const discoveryAnswer = await this.discovery.discover(q).catch(() => null);
-    let answer = discoveryAnswer ?? answerFromKnowledge(q);
+    // Handle everyday greetings and acknowledgements as conversation, not as search queries.
+    const smallTalk = answerEsterSmallTalk(q);
+    const discoveryAnswer = smallTalk ? null : await this.discovery.discover(q).catch(() => null);
+    let answer: GuideAnswer = smallTalk
+      ? { answered: true, text: smallTalk, featureKeys: [] }
+      : discoveryAnswer ?? answerFromKnowledge(q);
 
     // Discovery requests keep their real-listing result (including honest empty results).
     // For support questions the model only classifies wording into a reviewed lesson;
     // it never generates the customer-facing answer.
-    if (!discoveryAnswer && !answer.answered) {
+    if (!smallTalk && !discoveryAnswer && !answer.answered) {
       const intentKey = await this.intent.classify(q, userId).catch(() => null);
       if (intentKey) answer = answerFromKnowledgeIntent(q, intentKey) ?? answer;
     }
