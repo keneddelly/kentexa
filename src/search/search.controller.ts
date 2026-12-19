@@ -221,10 +221,10 @@ export class SearchController {
   // listing's own title/description). Always additive on the frontend,
   // never a replacement for the keyword search built earlier — fails open
   // to [] on any error (extension unavailable, no API key, etc.).
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(ThrottlerGuard, OptionalJwtAuthGuard)
   @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Get('semantic')
-  async semantic(@Query('q') q: string): Promise<any[]> {
+  async semantic(@Query('q') q: string, @Request() req): Promise<any[]> {
     if (!q?.trim()) return [];
     try {
       const matches = await this.searchIndex.similaritySearch(q.trim());
@@ -262,12 +262,44 @@ export class SearchController {
           : [],
       ]);
 
+      // Semantic embeddings are shared across public and community posts. Re-check
+      // viewer-specific visibility at retrieval time so stale embeddings can never
+      // expose hidden profiles, muted publishers, or request-only community posts.
+      const viewerId = Number(req?.user?.id || 0);
+      const permittedMomentIds = moments.length
+        ? new Set((await this.dataSource.query(
+            `SELECT f.id
+               FROM public.business_feed_item f
+               LEFT JOIN public.community c ON c.id = f."communityId"
+              WHERE f.id = ANY($1::int[])
+                AND f."isActive" = true
+                AND f.visibility::text = 'public'
+                AND (f."communityId" IS NULL OR c."joinPolicy" = 'open' OR EXISTS (
+                  SELECT 1 FROM public.community_member cm
+                   WHERE cm."communityId" = f."communityId"
+                     AND cm."userId" = $2 AND cm.status = 'active'
+                ))
+                AND NOT EXISTS (
+                  SELECT 1 FROM public.commerce_profile hp
+                   WHERE hp.id = f."commerceProfileId" AND hp."hiddenFromPublic" = true
+                )
+                AND NOT EXISTS (
+                  SELECT 1 FROM public.profile_mute pm
+                   WHERE pm."userId" = $2
+                     AND (pm."mutedProfileId" = f."commerceProfileId"
+                          OR (f."commerceProfileId" IS NULL AND pm."mutedUserId" = f."businessId"))
+                )`,
+            [moments.map((m) => Number(m.id)), viewerId],
+          )).map((row: any) => Number(row.id)))
+        : new Set<number>();
+      const visibleMoments = moments.filter((m) => permittedMomentIds.has(Number(m.id)));
+
       return [
         ...products.map((p) => this.intentResult('product', p, scoreOf.get(`product:${p.id}`))),
         ...classifieds.map((c) => this.intentResult('classified', c, scoreOf.get(`classified:${c.id}`))),
         ...services.map((svc) => this.intentResult('service', svc, scoreOf.get(`service:${svc.id}`))),
         ...profiles.map((pr) => this.intentResult('profile', pr, scoreOf.get(`profile:${pr.id}`))),
-        ...moments.map((m) => this.intentResult('moment', m, scoreOf.get(`moment:${m.id}`))),
+        ...visibleMoments.map((m) => this.intentResult('moment', m, scoreOf.get(`moment:${m.id}`))),
         ...transportRoutes.map((route) => this.intentResult('transport_route', route, scoreOf.get(`transport_route:${route.id}`))),
       ].sort((a, b) => (b._score || 0) - (a._score || 0));
     } catch {
