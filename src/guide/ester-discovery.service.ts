@@ -49,10 +49,10 @@ export class EsterDiscoveryService {
    */
   private fallbackDomain(question: string): string {
     const q = question.toLowerCase();
-    if (/\\b(kampuni|company|companies|businesses|maduka|shops|duka)\\b/.test(q)) return 'business';
-    if (/\\b(used|second[ -]?hand|mtumba|vilivyotumika|gari used)\\b/.test(q)) return 'classified';
-    if (/\\b(fundi|mafundi|electrician|plumber|plumbing|technician|tutor|cleaner|cleaning|repairer|photographer|caterer)\\b/.test(q)) return 'service';
-    if (/\\b(camera|kamera|simu|phone|smartphone|voice recorder|recorder|kinasa sauti|laptop|computer|charger|chaja|gps tracker|printer|tablet)\\b/.test(q)) return 'product';
+    if (/\b(kampuni|company|companies|businesses|maduka|shops|duka)\b/.test(q)) return 'business';
+    if (/\b(used|second[ -]?hand|mtumba|vilivyotumika|gari used)\b/.test(q)) return 'classified';
+    if (/\b(fundi|mafundi|electrician|plumber|plumbing|technician|tutor|cleaner|cleaning|repairer|photographer|caterer)\b/.test(q)) return 'service';
+    if (/\b(camera|kamera|simu|phone|smartphone|voice recorder|recorder|kinasa sauti|laptop|computer|charger|chaja|gps tracker|printer|tablet)\b/.test(q)) return 'product';
     return 'all';
   }
 
