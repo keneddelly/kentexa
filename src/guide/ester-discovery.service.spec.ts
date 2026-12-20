@@ -2,6 +2,7 @@ import { EsterDiscoveryService } from './ester-discovery.service';
 
 describe('EsterDiscoveryService', () => {
   const parser = { parse: jest.fn() };
+  const categorySuggestion = { suggest: jest.fn() };
   const unifiedSearch = { semanticSearch: jest.fn() };
   const products = { search: jest.fn() };
   const classifieds = { search: jest.fn() };
@@ -13,9 +14,18 @@ describe('EsterDiscoveryService', () => {
     jest.clearAllMocks();
     discovery = new EsterDiscoveryService(
       parser as any, unifiedSearch as any, products as any,
-      classifieds as any, services as any, db as any,
+      classifieds as any, services as any, db as any, categorySuggestion as any,
     );
     parser.parse.mockResolvedValue({ domain: 'product', keywords: 'security camera', minPrice: null, maxPrice: null, location: null, category: null });
+    categorySuggestion.suggest.mockImplementation(({ title }: { title: string }) => {
+      const q = title.toLowerCase();
+      if (/camera|kamera/.test(q)) return Promise.resolve({ category: 'electronics', subcategory: 'cameras', confidence: 'high' });
+      if (/voice recorder|dictaphone|audio recorder|kinasa sauti/.test(q)) return Promise.resolve({ category: 'electronics', subcategory: 'voice_recorders', confidence: 'high' });
+      if (/simu|smartphone|\bphone\b/.test(q)) return Promise.resolve({ category: 'electronics', subcategory: 'smartphones', confidence: 'high' });
+      if (/laptop/.test(q)) return Promise.resolve({ category: 'electronics', subcategory: 'laptops', confidence: 'high' });
+      if (/saa|watch/.test(q)) return Promise.resolve({ category: 'fashion', subcategory: 'watches', confidence: 'high' });
+      return Promise.resolve({ category: 'general', subcategory: '', confidence: 'low' });
+    });
     products.search.mockResolvedValue([{
       id: 81, name: 'Home security camera', basePrice: 85000, displayPrice: 80000,
       images: ['https://example.com/camera.jpg'], description: 'Indoor camera with night vision.',
@@ -29,7 +39,8 @@ describe('EsterDiscoveryService', () => {
 
   it('returns grounded product cards and preserves the live catalogue search', async () => {
     const result = await discovery.discover('I need to buy a camera for home security');
-    expect(products.search).toHaveBeenCalledWith('security camera', {
+    expect(categorySuggestion.suggest).toHaveBeenCalledWith({ title: 'I need to buy a camera for home security' });
+    expect(products.search).toHaveBeenCalledWith('I need to buy a camera for home security', {
       minPrice: undefined, maxPrice: undefined, location: undefined, category: undefined, subcategory: undefined,
     });
     expect(result?.answered).toBe(true);
@@ -50,6 +61,7 @@ describe('EsterDiscoveryService', () => {
   ])('treats a product phrase as live discovery: %s', async (question) => {
     const result = await discovery.discover(question);
     expect(parser.parse).toHaveBeenCalledWith(question);
+    expect(categorySuggestion.suggest).toHaveBeenCalledWith({ title: question });
     expect(products.search).toHaveBeenCalled();
     expect(result?.featureKeys).toContain('live_discovery');
     expect(result?.recommendations).toEqual(expect.arrayContaining([
@@ -80,11 +92,11 @@ describe('EsterDiscoveryService', () => {
   it('uses viewer-aware shared semantic retrieval alongside lexical catalogue search', async () => {
     products.search.mockResolvedValue([]);
     unifiedSearch.semanticSearch.mockResolvedValue([{
-      id: 92, _type: 'product', name: 'Digital voice recorder',
-      description: 'Portable audio recording device', stock: 2,
+      id: 92, _type: 'product', name: 'Digital voice recorder', category: 'electronics',
+      subcategory: 'voice_recorders', description: 'Portable audio recording device', stock: 2,
     }]);
     const result = await discovery.discover('I need a voice recorder', 44);
-    expect(unifiedSearch.semanticSearch).toHaveBeenCalledWith('security camera', 44);
+    expect(unifiedSearch.semanticSearch).toHaveBeenCalledWith('I need a voice recorder', 44);
     expect(result?.recommendations).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 92, title: 'Digital voice recorder', type: 'product' }),
     ]));
@@ -151,6 +163,7 @@ describe('EsterDiscoveryService', () => {
     }]);
 
     const result = await discovery.discover('Nataka simu');
+    expect(categorySuggestion.suggest).toHaveBeenCalledWith({ title: 'Nataka simu' });
     expect(products.search).toHaveBeenCalledWith('Nataka simu', expect.objectContaining({
       category: 'electronics', subcategory: 'smartphones',
     }));
