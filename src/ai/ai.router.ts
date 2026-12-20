@@ -14,6 +14,7 @@ export type AiTask =
   | 'category-suggest'
   | 'search-parse'
   | 'guide-intent'
+  | 'ester-chat'
   | 'search-explain'
   | 'seller-profile-enrich'
   | 'listing-description'
@@ -33,6 +34,8 @@ const TASK_TIER: Record<AiTask, AiTier> = {
   'category-suggest': 'simple',
   'search-parse': 'simple',
   'guide-intent': 'simple',
+  // Ester's natural-language intent planning and grounded response generation.
+  'ester-chat': 'reasoning',
   'search-explain': 'simple',
   'business-insight': 'simple',
   'seller-profile-enrich': 'simple',
