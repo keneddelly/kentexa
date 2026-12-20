@@ -194,11 +194,11 @@ export class EsterDiscoveryService {
     ];
   }
 
-  async discover(question: string, viewerId = 0): Promise<GuideAnswer | null> {
-    if (!this.isDiscoveryRequest(question)) return null;
+  async discover(question: string, viewerId = 0, force = false, intentDomain?: string): Promise<GuideAnswer | null> {
+    if (!force && !this.isDiscoveryRequest(question)) return null;
     const language = this.languageOf(question);
     const parsed = await this.parser.parse(question).catch(() => null);
-    const parsedDomain = parsed?.domain || 'all';
+    const parsedDomain = intentDomain || parsed?.domain || 'all';
     const domain = parsedDomain === 'all' ? this.fallbackDomain(question) : parsedDomain;
     // Products and classifieds share Kentexa's existing listing taxonomy.
     // Services use their own real ServiceCategory enum and dedicated AI prompt.

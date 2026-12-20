@@ -3,6 +3,8 @@ import { DataSource } from 'typeorm';
 import { answerFromKnowledge, answerFromKnowledgeIntent, GuideAnswer } from './guide-answer';
 import { EsterDiscoveryService } from './ester-discovery.service';
 import { EsterIntentService } from './ester-intent.service';
+import { AiService } from '../ai/ai.service';
+import { AiPromptTemplateService } from '../ai/ai-prompt-templates.service';
 
 const MAX_QUESTION = 500;
 const INTERNAL_ACTION_PAGES = new Set([
@@ -32,6 +34,8 @@ export class GuideService {
     private readonly db: DataSource,
     private readonly discovery: EsterDiscoveryService,
     private readonly intent: EsterIntentService,
+    private readonly ai: AiService,
+    private readonly prompts: AiPromptTemplateService,
   ) {}
 
   private async ensureThread(userId: number): Promise<void> {
@@ -120,24 +124,77 @@ export class GuideService {
     });
   }
 
-  /** Approved knowledge-base answers are also persisted in the same Ester conversation. */
+  /** AI-first conversation flow: understand intent, retrieve trusted Kentexa evidence, then answer naturally. */
   async ask(userId: number, question: unknown): Promise<GuideAnswer> {
     const q = typeof question === 'string' ? question.trim() : '';
     if (q.length < 2) throw new BadRequestException('QUESTION_TOO_SHORT');
     if (q.length > MAX_QUESTION) throw new BadRequestException('QUESTION_TOO_LONG');
     await this.ensureThread(userId);
-    const discoveryAnswer = await this.discovery.discover(q, userId).catch(() => null);
-    // An explicit discovery request has already been routed to the live
-    // catalogue. If it returns no matches, preserve that truthful result;
-    // do not replace it with an unrelated "how to browse" knowledge lesson.
-    let answer = discoveryAnswer ?? answerFromKnowledge(q);
 
-    // For non-discovery support questions, AI only classifies wording into
-    // a reviewed lesson; it never generates the customer-facing answer.
-    if (!discoveryAnswer && !answer.answered) {
-      const intentKey = await this.intent.classify(q, userId).catch(() => null);
-      if (intentKey) answer = answerFromKnowledgeIntent(q, intentKey) ?? answer;
+    let answer: GuideAnswer = answerFromKnowledge(q);
+    let discoveryAnswer: GuideAnswer | null = null;
+    let aiAvailable = false;
+
+    try {
+      const orchestration = this.prompts.esterOrchestrationPrompt();
+      const planResult = await this.ai.generate<{
+        intent: 'product' | 'business' | 'service' | 'classified' | 'content' | 'support' | 'conversation' | 'unknown';
+        shouldSearch: boolean;
+        searchQuery: string;
+        confidence: 'high' | 'medium' | 'low';
+      }>({
+        task: 'ester-chat', system: orchestration.system, prompt: q,
+        schema: orchestration.schema, schemaName: orchestration.schemaName,
+        userId, maxTokens: 220, temperature: 0,
+      });
+      aiAvailable = true;
+      const plan = planResult.data;
+
+      if (plan.shouldSearch && ['product', 'business', 'service', 'classified', 'content'].includes(plan.intent)) {
+        const domain = plan.intent === 'content' ? undefined : plan.intent;
+        discoveryAnswer = await this.discovery.discover(
+          String(plan.searchQuery || q).trim().slice(0, MAX_QUESTION) || q,
+          userId, true, domain,
+        ).catch(() => null);
+      }
+
+      if (discoveryAnswer) {
+        answer = discoveryAnswer;
+      } else if (!answer.answered) {
+        const intentKey = await this.intent.classify(q, userId).catch(() => null);
+        if (intentKey) answer = answerFromKnowledgeIntent(q, intentKey) ?? answer;
+      }
+
+      const evidence = discoveryAnswer?.recommendations?.length
+        ? discoveryAnswer.recommendations.map((item) => ({
+            type: item.type, title: item.title, price: item.price, currency: item.currency,
+            sellerName: item.sellerName, location: item.location, facts: item.facts,
+          }))
+        : answer.answered ? [{ approvedKentexaGuidance: answer.text }] : [];
+
+      const responsePrompt = this.prompts.esterResponsePrompt();
+      const response = await this.ai.generate<{ text: string }>({
+        task: 'ester-chat', system: responsePrompt.system,
+        prompt: JSON.stringify({ userMessage: q, evidence,
+          hasLiveSearchResults: !!discoveryAnswer,
+          resultCount: discoveryAnswer?.recommendations?.length || 0 }),
+        schema: responsePrompt.schema, schemaName: responsePrompt.schemaName,
+        userId, maxTokens: 500, temperature: 0.35,
+      });
+      const generatedText = String(response.data?.text || '').trim();
+      if (generatedText) answer = { ...answer, text: generatedText };
+    } catch {
+      // AI unavailable: preserve the existing deterministic safety-net path.
+      if (!aiAvailable) {
+        discoveryAnswer = await this.discovery.discover(q, userId).catch(() => null);
+        answer = discoveryAnswer ?? answerFromKnowledge(q);
+        if (!discoveryAnswer && !answer.answered) {
+          const intentKey = await this.intent.classify(q, userId).catch(() => null);
+          if (intentKey) answer = answerFromKnowledgeIntent(q, intentKey) ?? answer;
+        }
+      }
     }
+
     await this.db.transaction(async (manager) => {
       await manager.query(
         `INSERT INTO public.ester_guide_message (user_id, sender, content, answered, feature_keys)
