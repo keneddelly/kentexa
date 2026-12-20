@@ -189,9 +189,12 @@ export class EsterDiscoveryService {
     const hasReliableServiceCategory = !!serviceIntent
       && serviceIntent.confidence !== 'low'
       && !!String(serviceIntent.category || '').trim();
-    const query = hasReliableListingCategory || hasReliableServiceCategory
-      ? question
-      : (String(parsed?.keywords || question).trim() || question);
+    // Category classification needs the customer's original sentence, but
+    // catalogue search must use the parser's focused keywords. Passing the
+    // full conversational sentence ("Nahitaji fundi wa umeme", "I need a
+    // camera") into the multi-term LIKE search makes filler words mandatory
+    // matches and silently hides real listings.
+    const query = String(parsed?.keywords || '').trim() || question;
     const filters = {
       minPrice: parsed?.minPrice ?? undefined,
       maxPrice: parsed?.maxPrice ?? undefined,
