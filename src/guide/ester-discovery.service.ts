@@ -206,8 +206,8 @@ export class EsterDiscoveryService {
       domain === 'transport' || domain === 'hub' ? ['transport_route'] :
       domain === 'people' || domain === 'business' ? ['profile'] :
       domain === 'moment' ? ['moment'] :
-      domain === 'series' || domain === 'reading' || (wantsSeries && !wantsArticle) ? ['series'] :
-      domain === 'article' || (wantsArticle && !wantsSeries) ? ['article'] :
+      (wantsSeries && !wantsArticle) ? ['series'] :
+      (wantsArticle && !wantsSeries) ? ['article'] :
       ['product', 'classified', 'service', 'profile', 'moment', 'transport_route', 'series', 'article'],
     );
     const cards: GuideRecommendationCard[] = results
