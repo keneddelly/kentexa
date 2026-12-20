@@ -30,7 +30,7 @@ describe('EsterDiscoveryService', () => {
   it('returns grounded product cards and preserves the live catalogue search', async () => {
     const result = await discovery.discover('I need to buy a camera for home security');
     expect(products.search).toHaveBeenCalledWith('security camera', {
-      minPrice: undefined, maxPrice: undefined, location: undefined, category: undefined,
+      minPrice: undefined, maxPrice: undefined, location: undefined, category: undefined, subcategory: undefined,
     });
     expect(result?.answered).toBe(true);
     expect(result?.recommendations).toEqual(expect.arrayContaining([
@@ -137,6 +137,39 @@ describe('EsterDiscoveryService', () => {
     expect(result?.recommendations).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 62, type: 'article', title: 'Managing Personal Finance', destination: 'PostDetail-62', imageUrl: 'https://example.com/article.jpg', viewLabel: 'Read article' }),
     ]));
+  });
+
+  it('keeps a phone request inside Kentexa smartphones even when AI misclassifies it', async () => {
+    parser.parse.mockResolvedValue({
+      domain: 'product', keywords: 'security camera', minPrice: null,
+      maxPrice: null, location: null, category: 'security',
+    });
+    products.search.mockResolvedValue([]);
+    unifiedSearch.semanticSearch.mockResolvedValue([{
+      id: 91, _type: 'product', name: 'Security camera',
+      category: 'electronics', subcategory: 'cameras',
+    }]);
+
+    const result = await discovery.discover('Nataka simu');
+    expect(products.search).toHaveBeenCalledWith('Nataka simu', expect.objectContaining({
+      category: 'electronics', subcategory: 'smartphones',
+    }));
+    expect(classifieds.search).not.toHaveBeenCalled();
+    expect(services.browse).not.toHaveBeenCalled();
+    expect(result?.recommendations).toEqual([]);
+  });
+
+  it('maps Swahili and English category phrases to the real Kentexa subcategories', async () => {
+    for (const [question, category, subcategory] of [
+      ['Nataka simu', 'electronics', 'smartphones'],
+      ['I need a laptop', 'electronics', 'laptops'],
+      ['Natafuta kinasa sauti', 'electronics', 'voice_recorders'],
+      ['Nataka saa', 'fashion', 'watches'],
+    ]) {
+      products.search.mockClear();
+      await discovery.discover(question);
+      expect(products.search).toHaveBeenCalledWith(question, expect.objectContaining({ category, subcategory }));
+    }
   });
 
   it('returns a truthful no-results answer instead of inventing a listing', async () => {
