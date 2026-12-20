@@ -57,7 +57,7 @@ export class AiCategorySuggestionService {
     const prompt = [input.title, input.details].filter((p) => p && p.trim()).join('\\n');
     const template = this.prompts.serviceCategorySuggestPrompt();
     const result = await this.aiService.generate<CategorySuggestion>({
-      task: 'service-category-suggest',
+      task: 'category-suggest',
       prompt,
       system: template.system,
       schema: template.schema,
