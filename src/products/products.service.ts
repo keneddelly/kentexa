@@ -190,6 +190,7 @@ export class ProductsService {
     query: string,
     filters?: {
       category?: string | null;
+      subcategory?: string | null;
       minPrice?: number | null;
       maxPrice?: number | null;
       location?: string | null;
@@ -243,6 +244,11 @@ export class ProductsService {
     if (filters?.category) {
       qb.andWhere('LOWER(p.category) = :aiCategory', {
         aiCategory: filters.category.toLowerCase(),
+      });
+    }
+    if (filters?.subcategory) {
+      qb.andWhere('LOWER(p.subcategory) = :aiSubcategory', {
+        aiSubcategory: filters.subcategory.toLowerCase(),
       });
     }
     if (filters?.minPrice != null) {

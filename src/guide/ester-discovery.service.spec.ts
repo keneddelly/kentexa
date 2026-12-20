@@ -2,6 +2,7 @@ import { EsterDiscoveryService } from './ester-discovery.service';
 
 describe('EsterDiscoveryService', () => {
   const parser = { parse: jest.fn() };
+  const categorySuggestion = { suggest: jest.fn(), suggestService: jest.fn() };
   const unifiedSearch = { semanticSearch: jest.fn() };
   const products = { search: jest.fn() };
   const classifieds = { search: jest.fn() };
@@ -13,9 +14,19 @@ describe('EsterDiscoveryService', () => {
     jest.clearAllMocks();
     discovery = new EsterDiscoveryService(
       parser as any, unifiedSearch as any, products as any,
-      classifieds as any, services as any, db as any,
+      classifieds as any, services as any, db as any, categorySuggestion as any,
     );
     parser.parse.mockResolvedValue({ domain: 'product', keywords: 'security camera', minPrice: null, maxPrice: null, location: null, category: null });
+    categorySuggestion.suggest.mockImplementation(({ title }: { title: string }) => {
+      const q = title.toLowerCase();
+      if (/camera|kamera/.test(q)) return Promise.resolve({ category: 'electronics', subcategory: 'cameras', confidence: 'high' });
+      if (/voice recorder|dictaphone|audio recorder|kinasa sauti/.test(q)) return Promise.resolve({ category: 'electronics', subcategory: 'voice_recorders', confidence: 'high' });
+      if (/simu|smartphone|\bphone\b/.test(q)) return Promise.resolve({ category: 'electronics', subcategory: 'smartphones', confidence: 'high' });
+      if (/laptop/.test(q)) return Promise.resolve({ category: 'electronics', subcategory: 'laptops', confidence: 'high' });
+      if (/saa|watch/.test(q)) return Promise.resolve({ category: 'fashion', subcategory: 'watches', confidence: 'high' });
+      return Promise.resolve({ category: 'general', subcategory: '', confidence: 'low' });
+    });
+    categorySuggestion.suggestService.mockResolvedValue({ category: 'ufundi', subcategory: 'umeme', confidence: 'high' });
     products.search.mockResolvedValue([{
       id: 81, name: 'Home security camera', basePrice: 85000, displayPrice: 80000,
       images: ['https://example.com/camera.jpg'], description: 'Indoor camera with night vision.',
@@ -29,8 +40,9 @@ describe('EsterDiscoveryService', () => {
 
   it('returns grounded product cards and preserves the live catalogue search', async () => {
     const result = await discovery.discover('I need to buy a camera for home security');
-    expect(products.search).toHaveBeenCalledWith('security camera', {
-      minPrice: undefined, maxPrice: undefined, location: undefined, category: undefined,
+    expect(categorySuggestion.suggest).toHaveBeenCalledWith({ title: 'I need to buy a camera for home security' });
+    expect(products.search).toHaveBeenCalledWith('I need to buy a camera for home security', {
+      minPrice: undefined, maxPrice: undefined, location: undefined, category: 'electronics', subcategory: 'cameras',
     });
     expect(result?.answered).toBe(true);
     expect(result?.recommendations).toEqual(expect.arrayContaining([
@@ -50,6 +62,7 @@ describe('EsterDiscoveryService', () => {
   ])('treats a product phrase as live discovery: %s', async (question) => {
     const result = await discovery.discover(question);
     expect(parser.parse).toHaveBeenCalledWith(question);
+    expect(categorySuggestion.suggest).toHaveBeenCalledWith({ title: question });
     expect(products.search).toHaveBeenCalled();
     expect(result?.featureKeys).toContain('live_discovery');
     expect(result?.recommendations).toEqual(expect.arrayContaining([
@@ -80,11 +93,11 @@ describe('EsterDiscoveryService', () => {
   it('uses viewer-aware shared semantic retrieval alongside lexical catalogue search', async () => {
     products.search.mockResolvedValue([]);
     unifiedSearch.semanticSearch.mockResolvedValue([{
-      id: 92, _type: 'product', name: 'Digital voice recorder',
-      description: 'Portable audio recording device', stock: 2,
+      id: 92, _type: 'product', name: 'Digital voice recorder', category: 'electronics',
+      subcategory: 'voice_recorders', description: 'Portable audio recording device', stock: 2,
     }]);
     const result = await discovery.discover('I need a voice recorder', 44);
-    expect(unifiedSearch.semanticSearch).toHaveBeenCalledWith('security camera', 44);
+    expect(unifiedSearch.semanticSearch).toHaveBeenCalledWith('I need a voice recorder', 44);
     expect(result?.recommendations).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 92, title: 'Digital voice recorder', type: 'product' }),
     ]));
@@ -137,6 +150,80 @@ describe('EsterDiscoveryService', () => {
     expect(result?.recommendations).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 62, type: 'article', title: 'Managing Personal Finance', destination: 'PostDetail-62', imageUrl: 'https://example.com/article.jpg', viewLabel: 'Read article' }),
     ]));
+  });
+
+  it('keeps a phone request inside Kentexa smartphones even when AI misclassifies it', async () => {
+    parser.parse.mockResolvedValue({
+      domain: 'product', keywords: 'security camera', minPrice: null,
+      maxPrice: null, location: null, category: 'security',
+    });
+    products.search.mockResolvedValue([]);
+    unifiedSearch.semanticSearch.mockResolvedValue([{
+      id: 91, _type: 'product', name: 'Security camera',
+      category: 'electronics', subcategory: 'cameras',
+    }]);
+
+    const result = await discovery.discover('Nataka simu');
+    expect(categorySuggestion.suggest).toHaveBeenCalledWith({ title: 'Nataka simu' });
+    expect(products.search).toHaveBeenCalledWith('Nataka simu', expect.objectContaining({
+      category: 'electronics', subcategory: 'smartphones',
+    }));
+    expect(classifieds.search).not.toHaveBeenCalled();
+    expect(services.browse).not.toHaveBeenCalled();
+    expect(result?.recommendations).toEqual([]);
+  });
+
+  it('maps Swahili and English category phrases to the real Kentexa subcategories', async () => {
+    for (const [question, category, subcategory] of [
+      ['Nataka simu', 'electronics', 'smartphones'],
+      ['I need a laptop', 'electronics', 'laptops'],
+      ['Natafuta kinasa sauti', 'electronics', 'voice_recorders'],
+      ['Nataka saa', 'fashion', 'watches'],
+    ]) {
+      products.search.mockClear();
+      await discovery.discover(question);
+      expect(products.search).toHaveBeenCalledWith(question, expect.objectContaining({ category, subcategory }));
+    }
+  });
+
+  it('uses the shared listing classifier for secondhand classifieds', async () => {
+    parser.parse.mockResolvedValue({ domain: 'classified', keywords: 'used car', minPrice: null, maxPrice: null, location: null, category: null });
+    categorySuggestion.suggest.mockResolvedValue({ category: 'vehicles', subcategory: 'cars', confidence: 'high' });
+    products.search.mockResolvedValue([]);
+    classifieds.search.mockResolvedValue([{ id: 121, title: 'Used Toyota', category: 'vehicles', subcategory: 'cars', description: 'Used car' }]);
+    const result = await discovery.discover('Natafuta gari used');
+    expect(classifieds.search).toHaveBeenCalledWith('Natafuta gari used', expect.objectContaining({
+      category: 'vehicles', subcategory: 'cars',
+    }));
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 121, type: 'classified' }),
+    ]));
+  });
+
+  it('classifies service requests using Kentexa service categories and filters subcategory', async () => {
+    parser.parse.mockResolvedValue({ domain: 'service', keywords: 'electrician', minPrice: null, maxPrice: null, location: 'Dar es Salaam', category: null });
+    categorySuggestion.suggestService.mockResolvedValue({ category: 'ufundi', subcategory: 'umeme', confidence: 'high' });
+    services.browse.mockResolvedValue({ ads: [{ id: 131, title: 'Fundi umeme', category: 'ufundi', subcategory: 'umeme', description: 'Electrical installation and repair' }], total: 1 });
+    const result = await discovery.discover('Nahitaji fundi wa umeme');
+    expect(categorySuggestion.suggestService).toHaveBeenCalledWith({ title: 'Nahitaji fundi wa umeme' });
+    expect(services.browse).toHaveBeenCalledWith(expect.objectContaining({
+      q: 'Nahitaji fundi wa umeme', category: 'ufundi', subcategory: 'umeme',
+    }));
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 131, type: 'service' }),
+    ]));
+  });
+
+  it('restricts business discovery to actual business profiles', async () => {
+    parser.parse.mockResolvedValue({ domain: 'business', keywords: 'transport companies', minPrice: null, maxPrice: null, location: null, category: null });
+    unifiedSearch.semanticSearch.mockResolvedValue([
+      { id: 141, ownerId: 10, type: 'business', displayName: 'Kariakoo Transport Ltd', bio: 'Cargo transport company', _type: 'profile' },
+      { id: 142, ownerId: 11, type: 'personal', displayName: 'Asha', bio: 'Transport enthusiast', _type: 'profile' },
+    ]);
+    const result = await discovery.discover('Natafuta kampuni za usafirishaji');
+    expect(result?.recommendations).toEqual([
+      expect.objectContaining({ id: 141, type: 'profile', title: 'Kariakoo Transport Ltd' }),
+    ]);
   });
 
   it('returns a truthful no-results answer instead of inventing a listing', async () => {

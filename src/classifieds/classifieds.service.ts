@@ -361,7 +361,8 @@ export class ClassifiedsService {
       maxPrice?: number;
       location?: string;
       sort?: string;
-      category?: string | null; // NEW — Kentexa AI search-query parsing
+      category?: string | null; // Kentexa AI search-query parsing
+      subcategory?: string | null;
       attributes?: Record<string, string> | null;
     },
   ) {
@@ -407,6 +408,10 @@ export class ClassifiedsService {
     if (opts?.category)
       qb.andWhere('LOWER(c.category::text) = :aiCategory', {
         aiCategory: opts.category.toLowerCase(),
+      });
+    if (opts?.subcategory)
+      qb.andWhere('LOWER(c.subcategory) = :aiSubcategory', {
+        aiSubcategory: opts.subcategory.toLowerCase(),
       });
     if (opts?.attributes) {
       Object.entries(opts.attributes).forEach(([key, value], i) => {

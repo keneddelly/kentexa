@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CATEGORIES, CATEGORY_KEYS } from '../categories/categories.data';
+import { ServiceCategory } from '../services/entities/service-ad.entity';
 
 const CATEGORY_LIST = CATEGORY_KEYS.join(', ');
 
@@ -166,6 +167,32 @@ export class AiPromptTemplateService {
         additionalProperties: false,
       },
       schemaName: 'category_suggestion',
+    };
+  }
+
+  serviceCategorySuggestPrompt(): PromptTemplate {
+    const categories = Object.values(ServiceCategory);
+    return {
+      system:
+        'Classify a customer request for a service on the KenteXa marketplace in Tanzania. ' +
+        'Choose the single best service category and a concise subcategory describing the exact skill or work requested. ' +
+        'Use only these exact category values: ' + categories.join(', ') + '. ' +
+        'Examples: electrician or plumber -> ufundi; house cleaning -> usafi; tutor -> elimu; ' +
+        'catering -> upishi; delivery or moving -> usafirishaji; phone or appliance repair -> matengenezo; ' +
+        'photography or graphic design -> ubunifu; accounting or legal advice -> biashara; gardening -> kilimo. ' +
+        'Do not classify a product as a service. If the request is unclear, use wengineo only when no category fits. ' +
+        'Return a short subcategory such as umeme, mabomba, simu, or magari, without inventing extra details.',
+      schema: {
+        type: 'object',
+        properties: {
+          category: { type: 'string', enum: categories },
+          subcategory: { type: 'string' },
+          confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+        },
+        required: ['category', 'subcategory', 'confidence'],
+        additionalProperties: false,
+      },
+      schemaName: 'service_category_suggestion',
     };
   }
 

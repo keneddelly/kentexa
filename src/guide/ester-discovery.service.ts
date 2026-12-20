@@ -6,6 +6,7 @@ import { UnifiedSearchService } from '../search/unified-search.service';
 import { ProductsService } from '../products/products.service';
 import { ClassifiedsService } from '../classifieds/classifieds.service';
 import { ServicesService } from '../services/services.service';
+import { AiCategorySuggestionService } from '../ai/ai-category-suggestion.service';
 
 type Language = 'sw' | 'en' | 'fr';
 type DiscoveryType = 'product' | 'classified' | 'service' | 'profile' | 'moment' | 'transport_route' | 'series' | 'article';
@@ -19,6 +20,7 @@ export class EsterDiscoveryService {
     private readonly classifieds: ClassifiedsService,
     private readonly services: ServicesService,
     private readonly db: DataSource,
+    private readonly categorySuggestion: AiCategorySuggestionService,
   ) {}
 
   private languageOf(value: string): Language {
@@ -171,13 +173,33 @@ export class EsterDiscoveryService {
     if (!this.isDiscoveryRequest(question)) return null;
     const language = this.languageOf(question);
     const parsed = await this.parser.parse(question).catch(() => null);
-    const query = String(parsed?.keywords || question).trim() || question;
     const domain = parsed?.domain || 'all';
+    // Products and classifieds share Kentexa's existing listing taxonomy.
+    // Services use their own real ServiceCategory enum and dedicated AI prompt.
+    // Always classify the customer's original words, not parser keywords.
+    const listingIntent = domain === 'product' || domain === 'classified'
+      ? await this.categorySuggestion.suggest({ title: question }).catch(() => null)
+      : null;
+    const hasReliableListingCategory = !!listingIntent
+      && listingIntent.confidence !== 'low'
+      && !!String(listingIntent.category || '').trim();
+    const serviceIntent = domain === 'service'
+      ? await this.categorySuggestion.suggestService({ title: question }).catch(() => null)
+      : null;
+    const hasReliableServiceCategory = !!serviceIntent
+      && serviceIntent.confidence !== 'low'
+      && !!String(serviceIntent.category || '').trim();
+    const query = hasReliableListingCategory || hasReliableServiceCategory
+      ? question
+      : (String(parsed?.keywords || question).trim() || question);
     const filters = {
       minPrice: parsed?.minPrice ?? undefined,
       maxPrice: parsed?.maxPrice ?? undefined,
       location: parsed?.location ?? undefined,
-      category: parsed?.category ?? undefined,
+      category: hasReliableListingCategory ? listingIntent!.category : (parsed?.category ?? undefined),
+      subcategory: hasReliableListingCategory && listingIntent!.subcategory
+        ? listingIntent!.subcategory
+        : undefined,
     };
     const includeProducts = domain === 'all' || domain === 'product';
     const includeClassifieds = domain === 'all' || domain === 'classified';
@@ -185,7 +207,7 @@ export class EsterDiscoveryService {
     const [productRows, classifiedRows, serviceResult, semanticRows, contentRows] = await Promise.all([
       includeProducts ? this.products.search(query, filters).catch(() => []) : Promise.resolve([]),
       includeClassifieds ? this.classifieds.search(query, filters).catch(() => []) : Promise.resolve([]),
-      includeServices ? this.services.browse({ q: query, city: filters.location, limit: 12 }).catch(() => ({ ads: [] })) : Promise.resolve({ ads: [] }),
+      includeServices ? this.services.browse({ q: query, city: filters.location, category: hasReliableServiceCategory ? serviceIntent!.category : undefined, subcategory: hasReliableServiceCategory ? serviceIntent!.subcategory || undefined : undefined, limit: 12 }).catch(() => ({ ads: [] })) : Promise.resolve({ ads: [] }),
       this.unifiedSearch.semanticSearch(query, viewerId).catch(() => []),
       this.contentResults(query),
     ]);
@@ -194,7 +216,30 @@ export class EsterDiscoveryService {
       ...productRows.map((row: any) => ({ ...row, _type: 'product' })),
       ...classifiedRows.map((row: any) => ({ ...row, _type: 'classified' })),
       ...serviceRows.map((row: any) => ({ ...row, _type: 'service' })),
-      ...semanticRows,
+      ...semanticRows.filter((row: any) => {
+        // Semantic search spans the whole marketplace. Keep each request in
+        // its requested domain so a camera cannot leak into a used-car or
+        // electrician recommendation.
+        if (domain === 'product' || domain === 'classified') {
+          if (row._type !== domain) return false;
+          if (!hasReliableListingCategory) return true;
+          return String(row.category || '').toLowerCase() === String(listingIntent!.category).toLowerCase()
+            && (!listingIntent!.subcategory
+              || String(row.subcategory || '').toLowerCase() === String(listingIntent!.subcategory).toLowerCase());
+        }
+        if (domain === 'service') {
+          if (row._type !== 'service') return false;
+          return !hasReliableServiceCategory
+            || (String(row.category || '').toLowerCase() === String(serviceIntent!.category).toLowerCase()
+              && (!serviceIntent!.subcategory
+                || String(row.subcategory || '').toLowerCase() === String(serviceIntent!.subcategory).toLowerCase()));
+        }
+        if (domain === 'business') return row._type === 'profile' && row.type === 'business';
+        if (domain === 'people') return row._type === 'profile';
+        if (domain === 'transport' || domain === 'hub') return row._type === 'transport_route';
+        if (domain === 'moment') return row._type === 'moment';
+        return true;
+      }),
       ...contentRows,
     ];
     const wantsSeries = /\b(series|mfululizo)\b/i.test(question);
