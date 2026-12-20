@@ -6,6 +6,8 @@ import { UnifiedSearchService } from '../search/unified-search.service';
 import { ProductsService } from '../products/products.service';
 import { ClassifiedsService } from '../classifieds/classifieds.service';
 import { ServicesService } from '../services/services.service';
+import { CATEGORIES, resolveCategoryKey } from '../categories/categories.data';
+import { SEARCH_TERM_SYNONYM_GROUPS } from '../search/search-term-dictionary.data';
 
 type Language = 'sw' | 'en' | 'fr';
 type DiscoveryType = 'product' | 'classified' | 'service' | 'profile' | 'moment' | 'transport_route' | 'series' | 'article';
@@ -20,6 +22,36 @@ export class EsterDiscoveryService {
     private readonly services: ServicesService,
     private readonly db: DataSource,
   ) {}
+
+  /** Resolve a buyer's concrete product noun against Kentexa's real category tree. */
+  private productCategoryIntent(question: string): { category: string; subcategory: string } | null {
+    const q = question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+    if (!q) return null;
+    const phraseMatches = (phrase: string) => {
+      const p = phrase.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+      return p.length > 1 && (' ' + q + ' ').includes(' ' + p + ' ');
+    };
+    const matches: Array<{ category: string; subcategory: string; specificity: number }> = [];
+    for (const [categoryKey, category] of Object.entries(CATEGORIES)) {
+      for (const [subcategoryKey, subcategory] of Object.entries(category.subcategories)) {
+        const aliases = new Set<string>([subcategoryKey.replace(/_/g, ' '), subcategory.label]);
+        for (const group of SEARCH_TERM_SYNONYM_GROUPS) {
+          const groupHasQuery = group.some(phraseMatches);
+          const groupNamesSubcategory = group.some((term) => {
+            const normalized = term.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+            return normalized === subcategoryKey.replace(/_/g, ' ') || normalized === subcategory.label.toLowerCase();
+          });
+          if (groupHasQuery && groupNamesSubcategory) group.forEach((term) => aliases.add(term));
+        }
+        const hit = [...aliases].filter(phraseMatches).sort((a, b) => b.length - a.length)[0];
+        if (hit) matches.push({ category: categoryKey, subcategory: subcategoryKey, specificity: hit.length });
+      }
+    }
+    matches.sort((a, b) => b.specificity - a.specificity);
+    if (matches.length) return { category: matches[0].category, subcategory: matches[0].subcategory };
+    const parent = resolveCategoryKey(q);
+    return parent ? { category: parent, subcategory: '' } : null;
+  }
 
   private languageOf(value: string): Language {
     const q = value.toLowerCase();
@@ -171,13 +203,17 @@ export class EsterDiscoveryService {
     if (!this.isDiscoveryRequest(question)) return null;
     const language = this.languageOf(question);
     const parsed = await this.parser.parse(question).catch(() => null);
-    const query = String(parsed?.keywords || question).trim() || question;
-    const domain = parsed?.domain || 'all';
+    const categoryIntent = this.productCategoryIntent(question);
+    // A recognised product category from the user's own words outranks an AI
+    // parser guess. This prevents 'nataka simu' becoming a camera search.
+    const query = categoryIntent ? question : (String(parsed?.keywords || question).trim() || question);
+    const domain = categoryIntent ? 'product' : (parsed?.domain || 'all');
     const filters = {
       minPrice: parsed?.minPrice ?? undefined,
       maxPrice: parsed?.maxPrice ?? undefined,
       location: parsed?.location ?? undefined,
-      category: parsed?.category ?? undefined,
+      category: categoryIntent?.category || parsed?.category || undefined,
+      subcategory: categoryIntent?.subcategory || undefined,
     };
     const includeProducts = domain === 'all' || domain === 'product';
     const includeClassifieds = domain === 'all' || domain === 'classified';
@@ -194,7 +230,11 @@ export class EsterDiscoveryService {
       ...productRows.map((row: any) => ({ ...row, _type: 'product' })),
       ...classifiedRows.map((row: any) => ({ ...row, _type: 'classified' })),
       ...serviceRows.map((row: any) => ({ ...row, _type: 'service' })),
-      ...semanticRows,
+      ...semanticRows.filter((row: any) => {
+        if (!categoryIntent) return true;
+        return row._type === 'product' && String(row.category || '').toLowerCase() === categoryIntent.category
+          && (!categoryIntent.subcategory || String(row.subcategory || '').toLowerCase() === categoryIntent.subcategory);
+      }),
       ...contentRows,
     ];
     const wantsSeries = /\b(series|mfululizo)\b/i.test(question);
