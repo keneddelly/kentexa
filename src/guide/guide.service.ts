@@ -127,12 +127,14 @@ export class GuideService {
     if (q.length > MAX_QUESTION) throw new BadRequestException('QUESTION_TOO_LONG');
     await this.ensureThread(userId);
     const discoveryAnswer = await this.discovery.discover(q, userId).catch(() => null);
-    let answer = discoveryAnswer?.answered ? discoveryAnswer : answerFromKnowledge(q);
+    // An explicit discovery request has already been routed to the live
+    // catalogue. If it returns no matches, preserve that truthful result;
+    // do not replace it with an unrelated "how to browse" knowledge lesson.
+    let answer = discoveryAnswer ?? answerFromKnowledge(q);
 
-    // A failed or empty catalogue lookup must not silence Ester's reviewed knowledge.
-    // For support questions, AI only classifies wording into a reviewed lesson;
-    // it never generates the customer-facing answer.
-    if (!answer.answered) {
+    // For non-discovery support questions, AI only classifies wording into
+    // a reviewed lesson; it never generates the customer-facing answer.
+    if (!discoveryAnswer && !answer.answered) {
       const intentKey = await this.intent.classify(q, userId).catch(() => null);
       if (intentKey) answer = answerFromKnowledgeIntent(q, intentKey) ?? answer;
     }
