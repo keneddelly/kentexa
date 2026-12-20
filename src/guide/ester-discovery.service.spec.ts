@@ -226,6 +226,50 @@ describe('EsterDiscoveryService', () => {
     ]);
   });
 
+  it('routes clear product, service, and business requests when the AI parser returns all', async () => {
+    parser.parse.mockResolvedValue({
+      domain: 'all', keywords: 'camera', minPrice: null,
+      maxPrice: null, location: null, category: null,
+    });
+    products.search.mockResolvedValue([]);
+    const productResult = await discovery.discover('I need a camera');
+    expect(categorySuggestion.suggest).toHaveBeenCalledWith({ title: 'I need a camera' });
+    expect(products.search).toHaveBeenCalledWith('camera', expect.objectContaining({
+      category: 'electronics', subcategory: 'cameras',
+    }));
+    expect(productResult?.featureKeys).toContain('live_discovery');
+
+    jest.clearAllMocks();
+    parser.parse.mockResolvedValue({
+      domain: 'all', keywords: 'fundi umeme', minPrice: null,
+      maxPrice: null, location: null, category: null,
+    });
+    categorySuggestion.suggestService.mockResolvedValue({
+      category: 'ufundi', subcategory: 'umeme', confidence: 'high',
+    });
+    services.browse.mockResolvedValue({ ads: [], total: 0 });
+    await discovery.discover('Nahitaji fundi wa umeme');
+    expect(categorySuggestion.suggestService).toHaveBeenCalledWith({ title: 'Nahitaji fundi wa umeme' });
+    expect(services.browse).toHaveBeenCalledWith(expect.objectContaining({
+      q: 'fundi umeme', category: 'ufundi', subcategory: 'umeme',
+    }));
+    expect(products.search).not.toHaveBeenCalled();
+
+    jest.clearAllMocks();
+    parser.parse.mockResolvedValue({
+      domain: 'all', keywords: 'kampuni usafirishaji', minPrice: null,
+      maxPrice: null, location: null, category: null,
+    });
+    unifiedSearch.semanticSearch.mockResolvedValue([{
+      id: 151, ownerId: 12, type: 'business', displayName: 'Dar Transport',
+      bio: 'Transport company', _type: 'profile',
+    }]);
+    const businessResult = await discovery.discover('Natafuta kampuni za usafirishaji');
+    expect(businessResult?.recommendations).toEqual([
+      expect.objectContaining({ id: 151, type: 'profile', title: 'Dar Transport' }),
+    ]);
+  });
+
   it('returns a truthful no-results answer instead of inventing a listing', async () => {
     products.search.mockResolvedValue([]);
     const result = await discovery.discover('I need to buy a camera for home security');
