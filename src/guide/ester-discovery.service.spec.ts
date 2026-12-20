@@ -30,7 +30,7 @@ describe('EsterDiscoveryService', () => {
     products.search.mockResolvedValue([{
       id: 81, name: 'Home security camera', basePrice: 85000, displayPrice: 80000,
       images: ['https://example.com/camera.jpg'], description: 'Indoor camera with night vision.',
-      features: ['Night vision'], specs: { resolution: '2K' }, seller: { storeName: 'Example Store' },
+      features: ['Night vision'], specs: { resolution: '2K' }, commerceProfile: { id: 900, displayName: 'Example Store' }, seller: { storeName: 'Example Store' },
     }]);
     classifieds.search.mockResolvedValue([]);
     services.browse.mockResolvedValue({ ads: [], total: 0 });
@@ -48,7 +48,7 @@ describe('EsterDiscoveryService', () => {
     expect(result?.recommendations).toEqual(expect.arrayContaining([
       expect.objectContaining({
         id: 81, type: 'product', title: 'Home security camera', price: 80000,
-        sellerName: 'Example Store', imageUrl: 'https://example.com/camera.jpg',
+        sellerName: 'Example Store', sellerDestination: 'CommerceProfile-900', sellerViewLabel: 'Visit Store', imageUrl: 'https://example.com/camera.jpg',
         destination: 'ProductDetail-81',
         facts: expect.arrayContaining(['Night vision', 'resolution: 2K']),
       }),
@@ -282,4 +282,44 @@ describe('EsterDiscoveryService', () => {
     expect(await discovery.discover('How do I change my password?')).toBeNull();
     expect(parser.parse).not.toHaveBeenCalled();
   });
+  it('routes seller and supplier wording to business profiles, not product listings', async () => {
+    parser.parse.mockResolvedValue({
+      domain: 'all', keywords: 'kamera', minPrice: null,
+      maxPrice: null, location: null, category: null,
+    });
+    unifiedSearch.semanticSearch.mockResolvedValue([{
+      id: 161, ownerId: 21, type: 'business', displayName: 'BIS',
+      bio: 'Camera seller in Dar es Salaam', _type: 'profile',
+    }]);
+    for (const question of ['Natafuta wauzaji wa kamera', 'Find camera suppliers']) {
+      products.search.mockClear();
+      const result = await discovery.discover(question);
+      expect(products.search).not.toHaveBeenCalled();
+      expect(result?.recommendations).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: 161, type: 'profile', title: 'BIS' }),
+      ]));
+    }
+  });
+
+  it('routes common service-provider wording to service ads when parser falls back to all', async () => {
+    parser.parse.mockResolvedValue({
+      domain: 'all', keywords: 'fundi umeme', minPrice: null,
+      maxPrice: null, location: 'Kariakoo', category: null,
+    });
+    categorySuggestion.suggestService.mockResolvedValue({
+      category: 'ufundi', subcategory: 'umeme', confidence: 'high',
+    });
+    services.browse.mockResolvedValue({ ads: [{
+      id: 171, title: 'Fundi umeme Kariakoo', category: 'ufundi',
+      subcategory: 'umeme', description: 'Electrical repairs',
+    }], total: 1 });
+    const result = await discovery.discover('Nahitaji mtoa huduma wa umeme Kariakoo');
+    expect(services.browse).toHaveBeenCalledWith(expect.objectContaining({
+      q: 'fundi umeme', city: 'Kariakoo', category: 'ufundi', subcategory: 'umeme',
+    }));
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 171, type: 'service' }),
+    ]));
+  });
+
 });

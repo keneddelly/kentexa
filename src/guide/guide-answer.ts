@@ -222,7 +222,7 @@ const KNOWLEDGE: KnowledgeEntry[] = [
   },
   {
     key: 'seller_registration',
-    keywords: ['muuzaji', 'seller', 'sell on kentexa', 'start selling', 'open a shop', 'create a shop', 'kuuza bidhaa', 'kuuza kwenye kentexa', 'kuanza kuuza', 'fungua duka', 'seller account', 'vendeur', 'vendre sur kentexa', "how do i become a vendor", "i want to open an online business", "how can i start selling here", "register my business to sell", "nataka kufungua biashara kentexa", "naanzaje biashara yangu hapa", "nawezaje kuwa muuzaji", "comment ouvrir ma boutique"],
+    keywords: ['muuzaji', 'seller', 'sell on kentexa', 'start selling', 'open a shop', 'create a shop', 'kuuza bidhaa', 'kuuza kwenye kentexa', 'kuanza kuuza', 'fungua duka', 'seller account', 'vendeur', 'vendre sur kentexa', 'how to sell products', 'how do i sell products', 'how can i sell products', 'how to sell on kentexa', 'how can i sell on kentexa', 'selling products on kentexa', 'how do i list my products', "how do i become a vendor", "i want to open an online business", "how can i start selling here", "register my business to sell", "nataka kufungua biashara kentexa", "naanzaje biashara yangu hapa", "nawezaje kuwa muuzaji", "comment ouvrir ma boutique"],
     answers: {
       sw: 'Kuomba kuwa muuzaji: fungua Wasifu → Fanya kazi na Kentexa → Muuzaji. Chagua Muuzaji Binafsi au Biashara, jaza jina na aina ya biashara, kisha wasilisha ombi. Kitambulisho kinahitajika. Duka huonekana kwa wateja baada ya kitambulisho kuthibitishwa na ombi kuidhinishwa. Kama hujatuma kitambulisho, tuma kwanza; unaweza kuendelea na ombi hata kama uthibitisho bado unasubiri. Biashara rasmi inahitaji nyaraka za TIN na BRELA; leseni ni hiari.',
       en: 'To apply as a seller, open Profile → Work with Kentexa → Seller. Choose Individual Seller or Business, enter the business name and type, then submit the application. Identity verification is required. Your shop becomes visible to customers after your ID is verified and the application is approved. If you have not submitted your ID, submit it first; you can continue while verification is pending. A formally registered business needs TIN and BRELA documents; a licence is optional.',
@@ -330,6 +330,8 @@ export interface GuideRecommendationCard {
   price: number | null;
   currency: string;
   sellerName: string | null;
+  sellerDestination?: string | null;
+  sellerViewLabel?: string | null;
   location: string | null;
   destination: string;
   why: string;

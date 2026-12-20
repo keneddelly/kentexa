@@ -48,11 +48,17 @@ export class EsterDiscoveryService {
    * silently bypassed.
    */
   private fallbackDomain(question: string): string {
-    const q = question.toLowerCase();
-    if (/\b(kampuni|company|companies|businesses|maduka|shops|duka)\b/.test(q)) return 'business';
-    if (/\b(used|second[ -]?hand|mtumba|vilivyotumika|gari used)\b/.test(q)) return 'classified';
-    if (/\b(fundi|mafundi|electrician|plumber|plumbing|technician|tutor|cleaner|cleaning|repairer|photographer|caterer)\b/.test(q)) return 'service';
-    if (/\b(camera|kamera|simu|phone|smartphone|voice recorder|recorder|kinasa sauti|laptop|computer|charger|chaja|gps tracker|printer|tablet)\b/.test(q)) return 'product';
+    // Match customer intent, not only catalogue nouns. Seller/provider wording
+    // must win over the product name: "wauzaji wa kamera" asks for businesses,
+    // while "nataka kamera" asks for a product.
+    const q = question.toLowerCase().normalize('NFKC')
+      .replace(/[’']/g, "'").replace(/[^\\p{L}\\p{N}]+/gu, ' ').replace(/\\s+/g, ' ').trim();
+    const has = (pattern: RegExp) => pattern.test(q);
+
+    if (has(/\\b(wauzaji|muuzaji|supplier|suppliers|vendor|vendors|seller|sellers|store|stores|shop|shops|duka|maduka|kampuni|company|companies|business|businesses|biashara|dealer|dealers|distributor|distributors)\\b/)) return 'business';
+    if (has(/\\b(used|second hand|mtumba|vilivyotumika|pre owned)\\b/)) return 'classified';
+    if (has(/\\b(fundi|mafundi|mtoa huduma|watoa huduma|huduma|service provider|service providers|electrician|plumber|plumbing|technician|technicians|tutor|teacher|cleaner|cleaning|repairer|photographer|caterer|mechanic|mechanics|installer|installation|salon|barber)\\b/)) return 'service';
+    if (has(/\\b(camera|kamera|simu|phone|smartphone|voice recorder|recorder|kinasa sauti|laptop|computer|charger|chaja|gps tracker|printer|tablet)\\b/)) return 'product';
     return 'all';
   }
 
@@ -113,6 +119,10 @@ export class EsterDiscoveryService {
       imageUrl: row.images?.[0] || row.imageUrl || row.image || row.coverImage || row.coverUrl || null,
       price, currency: 'TZS',
       sellerName: seller ? String(seller) : null,
+      sellerDestination: ['product', 'classified', 'service'].includes(type) && Number(row.commerceProfile?.id) > 0
+        ? `CommerceProfile-${Number(row.commerceProfile.id)}`
+        : null,
+      sellerViewLabel: ({ sw: 'Tembelea duka', en: 'Visit Store', fr: 'Visiter la boutique' }[language]),
       location: location ? String(location) : null,
       destination, why, facts: uniqueFacts,
       viewLabel: ({
