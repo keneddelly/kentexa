@@ -324,7 +324,7 @@ const FALLBACK_FR =
 
 export interface GuideRecommendationCard {
   id: number;
-  type: 'product' | 'classified' | 'service' | 'profile' | 'moment' | 'transport_route';
+  type: 'product' | 'classified' | 'service' | 'profile' | 'moment' | 'transport_route' | 'series' | 'article';
   title: string;
   imageUrl: string | null;
   price: number | null;
