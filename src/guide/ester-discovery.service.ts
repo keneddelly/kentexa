@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { AiSearchParserService } from '../ai/ai-search-parser.service';
 import { GuideAnswer, GuideRecommendationCard } from './guide-answer';
 import { UnifiedSearchService } from '../search/unified-search.service';
@@ -7,7 +8,7 @@ import { ClassifiedsService } from '../classifieds/classifieds.service';
 import { ServicesService } from '../services/services.service';
 
 type Language = 'sw' | 'en' | 'fr';
-type DiscoveryType = 'product' | 'classified' | 'service' | 'profile' | 'moment' | 'transport_route';
+type DiscoveryType = 'product' | 'classified' | 'service' | 'profile' | 'moment' | 'transport_route' | 'series' | 'article';
 
 @Injectable()
 export class EsterDiscoveryService {
@@ -17,6 +18,7 @@ export class EsterDiscoveryService {
     private readonly products: ProductsService,
     private readonly classifieds: ClassifiedsService,
     private readonly services: ServicesService,
+    private readonly db: DataSource,
   ) {}
 
   private languageOf(value: string): Language {
@@ -68,7 +70,8 @@ export class EsterDiscoveryService {
     const uniqueFacts = [...new Set(facts)].filter((v) => v.length > 2).slice(0, 3);
     const seller = row.commerceProfile?.displayName || row.seller?.storeName || row.seller?.name
       || row.provider?.commerceProfile?.displayName || row.provider?.storeName || row.provider?.name
-      || (type === 'profile' ? row.displayName || row.businessName || row.name : null);
+      || (type === 'profile' ? row.displayName || row.businessName || row.name : null)
+      || (type === 'series' || type === 'article' ? row.publisher : null);
     const priceValue = type === 'product' ? (row.displayPrice ?? row.basePrice) : row.price;
     const price = priceValue == null || !Number.isFinite(Number(priceValue)) ? null : Number(priceValue);
     const location = row.location || row.coverageCity || row.seller?.businessLocation || row.city || null;
@@ -84,17 +87,74 @@ export class EsterDiscoveryService {
       : ({ sw: 'Inaweza kuendana na unachotafuta. Fungua ili uthibitishe maelezo.', en: 'This may match what you need. Open it to check the details.', fr: 'Cela peut correspondre à votre recherche. Ouvrez pour vérifier les détails.' }[language]);
     return {
       id, type, title,
-      imageUrl: row.images?.[0] || row.imageUrl || row.image || row.coverImage || null,
+      imageUrl: row.images?.[0] || row.imageUrl || row.image || row.coverImage || row.coverUrl || null,
       price, currency: 'TZS',
       sellerName: seller ? String(seller) : null,
       location: location ? String(location) : null,
       destination, why, facts: uniqueFacts,
       viewLabel: ({
-        sw: type === 'profile' ? 'Fungua wasifu' : type === 'moment' ? 'Tazama Moment' : type === 'transport_route' ? 'Angalia njia' : 'Fungua tangazo',
-        en: type === 'profile' ? 'View profile' : type === 'moment' ? 'View Moment' : type === 'transport_route' ? 'View route' : 'View listing',
-        fr: type === 'profile' ? 'Voir le profil' : type === 'moment' ? 'Voir le Moment' : type === 'transport_route' ? 'Voir l’itinéraire' : 'Voir l’annonce',
+        sw: type === 'profile' ? 'Fungua wasifu' : type === 'moment' ? 'Tazama Moment' : type === 'transport_route' ? 'Angalia njia' : type === 'series' ? 'Soma mfululizo' : type === 'article' ? 'Soma makala' : 'Fungua tangazo',
+        en: type === 'profile' ? 'View profile' : type === 'moment' ? 'View Moment' : type === 'transport_route' ? 'View route' : type === 'series' ? 'Read series' : type === 'article' ? 'Read article' : 'View listing',
+        fr: type === 'profile' ? 'Voir le profil' : type === 'moment' ? 'Voir le Moment' : type === 'transport_route' ? 'Voir l’itinéraire' : type === 'series' ? 'Lire la série' : type === 'article' ? 'Lire l’article' : 'Voir l’annonce',
       }[language]),
     };
+  }
+
+  /** Public, published reading content only. Database results are rechecked at request time. */
+  private async contentResults(query: string): Promise<any[]> {
+    const term = `%${String(query || '').trim().slice(0, 160)}%`;
+    if (term === '%%') return [];
+    const [series, articles] = await Promise.all([
+      this.db.query(
+        `SELECT s.id, s.title, s.description, s."coverUrl" AS "imageUrl",
+                COALESCE(cp."displayName", u.name, 'Kentexa') AS publisher,
+                (SELECT COUNT(*)::int FROM public.content_series_episode e
+                  JOIN public.business_feed_item x ON x.id = e."postId"
+                 WHERE e."seriesId" = s.id AND x."isActive" = true
+                   AND (x.visibility IS NULL OR x.visibility::text = 'public')) AS episodes,
+                (SELECT COUNT(*)::int FROM public.content_series_follow sf WHERE sf."seriesId" = s.id) AS followers,
+                (SELECT COALESCE(SUM(x."viewCount"), 0)::int FROM public.content_series_episode e
+                  JOIN public.business_feed_item x ON x.id = e."postId"
+                 WHERE e."seriesId" = s.id AND x."isActive" = true
+                   AND (x.visibility IS NULL OR x.visibility::text = 'public')) AS views
+           FROM public.content_series s
+           LEFT JOIN public.commerce_profile cp ON cp.id = s."commerceProfileId"
+           LEFT JOIN public."user" u ON u.id = s."ownerUserId"
+          WHERE s.status = 'published'
+            AND (s.title ILIKE $1 OR COALESCE(s.description, '') ILIKE $1
+              OR EXISTS (
+                SELECT 1 FROM public.content_series_episode e
+                JOIN public.business_feed_item x ON x.id = e."postId"
+                WHERE e."seriesId" = s.id AND x."isActive" = true
+                  AND (x.visibility IS NULL OR x.visibility::text = 'public')
+                  AND (x.title ILIKE $1 OR COALESCE(x.body, '') ILIKE $1)
+              ))
+          ORDER BY (SELECT COUNT(*) FROM public.content_series_follow sf WHERE sf."seriesId" = s.id) DESC,
+                   (SELECT COALESCE(SUM(x."viewCount"), 0) FROM public.content_series_episode e
+                     JOIN public.business_feed_item x ON x.id = e."postId" WHERE e."seriesId" = s.id) DESC,
+                   s."publishedAt" DESC NULLS LAST
+          LIMIT 6`,
+        [term],
+      ).catch(() => []),
+      this.db.query(
+        `SELECT f.id, f.title, f.body, f."imageUrl", f."viewCount",
+                COALESCE(cp."displayName", u.name, 'Kentexa') AS publisher,
+                f.topic
+           FROM public.business_feed_item f
+           LEFT JOIN public.commerce_profile cp ON cp.id = f."commerceProfileId"
+           LEFT JOIN public."user" u ON u.id = f."businessId"
+          WHERE f."isActive" = true AND f.intent::text = 'article'
+            AND f.visibility::text = 'public'
+            AND (f.title ILIKE $1 OR COALESCE(f.body, '') ILIKE $1 OR COALESCE(f.topic, '') ILIKE $1)
+          ORDER BY f."viewCount" DESC, f."createdAt" DESC
+          LIMIT 6`,
+        [term],
+      ).catch(() => []),
+    ]);
+    return [
+      ...series.filter((r: any) => Number(r.episodes) > 0).map((r: any) => ({ ...r, _type: 'series' })),
+      ...articles.map((r: any) => ({ ...r, _type: 'article' })),
+    ];
   }
 
   async discover(question: string, viewerId = 0): Promise<GuideAnswer | null> {
@@ -112,11 +172,12 @@ export class EsterDiscoveryService {
     const includeProducts = domain === 'all' || domain === 'product';
     const includeClassifieds = domain === 'all' || domain === 'classified';
     const includeServices = domain === 'all' || domain === 'service';
-    const [productRows, classifiedRows, serviceResult, semanticRows] = await Promise.all([
+    const [productRows, classifiedRows, serviceResult, semanticRows, contentRows] = await Promise.all([
       includeProducts ? this.products.search(query, filters).catch(() => []) : Promise.resolve([]),
       includeClassifieds ? this.classifieds.search(query, filters).catch(() => []) : Promise.resolve([]),
       includeServices ? this.services.browse({ q: query, city: filters.location, limit: 12 }).catch(() => ({ ads: [] })) : Promise.resolve({ ads: [] }),
       this.unifiedSearch.semanticSearch(query, viewerId).catch(() => []),
+      this.contentResults(query),
     ]);
     const serviceRows: any[] = Array.isArray(serviceResult) ? serviceResult : (serviceResult as any)?.ads || [];
     const results = [
@@ -124,6 +185,7 @@ export class EsterDiscoveryService {
       ...classifiedRows.map((row: any) => ({ ...row, _type: 'classified' })),
       ...serviceRows.map((row: any) => ({ ...row, _type: 'service' })),
       ...semanticRows,
+      ...contentRows,
     ];
     const allowed = new Set<DiscoveryType>(
       domain === 'product' ? ['product'] :
@@ -132,7 +194,9 @@ export class EsterDiscoveryService {
       domain === 'transport' || domain === 'hub' ? ['transport_route'] :
       domain === 'people' || domain === 'business' ? ['profile'] :
       domain === 'moment' ? ['moment'] :
-      ['product', 'classified', 'service', 'profile', 'moment', 'transport_route'],
+      domain === 'series' || domain === 'reading' ? ['series'] :
+      domain === 'article' ? ['article'] :
+      ['product', 'classified', 'service', 'profile', 'moment', 'transport_route', 'series', 'article'],
     );
     const cards: GuideRecommendationCard[] = results
       .filter((row: any) => allowed.has(row._type) && ['product', 'classified', 'service', 'profile', 'moment', 'transport_route'].includes(row._type))
