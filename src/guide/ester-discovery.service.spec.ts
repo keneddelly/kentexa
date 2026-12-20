@@ -2,47 +2,39 @@ import { EsterDiscoveryService } from './ester-discovery.service';
 
 describe('EsterDiscoveryService', () => {
   const parser = { parse: jest.fn() };
+  const unifiedSearch = { semanticSearch: jest.fn() };
   const products = { search: jest.fn() };
   const classifieds = { search: jest.fn() };
   const services = { browse: jest.fn() };
-  const searchIndex = { similaritySearch: jest.fn() };
   let discovery: EsterDiscoveryService;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    discovery = new EsterDiscoveryService(parser as any, products as any, classifieds as any, services as any, searchIndex as any);
+    discovery = new EsterDiscoveryService(
+      parser as any, unifiedSearch as any, products as any,
+      classifieds as any, services as any,
+    );
     parser.parse.mockResolvedValue({ domain: 'product', keywords: 'security camera', minPrice: null, maxPrice: null, location: null, category: null });
     products.search.mockResolvedValue([{
-      id: 81,
-      name: 'Home security camera',
-      basePrice: 85000,
-      displayPrice: 80000,
-      images: ['https://example.com/camera.jpg'],
-      description: 'Indoor camera with night vision.',
-      features: ['Night vision'],
-      specs: { resolution: '2K' },
-      seller: { storeName: 'Example Store' },
+      id: 81, name: 'Home security camera', basePrice: 85000, displayPrice: 80000,
+      images: ['https://example.com/camera.jpg'], description: 'Indoor camera with night vision.',
+      features: ['Night vision'], specs: { resolution: '2K' }, seller: { storeName: 'Example Store' },
     }]);
     classifieds.search.mockResolvedValue([]);
     services.browse.mockResolvedValue({ ads: [], total: 0 });
-    searchIndex.similaritySearch.mockResolvedValue([]);
+    unifiedSearch.semanticSearch.mockResolvedValue([]);
   });
 
-  it('searches live products and returns grounded cards with a real detail destination', async () => {
+  it('returns grounded product cards and preserves the live catalogue search', async () => {
     const result = await discovery.discover('I need to buy a camera for home security');
-
     expect(products.search).toHaveBeenCalledWith('security camera', {
       minPrice: undefined, maxPrice: undefined, location: undefined, category: undefined,
     });
     expect(result?.answered).toBe(true);
     expect(result?.recommendations).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        id: 81,
-        type: 'product',
-        title: 'Home security camera',
-        price: 80000,
-        sellerName: 'Example Store',
-        imageUrl: 'https://example.com/camera.jpg',
+        id: 81, type: 'product', title: 'Home security camera', price: 80000,
+        sellerName: 'Example Store', imageUrl: 'https://example.com/camera.jpg',
         destination: 'ProductDetail-81',
         facts: expect.arrayContaining(['Night vision', 'resolution: 2K']),
       }),
@@ -50,17 +42,10 @@ describe('EsterDiscoveryService', () => {
   });
 
   it.each([
-    'looking for camera',
-    'looking for a camera',
-    'camera for home',
-    'need camera',
-    'voice recorder',
-    'dictaphone',
-    'audio recorder',
-    'kinasa sauti',
-    'portable document scanner',
-    'looking for a voice recorder',
-  ])('treats a product phrase, including an unfamiliar category, as live discovery: %s', async (question) => {
+    'looking for camera', 'looking for a camera', 'camera for home', 'need camera',
+    'voice recorder', 'dictaphone', 'audio recorder', 'kinasa sauti',
+    'portable document scanner', 'looking for a voice recorder',
+  ])('treats a product phrase as live discovery: %s', async (question) => {
     const result = await discovery.discover(question);
     expect(parser.parse).toHaveBeenCalledWith(question);
     expect(products.search).toHaveBeenCalled();
@@ -75,44 +60,58 @@ describe('EsterDiscoveryService', () => {
     expect(result?.text).toMatch(/^I found /);
   });
 
-  it.each([
-    'What is a voice recorder?',
-    'How does a camera work?',
-    'Hello',
-    'Asante',
-  ])('does not treat ordinary conversation or an information question as discovery: %s', async (question) => {
-    expect(await discovery.discover(question)).toBeNull();
-    expect(parser.parse).not.toHaveBeenCalled();
-    expect(products.search).not.toHaveBeenCalled();
-  });
+  it.each(['What is a voice recorder?', 'How does a camera work?', 'Hello', 'Asante'])(
+    'does not treat ordinary conversation or information questions as discovery: %s',
+    async (question) => {
+      expect(await discovery.discover(question)).toBeNull();
+      expect(parser.parse).not.toHaveBeenCalled();
+      expect(products.search).not.toHaveBeenCalled();
+    },
+  );
 
-  it('does not query other listing types when the search intent is specifically a product', async () => {
+  it('does not query unrelated lexical catalogues for a product-specific search', async () => {
     await discovery.discover('I need to buy a camera for home security');
     expect(classifieds.search).not.toHaveBeenCalled();
     expect(services.browse).not.toHaveBeenCalled();
   });
 
-  it('uses semantic matches only to expand queries, then rechecks the live product catalogue', async () => {
-    products.search.mockResolvedValueOnce([]).mockResolvedValueOnce([{
-      id: 92, name: 'Digital voice recorder', description: 'Portable audio recording device',
-      basePrice: 45000, stock: 2, images: [],
+  it('uses viewer-aware shared semantic retrieval alongside lexical catalogue search', async () => {
+    products.search.mockResolvedValue([]);
+    unifiedSearch.semanticSearch.mockResolvedValue([{
+      id: 92, _type: 'product', name: 'Digital voice recorder',
+      description: 'Portable audio recording device', stock: 2,
     }]);
-    searchIndex.similaritySearch.mockResolvedValue([{
-      entityType: 'product', entityId: 700, score: 0.81,
-      sourceText: 'Digital voice recorder portable audio recording device',
-    }]);
-
-    const result = await discovery.discover('dictaphone');
-
-    expect(searchIndex.similaritySearch).toHaveBeenCalledWith('security camera', 18, 0.42);
-    expect(products.search).toHaveBeenCalledTimes(2);
-    expect(products.search).toHaveBeenLastCalledWith(
-      'Digital voice recorder portable audio recording device',
-      expect.any(Object),
-    );
+    const result = await discovery.discover('I need a voice recorder', 44);
+    expect(unifiedSearch.semanticSearch).toHaveBeenCalledWith('security camera', 44);
     expect(result?.recommendations).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 92, title: 'Digital voice recorder' }),
+      expect.objectContaining({ id: 92, title: 'Digital voice recorder', type: 'product' }),
     ]));
+  });
+
+  it.each([
+    {
+      domain: 'people', type: 'profile', row: { id: 31, ownerId: 77, displayName: 'Asha Services', location: 'Dar es Salaam', intentRef: { destination: 'CommerceProfile-77' } },
+      destination: 'CommerceProfile-77',
+    },
+    {
+      domain: 'moment', type: 'moment', row: { id: 32, caption: 'Community clean-up this weekend', text: 'Join our neighbourhood clean-up.' , intentRef: { destination: 'Home' } },
+      destination: 'Home',
+    },
+    {
+      domain: 'transport', type: 'transport_route', row: { id: 33, routeName: 'Kariakoo to Mbagala', fromCity: 'Kariakoo', toCity: 'Mbagala', intentRef: { destination: 'Search' } },
+      destination: 'Search',
+    },
+  ])('renders shared semantic $type results as recommendations', async ({ domain, type, row, destination }) => {
+    parser.parse.mockResolvedValue({ domain, keywords: 'find it', minPrice: null, maxPrice: null, location: null, category: null });
+    unifiedSearch.semanticSearch.mockResolvedValue([{ ...row, _type: type }]);
+    const result = await discovery.discover('find it', 12);
+    expect(unifiedSearch.semanticSearch).toHaveBeenCalledWith('find it', 12);
+    expect(result?.answered).toBe(true);
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: row.id, type, destination }),
+    ]));
+    if (type === 'profile') expect(result?.recommendations?.[0].sellerName).toBe('Asha Services');
+    if (type === 'transport_route') expect(result?.recommendations?.[0].facts).toContain('Kariakoo → Mbagala');
   });
 
   it('returns a truthful no-results answer instead of inventing a listing', async () => {
