@@ -3,6 +3,7 @@ import { AiService } from './ai.service';
 import { AiPromptTemplateService } from './ai-prompt-templates.service';
 import { SuggestCategoryDto } from './dto/suggest-category.dto';
 import { CATEGORIES } from '../categories/categories.data';
+import { ServiceCategory } from '../services/entities/service-ad.entity';
 
 export interface CategorySuggestion {
   category: string;
@@ -50,5 +51,24 @@ export class AiCategorySuggestionService {
       : '';
 
     return { ...result.data, subcategory };
+  }
+
+  async suggestService(input: SuggestCategoryDto): Promise<CategorySuggestion> {
+    const prompt = [input.title, input.details].filter((p) => p && p.trim()).join('\\n');
+    const template = this.prompts.serviceCategorySuggestPrompt();
+    const result = await this.aiService.generate<CategorySuggestion>({
+      task: 'service-category-suggest',
+      prompt,
+      system: template.system,
+      schema: template.schema,
+      schemaName: template.schemaName,
+      cacheKey: `service-category-suggest:${prompt.trim().toLowerCase()}`,
+    });
+    const validCategories = Object.values(ServiceCategory) as string[];
+    const category = validCategories.includes(result.data.category)
+      ? result.data.category
+      : ServiceCategory.MENGINEYO;
+    const subcategory = String(result.data.subcategory || '').trim().slice(0, 80);
+    return { ...result.data, category, subcategory };
   }
 }
