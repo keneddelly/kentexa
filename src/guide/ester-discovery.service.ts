@@ -41,6 +41,21 @@ export class EsterDiscoveryService {
     return true;
   }
 
+  /**
+   * Deterministic safety net for the parser's documented "all" fallback.
+   * Common, unambiguous customer phrases still need a domain when the AI
+   * search parser is unavailable; otherwise category-aware discovery is
+   * silently bypassed.
+   */
+  private fallbackDomain(question: string): string {
+    const q = question.toLowerCase();
+    if (/\\b(kampuni|company|companies|businesses|maduka|shops|duka)\\b/.test(q)) return 'business';
+    if (/\\b(used|second[ -]?hand|mtumba|vilivyotumika|gari used)\\b/.test(q)) return 'classified';
+    if (/\\b(fundi|mafundi|electrician|plumber|plumbing|technician|tutor|cleaner|cleaning|repairer|photographer|caterer)\\b/.test(q)) return 'service';
+    if (/\\b(camera|kamera|simu|phone|smartphone|voice recorder|recorder|kinasa sauti|laptop|computer|charger|chaja|gps tracker|printer|tablet)\\b/.test(q)) return 'product';
+    return 'all';
+  }
+
   private plain(value: unknown): string {
     if (value == null) return '';
     if (typeof value === 'string') return value;
@@ -173,7 +188,8 @@ export class EsterDiscoveryService {
     if (!this.isDiscoveryRequest(question)) return null;
     const language = this.languageOf(question);
     const parsed = await this.parser.parse(question).catch(() => null);
-    const domain = parsed?.domain || 'all';
+    const parsedDomain = parsed?.domain || 'all';
+    const domain = parsedDomain === 'all' ? this.fallbackDomain(question) : parsedDomain;
     // Products and classifieds share Kentexa's existing listing taxonomy.
     // Services use their own real ServiceCategory enum and dedicated AI prompt.
     // Always classify the customer's original words, not parser keywords.
