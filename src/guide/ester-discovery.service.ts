@@ -54,7 +54,7 @@ export class EsterDiscoveryService {
     const title = String(
       row.name || row.title || row.displayName || row.businessName ||
       row.content || row.caption || row.routeName ||
-      (type === 'profile' ? 'Kentexa profile' : type === 'moment' ? 'Kentexa Moment' : type === 'transport_route' ? 'Transport route' : 'Kentexa listing'),
+      (type === 'profile' ? 'Kentexa profile' : type === 'moment' ? 'Kentexa Moment' : type === 'transport_route' ? 'Transport route' : type === 'series' ? 'Mfululizo' : type === 'article' ? 'Makala' : 'Kentexa listing'),
     ).replace(/\s+/g, ' ').trim().slice(0, 140);
     const facts: string[] = [];
     const featureText = this.plain(row.features);
@@ -63,6 +63,10 @@ export class EsterDiscoveryService {
     if (specsText) facts.push(...specsText.split(/[,;|]/).map((v) => v.trim()).filter(Boolean));
     if (!facts.length && row.description) facts.push(String(row.description).replace(/\s+/g, ' ').slice(0, 180));
     if (!facts.length && type === 'moment' && (row.text || row.body)) facts.push(String(row.text || row.body).replace(/\s+/g, ' ').slice(0, 180));
+    if (!facts.length && type === 'series') {
+      facts.push(`Sehemu: ${Number(row.episodes || 0)}`, `Wafuasi: ${Number(row.followers || 0)}`, `Wasomaji: ${Number(row.views || 0)}`);
+    }
+    if (!facts.length && type === 'article' && row.body) facts.push(String(row.body).replace(/\\s+/g, ' ').slice(0, 180));
     if (!facts.length && type === 'transport_route') {
       const route = [row.fromCity || row.origin || row.fromLocation, row.toCity || row.destination || row.toLocation].filter(Boolean).join(' → ');
       if (route) facts.push(route);
@@ -80,7 +84,9 @@ export class EsterDiscoveryService {
       type === 'classified' ? `ClassifiedDetail-${id}` :
       type === 'service' ? `ServiceDetail-${id}` :
       type === 'profile' ? `CommerceProfile-${Number(row.ownerId || row.userId || id)}` :
-      type === 'moment' ? 'Home' : 'Search'
+      type === 'moment' ? 'Home' :
+      type === 'series' ? `Series-${id}` :
+      type === 'article' ? `PostDetail-${id}` : 'Search'
     );
     const why = uniqueFacts.length
       ? ({ sw: `Imechaguliwa kwa sababu taarifa inasema: ${uniqueFacts.join('; ')}.`, en: `Selected because the available details say: ${uniqueFacts.join('; ')}.`, fr: `Sélectionné selon les informations disponibles : ${uniqueFacts.join('; ')}.` }[language])
@@ -199,7 +205,7 @@ export class EsterDiscoveryService {
       ['product', 'classified', 'service', 'profile', 'moment', 'transport_route', 'series', 'article'],
     );
     const cards: GuideRecommendationCard[] = results
-      .filter((row: any) => allowed.has(row._type) && ['product', 'classified', 'service', 'profile', 'moment', 'transport_route'].includes(row._type))
+      .filter((row: any) => allowed.has(row._type) && ['product', 'classified', 'service', 'profile', 'moment', 'transport_route', 'series', 'article'].includes(row._type))
       .map((row: any) => this.card(row._type as DiscoveryType, row, language))
       .filter((item) => Number.isInteger(item.id) && item.id > 0 && item.title)
       .filter((item, index, all) => all.findIndex((candidate) => candidate.type === item.type && candidate.id === item.id) === index)
