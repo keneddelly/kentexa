@@ -108,8 +108,12 @@ export class EsterDiscoveryService {
 
   /** Public, published reading content only. Database results are rechecked at request time. */
   private async contentResults(query: string): Promise<any[]> {
-    const term = `%${String(query || '').trim().slice(0, 160)}%`;
-    if (term === '%%') return [];
+    // Remove generic recommendation wording so "recommend a hot series" returns
+    // the most-read published content instead of searching literally for "hot series".
+    const focusedQuery = String(query || '').toLowerCase()
+      .replace(/\\b(recommend|recommendation|suggest|show|find|hot|best|popular|trending|series|mfululizo|article|articles|makala|reading|read|please|me|a|an|the|about|for|to)\\b/g, ' ')
+      .replace(/\\s+/g, ' ').trim().slice(0, 160);
+    const term = focusedQuery ? `%${focusedQuery}%` : '%';
     const [series, articles] = await Promise.all([
       this.db.query(
         `SELECT s.id, s.title, s.description, s."coverUrl" AS "imageUrl",
@@ -193,6 +197,8 @@ export class EsterDiscoveryService {
       ...semanticRows,
       ...contentRows,
     ];
+    const wantsSeries = /\\b(series|mfululizo)\\b/i.test(question);
+    const wantsArticle = /\\b(articles?|makala|reading)\\b/i.test(question);
     const allowed = new Set<DiscoveryType>(
       domain === 'product' ? ['product'] :
       domain === 'classified' ? ['classified'] :
@@ -200,8 +206,8 @@ export class EsterDiscoveryService {
       domain === 'transport' || domain === 'hub' ? ['transport_route'] :
       domain === 'people' || domain === 'business' ? ['profile'] :
       domain === 'moment' ? ['moment'] :
-      domain === 'series' || domain === 'reading' ? ['series'] :
-      domain === 'article' ? ['article'] :
+      domain === 'series' || domain === 'reading' || (wantsSeries && !wantsArticle) ? ['series'] :
+      domain === 'article' || (wantsArticle && !wantsSeries) ? ['article'] :
       ['product', 'classified', 'service', 'profile', 'moment', 'transport_route', 'series', 'article'],
     );
     const cards: GuideRecommendationCard[] = results
