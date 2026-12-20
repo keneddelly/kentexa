@@ -2,7 +2,7 @@ import { EsterDiscoveryService } from './ester-discovery.service';
 
 describe('EsterDiscoveryService', () => {
   const parser = { parse: jest.fn() };
-  const categorySuggestion = { suggest: jest.fn() };
+  const categorySuggestion = { suggest: jest.fn(), suggestService: jest.fn() };
   const unifiedSearch = { semanticSearch: jest.fn() };
   const products = { search: jest.fn() };
   const classifieds = { search: jest.fn() };
@@ -26,6 +26,7 @@ describe('EsterDiscoveryService', () => {
       if (/saa|watch/.test(q)) return Promise.resolve({ category: 'fashion', subcategory: 'watches', confidence: 'high' });
       return Promise.resolve({ category: 'general', subcategory: '', confidence: 'low' });
     });
+    categorySuggestion.suggestService.mockResolvedValue({ category: 'ufundi', subcategory: 'umeme', confidence: 'high' });
     products.search.mockResolvedValue([{
       id: 81, name: 'Home security camera', basePrice: 85000, displayPrice: 80000,
       images: ['https://example.com/camera.jpg'], description: 'Indoor camera with night vision.',
@@ -41,7 +42,7 @@ describe('EsterDiscoveryService', () => {
     const result = await discovery.discover('I need to buy a camera for home security');
     expect(categorySuggestion.suggest).toHaveBeenCalledWith({ title: 'I need to buy a camera for home security' });
     expect(products.search).toHaveBeenCalledWith('I need to buy a camera for home security', {
-      minPrice: undefined, maxPrice: undefined, location: undefined, category: undefined, subcategory: undefined,
+      minPrice: undefined, maxPrice: undefined, location: undefined, category: 'electronics', subcategory: 'cameras',
     });
     expect(result?.answered).toBe(true);
     expect(result?.recommendations).toEqual(expect.arrayContaining([
@@ -183,6 +184,46 @@ describe('EsterDiscoveryService', () => {
       await discovery.discover(question);
       expect(products.search).toHaveBeenCalledWith(question, expect.objectContaining({ category, subcategory }));
     }
+  });
+
+  it('uses the shared listing classifier for secondhand classifieds', async () => {
+    parser.parse.mockResolvedValue({ domain: 'classified', keywords: 'used car', minPrice: null, maxPrice: null, location: null, category: null });
+    categorySuggestion.suggest.mockResolvedValue({ category: 'vehicles', subcategory: 'cars', confidence: 'high' });
+    products.search.mockResolvedValue([]);
+    classifieds.search.mockResolvedValue([{ id: 121, title: 'Used Toyota', category: 'vehicles', subcategory: 'cars', description: 'Used car' }]);
+    const result = await discovery.discover('Natafuta gari used');
+    expect(classifieds.search).toHaveBeenCalledWith('Natafuta gari used', expect.objectContaining({
+      category: 'vehicles', subcategory: 'cars',
+    }));
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 121, type: 'classified' }),
+    ]));
+  });
+
+  it('classifies service requests using Kentexa service categories and filters subcategory', async () => {
+    parser.parse.mockResolvedValue({ domain: 'service', keywords: 'electrician', minPrice: null, maxPrice: null, location: 'Dar es Salaam', category: null });
+    categorySuggestion.suggestService.mockResolvedValue({ category: 'ufundi', subcategory: 'umeme', confidence: 'high' });
+    services.browse.mockResolvedValue({ ads: [{ id: 131, title: 'Fundi umeme', category: 'ufundi', subcategory: 'umeme', description: 'Electrical installation and repair' }], total: 1 });
+    const result = await discovery.discover('Nahitaji fundi wa umeme');
+    expect(categorySuggestion.suggestService).toHaveBeenCalledWith({ title: 'Nahitaji fundi wa umeme' });
+    expect(services.browse).toHaveBeenCalledWith(expect.objectContaining({
+      q: 'Nahitaji fundi wa umeme', category: 'ufundi', subcategory: 'umeme',
+    }));
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 131, type: 'service' }),
+    ]));
+  });
+
+  it('restricts business discovery to actual business profiles', async () => {
+    parser.parse.mockResolvedValue({ domain: 'business', keywords: 'transport companies', minPrice: null, maxPrice: null, location: null, category: null });
+    unifiedSearch.semanticSearch.mockResolvedValue([
+      { id: 141, ownerId: 10, type: 'business', displayName: 'Kariakoo Transport Ltd', bio: 'Cargo transport company', _type: 'profile' },
+      { id: 142, ownerId: 11, type: 'personal', displayName: 'Asha', bio: 'Transport enthusiast', _type: 'profile' },
+    ]);
+    const result = await discovery.discover('Natafuta kampuni za usafirishaji');
+    expect(result?.recommendations).toEqual([
+      expect.objectContaining({ id: 141, type: 'profile', title: 'Kariakoo Transport Ltd' }),
+    ]);
   });
 
   it('returns a truthful no-results answer instead of inventing a listing', async () => {
