@@ -350,6 +350,25 @@ const normalise = (s: string) => s.toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[^a-z0-9]+/g, ' ').replace(/ +/g, ' ').trim();
 
+function answerSmallTalk(question: string): GuideAnswer | null {
+  const q = normalise(question);
+  const swGreetings = new Set(['mambo', 'habari', 'habari yako', 'habari za leo', 'vipi', 'shikamoo', 'za kwako']);
+  const swThanks = new Set(['asante', 'asante sana', 'ahsante', 'ahsante sana']);
+  const swAcknowledgements = new Set(['sawa', 'poa', 'fresh', 'freshi', 'nimekupata']);
+  const enGreetings = new Set(['hello', 'hello ester', 'hi', 'hi ester', 'hey', 'good morning', 'good afternoon', 'good evening']);
+  const enThanks = new Set(['thanks', 'thank you', 'thanks ester', 'thank you ester']);
+  const enAcknowledgements = new Set(['ok', 'okay', 'alright', 'got it']);
+  const reply = (text: string): GuideAnswer => ({ answered: true, text, featureKeys: ['small_talk'] });
+
+  if (swGreetings.has(q)) return reply('Mambo! Karibu Kentexa. Unaendeleaje? Naweza kukusaidia nini leo?');
+  if (swThanks.has(q)) return reply('Karibu sana! Nipo hapa kukusaidia. Ungependa kujua au kufanya nini kwenye Kentexa?');
+  if (swAcknowledgements.has(q)) return reply('Sawa kabisa! Ukiwa tayari, niambie nikusaidie nini.');
+  if (enGreetings.has(q)) return reply('Hello! Welcome to Kentexa. How are you? What can I help you with today?');
+  if (enThanks.has(q)) return reply("You're welcome! I'm here if you need help with anything on Kentexa.");
+  if (enAcknowledgements.has(q)) return reply('Great! Let me know if you need help with anything else.');
+  return null;
+}
+
 function detectLanguage(question: string): Language {
   const q = normalise(question);
   if (/\b(comment|bonjour|colis|vendre|boutique|je veux|mon compte|suivre|recevoir|retirer|envoyer|publier|prestataire|entreprise|devenir|ouvrir|transporteur|acheter|commande|panier|produit|payer|livraison|adresse|commander|rejoindre|communaute|annonce|messagerie|trouver|chercher|petites|boite|faire|enregistrer|direct)\b/.test(q)) return 'fr';
@@ -364,6 +383,8 @@ export function answerFromKnowledge(
   version = KB_VERSION,
 ): GuideAnswer {
   if (version < 1) return { answered: false, text: FALLBACK_SW, featureKeys: [] };
+  const smallTalk = answerSmallTalk(question);
+  if (smallTalk) return smallTalk;
   const extendedAnswer = answerFromExtendedResources(question);
   if (extendedAnswer) return extendedAnswer;
   const logisticsAnswer = answerFromLogisticsResources(question);
