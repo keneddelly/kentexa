@@ -444,6 +444,7 @@ export class ServicesService {
 
   async browse(params: {
     category?: string;
+    subcategory?: string;
     city?: string;
     q?: string;
     available?: boolean;
@@ -461,6 +462,8 @@ export class ServicesService {
 
     if (params.category)
       qb.andWhere('a.category = :cat', { cat: params.category });
+    if (params.subcategory)
+      qb.andWhere('LOWER(a.subcategory) = LOWER(:subcategory)', { subcategory: params.subcategory });
     if (params.city)
       qb.andWhere('LOWER(a.coverageCity) LIKE LOWER(:city)', {
         city: `%${params.city}%`,
