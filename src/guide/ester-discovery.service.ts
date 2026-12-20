@@ -119,6 +119,10 @@ export class EsterDiscoveryService {
       imageUrl: row.images?.[0] || row.imageUrl || row.image || row.coverImage || row.coverUrl || null,
       price, currency: 'TZS',
       sellerName: seller ? String(seller) : null,
+      sellerDestination: ['product', 'classified', 'service'].includes(type) && Number(row.commerceProfile?.id) > 0
+        ? `CommerceProfile-${Number(row.commerceProfile.id)}`
+        : null,
+      sellerViewLabel: ({ sw: 'Tembelea duka', en: 'Visit Store', fr: 'Visiter la boutique' }[language]),
       location: location ? String(location) : null,
       destination, why, facts: uniqueFacts,
       viewLabel: ({
