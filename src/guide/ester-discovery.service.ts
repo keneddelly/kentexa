@@ -66,7 +66,7 @@ export class EsterDiscoveryService {
     if (!facts.length && type === 'series') {
       facts.push(`Sehemu: ${Number(row.episodes || 0)}`, `Wafuasi: ${Number(row.followers || 0)}`, `Wasomaji: ${Number(row.views || 0)}`);
     }
-    if (!facts.length && type === 'article' && row.body) facts.push(String(row.body).replace(/\\s+/g, ' ').slice(0, 180));
+    if (!facts.length && type === 'article' && row.body) facts.push(String(row.body).replace(/\s+/g, ' ').slice(0, 180));
     if (!facts.length && type === 'transport_route') {
       const route = [row.fromCity || row.origin || row.fromLocation, row.toCity || row.destination || row.toLocation].filter(Boolean).join(' → ');
       if (route) facts.push(route);
@@ -111,8 +111,8 @@ export class EsterDiscoveryService {
     // Remove generic recommendation wording so "recommend a hot series" returns
     // the most-read published content instead of searching literally for "hot series".
     const focusedQuery = String(query || '').toLowerCase()
-      .replace(/\\b(recommend|recommendation|suggest|show|find|hot|best|popular|trending|series|mfululizo|article|articles|makala|reading|read|please|me|a|an|the|about|for|to)\\b/g, ' ')
-      .replace(/\\s+/g, ' ').trim().slice(0, 160);
+      .replace(/\b(recommend|recommendation|suggest|show|find|hot|best|popular|trending|series|mfululizo|article|articles|makala|reading|read|please|me|a|an|the|about|for|to)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim().slice(0, 160);
     const term = focusedQuery ? `%${focusedQuery}%` : '%';
     const [series, articles] = await Promise.all([
       this.db.query(
@@ -197,8 +197,8 @@ export class EsterDiscoveryService {
       ...semanticRows,
       ...contentRows,
     ];
-    const wantsSeries = /\\b(series|mfululizo)\\b/i.test(question);
-    const wantsArticle = /\\b(articles?|makala|reading)\\b/i.test(question);
+    const wantsSeries = /\b(series|mfululizo)\b/i.test(question);
+    const wantsArticle = /\b(articles?|makala|reading)\b/i.test(question);
     const allowed = new Set<DiscoveryType>(
       domain === 'product' ? ['product'] :
       domain === 'classified' ? ['classified'] :
