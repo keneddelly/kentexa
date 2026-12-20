@@ -6,13 +6,14 @@ describe('EsterDiscoveryService', () => {
   const products = { search: jest.fn() };
   const classifieds = { search: jest.fn() };
   const services = { browse: jest.fn() };
+  const db = { query: jest.fn() };
   let discovery: EsterDiscoveryService;
 
   beforeEach(() => {
     jest.clearAllMocks();
     discovery = new EsterDiscoveryService(
       parser as any, unifiedSearch as any, products as any,
-      classifieds as any, services as any,
+      classifieds as any, services as any, db as any,
     );
     parser.parse.mockResolvedValue({ domain: 'product', keywords: 'security camera', minPrice: null, maxPrice: null, location: null, category: null });
     products.search.mockResolvedValue([{
@@ -23,6 +24,7 @@ describe('EsterDiscoveryService', () => {
     classifieds.search.mockResolvedValue([]);
     services.browse.mockResolvedValue({ ads: [], total: 0 });
     unifiedSearch.semanticSearch.mockResolvedValue([]);
+    db.query.mockResolvedValue([]);
   });
 
   it('returns grounded product cards and preserves the live catalogue search', async () => {
@@ -112,6 +114,29 @@ describe('EsterDiscoveryService', () => {
     ]));
     if (type === 'profile') expect(result?.recommendations?.[0].sellerName).toBe('Asha Services');
     if (type === 'transport_route') expect(result?.recommendations?.[0].facts).toContain('Kariakoo → Mbagala');
+  });
+
+
+  it('discovers published series and links to the real series page', async () => {
+    parser.parse.mockResolvedValue({ domain: 'all', keywords: 'business leadership', minPrice: null, maxPrice: null, location: null, category: null });
+    db.query
+      .mockResolvedValueOnce([{ id: 51, title: 'Business Leadership', description: 'Lessons for founders', imageUrl: 'https://example.com/series.jpg', publisher: 'Kentexa', episodes: 8, followers: 24, views: 310 }])
+      .mockResolvedValueOnce([]);
+    const result = await discovery.discover('recommend a series about business leadership');
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 51, type: 'series', title: 'Business Leadership', destination: 'Series-51', imageUrl: 'https://example.com/series.jpg', viewLabel: 'Read series' }),
+    ]));
+  });
+
+  it('discovers public articles and links to the actual post page', async () => {
+    parser.parse.mockResolvedValue({ domain: 'all', keywords: 'personal finance', minPrice: null, maxPrice: null, location: null, category: null });
+    db.query
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 62, title: 'Managing Personal Finance', body: 'A practical guide to saving and budgeting.', imageUrl: 'https://example.com/article.jpg', publisher: 'Kentexa', viewCount: 190, topic: 'finance' }]);
+    const result = await discovery.discover('recommend an article about personal finance');
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 62, type: 'article', title: 'Managing Personal Finance', destination: 'PostDetail-62', imageUrl: 'https://example.com/article.jpg', viewLabel: 'Read article' }),
+    ]));
   });
 
   it('returns a truthful no-results answer instead of inventing a listing', async () => {
