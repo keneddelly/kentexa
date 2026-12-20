@@ -8,6 +8,28 @@ const FEATURES = [
 
 describe('Kentexa Guide customer-care answers', () => {
 
+  it.each([
+    ['Mambo', 'Mambo! Karibu Kentexa.'],
+    ['Habari', 'Mambo! Karibu Kentexa.'],
+    ['Asante', 'Karibu sana!'],
+    ['Sawa', 'Sawa kabisa!'],
+    ['Poa', 'Sawa kabisa!'],
+    ['Hello Ester', 'Hello! Welcome to Kentexa.'],
+    ['Thank you', "You're welcome!"],
+    ['Okay', 'Great!'],
+  ])('responds naturally to small talk: %s', (question, expected) => {
+    const r = answerFromKnowledge(question);
+    expect(r.answered).toBe(true);
+    expect(r.featureKeys).toContain('small_talk');
+    expect(r.text).toContain(expected);
+  });
+
+  it('does not mistake a longer support question for small talk', () => {
+    const r = answerFromKnowledge('Habari, nawezaje kujiunga na Jumuiya?');
+    expect(r.featureKeys).toContain('communities_join_create');
+    expect(r.text).toContain('Kutafuta, kujiunga au kufungua Jumuiya');
+  });
+
   it('resolves a natural paraphrase through a reviewed intent without generating an answer', () => {
     const r = answerFromKnowledgeIntent('I want to tell people what happened today', 'create_post');
     expect(r?.answered).toBe(true);
