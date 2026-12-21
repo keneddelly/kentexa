@@ -206,7 +206,7 @@ Ne confirmez jamais la réception ou la remise d’un colis qui n’est pas phys
       'fiabilite transporteur kentexa',
     ],
     answers: {
-      sw: 'Miongozo ya msingi kwa Msafirishaji wa Kentexa:
+      sw: `Miongozo ya msingi kwa Msafirishaji wa Kentexa:
 
 1. **Weka njia na bei sahihi:** hakikisha njia kuu, aina ya gari, uwezo wa kubeba na bei unazoweka zinaendana na huduma unayotoa.
 2. **Kagua mzigo kabla ya kupokea:** linganisha taarifa za mzigo na makubaliano ya usafirishaji, na fuata masharti ya vitu vinavyoruhusiwa.
@@ -216,8 +216,8 @@ Ne confirmez jamais la réception ou la remise d’un colis qui n’est pas phys
 6. **Thibitisha makabidhiano:** fuata hatua za mfumo wakati wa kupokea na kupeleka mzigo kwenye ofisi inayohusika.
 7. **Sasisha huduma:** badilisha njia, bei au uwezo pale vinapobadilika ili taarifa zinazoonekana kwa wateja ziwe sahihi.
 
-Usichukue mzigo usioruhusiwa au unaozidi uwezo wako. Bei na muda wa safari hutegemea taarifa halisi za njia na huduma yako; usibuni makadirio.',
-      en: 'Core guidance for a Kentexa Carrier:
+Usichukue mzigo usioruhusiwa au unaozidi uwezo wako. Bei na muda wa safari hutegemea taarifa halisi za njia na huduma yako; usibuni makadirio.`,
+      en: `Core guidance for a Kentexa Carrier:
 
 1. **Keep routes and prices accurate:** make sure your main routes, vehicle type, carrying capacity, and listed prices reflect the service you actually provide.
 2. **Check parcels before accepting:** compare parcel details with the transport arrangement and follow the applicable rules for permitted items.
@@ -227,8 +227,8 @@ Usichukue mzigo usioruhusiwa au unaozidi uwezo wako. Bei na muda wa safari huteg
 6. **Record handovers:** follow the system steps when receiving and delivering parcels to the relevant office.
 7. **Keep your service updated:** change routes, prices, or capacity when they change so customers see accurate information.
 
-Do not carry prohibited items or accept loads beyond your capacity. Prices and journey times depend on the actual route and service; never invent estimates.',
-      fr: 'Conseils essentiels pour un transporteur Kentexa :
+Do not carry prohibited items or accept loads beyond your capacity. Prices and journey times depend on the actual route and service; never invent estimates.`,
+      fr: `Conseils essentiels pour un transporteur Kentexa :
 
 1. **Gardez les itinéraires et tarifs exacts :** vos itinéraires, le type de véhicule, la capacité et les prix affichés doivent correspondre au service réel.
 2. **Vérifiez les colis avant acceptation :** comparez les détails du colis avec l’accord de transport et respectez les règles applicables aux articles autorisés.
@@ -238,8 +238,8 @@ Do not carry prohibited items or accept loads beyond your capacity. Prices and j
 6. **Enregistrez les remises :** suivez les étapes du système lors de la réception et de la livraison au bureau concerné.
 7. **Actualisez votre service :** modifiez les itinéraires, tarifs ou capacités lorsqu’ils changent afin que les clients voient des informations exactes.
 
-Ne transportez pas d’articles interdits et n’acceptez pas une charge supérieure à votre capacité. Les prix et durées dépendent de l’itinéraire et du service réels ; n’inventez jamais d’estimations.',
-    },
+Ne transportez pas d’articles interdits et n’acceptez pas une charge supérieure à votre capacité. Les prix et durées dépendent de l’itinéraire et du service réels ; n’inventez jamais d’estimations.`,
+    }
   },
   {
     key: 'carrier_workflow',
