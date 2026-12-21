@@ -97,6 +97,25 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(en.text).toContain('Keep prices and stock accurate');
   });
 
+  it('teaches service providers how to present and grow their services', () => {
+    const sw = answerFromKnowledge('Nipateje wateja wa huduma na kuboresha huduma zangu?');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('service_provider_growth_basics');
+    expect(sw.text).toContain('Kamilisha wasifu wa mtoa huduma');
+    expect(sw.text).toContain('Jibu maombi kupitia Inbox');
+
+    const en = answerFromKnowledge('How can I get more service customers?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('service_provider_growth_basics');
+    expect(en.text).toContain('Complete your service-provider profile');
+    expect(en.text).toContain('Respond through Inbox');
+  });
+
+  it('includes service-provider growth guidance in Ester intent candidates', () => {
+    const candidates = getGuideIntentCandidates();
+    expect(candidates.some((candidate) => candidate.key === 'service_provider_growth_basics')).toBe(true);
+  });
+
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
