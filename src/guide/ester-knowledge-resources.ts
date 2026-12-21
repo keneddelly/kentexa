@@ -40,6 +40,21 @@ const RESOURCES: Resource[] = [
     },
   },
   {
+    key: 'series_and_reading',
+    phrases: [
+      'find series', 'read a series', 'read episodes', 'where are series', 'how do series work',
+      'find articles', 'read articles on kentexa', 'subscribe to series', 'follow a series',
+      'series kentexa', 'kusoma series', 'natafuta series', 'vipindi vya kusoma',
+      'nawezaje kusoma episode', 'makala kentexa', 'natafuta makala', 'kujiunga na series',
+      'ou trouver les series', 'lire les episodes', 'lire les articles',
+    ],
+    answers: {
+      sw: 'Series na makala hukuwezesha kugundua na kusoma maudhui yanayochapishwa Kentexa. Ili kuanza:\n\n1. Fungua sehemu ya Series au eneo la kusoma linaloonekana kwenye akaunti yako.\n2. Chunguza mada na mfululizo uliopo, kisha fungua Series inayokuvutia.\n3. Soma utangulizi na maelezo ya Series ili kuelewa mada na mpangilio wa vipindi.\n4. Chagua episode unayotaka kusoma na ufuate mpangilio wa vipindi ikiwa ni mfululizo.\n5. Tumia chaguo la kufuatilia au kujiunga ikiwa linaonyeshwa, ili upate taarifa za machapisho mapya.\n6. Ikiwa ukurasa unaomba barua pepe kwa taarifa za baadaye, unaweza kuiweka kwa hiari kulingana na maelezo yanayoonyeshwa.\n\nKama unatafuta mada fulani, niambie mada hiyo nikusaidie kuitafuta. Upatikanaji wa vipengele vya kufuatilia au usajili hutegemea kile kinachoonyeshwa kwenye Series husika.',
+      en: 'Series and articles help you discover and read content published on Kentexa. To get started:\n\n1. Open the Series area or the reading section available on your account.\n2. Browse the available topics and series, then open one that interests you.\n3. Read the introduction and description to understand the subject and episode order.\n4. Choose an episode to read and follow the episode order when it is a continuing series.\n5. Use a follow or join option if one is displayed, so you can receive updates about new publications.\n6. If the page offers an email field for future updates, you may provide it voluntarily as described on the page.\n\nTell me the subject you are interested in and I can help you look for it. Following and subscription options depend on what the particular Series page provides.',
+      fr: 'Les séries et les articles vous permettent de découvrir et de lire les contenus publiés sur Kentexa. Pour commencer :\n\n1. Ouvrez l’espace Séries ou la section de lecture disponible sur votre compte.\n2. Parcourez les sujets et les séries disponibles, puis ouvrez celle qui vous intéresse.\n3. Lisez la présentation pour comprendre le sujet et l’ordre des épisodes.\n4. Choisissez un épisode et suivez l’ordre de lecture s’il s’agit d’une série continue.\n5. Utilisez l’option Suivre ou Rejoindre si elle est affichée pour recevoir des informations sur les nouvelles publications.\n6. Si la page propose un champ e-mail pour recevoir de futures informations, vous pouvez le renseigner volontairement selon les indications affichées.\n\nDites-moi le sujet qui vous intéresse et je pourrai vous aider à le rechercher. Les options de suivi et d’abonnement dépendent de la page de la série.',
+    },
+  },
+  {
     key: 'account_access',
     phrases: [
       'create an account', 'sign up on kentexa', 'register on kentexa', 'join kentexa',
