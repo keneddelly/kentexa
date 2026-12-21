@@ -21,7 +21,8 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
   useEffect(() => {
     const node = threadRef.current;
     if (!node || !nearBottomRef.current) return;
-    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+    if (typeof node.scrollTo === 'function') node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+    else node.scrollTop = node.scrollHeight;
   }, [messages, busy, loading]);
 
   const handleThreadScroll = () => {
@@ -37,7 +38,8 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
     if (!node) return;
     nearBottomRef.current = true;
     setNearBottom(true);
-    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+    if (typeof node.scrollTo === 'function') node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+    else node.scrollTop = node.scrollHeight;
   };
 
   const clearConversation = async () => {
