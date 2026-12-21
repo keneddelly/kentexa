@@ -117,6 +117,57 @@ Ne promettez pas un délai, une qualité ou un prix que vous ne pouvez pas respe
     },
   },
   {
+    key: 'community_creator_growth',
+    phrases: [
+      'grow my community', 'build an active community', 'get members to participate',
+      'how to manage my community', 'start a community on kentexa', 'community admin tips',
+      'grow my audience on kentexa', 'get more engagement on my posts', 'content creator tips',
+      'jinsi ya kukuza jumuiya', 'ongeza wanachama jumuiya', 'fanya jumuiya iwe hai',
+      'kusimamia jumuiya yangu', 'anzisha jumuiya kentexa', 'napataje ushiriki kwenye post',
+      'ukuaji wa maudhui', 'ushauri kwa mtengeneza maudhui',
+      'developper ma communaute', 'animer une communaute', 'gerer ma communaute',
+      'augmenter engagement publications', 'conseils createur contenu',
+    ],
+    answers: {
+      sw: 'Ili kujenga Jumuiya yenye ushiriki na kukuza maudhui yako Kentexa:
+
+1. **Chagua lengo linaloeleweka:** eleza Jumuiya inahusu nini na watu gani watafaidika nayo.
+2. **Andika maelezo mazuri:** tumia jina linaloeleweka na maelezo yanayoonyesha mada, manufaa na aina ya mijadala inayokubalika.
+3. **Weka mazingira mazuri:** eleza kanuni za heshima, mada zinazofaa na namna ya kushughulikia spam au tabia isiyofaa.
+4. **Anza na maudhui yenye manufaa:** chapisha swali, mwongozo, mjadala au taarifa inayohusiana na mada ya Jumuiya.
+5. **Shirikisha wanachama:** uliza maswali yanayoweza kujibiwa, karibisha uzoefu na jibu michango yao kwa heshima.
+6. **Dumisha mwendelezo:** chapisha mara kwa mara kwa ratiba unayoweza kuisimamia; ubora ni muhimu kuliko wingi.
+7. **Tumia Moments na post:** shiriki taarifa fupi kuhusu shughuli au mada zako na uwaalike watu wanaoweza kuvutiwa kujiunga.
+8. **Jifunze kutokana na mwitikio:** angalia mada zinazoleta mazungumzo yenye manufaa na boresha maudhui yako.
+
+Usitumie akaunti bandia, spam au ahadi za kupotosha ili kuongeza wanachama. Kama unasimamia Jumuiya, fuata zana za usimamizi zinazoonekana kwenye akaunti yako. Niambie mada ya Jumuiya yako nikusaidie kuandaa maelezo au wazo la post ya kwanza.',
+      en: 'To build an active Kentexa Community and grow your content:
+
+1. **Choose a clear purpose:** explain what the Community is about and who will benefit from it.
+2. **Write a useful description:** choose a recognisable name and describe its topic, value, and the discussions that belong there.
+3. **Create a healthy environment:** set expectations for respectful participation and explain how spam or inappropriate behaviour should be handled.
+4. **Start with useful content:** publish a question, guide, discussion, or update that fits the Community topic.
+5. **Invite participation:** ask questions people can answer, welcome their experiences, and respond respectfully.
+6. **Be consistent:** publish on a schedule you can maintain; useful content matters more than volume.
+7. **Use Moments and posts:** share short updates about your activities or subject and invite genuinely interested people to join.
+8. **Learn from responses:** notice which topics lead to useful discussion and improve your future content.
+
+Do not use fake accounts, spam, or misleading promises to inflate membership. If you manage a Community, use the moderation tools actually shown in your account. Tell me your Community topic and I can help draft its description or first post.',
+      fr: 'Pour créer une communauté active sur Kentexa et développer vos contenus :
+
+1. **Définissez un objectif clair :** expliquez le sujet de la communauté et les personnes auxquelles elle s’adresse.
+2. **Rédigez une description utile :** choisissez un nom reconnaissable et présentez le thème, l’intérêt et les discussions attendues.
+3. **Favorisez un environnement sain :** encouragez le respect et précisez comment gérer le spam ou les comportements inappropriés.
+4. **Commencez par un contenu utile :** publiez une question, un guide, une discussion ou une information liée au thème.
+5. **Encouragez la participation :** posez des questions accessibles, accueillez les expériences et répondez avec respect.
+6. **Soyez régulier :** publiez selon un rythme que vous pouvez tenir ; la qualité compte davantage que la quantité.
+7. **Utilisez Moments et les publications :** partagez des informations courtes sur vos activités et invitez les personnes réellement intéressées.
+8. **Tirez des enseignements des réactions :** repérez les sujets qui suscitent des échanges utiles et améliorez vos prochains contenus.
+
+N’utilisez pas de faux comptes, de spam ou de promesses trompeuses pour augmenter artificiellement le nombre de membres. Si vous gérez une communauté, utilisez les outils de modération réellement disponibles dans votre compte. Dites-moi le thème de votre communauté et je peux vous aider à rédiger sa description ou sa première publication.',
+    },
+  },
+  {
     key: 'account_access',
     phrases: [
       'create an account', 'sign up on kentexa', 'register on kentexa', 'join kentexa',
