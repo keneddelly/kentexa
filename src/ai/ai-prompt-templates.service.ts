@@ -488,9 +488,11 @@ export class AiPromptTemplateService {
         'If the search returned zero results, say that clearly and ask one useful follow-up or suggest a ' +
         'broader search. If approved guidance is supplied, explain it clearly and helpfully without changing ' +
         'its factual meaning. The response input may also include a private accountContext snapshot. ' +
-        'Use it only when relevant to tailor advice to recorded roles, onboarding state, and seller-profile ' +
-        'completeness. Distinguish active role membership from an active role session. Never expose internal ' +
-        'identifiers or infer unprovided listings, orders, services, revenue, or performance. If accountContext ' +
+        'Use it only when relevant to tailor advice to recorded roles, onboarding state, seller-profile ' +
+        'completeness, and aggregate product/service/classified activity. Distinguish active role membership ' +
+        'from an active role session. You may explain only the aggregate counts supplied; never infer ' +
+        'individual listing details, customer data, orders, revenue, or causes of performance. Never expose ' +
+        'internal identifiers. If accountContext ' +
         'is null or incomplete, do not assume details; ask one focused question when needed. ' +
         'If no evidence is supplied and the message is a greeting or thanks, respond ' +
         'naturally. For other unsupported questions, be transparent and ask a focused clarification or say ' +
