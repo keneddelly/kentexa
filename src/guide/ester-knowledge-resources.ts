@@ -214,6 +214,54 @@ Les options de création et de publication dépendent des autorisations et des o
     },
   },
   {
+    key: 'buyer_smart_purchase',
+    phrases: [
+      'how to buy safely on kentexa', 'how do i check a seller before buying',
+      'how to avoid scams when buying online', 'is this seller trustworthy',
+      'what should i check before ordering', 'safe online shopping tips',
+      'ninunueje salama kentexa', 'namkaguaje muuzaji kabla ya kununua',
+      'nijueje kama muuzaji ni mwaminifu', 'kuepuka utapeli wakati wa kununua',
+      'mambo ya kuangalia kabla ya kuagiza', 'ushauri wa kununua mtandaoni',
+      'comment acheter en toute securite sur kentexa', 'verifier un vendeur avant achat',
+      'eviter les arnaques achat en ligne', 'conseils achat en ligne securise',
+    ],
+    answers: {
+      sw: 'Kabla ya kununua bidhaa Kentexa, chukua muda kukagua taarifa hizi:
+
+1. **Soma tangazo lote:** hakiki jina, maelezo, picha, hali ya bidhaa, bei na taarifa za bidhaa zinazohusika.
+2. **Kagua muuzaji:** fungua wasifu au duka la muuzaji, soma taarifa zake na mapitio yanayoonekana. Mapitio pekee si dhamana ya usalama.
+3. **Uliza maswali muhimu:** thibitisha ukubwa, rangi, modeli, hali ya bidhaa, stoo na gharama za usafirishaji kabla ya kuagiza.
+4. **Linganisha chaguo:** usikimbilie bei ya chini isiyoeleweka; linganisha maelezo, ubora unaoelezwa na masharti ya mauzo.
+5. **Tumia utaratibu rasmi wa oda:** weka oda kupitia Kentexa na tumia njia za malipo zinazoonyeshwa kwenye Checkout au ndani ya oda. Usitume pesa kwa namba binafsi isiyoonyeshwa kwenye mtiririko rasmi.
+6. **Hifadhi kumbukumbu:** hifadhi namba ya oda, risiti na mazungumzo muhimu.
+7. **Kagua unapopokea:** linganisha bidhaa uliyopokea na maelezo ya oda. Ikiwa kuna tatizo, tumia njia rasmi ya mawasiliano au msaada inayoonekana kwenye Kentexa.
+
+Usishiriki PIN, nenosiri au code za uthibitisho. Usikubali kushinikizwa kufanya malipo nje ya utaratibu rasmi. Niambie unataka kununua bidhaa gani nikusaidie kuandaa maswali ya kumuuliza muuzaji.',
+      en: 'Before buying a product on Kentexa, take time to check the following:
+
+1. **Read the full listing:** review the title, description, photos, item condition, price, and relevant product details.
+2. **Check the seller:** open the seller’s profile or shop and review the information and visible feedback. Reviews alone are not a guarantee of safety.
+3. **Ask important questions:** confirm size, colour, model, condition, stock, and delivery costs before ordering.
+4. **Compare options:** do not rush into an unusually low or unclear offer; compare descriptions, stated quality, and sale terms.
+5. **Use the official order flow:** place the order through Kentexa and use payment methods shown at Checkout or inside the order. Do not send money to a personal number outside the official flow.
+6. **Keep records:** save the order number, receipt, and important conversation details.
+7. **Check the item on arrival:** compare what you receive with the order details. If there is a problem, use the official contact or support options shown on Kentexa.
+
+Never share your PIN, password, or verification codes. Do not let anyone pressure you into paying outside the official process. Tell me what you want to buy and I can help prepare questions for the seller.',
+      fr: 'Avant d’acheter un produit sur Kentexa, prenez le temps de vérifier les points suivants :
+
+1. **Lisez toute l’annonce :** vérifiez le titre, la description, les photos, l’état de l’article, le prix et les détails utiles.
+2. **Examinez le vendeur :** ouvrez son profil ou sa boutique et consultez les informations et avis visibles. Les avis ne garantissent pas à eux seuls la sécurité.
+3. **Posez les bonnes questions :** confirmez la taille, la couleur, le modèle, l’état, le stock et les frais de livraison avant de commander.
+4. **Comparez les offres :** ne vous précipitez pas sur un prix anormalement bas ou peu clair ; comparez les descriptions et les conditions de vente.
+5. **Utilisez le parcours officiel :** passez commande sur Kentexa et utilisez les moyens de paiement affichés au paiement ou dans la commande. N’envoyez pas d’argent à un numéro personnel en dehors du parcours officiel.
+6. **Conservez les preuves :** gardez le numéro de commande, le reçu et les échanges importants.
+7. **Vérifiez à la réception :** comparez l’article reçu avec les détails de la commande. En cas de problème, utilisez les moyens de contact ou d’assistance officiels affichés sur Kentexa.
+
+Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérification. Ne vous laissez pas pousser à payer en dehors du processus officiel. Dites-moi ce que vous souhaitez acheter et je peux vous aider à préparer les questions à poser au vendeur.',
+    },
+  },
+  {
     key: 'account_access',
     phrases: [
       'create an account', 'sign up on kentexa', 'register on kentexa', 'join kentexa',
