@@ -70,6 +70,19 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(candidates.some((candidate) => candidate.key === 'kentexa_learning_tour')).toBe(true);
   });
 
+  it('teaches users how to discover and read Kentexa Series and episodes', () => {
+    const sw = answerFromKnowledge('Natafuta series za kusoma');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('series_and_reading');
+    expect(sw.text).toContain('episode');
+    expect(sw.text).toContain('mada');
+
+    const en = answerFromKnowledge('Where can I read episodes?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('series_and_reading');
+    expect(en.text).toContain('episode order');
+  });
+
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
