@@ -196,6 +196,16 @@ export class GuideService {
         ),
       ]);
       const activity = activityRows?.[0] ?? {};
+      const providerRows = await this.db.query(
+        `SELECT status, "businessName", "businessDescription", "primaryCategory",
+                city, "logoUrl", "website"
+           FROM public.service_provider
+          WHERE "userId" = $1
+          ORDER BY "createdAt" DESC
+          LIMIT 1`,
+        [userId],
+      );
+      const provider = providerRows?.[0] ?? null;
       const roleRows = Array.isArray(roles) ? roles : [];
       const activeRoles = roleRows.filter((r: any) => r.status === 'active').map((r: any) => ({
         role: String(r.roleType),
@@ -227,6 +237,16 @@ export class GuideService {
           services: { total: Number(activity.servicesTotal || 0), live: Number(activity.servicesLive || 0) },
           classifieds: { total: Number(activity.classifiedsTotal || 0), live: Number(activity.classifiedsLive || 0) },
         },
+        serviceProviderProfile: provider ? {
+          status: String(provider.status || 'unknown'),
+          missingDetails: [
+            !String(provider.businessName || '').trim() ? 'businessName' : null,
+            !String(provider.businessDescription || '').trim() ? 'businessDescription' : null,
+            !String(provider.primaryCategory || '').trim() ? 'primaryCategory' : null,
+            !String(provider.city || '').trim() ? 'city' : null,
+            !String(provider.logoUrl || '').trim() ? 'logo' : null,
+          ].filter(Boolean),
+        } : null,
       };
     } catch {
       return null;
