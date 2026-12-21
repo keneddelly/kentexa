@@ -232,19 +232,14 @@ export class GuideService {
       if (servicesTotal > 0 && servicesLive === 0) growthSignals.push('services_exist_but_none_are_bookable');
       if (classifiedsTotal > 0 && classifiedsLive === 0) growthSignals.push('classifieds_exist_but_none_are_active');
       if (missingStoreDetails.length > 0) growthSignals.push('seller_store_profile_has_missing_details');
-      if (provider && Array.isArray([
-        !String(provider.businessName || '').trim(),
-        !String(provider.businessDescription || '').trim(),
-        !String(provider.primaryCategory || '').trim(),
-        !String(provider.city || '').trim(),
-        !String(provider.logoUrl || '').trim(),
-      ].filter(Boolean)) && [
-        !String(provider.businessName || '').trim(),
-        !String(provider.businessDescription || '').trim(),
-        !String(provider.primaryCategory || '').trim(),
-        !String(provider.city || '').trim(),
-        !String(provider.logoUrl || '').trim(),
-      ].filter(Boolean).length > 0) growthSignals.push('service_provider_profile_has_missing_details');
+      const providerMissingDetails = provider ? [
+        !String(provider.businessName || '').trim() ? 'businessName' : null,
+        !String(provider.businessDescription || '').trim() ? 'businessDescription' : null,
+        !String(provider.primaryCategory || '').trim() ? 'primaryCategory' : null,
+        !String(provider.city || '').trim() ? 'city' : null,
+        !String(provider.logoUrl || '').trim() ? 'logo' : null,
+      ].filter(Boolean) : [];
+      if (providerMissingDetails.length > 0) growthSignals.push('service_provider_profile_has_missing_details');
       return {
         legacyRole: user.role || 'user',
         activeRoles,
@@ -266,13 +261,7 @@ export class GuideService {
         growthSignals,
         serviceProviderProfile: provider ? {
           status: String(provider.status || 'unknown'),
-          missingDetails: [
-            !String(provider.businessName || '').trim() ? 'businessName' : null,
-            !String(provider.businessDescription || '').trim() ? 'businessDescription' : null,
-            !String(provider.primaryCategory || '').trim() ? 'primaryCategory' : null,
-            !String(provider.city || '').trim() ? 'city' : null,
-            !String(provider.logoUrl || '').trim() ? 'logo' : null,
-          ].filter(Boolean),
+          missingDetails: providerMissingDetails,
         } : null,
       };
     } catch {
