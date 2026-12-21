@@ -135,6 +135,25 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(candidates.some((candidate) => candidate.key === 'community_creator_growth')).toBe(true);
   });
 
+  it('teaches Series and article creators how to plan and publish responsibly', () => {
+    const sw = answerFromKnowledge('Nataka kuandika series Kentexa na kuchapisha episode');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('series_creator_basics');
+    expect(sw.text).toContain('Panga muundo kabla ya kuchapisha');
+    expect(sw.text).toContain('Usichapishe kazi ya mtu mwingine');
+
+    const en = answerFromKnowledge('How do I publish my own series on Kentexa?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('series_creator_basics');
+    expect(en.text).toContain('Plan the structure');
+    expect(en.text).toContain('Respect rights to text, images, and sources');
+  });
+
+  it('includes Series creator guidance in Ester intent candidates', () => {
+    const candidates = getGuideIntentCandidates();
+    expect(candidates.some((candidate) => candidate.key === 'series_creator_basics')).toBe(true);
+  });
+
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
