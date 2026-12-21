@@ -219,6 +219,32 @@ export class GuideService {
         ['businessHours', user.businessHours],
       ];
       const missingStoreDetails = profileFields.filter(([, value]) => !String(value ?? '').trim()).map(([key]) => key);
+      const productsTotal = Number(activity.productsTotal || 0);
+      const productsLive = Number(activity.productsLive || 0);
+      const productsIncomplete = Number(activity.productsIncomplete || 0);
+      const servicesTotal = Number(activity.servicesTotal || 0);
+      const servicesLive = Number(activity.servicesLive || 0);
+      const classifiedsTotal = Number(activity.classifiedsTotal || 0);
+      const classifiedsLive = Number(activity.classifiedsLive || 0);
+      const growthSignals: string[] = [];
+      if (productsTotal > 0 && productsLive === 0) growthSignals.push('products_exist_but_none_are_live');
+      if (productsIncomplete > 0) growthSignals.push('some_products_need_listing_details');
+      if (servicesTotal > 0 && servicesLive === 0) growthSignals.push('services_exist_but_none_are_bookable');
+      if (classifiedsTotal > 0 && classifiedsLive === 0) growthSignals.push('classifieds_exist_but_none_are_active');
+      if (missingStoreDetails.length > 0) growthSignals.push('seller_store_profile_has_missing_details');
+      if (provider && Array.isArray([
+        !String(provider.businessName || '').trim(),
+        !String(provider.businessDescription || '').trim(),
+        !String(provider.primaryCategory || '').trim(),
+        !String(provider.city || '').trim(),
+        !String(provider.logoUrl || '').trim(),
+      ].filter(Boolean)) && [
+        !String(provider.businessName || '').trim(),
+        !String(provider.businessDescription || '').trim(),
+        !String(provider.primaryCategory || '').trim(),
+        !String(provider.city || '').trim(),
+        !String(provider.logoUrl || '').trim(),
+      ].filter(Boolean).length > 0) growthSignals.push('service_provider_profile_has_missing_details');
       return {
         legacyRole: user.role || 'user',
         activeRoles,
@@ -233,10 +259,11 @@ export class GuideService {
           reviews: Number(user.reviewsCount || 0),
         },
         businessActivity: {
-          products: { total: Number(activity.productsTotal || 0), live: Number(activity.productsLive || 0), incomplete: Number(activity.productsIncomplete || 0) },
-          services: { total: Number(activity.servicesTotal || 0), live: Number(activity.servicesLive || 0) },
-          classifieds: { total: Number(activity.classifiedsTotal || 0), live: Number(activity.classifiedsLive || 0) },
+          products: { total: productsTotal, live: productsLive, incomplete: productsIncomplete },
+          services: { total: servicesTotal, live: servicesLive },
+          classifieds: { total: classifiedsTotal, live: classifiedsLive },
         },
+        growthSignals,
         serviceProviderProfile: provider ? {
           status: String(provider.status || 'unknown'),
           missingDetails: [
