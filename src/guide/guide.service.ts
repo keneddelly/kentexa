@@ -186,7 +186,7 @@ export class GuideService {
           `SELECT
              (SELECT COUNT(*)::int FROM public.product p WHERE p."sellerId" = $1) AS "productsTotal",
              (SELECT COUNT(*)::int FROM public.product p WHERE p."sellerId" = $1 AND p."isActive" = true AND p."isAvailable" = true) AS "productsLive",
-             (SELECT COUNT(*)::int FROM public.product p WHERE p."sellerId" = $1 AND (COALESCE(BTRIM(p.description), '') = '' OR COALESCE(array_length(p.images, 1), 0) = 0 OR COALESCE(BTRIM(p.category), '') = '' OR p."basePrice" <= 0)) AS "productsIncomplete",
+             (SELECT COUNT(*)::int FROM public.product p WHERE p."sellerId" = $1 AND (COALESCE(BTRIM(p.description), '') = '' OR COALESCE(BTRIM(p.images), '') = '' OR COALESCE(BTRIM(p.category), '') = '' OR p."basePrice" <= 0)) AS "productsIncomplete",
              (SELECT COUNT(*)::int FROM public.service_ad s WHERE s."providerId" = $1) AS "servicesTotal",
              (SELECT COUNT(*)::int FROM public.service_ad s WHERE s."providerId" = $1 AND s.status = 'active' AND s."isAvailableForBooking" = true) AS "servicesLive",
              (SELECT COUNT(*)::int FROM public.classified c WHERE c."sellerId" = $1) AS "classifiedsTotal",
