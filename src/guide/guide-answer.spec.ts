@@ -154,6 +154,25 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(candidates.some((candidate) => candidate.key === 'series_creator_basics')).toBe(true);
   });
 
+  it('teaches buyers how to evaluate a seller and purchase safely', () => {
+    const sw = answerFromKnowledge('Ninunueje salama Kentexa na kumkagua muuzaji?');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('buyer_smart_purchase');
+    expect(sw.text).toContain('Kagua muuzaji');
+    expect(sw.text).toContain('Tumia utaratibu rasmi wa oda');
+
+    const en = answerFromKnowledge('How do I check a seller before buying safely?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('buyer_smart_purchase');
+    expect(en.text).toContain('Check the seller');
+    expect(en.text).toContain('Use the official order flow');
+  });
+
+  it('includes safe buying guidance in Ester intent candidates', () => {
+    const candidates = getGuideIntentCandidates();
+    expect(candidates.some((candidate) => candidate.key === 'buyer_smart_purchase')).toBe(true);
+  });
+
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
