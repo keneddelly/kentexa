@@ -168,6 +168,52 @@ N’utilisez pas de faux comptes, de spam ou de promesses trompeuses pour augmen
     },
   },
   {
+    key: 'series_creator_basics',
+    phrases: [
+      'create a series on kentexa', 'publish my own series', 'write episodes for kentexa',
+      'how do i become a series author', 'grow my readership', 'publish articles on kentexa',
+      'nataka kuandika series kentexa', 'nichapisheje series yangu', 'kuandika episode',
+      'kuwa mwandishi wa series', 'kukuza wasomaji wa makala', 'chapisha makala kentexa',
+      'creer une serie sur kentexa', 'publier ma propre serie', 'ecrire des episodes',
+      'devenir auteur de serie', 'publier des articles kentexa',
+    ],
+    answers: {
+      sw: 'Ukitaka kuandika na kushiriki Series au makala Kentexa, zingatia hatua hizi:
+
+1. **Chagua mada yenye lengo:** amua unataka kuwafundisha, kuwasaidia au kuwaburudisha wasomaji kuhusu nini.
+2. **Panga muundo kabla ya kuchapisha:** kwa Series, andaa mpangilio wa vipindi na hakikisha kila episode inaendeleza mada kuu.
+3. **Andika kwa uwazi:** tumia kichwa kinachoeleweka, aya fupi na mifano inayomsaidia msomaji. Hakikisha taarifa muhimu ni sahihi.
+4. **Tumia maudhui yako au yenye ruhusa:** usichapishe kazi ya mtu mwingine kana kwamba ni yako. Heshimu haki za picha, maandishi na vyanzo.
+5. **Kagua kabla ya kuchapisha:** sahihisha makosa, hakiki majina na taarifa, na hakikisha episode iko kwenye mpangilio unaotaka.
+6. **Endeleza uhusiano na wasomaji:** jibu maoni yanapopatikana na shiriki taarifa kuhusu episode mpya kupitia post au Moments.
+7. **Boresha kutokana na mwitikio:** angalia maswali na mada zinazowavutia wasomaji ili kupanga machapisho yajayo.
+
+Chaguo za kuunda au kuchapisha hutegemea ruhusa na zana zinazoonekana kwenye akaunti yako. Usiahidi usajili, mapato au malipo kwa wasomaji isipokuwa mfumo unaonyesha wazi kuwa huduma hiyo inapatikana. Niambie mada yako nikusaidie kupanga muhtasari wa Series.',
+      en: 'If you want to write and share a Series or articles on Kentexa, use these basics:
+
+1. **Choose a clear purpose:** decide what you want readers to learn, understand, or enjoy.
+2. **Plan the structure:** for a Series, outline the episodes and make sure each one develops the central topic.
+3. **Write clearly:** use a descriptive title, short sections, and examples that help readers. Check important facts.
+4. **Use your own or authorised material:** do not present someone else’s work as yours. Respect rights to text, images, and sources.
+5. **Review before publishing:** correct errors, verify names and details, and check the episode order.
+6. **Build a relationship with readers:** respond to comments where available and share updates about new episodes through posts or Moments.
+7. **Improve from feedback:** notice readers’ questions and interests when planning future content.
+
+Creation and publishing options depend on the permissions and tools shown in your account. Do not promise subscriptions, earnings, or reader payments unless the platform explicitly shows that such a feature is available. Tell me your topic and I can help outline your Series.',
+      fr: 'Si vous souhaitez écrire et partager une série ou des articles sur Kentexa, voici quelques conseils :
+
+1. **Choisissez un objectif clair :** décidez ce que les lecteurs pourront apprendre, comprendre ou apprécier.
+2. **Préparez la structure :** pour une série, planifiez les épisodes et veillez à ce que chacun développe le sujet principal.
+3. **Rédigez clairement :** choisissez un titre précis, des sections courtes et des exemples utiles. Vérifiez les informations importantes.
+4. **Utilisez vos propres contenus ou des contenus autorisés :** ne présentez pas le travail d’autrui comme le vôtre. Respectez les droits sur les textes, images et sources.
+5. **Relisez avant publication :** corrigez les erreurs, vérifiez les noms et les détails, et contrôlez l’ordre des épisodes.
+6. **Échangez avec les lecteurs :** répondez aux commentaires lorsqu’ils sont disponibles et partagez les nouveautés par des publications ou Moments.
+7. **Tenez compte des réactions :** observez les questions et les sujets qui intéressent les lecteurs pour préparer la suite.
+
+Les options de création et de publication dépendent des autorisations et des outils affichés dans votre compte. Ne promettez pas d’abonnements, de revenus ou de paiements aux lecteurs sauf si la plateforme indique explicitement que cette fonction existe. Dites-moi votre sujet et je peux vous aider à préparer le plan de votre série.',
+    },
+  },
+  {
     key: 'account_access',
     phrases: [
       'create an account', 'sign up on kentexa', 'register on kentexa', 'join kentexa',
