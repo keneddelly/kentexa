@@ -3,6 +3,7 @@ import { EsterDiscoveryService } from './ester-discovery.service';
 describe('EsterDiscoveryService', () => {
   const parser = { parse: jest.fn() };
   const categorySuggestion = { suggest: jest.fn(), suggestService: jest.fn() };
+  const commerceProfiles = { search: jest.fn() };
   const unifiedSearch = { semanticSearch: jest.fn() };
   const products = { search: jest.fn() };
   const classifieds = { search: jest.fn() };
@@ -15,6 +16,7 @@ describe('EsterDiscoveryService', () => {
     discovery = new EsterDiscoveryService(
       parser as any, unifiedSearch as any, products as any,
       classifieds as any, services as any, db as any, categorySuggestion as any,
+      commerceProfiles as any,
     );
     parser.parse.mockResolvedValue({ domain: 'product', keywords: 'security camera', minPrice: null, maxPrice: null, location: null, category: null });
     categorySuggestion.suggest.mockImplementation(({ title }: { title: string }) => {
@@ -35,6 +37,7 @@ describe('EsterDiscoveryService', () => {
     classifieds.search.mockResolvedValue([]);
     services.browse.mockResolvedValue({ ads: [], total: 0 });
     unifiedSearch.semanticSearch.mockResolvedValue([]);
+    commerceProfiles.search.mockResolvedValue([]);
     db.query.mockResolvedValue([]);
   });
 
@@ -267,6 +270,32 @@ describe('EsterDiscoveryService', () => {
     const businessResult = await discovery.discover('Natafuta kampuni za usafirishaji');
     expect(businessResult?.recommendations).toEqual([
       expect.objectContaining({ id: 151, type: 'profile', title: 'Dar Transport' }),
+    ]);
+  });
+
+  it('searches real business profiles directly and preserves the exact profile identity', async () => {
+    parser.parse.mockResolvedValue({
+      domain: 'business', keywords: 'camera suppliers', minPrice: null,
+      maxPrice: null, location: 'Kariakoo', category: null,
+    });
+    commerceProfiles.search.mockResolvedValue([{
+      id: 701, ownerId: 44, type: 'business', displayName: 'Kariakoo Camera House',
+      username: 'kariakoo_cameras', bio: 'Wholesale and retail security cameras',
+      category: 'Electronics', location: 'Kariakoo, Dar es Salaam',
+      photoUrl: 'https://example.com/store.jpg', isVerified: true, followersCount: 12,
+    }]);
+    unifiedSearch.semanticSearch.mockResolvedValue([]);
+    const result = await discovery.discover('Find camera suppliers in Kariakoo');
+    expect(commerceProfiles.search).toHaveBeenCalledWith('camera suppliers', 30, 'Kariakoo');
+    expect(result?.recommendations).toEqual([
+      expect.objectContaining({
+        id: 701,
+        type: 'profile',
+        title: 'Kariakoo Camera House',
+        sellerCommerceProfileId: 701,
+        destination: 'CommerceProfile-44',
+        location: 'Kariakoo, Dar es Salaam',
+      }),
     ]);
   });
 
