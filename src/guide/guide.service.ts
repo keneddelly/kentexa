@@ -269,12 +269,54 @@ export class GuideService {
     }
   }
 
+  private async latestGuidedLesson(userId: number): Promise<any | null> {
+    const rows = await this.db.query(
+      `SELECT metadata FROM public.ester_guide_message
+        WHERE user_id = $1 AND sender = 'ester'
+        ORDER BY id DESC LIMIT 1`,
+      [userId],
+    );
+    const metadata = rows?.[0]?.metadata;
+    const value = typeof metadata === 'string' ? (() => { try { return JSON.parse(metadata); } catch { return null; } })() : metadata;
+    return value?.guidedLesson && Array.isArray(value.guidedLesson.steps) ? value.guidedLesson : null;
+  }
+
+  private async saveGuidedReply(userId: number, answer: GuideAnswer, guidedLesson: any | null): Promise<GuideAnswer> {
+    await this.db.query(
+      `INSERT INTO public.ester_guide_message
+        (user_id, sender, content, answered, feature_keys, action_label, action_page, metadata)
+       VALUES ($1, 'ester', $2, true, $3::jsonb, $4, $5, $6::jsonb)`,
+      [userId, answer.text, JSON.stringify(answer.featureKeys || []),
+        answer.actionLabel || null, answer.actionPage || null,
+        JSON.stringify(guidedLesson ? { guidedLesson } : {})],
+    );
+    return answer;
+  }
+
+  private guidedStepAnswer(state: any, index: number, language: 'sw' | 'en' | 'fr'): GuideAnswer {
+    const total = state.steps.length;
+    const step = String(state.steps[index] || '');
+    const intro = String(state.intro || '');
+    const text = language === 'sw'
+      ? `${intro ? intro + '\\n\\n' : ''}Hatua ya ${index + 1} kati ya ${total}: ${step}\\n\\nUkimaliza, niambie “nimekamilisha” au “sawa” tuendelee. Ukikwama, niambie ulipoishia.`
+      : language === 'fr'
+        ? `${intro ? intro + '\\n\\n' : ''}Étape ${index + 1} sur ${total} : ${step}\\n\\nQuand c’est fait, dites « terminé » ou « d’accord » pour continuer. Si vous êtes bloqué, dites-moi où.`
+        : `${intro ? intro + '\\n\\n' : ''}Step ${index + 1} of ${total}: ${step}\\n\\nWhen you finish, say “done” or “okay” and we’ll continue. If you get stuck, tell me where.`;
+    return { answered: true, text, featureKeys: [String(state.key || 'guided_lesson')],
+      ...(state.actionLabel && state.actionPage ? { actionLabel: state.actionLabel, actionPage: state.actionPage } : {}) };
+  }
+
+  private isGuidanceRequest(question: string): boolean {
+    return /\\b(how do i|how can i|how to|teach me|guide me|walk me through|show me how|help me use|explain how|nifanyeje|naanzaje|nawezaje|nifundishe|nisaidie kutumia|nielekeze|jinsi ya|namna ya)\\b/i.test(question);
+  }
+
   /** AI-first conversation flow: understand intent, retrieve trusted Kentexa evidence, then answer naturally. */
   async ask(userId: number, question: unknown): Promise<GuideAnswer> {
     const q = typeof question === 'string' ? question.trim() : '';
     if (q.length < 2) throw new BadRequestException('QUESTION_TOO_SHORT');
     if (q.length > MAX_QUESTION) throw new BadRequestException('QUESTION_TOO_LONG');
     await this.ensureThread(userId);
+    const previousGuidedLesson = await this.latestGuidedLesson(userId).catch(() => null);
     // Persist the customer's turn before calling external AI/search providers.
     // If a request times out or the process restarts, the user's message remains
     // in their own thread and can be recovered on the next visit.
@@ -284,10 +326,49 @@ export class GuideService {
       [userId, q],
     );
 
+    const language = /\\b(terminé|d'accord|bonjour|acheter|recherche)\\b/i.test(q) ? 'fr'
+      : /\\b(i|my|me|how|what|where|please|help|done|okay|yes|step)\\b/i.test(q) ? 'en' : 'sw';
+    const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();
+    const completedStep = /^(done|yes|yeah|yep|okay|ok|alright|next|continue|finished|completed|sawa|ndio|nimekamilisha|nimefanya|imekamilika|nimeelewa|poa|endelea|terminé|oui|d'accord|c'est fait)[.! ]*$/i.test(normalizedReply);
+    const cancelLesson = /\\b(stop|cancel|acha|sitaki|badili mada|another question|different question)\\b/i.test(normalizedReply);
+    const newTask = this.isGuidanceRequest(q) || /\\b(find me|recommend|show me|natafuta|nipe|tafuta|suggest)\\b/i.test(q);
+
+    if (previousGuidedLesson && !cancelLesson && !newTask && (completedStep || q.length < 65 || /\\b(stuck|help|sijaona|sielewi|kwama|imeshindwa|where|which|what|how|wapi|ipi|nini)\\b/i.test(q))) {
+      const nextIndex = completedStep ? Number(previousGuidedLesson.index || 0) + 1 : Number(previousGuidedLesson.index || 0);
+      if (nextIndex >= previousGuidedLesson.steps.length) {
+        const finished: GuideAnswer = { answered: true, text: language === 'sw'
+          ? 'Hongera! Tumemaliza hatua zote. Kama kuna sehemu nyingine ungependa nifafanue, niambie.'
+          : language === 'fr' ? 'Bravo ! Nous avons terminé toutes les étapes. Dites-moi si vous souhaitez que je clarifie quelque chose.'
+          : 'Great! We have completed all the steps. Tell me if you would like me to clarify anything.', featureKeys: [String(previousGuidedLesson.key || 'guided_lesson')] };
+        return this.saveGuidedReply(userId, finished, null);
+      }
+      const state = { ...previousGuidedLesson, index: nextIndex };
+      return this.saveGuidedReply(userId, this.guidedStepAnswer(state, nextIndex, language), state);
+    }
+
     let answer: GuideAnswer = answerFromKnowledge(q);
     const accountContext = await this.loadAccountContext(userId);
     let discoveryAnswer: GuideAnswer | null = null;
     let aiAvailable = false;
+
+    // Explicit reading intent must outrank product nouns inside a Series topic
+    // (for example, "find me an AI series"). Do not let the planner turn it into shopping.
+    const wantsSeries = /\\b(series|mfululizo|episode|episodes|vipindi)\\b/i.test(q);
+    if (!wantsSeries && this.isGuidanceRequest(q)) {
+      const lessonKey = await this.intent.classify(q, userId).catch(() => null);
+      const lesson = lessonKey ? answerFromKnowledgeIntent(q, lessonKey) : null;
+      const steps = lesson?.text.split('\\n').map((line) => line.trim())
+        .filter((line) => /^\\d+[.)]\\s+/.test(line))
+        .map((line) => line.replace(/^\\d+[.)]\\s+/, '').trim()).filter(Boolean) || [];
+      if (lesson?.answered && steps.length > 1) {
+        const rawLines = lesson.text.split('\\n').map((line) => line.trim()).filter(Boolean);
+        const firstStepIndex = rawLines.findIndex((line) => /^\\d+[.)]\\s+/.test(line));
+        const state = { key: lessonKey, steps, index: 0,
+          intro: firstStepIndex > 0 ? rawLines.slice(0, firstStepIndex).join(' ') : '',
+          actionLabel: lesson.actionLabel, actionPage: lesson.actionPage };
+        return this.saveGuidedReply(userId, this.guidedStepAnswer(state, 0, language), state);
+      }
+    }
 
     try {
       const orchestration = this.prompts.esterOrchestrationPrompt();
@@ -303,11 +384,13 @@ export class GuideService {
       });
       aiAvailable = true;
       const plan = planResult.data;
+      const effectiveIntent = wantsSeries ? 'content' : plan.intent;
+      const shouldSearch = wantsSeries || plan.shouldSearch;
 
-      if (plan.shouldSearch && ['product', 'business', 'service', 'classified', 'content'].includes(plan.intent)) {
-        const domain = plan.intent === 'content' ? undefined : plan.intent;
+      if (shouldSearch && ['product', 'business', 'service', 'classified', 'content'].includes(effectiveIntent)) {
+        const domain = wantsSeries ? 'content' : effectiveIntent === 'content' ? undefined : effectiveIntent;
         discoveryAnswer = await this.discovery.discover(
-          String(plan.searchQuery || q).trim().slice(0, MAX_QUESTION) || q,
+          String(wantsSeries ? q : plan.searchQuery || q).trim().slice(0, MAX_QUESTION) || q,
           userId, true, domain,
         ).catch(() => null);
       }
