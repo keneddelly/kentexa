@@ -301,7 +301,7 @@ export class EsterDiscoveryService {
       }),
       ...contentRows,
     ];
-    const wantsSeries = /\b(series|mfululizo)\b/i.test(question);
+    const wantsSeries = /\b(series|mfululizo|episode|episodes|vipindi)\b/i.test(question);
     const wantsArticle = /\b(articles?|makala|reading)\b/i.test(question);
     const allowed = new Set<DiscoveryType>(
       domain === 'product' ? ['product'] :
