@@ -331,6 +331,7 @@ export interface GuideRecommendationCard {
   currency: string;
   sellerName: string | null;
   sellerDestination?: string | null;
+  sellerCommerceProfileId?: number | null;
   sellerViewLabel?: string | null;
   location: string | null;
   destination: string;
