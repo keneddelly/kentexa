@@ -293,7 +293,7 @@ export class CommerceProfilesService {
     }));
   }
 
-  async search(q: string, limit = 15): Promise<CommerceProfile[]> {
+  async search(q: string, limit = 15, location?: string): Promise<CommerceProfile[]> {
     const query = q?.trim();
     if (!query) return [];
     const { patterns } = normalizeSearchQuery(query);
@@ -303,17 +303,26 @@ export class CommerceProfilesService {
         patterns,
         'kw',
       );
-    return this.repo
+    const locationQuery = String(location || '').trim().slice(0, 100);
+    const builder = this.repo
       .createQueryBuilder('p')
       .where('p.status = :status', { status: CommerceProfileStatus.ACTIVE })
       .andWhere('p.hiddenFromPublic = false') // training offices etc. never in search
       .andWhere(
         `((LOWER(p.displayName) LIKE :q OR LOWER(p.username) LIKE :q) OR ${keywordClause})`,
         { q: `%${query.toLowerCase()}%`, ...keywordParams },
-      )
-      .orderBy('p.isVerified', 'DESC')
+      );
+    if (locationQuery) {
+      builder.setParameter('profileLocation', locationQuery.toLowerCase());
+      builder.orderBy(
+        `CASE WHEN POSITION(:profileLocation IN LOWER(COALESCE(p.location, ''))) > 0 THEN 0 ELSE 1 END`,
+        'ASC',
+      );
+    }
+    return builder
+      .addOrderBy('p.isVerified', 'DESC')
       .addOrderBy('p.followersCount', 'DESC')
-      .take(limit)
+      .take(Math.min(Math.max(Number(limit) || 15, 1), 50))
       .getMany();
   }
 
