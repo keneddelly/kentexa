@@ -168,6 +168,73 @@ N’utilisez pas de faux comptes, de spam ou de promesses trompeuses pour augmen
     },
   },
   {
+    key: 'classified_buyer_safety',
+    phrases: [
+      'how to buy safely from a classified ad', 'how do i contact a classified seller safely',
+      'classified ad safety', 'avoid scams on classified ads', 'buy second hand safely',
+      'usalama wa kununua kwa matangazo', 'ninunueje salama kwenye tangazo', 'namwasilianaje na mtangazaji',
+      'kuepuka utapeli kwenye matangazo', 'tahadhari kabla ya kununua mtumba',
+    ],
+    answers: {
+      sw: `Unaponunua kupitia tangazo la kawaida, unawasiliana moja kwa moja na mtangazaji. Hii si sawa na oda ya duka inayopitia Checkout ya Kentexa. Tutapitia tahadhari moja baada ya nyingine:
+1. Fungua tangazo na soma maelezo yote, hali ya bidhaa, bei, picha na eneo.
+2. Kagua wasifu wa mtangazaji na taarifa za biashara zinazoonekana. Taarifa hizo si dhamana kamili ya uaminifu.
+3. Tumia kitufe cha mawasiliano kinachoonyeshwa kwenye tangazo. Uliza kama bidhaa bado ipo na omba maelezo au picha za ziada.
+4. Kubaliana wazi kuhusu bei ya mwisho, mahali pa kukutana au namna ya kupokea bidhaa, na nani atalipa gharama za usafiri.
+5. Ikiwezekana, kagua bidhaa mwenyewe kabla ya kulipa. Epuka kutuma fedha mapema kwa mtu usiyemfahamu.
+6. Usishiriki PIN, OTP au namba za siri. Epuka viungo vya malipo visivyo rasmi, shinikizo la kulipa haraka na ofa zisizoaminika.
+7. Hifadhi mazungumzo na taarifa za tangazo. Ukiona dalili za utapeli, acha muamala na tumia njia ya kuripoti inayopatikana Kentexa.`,
+      en: `When buying through a classified ad, you contact the advertiser directly. This is different from a store order placed through Kentexa Checkout. Let’s go through the precautions one at a time:
+1. Open the listing and read the full description, item condition, price, photos, and location.
+2. Review the advertiser’s profile and any visible business information. These details do not guarantee trustworthiness.
+3. Use the contact option shown on the listing. Ask whether the item is still available and request extra details or photos.
+4. Agree clearly on the final price, meeting or collection arrangements, and who is responsible for transport costs.
+5. Where possible, inspect the item yourself before paying. Avoid advance payments to strangers.
+6. Never share your PIN, OTP, or security codes. Avoid unofficial payment links, pressure to pay immediately, and suspicious offers.
+7. Keep the conversation and listing details. If something looks fraudulent, stop the transaction and use the reporting option available on Kentexa.`,
+      fr: `Lors d’un achat par petite annonce, vous contactez directement l’annonceur. Ce n’est pas la même chose qu’une commande de boutique passée via le paiement Kentexa. Voici les précautions à suivre :
+1. Ouvrez l’annonce et lisez la description, l’état de l’article, le prix, les photos et le lieu.
+2. Consultez le profil de l’annonceur et les informations commerciales visibles. Cela ne garantit pas sa fiabilité.
+3. Utilisez le moyen de contact affiché. Demandez si l’article est toujours disponible et demandez des détails ou photos supplémentaires.
+4. Convenez clairement du prix final, du lieu de rencontre ou de retrait et des frais de transport.
+5. Si possible, inspectez l’article avant de payer. Évitez les paiements anticipés à des inconnus.
+6. Ne partagez jamais votre code PIN, OTP ou code de sécurité. Évitez les liens de paiement non officiels et les pressions pour payer rapidement.
+7. Conservez les échanges et les détails de l’annonce. En cas de suspicion de fraude, arrêtez la transaction et utilisez le signalement disponible sur Kentexa.`,
+    },
+  },
+  {
+    key: 'digital_product_purchase',
+    phrases: [
+      'how do i buy a digital product', 'how to purchase digital products on kentexa',
+      'download a digital purchase', 'access my digital product', 'digital product order',
+      'ninunuaje bidhaa ya kidijitali', 'napataje bidhaa ya kidijitali baada ya kulipa',
+      'nawezaje kupakua nilichonunua', 'oda ya bidhaa ya kidijitali',
+    ],
+    answers: {
+      sw: `Bidhaa za kidijitali hazihitaji usafirishaji wa kifurushi kama bidhaa za kawaida. Fuata maelekezo yanayoonyeshwa kwenye bidhaa na oda yako:
+1. Fungua ukurasa wa bidhaa na hakiki aina ya faili au maudhui unayonunua, maelezo na bei.
+2. Bonyeza kitufe cha kununua kinachoonyeshwa kwenye ukurasa wa bidhaa. Usitarajie kitufe cha usafirishaji ikiwa bidhaa ni ya kidijitali.
+3. Kwenye Checkout, kagua taarifa za oda na tumia njia ya malipo inayoonyeshwa.
+4. Baada ya malipo, fungua Oda Zangu na uchague oda husika.
+5. Ikiwa ukurasa wa oda unaonyesha kitufe au maelekezo ya kufungua au kupakua bidhaa, fuata hatua hizo. Kama hakuna njia ya kupata bidhaa, wasiliana na muuzaji au msaada wa Kentexa kupitia chaguo linaloonekana.
+6. Usishiriki faili, kiungo binafsi au taarifa za akaunti yako na mtu usiyemwamini.`,
+      en: `Digital products do not need parcel shipping like physical goods. Follow the instructions shown on the product and order:
+1. Open the product page and review what digital content or file is included, its description, and price.
+2. Tap the purchase button actually shown on that product page. Do not expect a shipping option when the item is digital.
+3. At Checkout, review the order and use one of the payment methods displayed.
+4. After payment, open My Orders and select the relevant order.
+5. If the order page provides an access or download button or instructions, follow them. If no access method appears, contact the seller or Kentexa support using the available option.
+6. Do not share private files, personal access links, or account details with anyone you do not trust.`,
+      fr: `Les produits numériques ne nécessitent pas d’expédition de colis comme les articles physiques. Suivez les indications affichées sur le produit et la commande :
+1. Ouvrez la fiche du produit et vérifiez le contenu ou le fichier inclus, sa description et son prix.
+2. Touchez le bouton d’achat réellement affiché sur cette fiche. Ne vous attendez pas à une livraison physique pour un produit numérique.
+3. Au paiement, vérifiez la commande et utilisez l’un des moyens de paiement proposés.
+4. Après le paiement, ouvrez Mes commandes et sélectionnez la commande concernée.
+5. Si la commande affiche un bouton ou des instructions d’accès ou de téléchargement, suivez-les. Si aucun accès n’est proposé, contactez le vendeur ou le support Kentexa via l’option disponible.
+6. Ne partagez pas de fichiers privés, de liens d’accès personnels ou les informations de votre compte avec des personnes inconnues.`,
+    },
+  },
+  {
     key: 'series_creator_basics',
     phrases: [
       'create a series on kentexa', 'publish my own series', 'write episodes for kentexa',
