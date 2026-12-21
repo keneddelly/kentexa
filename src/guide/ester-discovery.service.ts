@@ -118,7 +118,7 @@ export class EsterDiscoveryService {
       : ({ sw: 'Inaweza kuendana na unachotafuta. Fungua ili uthibitishe maelezo.', en: 'This may match what you need. Open it to check the details.', fr: 'Cela peut correspondre à votre recherche. Ouvrez pour vérifier les détails.' }[language]);
     return {
       id, type, title,
-      imageUrl: row.images?.[0] || row.imageUrl || row.image || row.coverImage || row.coverUrl || null,
+      imageUrl: row.images?.[0] || row.imageUrl || row.image || row.photoUrl || row.coverImage || row.coverUrl || null,
       price, currency: 'TZS',
       sellerName: seller ? String(seller) : null,
       // CommerceProfile routes are keyed by owner user ID; the exact profile
