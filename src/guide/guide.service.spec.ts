@@ -73,4 +73,19 @@ describe('GuideService conversation integrity', () => {
     expect(ai.generate).not.toHaveBeenCalled();
   });
 
+  it('forces Series intent when the planner mistakes an AI Series request for a product search', async () => {
+    ai.generate
+      .mockResolvedValueOnce({ data: { intent: 'product', shouldSearch: true, searchQuery: 'AI', confidence: 'high' } })
+      .mockResolvedValueOnce({ data: { text: 'I found an AI Series.' } });
+    discovery.discover.mockResolvedValue({
+      answered: true, text: 'I found an AI Series.', featureKeys: ['live_discovery'],
+      recommendations: [{ id: 12, type: 'series', title: 'AI and the Future' }],
+    });
+
+    const answer = await service.ask(77, 'Find me an AI series');
+
+    expect(discovery.discover).toHaveBeenCalledWith('Find me an AI series', 77, true, 'content');
+    expect(answer.text).toBe('I found an AI Series.');
+  });
+
 });
