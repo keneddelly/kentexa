@@ -331,7 +331,8 @@ export class GuideService {
     const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     const completedStep = /^(done|yes|yeah|yep|okay|ok|alright|next|continue|finished|completed|sawa|ndio|nimekamilisha|nimefanya|imekamilika|nimeelewa|poa|endelea|terminé|oui|d'accord|c'est fait)[.! ]*$/i.test(normalizedReply);
     const cancelLesson = /\b(stop|cancel|acha|sitaki|badili mada|another question|different question)\b/i.test(normalizedReply);
-    const newTask = this.isGuidanceRequest(q) || /\b(find me|recommend|show me|natafuta|nipe|tafuta|suggest)\b/i.test(q);
+    const newTask = /\b(another topic|different topic|new topic|something else|another question|badili mada|mada nyingine|jambo lingine|nataka kuuliza kingine)\b/i.test(q)
+      || /\b(find me|recommend|show me|natafuta|nipe|tafuta|suggest)\b/i.test(q);
 
     if (previousGuidedLesson && !cancelLesson && !newTask && (completedStep || q.length < 65 || /\b(stuck|help|sijaona|sielewi|kwama|imeshindwa|where|which|what|how|wapi|ipi|nini)\b/i.test(q))) {
       const nextIndex = completedStep ? Number(previousGuidedLesson.index || 0) + 1 : Number(previousGuidedLesson.index || 0);
