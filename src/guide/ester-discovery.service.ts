@@ -123,8 +123,8 @@ export class EsterDiscoveryService {
       sellerName: seller ? String(seller) : null,
       // CommerceProfile routes are keyed by owner user ID; the exact profile
       // identity must travel separately so a multi-profile owner opens the right shop.
-      sellerDestination: ['product', 'classified', 'service'].includes(type)
-        && Number(row.commerceProfile?.id) > 0
+      sellerDestination: ['product', 'classified', 'service', 'profile'].includes(type)
+        && Number(row.commerceProfile?.id || (type === 'profile' ? row.id : 0)) > 0
         && Number(row.commerceProfile?.ownerId || row.seller?.id || row.provider?.userId || row.sellerId || row.providerId || row.ownerId || row.userId) > 0
         ? `CommerceProfile-${Number(row.commerceProfile?.ownerId || row.seller?.id || row.provider?.userId || row.sellerId || row.providerId || row.ownerId || row.userId)}`
         : null,
