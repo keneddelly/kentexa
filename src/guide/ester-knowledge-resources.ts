@@ -20,12 +20,12 @@ const RESOURCES: Resource[] = [
     ],
     answers: {
       sw: 'Kentexa ni mtandao wa kijamii na biashara unaounganisha watu, biashara, bidhaa, huduma na jumuiya. Unaweza kushiriki post na mijadala, kufuatilia watu au biashara, kugundua bidhaa na huduma, kuwasiliana na wauzaji na kutumia zana za biashara kulingana na nafasi ya akaunti yako.',
-      en: 'Kentexa is a social commerce network connecting people, businesses, products, services, and communities. You can share posts and discussions, follow people or businesses, discover products and services, contact sellers, and use business tools available to your account.',
+      en: 'Kentexa is a social commerce network connecting people, businesses, products, services, and communities. You can share posts and discussions, follow people or businesses, discover products and services, contact sellers, and use business tools available to your account.`,
       fr: 'Kentexa est un réseau social et commercial qui relie les personnes, les entreprises, les produits, les services et les communautés. Vous pouvez publier et discuter, suivre des personnes ou des entreprises, découvrir des produits et services, contacter des vendeurs et utiliser les outils professionnels disponibles pour votre compte.',
     },
   },
   {
-    key: 'kentexa_learning_tour',
+    key: 'kentexa_learning_tour`,
     phrases: [
       'teach me kentexa', 'show me all kentexa features', 'explain kentexa features',
       'give me a tour of kentexa', 'how can i use kentexa', 'what are all the sections on kentexa',
@@ -35,12 +35,12 @@ const RESOURCES: Resource[] = [
     ],
     answers: {
       sw: 'Karibu! Kentexa inaunganisha matumizi ya kijamii na biashara. Huu ni muhtasari wa maeneo makuu:\n\n1. **Wasifu na biashara:** tengeneza wasifu wako, ongeza biashara na jaza taarifa zinazosaidia watu kukutambua.\n2. **Soko na bidhaa:** tafuta bidhaa, linganisha maelezo na wauzaji, weka bidhaa kwenye kikapu na agiza.\n3. **Duka la muuzaji:** ukiwa na nafasi ya muuzaji iliyoidhinishwa, unaweza kuweka bidhaa, kusimamia oda na kutumia zana za biashara zinazopatikana.\n4. **Matangazo na Uza Tena:** tafuta au chapisha matangazo; kupitia Uza Tena unaweza kushiriki bidhaa za maduka yanayoshiriki na kufuatilia faida zako.\n5. **Huduma:** tafuta mafundi na watoa huduma kwa kundi na eneo, au omba nafasi ya mtoa huduma ili kuonyesha huduma zako.\n6. **Mwanzo na Moments:** chapisha na fuatilia maudhui, picha na video fupi; wasiliana na machapisho ya wengine.\n7. **Jumuiya na Live:** jiunge na jumuiya za mada unazopenda, anzisha jumuiya inapopatikana, na shiriki mijadala ya moja kwa moja.\n8. **Series na makala:** gundua maudhui ya kusoma na mfululizo wa vipindi vinavyochapishwa kwenye Kentexa.\n9. **Inbox na arifa:** fuatilia mazungumzo na taarifa kuhusu shughuli za akaunti yako.\n10. **POS na usafirishaji:** biashara zinazostahili zinaweza kurekodi mauzo na risiti; watumiaji wanaweza kutuma na kufuatilia mizigo, huku mawakala, ofisi na wasafirishaji wakitumia nafasi zao zilizoidhinishwa.\n\nSi kila zana huonekana kwa kila akaunti; baadhi zinahitaji nafasi, uthibitisho au idhini. Niambie unataka kufanya nini, nami nitakuongoza hatua kwa hatua.',
-      en: 'Welcome! Kentexa brings social activity and commerce together. Here is a tour of its main areas:\n\n1. **Profile and businesses:** set up your profile, add a business, and provide details that help people recognise it.\n2. **Marketplace and products:** find products, compare listings and sellers, add items to your cart, and place orders.\n3. **Seller shop:** with an approved seller role, you can publish products, manage orders, and use the business tools available to your account.\n4. **Classifieds and Uza Tena:** browse or publish classified listings; through Uza Tena, share products from participating shops and track your profits.\n5. **Services:** find professionals by category and service area, or apply for a service-provider role to present your services.\n6. **Home and Moments:** publish and follow content, photos, and short videos, and interact with other posts.\n7. **Communities and Live:** join communities around topics you care about, create a community where available, and take part in live discussions.\n8. **Series and articles:** discover reading content and episode-based series published on Kentexa.\n9. **Inbox and notifications:** manage conversations and stay informed about activity on your account.\n10. **POS and logistics:** eligible businesses can record sales and issue receipts; users can send and track parcels, while approved agents, offices, and carriers use their respective workspaces.\n\nNot every tool is available to every account; some require a role, verification, or approval. Tell me what you want to accomplish and I will guide you step by step.',
+      en: 'Welcome! Kentexa brings social activity and commerce together. Here is a tour of its main areas:\n\n1. **Profile and businesses:** set up your profile, add a business, and provide details that help people recognise it.\n2. **Marketplace and products:** find products, compare listings and sellers, add items to your cart, and place orders.\n3. **Seller shop:** with an approved seller role, you can publish products, manage orders, and use the business tools available to your account.\n4. **Classifieds and Uza Tena:** browse or publish classified listings; through Uza Tena, share products from participating shops and track your profits.\n5. **Services:** find professionals by category and service area, or apply for a service-provider role to present your services.\n6. **Home and Moments:** publish and follow content, photos, and short videos, and interact with other posts.\n7. **Communities and Live:** join communities around topics you care about, create a community where available, and take part in live discussions.\n8. **Series and articles:** discover reading content and episode-based series published on Kentexa.\n9. **Inbox and notifications:** manage conversations and stay informed about activity on your account.\n10. **POS and logistics:** eligible businesses can record sales and issue receipts; users can send and track parcels, while approved agents, offices, and carriers use their respective workspaces.\n\nNot every tool is available to every account; some require a role, verification, or approval. Tell me what you want to accomplish and I will guide you step by step.`,
       fr: 'Bienvenue ! Kentexa réunit les échanges sociaux et le commerce. Voici un aperçu de ses principaux espaces :\n\n1. **Profil et entreprises :** configurez votre profil, ajoutez une entreprise et renseignez ses informations.\n2. **Marketplace et produits :** recherchez des produits, comparez les annonces et les vendeurs, ajoutez des articles au panier et passez commande.\n3. **Boutique vendeur :** avec un rôle vendeur approuvé, vous pouvez publier des produits, gérer les commandes et utiliser les outils professionnels disponibles.\n4. **Petites annonces et Uza Tena :** consultez ou publiez des annonces ; avec Uza Tena, partagez les produits des boutiques participantes et suivez vos bénéfices.\n5. **Services :** trouvez des professionnels par catégorie et zone, ou demandez le rôle de prestataire pour présenter vos services.\n6. **Accueil et Moments :** publiez et consultez des contenus, photos et courtes vidéos, puis interagissez avec les publications.\n7. **Communautés et Live :** rejoignez des communautés par centres d’intérêt et participez aux discussions en direct.\n8. **Séries et articles :** découvrez des contenus de lecture et des séries à épisodes publiées sur Kentexa.\n9. **Messagerie et notifications :** gérez vos conversations et suivez l’activité de votre compte.\n10. **POS et logistique :** les entreprises éligibles peuvent enregistrer les ventes et émettre des reçus ; les utilisateurs peuvent envoyer et suivre des colis, tandis que les agents, bureaux et transporteurs approuvés utilisent leurs espaces de travail.\n\nTous les outils ne sont pas accessibles à chaque compte ; certains nécessitent un rôle, une vérification ou une approbation. Dites-moi ce que vous souhaitez faire et je vous guiderai étape par étape.',
     },
   },
   {
-    key: 'series_and_reading',
+    key: 'series_and_reading`,
     phrases: [
       'find series', 'read a series', 'read episodes', 'where are series', 'how do series work',
       'find articles', 'read articles on kentexa', 'subscribe to series', 'follow a series',
@@ -50,12 +50,12 @@ const RESOURCES: Resource[] = [
     ],
     answers: {
       sw: 'Series na makala hukuwezesha kugundua na kusoma maudhui yanayochapishwa Kentexa. Ili kuanza:\n\n1. Fungua sehemu ya Series au eneo la kusoma linaloonekana kwenye akaunti yako.\n2. Chunguza mada na mfululizo uliopo, kisha fungua Series inayokuvutia.\n3. Soma utangulizi na maelezo ya Series ili kuelewa mada na mpangilio wa vipindi.\n4. Chagua episode unayotaka kusoma na ufuate mpangilio wa vipindi ikiwa ni mfululizo.\n5. Tumia chaguo la kufuatilia au kujiunga ikiwa linaonyeshwa, ili upate taarifa za machapisho mapya.\n6. Ikiwa ukurasa unaomba barua pepe kwa taarifa za baadaye, unaweza kuiweka kwa hiari kulingana na maelezo yanayoonyeshwa.\n\nKama unatafuta mada fulani, niambie mada hiyo nikusaidie kuitafuta. Upatikanaji wa vipengele vya kufuatilia au usajili hutegemea kile kinachoonyeshwa kwenye Series husika.',
-      en: 'Series and articles help you discover and read content published on Kentexa. To get started:\n\n1. Open the Series area or the reading section available on your account.\n2. Browse the available topics and series, then open one that interests you.\n3. Read the introduction and description to understand the subject and episode order.\n4. Choose an episode to read and follow the episode order when it is a continuing series.\n5. Use a follow or join option if one is displayed, so you can receive updates about new publications.\n6. If the page offers an email field for future updates, you may provide it voluntarily as described on the page.\n\nTell me the subject you are interested in and I can help you look for it. Following and subscription options depend on what the particular Series page provides.',
+      en: 'Series and articles help you discover and read content published on Kentexa. To get started:\n\n1. Open the Series area or the reading section available on your account.\n2. Browse the available topics and series, then open one that interests you.\n3. Read the introduction and description to understand the subject and episode order.\n4. Choose an episode to read and follow the episode order when it is a continuing series.\n5. Use a follow or join option if one is displayed, so you can receive updates about new publications.\n6. If the page offers an email field for future updates, you may provide it voluntarily as described on the page.\n\nTell me the subject you are interested in and I can help you look for it. Following and subscription options depend on what the particular Series page provides.`,
       fr: 'Les séries et les articles vous permettent de découvrir et de lire les contenus publiés sur Kentexa. Pour commencer :\n\n1. Ouvrez l’espace Séries ou la section de lecture disponible sur votre compte.\n2. Parcourez les sujets et les séries disponibles, puis ouvrez celle qui vous intéresse.\n3. Lisez la présentation pour comprendre le sujet et l’ordre des épisodes.\n4. Choisissez un épisode et suivez l’ordre de lecture s’il s’agit d’une série continue.\n5. Utilisez l’option Suivre ou Rejoindre si elle est affichée pour recevoir des informations sur les nouvelles publications.\n6. Si la page propose un champ e-mail pour recevoir de futures informations, vous pouvez le renseigner volontairement selon les indications affichées.\n\nDites-moi le sujet qui vous intéresse et je pourrai vous aider à le rechercher. Les options de suivi et d’abonnement dépendent de la page de la série.',
     },
   },
   {
-    key: 'seller_shop_growth_basics',
+    key: 'seller_shop_growth_basics`,
     phrases: [
       'improve my kentexa shop', 'grow my shop on kentexa', 'get more customers for my shop',
       'how to sell more on kentexa', 'make my product listing better', 'improve product listings',
@@ -66,12 +66,12 @@ const RESOURCES: Resource[] = [
     ],
     answers: {
       sw: 'Ili kuboresha duka lako Kentexa, anza na mambo haya:\n\n1. **Kamilisha wasifu wa biashara:** weka jina linalotambulika, maelezo sahihi, eneo au maeneo unayohudumia na njia za mawasiliano zinazotakiwa.\n2. **Tengeneza katalogi inayoeleweka:** kila bidhaa iwe na jina maalumu, kundi sahihi, bei ya sasa, idadi ya stoo na maelezo yanayoeleza matumizi na sifa zake.\n3. **Tumia picha halisi na zinazoonekana vizuri:** piga picha safi za bidhaa yenyewe kutoka pembe tofauti. Usitumie picha inayoweza kumpotosha mnunuzi.\n4. **Weka bei na stoo sahihi:** hakikisha bei unayotangaza na idadi iliyopo vinaendana na hali halisi. Sasisha taarifa bidhaa zinapouzwa au bei inapobadilika.\n5. **Jibu wateja kwa wakati:** angalia Inbox mara kwa mara, jibu maswali kwa uwazi na usiahidi bidhaa au muda wa delivery usioweza kutimiza.\n6. **Shughulikia oda kwa umakini:** kagua oda mpya, thibitisha taarifa, fuata hatua zinazoonyeshwa na sasisha mteja kuhusu usafirishaji.\n7. **Tumia maudhui kujenga uaminifu:** chapisha Moments au post zinazoonyesha bidhaa, matumizi yake, huduma na taarifa muhimu za biashara yako.\n8. **Pima kinachofanya kazi:** angalia bidhaa na maudhui yanayoleta maswali au oda, kisha boresha maelezo na namna unavyowasilisha bidhaa.\n\nUsibadilishe bei, stoo au sifa za bidhaa kwa kubahatisha. Ukiwa tayari, niambie changamoto yako kubwa—bidhaa chache, picha, bei, kupata wateja au kushughulikia oda—tuanze na hatua moja.',
-      en: 'To improve your Kentexa shop, start with these practical basics:\n\n1. **Complete your business profile:** use a recognisable name, accurate description, service or business location, and the contact details requested.\n2. **Build a clear catalogue:** give each product a specific name, correct category, current price, stock quantity, and a description explaining its uses and features.\n3. **Use clear, genuine photos:** take well-lit photos of the actual product from useful angles. Avoid images that could mislead buyers.\n4. **Keep prices and stock accurate:** make sure advertised prices and available quantities reflect reality. Update them when items sell or prices change.\n5. **Respond promptly:** check Inbox regularly, answer questions clearly, and do not promise stock or delivery times you cannot provide.\n6. **Handle orders carefully:** review new orders, verify the details, follow the actions shown, and keep customers informed about delivery.\n7. **Use content to build trust:** publish Moments or posts that show your products, how they are used, your services, and useful business updates.\n8. **Learn from customer interest:** notice which products and posts generate questions or orders, then improve your descriptions and presentation.\n\nNever guess product prices, stock, or specifications. Tell me your biggest challenge—few listings, photos, pricing, attracting customers, or handling orders—and we can work on one practical step.',
+      en: 'To improve your Kentexa shop, start with these practical basics:\n\n1. **Complete your business profile:** use a recognisable name, accurate description, service or business location, and the contact details requested.\n2. **Build a clear catalogue:** give each product a specific name, correct category, current price, stock quantity, and a description explaining its uses and features.\n3. **Use clear, genuine photos:** take well-lit photos of the actual product from useful angles. Avoid images that could mislead buyers.\n4. **Keep prices and stock accurate:** make sure advertised prices and available quantities reflect reality. Update them when items sell or prices change.\n5. **Respond promptly:** check Inbox regularly, answer questions clearly, and do not promise stock or delivery times you cannot provide.\n6. **Handle orders carefully:** review new orders, verify the details, follow the actions shown, and keep customers informed about delivery.\n7. **Use content to build trust:** publish Moments or posts that show your products, how they are used, your services, and useful business updates.\n8. **Learn from customer interest:** notice which products and posts generate questions or orders, then improve your descriptions and presentation.\n\nNever guess product prices, stock, or specifications. Tell me your biggest challenge—few listings, photos, pricing, attracting customers, or handling orders—and we can work on one practical step.`,
       fr: 'Pour améliorer votre boutique Kentexa, commencez par ces actions :\n\n1. **Complétez le profil de votre entreprise :** utilisez un nom reconnaissable, une description exacte, votre zone d’activité et les coordonnées demandées.\n2. **Organisez votre catalogue :** donnez à chaque produit un nom précis, une catégorie correcte, un prix actuel, une quantité en stock et une description utile.\n3. **Ajoutez des photos réelles et nettes :** photographiez le produit sous plusieurs angles avec un bon éclairage. Évitez les images trompeuses.\n4. **Maintenez les prix et le stock à jour :** les informations affichées doivent correspondre à la réalité.\n5. **Répondez rapidement :** consultez régulièrement la messagerie, répondez clairement et ne promettez pas un stock ou un délai de livraison incertain.\n6. **Traitez les commandes avec soin :** vérifiez les nouvelles commandes, suivez les étapes affichées et informez les clients de la livraison.\n7. **Publiez du contenu utile :** utilisez Moments ou les publications pour présenter vos produits, leur utilisation et votre activité.\n8. **Observez les réactions :** repérez les produits et publications qui suscitent des questions ou des commandes, puis améliorez leur présentation.\n\nN’inventez jamais les prix, le stock ou les caractéristiques d’un produit. Dites-moi votre principal défi — catalogue, photos, prix, clients ou commandes — et nous avancerons étape par étape.',
     },
   },
   {
-    key: 'service_provider_growth_basics',
+    key: 'service_provider_growth_basics`,
     phrases: [
       'grow my service business', 'get more service customers', 'improve my service provider profile',
       'how to promote my services', 'how can customers find my services', 'service provider tips',
@@ -140,7 +140,7 @@ Ne promettez pas un délai, une qualité ou un prix que vous ne pouvez pas respe
 7. **Tumia Moments na post:** shiriki taarifa fupi kuhusu shughuli au mada zako na uwaalike watu wanaoweza kuvutiwa kujiunga.
 8. **Jifunze kutokana na mwitikio:** angalia mada zinazoleta mazungumzo yenye manufaa na boresha maudhui yako.
 
-Usitumie akaunti bandia, spam au ahadi za kupotosha ili kuongeza wanachama. Kama unasimamia Jumuiya, fuata zana za usimamizi zinazoonekana kwenye akaunti yako. Niambie mada ya Jumuiya yako nikusaidie kuandaa maelezo au wazo la post ya kwanza.',
+Usitumie akaunti bandia, spam au ahadi za kupotosha ili kuongeza wanachama. Kama unasimamia Jumuiya, fuata zana za usimamizi zinazoonekana kwenye akaunti yako. Niambie mada ya Jumuiya yako nikusaidie kuandaa maelezo au wazo la post ya kwanza.`,
       en: 'To build an active Kentexa Community and grow your content:
 
 1. **Choose a clear purpose:** explain what the Community is about and who will benefit from it.
@@ -152,7 +152,7 @@ Usitumie akaunti bandia, spam au ahadi za kupotosha ili kuongeza wanachama. Kama
 7. **Use Moments and posts:** share short updates about your activities or subject and invite genuinely interested people to join.
 8. **Learn from responses:** notice which topics lead to useful discussion and improve your future content.
 
-Do not use fake accounts, spam, or misleading promises to inflate membership. If you manage a Community, use the moderation tools actually shown in your account. Tell me your Community topic and I can help draft its description or first post.',
+Do not use fake accounts, spam, or misleading promises to inflate membership. If you manage a Community, use the moderation tools actually shown in your account. Tell me your Community topic and I can help draft its description or first post.`,
       fr: 'Pour créer une communauté active sur Kentexa et développer vos contenus :
 
 1. **Définissez un objectif clair :** expliquez le sujet de la communauté et les personnes auxquelles elle s’adresse.
@@ -164,7 +164,7 @@ Do not use fake accounts, spam, or misleading promises to inflate membership. If
 7. **Utilisez Moments et les publications :** partagez des informations courtes sur vos activités et invitez les personnes réellement intéressées.
 8. **Tirez des enseignements des réactions :** repérez les sujets qui suscitent des échanges utiles et améliorez vos prochains contenus.
 
-N’utilisez pas de faux comptes, de spam ou de promesses trompeuses pour augmenter artificiellement le nombre de membres. Si vous gérez une communauté, utilisez les outils de modération réellement disponibles dans votre compte. Dites-moi le thème de votre communauté et je peux vous aider à rédiger sa description ou sa première publication.',
+N’utilisez pas de faux comptes, de spam ou de promesses trompeuses pour augmenter artificiellement le nombre de membres. Si vous gérez une communauté, utilisez les outils de modération réellement disponibles dans votre compte. Dites-moi le thème de votre communauté et je peux vous aider à rédiger sa description ou sa première publication.`,
     },
   },
   {
@@ -188,7 +188,7 @@ N’utilisez pas de faux comptes, de spam ou de promesses trompeuses pour augmen
 6. **Endeleza uhusiano na wasomaji:** jibu maoni yanapopatikana na shiriki taarifa kuhusu episode mpya kupitia post au Moments.
 7. **Boresha kutokana na mwitikio:** angalia maswali na mada zinazowavutia wasomaji ili kupanga machapisho yajayo.
 
-Chaguo za kuunda au kuchapisha hutegemea ruhusa na zana zinazoonekana kwenye akaunti yako. Usiahidi usajili, mapato au malipo kwa wasomaji isipokuwa mfumo unaonyesha wazi kuwa huduma hiyo inapatikana. Niambie mada yako nikusaidie kupanga muhtasari wa Series.',
+Chaguo za kuunda au kuchapisha hutegemea ruhusa na zana zinazoonekana kwenye akaunti yako. Usiahidi usajili, mapato au malipo kwa wasomaji isipokuwa mfumo unaonyesha wazi kuwa huduma hiyo inapatikana. Niambie mada yako nikusaidie kupanga muhtasari wa Series.`,
       en: 'If you want to write and share a Series or articles on Kentexa, use these basics:
 
 1. **Choose a clear purpose:** decide what you want readers to learn, understand, or enjoy.
@@ -199,7 +199,7 @@ Chaguo za kuunda au kuchapisha hutegemea ruhusa na zana zinazoonekana kwenye aka
 6. **Build a relationship with readers:** respond to comments where available and share updates about new episodes through posts or Moments.
 7. **Improve from feedback:** notice readers’ questions and interests when planning future content.
 
-Creation and publishing options depend on the permissions and tools shown in your account. Do not promise subscriptions, earnings, or reader payments unless the platform explicitly shows that such a feature is available. Tell me your topic and I can help outline your Series.',
+Creation and publishing options depend on the permissions and tools shown in your account. Do not promise subscriptions, earnings, or reader payments unless the platform explicitly shows that such a feature is available. Tell me your topic and I can help outline your Series.`,
       fr: 'Si vous souhaitez écrire et partager une série ou des articles sur Kentexa, voici quelques conseils :
 
 1. **Choisissez un objectif clair :** décidez ce que les lecteurs pourront apprendre, comprendre ou apprécier.
@@ -210,7 +210,7 @@ Creation and publishing options depend on the permissions and tools shown in you
 6. **Échangez avec les lecteurs :** répondez aux commentaires lorsqu’ils sont disponibles et partagez les nouveautés par des publications ou Moments.
 7. **Tenez compte des réactions :** observez les questions et les sujets qui intéressent les lecteurs pour préparer la suite.
 
-Les options de création et de publication dépendent des autorisations et des outils affichés dans votre compte. Ne promettez pas d’abonnements, de revenus ou de paiements aux lecteurs sauf si la plateforme indique explicitement que cette fonction existe. Dites-moi votre sujet et je peux vous aider à préparer le plan de votre série.',
+Les options de création et de publication dépendent des autorisations et des outils affichés dans votre compte. Ne promettez pas d’abonnements, de revenus ou de paiements aux lecteurs sauf si la plateforme indique explicitement que cette fonction existe. Dites-moi votre sujet et je peux vous aider à préparer le plan de votre série.`,
     },
   },
   {
@@ -236,7 +236,7 @@ Les options de création et de publication dépendent des autorisations et des o
 6. **Hifadhi kumbukumbu:** hifadhi namba ya oda, risiti na mazungumzo muhimu.
 7. **Kagua unapopokea:** linganisha bidhaa uliyopokea na maelezo ya oda. Ikiwa kuna tatizo, tumia njia rasmi ya mawasiliano au msaada inayoonekana kwenye Kentexa.
 
-Usishiriki PIN, nenosiri au code za uthibitisho. Usikubali kushinikizwa kufanya malipo nje ya utaratibu rasmi. Niambie unataka kununua bidhaa gani nikusaidie kuandaa maswali ya kumuuliza muuzaji.',
+Usishiriki PIN, nenosiri au code za uthibitisho. Usikubali kushinikizwa kufanya malipo nje ya utaratibu rasmi. Niambie unataka kununua bidhaa gani nikusaidie kuandaa maswali ya kumuuliza muuzaji.`,
       en: 'Before buying a product on Kentexa, take time to check the following:
 
 1. **Read the full listing:** review the title, description, photos, item condition, price, and relevant product details.
@@ -247,7 +247,7 @@ Usishiriki PIN, nenosiri au code za uthibitisho. Usikubali kushinikizwa kufanya 
 6. **Keep records:** save the order number, receipt, and important conversation details.
 7. **Check the item on arrival:** compare what you receive with the order details. If there is a problem, use the official contact or support options shown on Kentexa.
 
-Never share your PIN, password, or verification codes. Do not let anyone pressure you into paying outside the official process. Tell me what you want to buy and I can help prepare questions for the seller.',
+Never share your PIN, password, or verification codes. Do not let anyone pressure you into paying outside the official process. Tell me what you want to buy and I can help prepare questions for the seller.`,
       fr: 'Avant d’acheter un produit sur Kentexa, prenez le temps de vérifier les points suivants :
 
 1. **Lisez toute l’annonce :** vérifiez le titre, la description, les photos, l’état de l’article, le prix et les détails utiles.
@@ -258,7 +258,7 @@ Never share your PIN, password, or verification codes. Do not let anyone pressur
 6. **Conservez les preuves :** gardez le numéro de commande, le reçu et les échanges importants.
 7. **Vérifiez à la réception :** comparez l’article reçu avec les détails de la commande. En cas de problème, utilisez les moyens de contact ou d’assistance officiels affichés sur Kentexa.
 
-Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérification. Ne vous laissez pas pousser à payer en dehors du processus officiel. Dites-moi ce que vous souhaitez acheter et je peux vous aider à préparer les questions à poser au vendeur.',
+Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérification. Ne vous laissez pas pousser à payer en dehors du processus officiel. Dites-moi ce que vous souhaitez acheter et je peux vous aider à préparer les questions à poser au vendeur.`,
     },
   },
   {
@@ -274,12 +274,12 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     ],
     answers: {
       sw: 'Kuhusu akaunti yako: kwa kujisajili, fungua Kentexa na chagua kujiunga, kisha fuata hatua za jina na namba ya simu. Ukiombwa, thibitisha namba kwa SMS. Kama tayari una akaunti, chagua Ingia. Ukisahau nenosiri, tumia chaguo la kusahau nenosiri kwenye ukurasa wa kuingia. Usimpe mtu yeyote nenosiri au code ya SMS.',
-      en: 'For your account: to register, open Kentexa and choose Sign Up, then follow the steps for your name and phone number. Verify your number by SMS if asked. If you already have an account, choose Log In. If you forgot your password, use the password-reset option on the login screen. Never share your password or SMS code.',
+      en: 'For your account: to register, open Kentexa and choose Sign Up, then follow the steps for your name and phone number. Verify your number by SMS if asked. If you already have an account, choose Log In. If you forgot your password, use the password-reset option on the login screen. Never share your password or SMS code.`,
       fr: 'Pour votre compte : pour vous inscrire, ouvrez Kentexa et choisissez Inscription, puis suivez les étapes concernant votre nom et votre numéro de téléphone. Vérifiez le numéro par SMS si cela est demandé. Si vous avez déjà un compte, choisissez Connexion. En cas de mot de passe oublié, utilisez l’option de réinitialisation sur l’écran de connexion. Ne partagez jamais votre mot de passe ni votre code SMS.',
     },
   },
   {
-    key: 'edit_profile',
+    key: 'edit_profile`,
     phrases: [
       'edit my profile', 'change my profile picture', 'update my profile', 'change my name',
       'update my personal details', 'edit account information', 'badilisha wasifu', 'hariri wasifu',
@@ -288,10 +288,10 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     ],
     answers: {
       sw: 'Kuhariri wasifu wako: fungua Wasifu, chagua Hariri Wasifu, badilisha taarifa unazotaka na uhifadhi. Kwa picha, chagua sehemu ya picha ya wasifu na pakia picha mpya. Tumia jina na taarifa sahihi ili watu wakutambue.',
-      en: 'To edit your profile: open Profile, choose Edit Profile, update the details you want, and save. To change your photo, select the profile photo area and upload a new one. Use accurate details so people can recognise you.',
+      en: 'To edit your profile: open Profile, choose Edit Profile, update the details you want, and save. To change your photo, select the profile photo area and upload a new one. Use accurate details so people can recognise you.`,
       fr: 'Pour modifier votre profil : ouvrez Profil, choisissez Modifier le profil, mettez à jour les informations souhaitées puis enregistrez. Pour changer votre photo, sélectionnez la zone de la photo de profil et ajoutez une nouvelle image. Utilisez des informations exactes.',
     },
-    actionPage: 'MyProfile',
+    actionPage: 'MyProfile`,
     labels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
   },
   {
@@ -305,10 +305,10 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     ],
     answers: {
       sw: 'Kushiriki kwenye post: fungua Mwanzo na chagua post. Gusa Like kuonyesha umeipenda, Comment kuandika maoni, au Share kushiriki. Kwa post unayotaka kurudia kuiona, tumia Save ikiwa kitufe hicho kinaonekana. Repost hutegemea aina na ruhusa za post.',
-      en: 'To interact with a post: open Home and choose the post. Tap Like to show you appreciate it, Comment to write a reply, or Share to share it. Use Save if you want to find the post later and that option is shown. Reposting depends on the post type and its permissions.',
+      en: 'To interact with a post: open Home and choose the post. Tap Like to show you appreciate it, Comment to write a reply, or Share to share it. Use Save if you want to find the post later and that option is shown. Reposting depends on the post type and its permissions.`,
       fr: 'Pour interagir avec une publication : ouvrez Accueil et choisissez la publication. Touchez J’aime, Commenter ou Partager. Utilisez Enregistrer si cette option est disponible pour retrouver la publication plus tard. Le repost dépend du type de publication et de ses autorisations.',
     },
-    actionPage: 'Home',
+    actionPage: 'Home`,
     labels: { sw: 'Fungua Mwanzo', en: 'Open Home', fr: 'Ouvrir Accueil' },
   },
   {
@@ -321,10 +321,10 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     ],
     answers: {
       sw: 'Moments ni sehemu ya kushiriki picha au video fupi zinazopatikana kwa muda. Fungua sehemu ya Moments, gusa kuongeza (+), chagua picha au video, kagua unachotaka kushiriki kisha chapisha. Unaweza kufungua Moments za watu wengine kutoka sehemu hiyo hiyo.',
-      en: 'Moments let you share photos or short videos that are available for a limited time. Open Moments, tap Add (+), choose a photo or video, review it, and publish. You can view other people’s Moments from the same area.',
+      en: 'Moments let you share photos or short videos that are available for a limited time. Open Moments, tap Add (+), choose a photo or video, review it, and publish. You can view other people’s Moments from the same area.`,
       fr: 'Les Moments vous permettent de partager des photos ou de courtes vidéos pendant une durée limitée. Ouvrez Moments, touchez Ajouter (+), choisissez une photo ou une vidéo, vérifiez-la puis publiez. Vous pouvez consulter les Moments des autres au même endroit.',
     },
-    actionPage: 'Home',
+    actionPage: 'Home`,
     labels: { sw: 'Fungua Mwanzo', en: 'Open Home', fr: 'Ouvrir Accueil' },
   },
   {
@@ -337,10 +337,10 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     ],
     answers: {
       sw: 'Kumfuata mtu au biashara: fungua wasifu wake, kagua taarifa zake kisha bonyeza Fuata (Follow) ikiwa kitufe kinaonekana. Machapisho mapya ya akaunti unazofuata yanaweza kuonekana kwenye Mwanzo. Unaweza kuacha kumfuata kupitia wasifu huo huo.',
-      en: 'To follow a person or business: open their profile, review it, and tap Follow if the button is available. New posts from accounts you follow may appear in Home. You can unfollow from the same profile.',
+      en: 'To follow a person or business: open their profile, review it, and tap Follow if the button is available. New posts from accounts you follow may appear in Home. You can unfollow from the same profile.`,
       fr: 'Pour suivre une personne ou une entreprise : ouvrez son profil, consultez ses informations puis touchez Suivre si le bouton est disponible. Les nouvelles publications des comptes suivis peuvent apparaître dans Accueil. Vous pouvez vous désabonner depuis le même profil.',
     },
-    actionPage: 'Home',
+    actionPage: 'Home`,
     labels: { sw: 'Fungua Mwanzo', en: 'Open Home', fr: 'Ouvrir Accueil' },
   },
   {
@@ -354,10 +354,10 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     ],
     answers: {
       sw: 'Kuweka biashara yako Kentexa: fungua Wasifu → Biashara Zangu na ufuate chaguo la kuongeza biashara. Jaza jina na taarifa za biashara kisha hifadhi. Baada ya hapo unaweza kufungua dashibodi ya biashara na kuomba nafasi unazohitaji, kama Muuzaji au Mtoa Huduma. Baadhi ya nafasi zinahitaji uthibitisho na idhini.',
-      en: 'To add your business to Kentexa: open Profile → My Businesses and choose the option to add a business. Enter the business name and details, then save. You can then open its dashboard and apply for the roles you need, such as Seller or Service Provider. Some roles require verification and approval.',
+      en: 'To add your business to Kentexa: open Profile → My Businesses and choose the option to add a business. Enter the business name and details, then save. You can then open its dashboard and apply for the roles you need, such as Seller or Service Provider. Some roles require verification and approval.`,
       fr: 'Pour ajouter votre entreprise sur Kentexa : ouvrez Profil → Mes entreprises et choisissez Ajouter une entreprise. Saisissez le nom et les informations de l’entreprise puis enregistrez. Vous pourrez ensuite ouvrir son tableau de bord et demander les rôles nécessaires, comme Vendeur ou Prestataire. Certains rôles nécessitent une vérification et une approbation.',
     },
-    actionPage: 'MyBusinesses',
+    actionPage: 'MyBusinesses`,
     labels: { sw: 'Biashara Zangu', en: 'My Businesses', fr: 'Mes entreprises' },
   },
   {
@@ -370,10 +370,10 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     ],
     answers: {
       sw: 'Kulipa oda: tumia njia za malipo zinazoonyeshwa kwenye Checkout au ndani ya oda yako. Njia zinazopatikana hutegemea bidhaa na eneo. Baada ya kulipa, rudi kwenye Oda Zangu uangalie hali ya malipo. Usitume pesa kwa namba binafsi ambayo haijaonyeshwa na hatua rasmi ya oda, na usishiriki PIN au code za siri.',
-      en: 'To pay for an order, use the payment methods shown at Checkout or inside your order. Available methods depend on the product and location. After paying, return to My Orders to check the payment status. Do not send money to a personal number that is not shown in the official order flow, and never share your PIN or private codes.',
+      en: 'To pay for an order, use the payment methods shown at Checkout or inside your order. Available methods depend on the product and location. After paying, return to My Orders to check the payment status. Do not send money to a personal number that is not shown in the official order flow, and never share your PIN or private codes.`,
       fr: 'Pour payer une commande, utilisez les moyens de paiement affichés au moment du paiement ou dans votre commande. Les options dépendent du produit et du lieu. Après le paiement, revenez à Mes commandes pour vérifier son statut. N’envoyez pas d’argent à un numéro personnel qui ne figure pas dans le parcours officiel et ne partagez jamais votre code PIN.',
     },
-    actionPage: 'MyOrders',
+    actionPage: 'MyOrders`,
     labels: { sw: 'Oda Zangu', en: 'My Orders', fr: 'Mes commandes' },
   },
   {
@@ -387,12 +387,12 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     ],
     answers: {
       sw: 'Kwa usalama na faragha: usishiriki nenosiri, PIN au code za SMS. Tumia nenosiri la kipekee na hakikisha taarifa za akaunti ni sahihi. Ikiwa mtu anakusumbua au unaona maudhui yasiyofaa, tumia chaguo la kuripoti au kuzuia ikiwa linaonekana kwenye wasifu au chapisho. Usitume taarifa zako za siri kwa mtu anayejifanya msaada.',
-      en: 'For account safety and privacy: never share your password, PIN, or SMS codes. Use a unique password and keep your account details accurate. If someone harasses you or you see inappropriate content, use the Report or Block option when it is available on the profile or post. Do not send private information to someone pretending to be support.',
+      en: 'For account safety and privacy: never share your password, PIN, or SMS codes. Use a unique password and keep your account details accurate. If someone harasses you or you see inappropriate content, use the Report or Block option when it is available on the profile or post. Do not send private information to someone pretending to be support.`,
       fr: 'Pour protéger votre compte et votre vie privée : ne partagez jamais votre mot de passe, votre code PIN ou vos codes SMS. Utilisez un mot de passe unique et gardez vos informations à jour. En cas de harcèlement ou de contenu inapproprié, utilisez Signaler ou Bloquer si cette option apparaît sur le profil ou la publication. Ne transmettez pas vos informations confidentielles à une personne qui prétend être l’assistance.',
     },
   },
   {
-    key: 'contact_support',
+    key: 'contact_support`,
     phrases: [
       'contact kentexa support', 'talk to customer care', 'contact customer service',
       'i need help from kentexa', 'speak to support', 'how do i contact kentexa',
@@ -402,10 +402,10 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     ],
     answers: {
       sw: 'Kama unahitaji msaada wa timu ya Kentexa, fungua Inbox na uangalie mazungumzo yako na Kentexa au anza mazungumzo mapya ikiwa chaguo hilo linaonekana. Eleza tatizo na ukurasa uliokuwa unatumia. Usitume nenosiri, PIN au code ya uthibitisho.',
-      en: 'If you need help from the Kentexa team, open Inbox and look for your conversation with Kentexa, or start a new conversation if that option is shown. Explain the issue and which page you were using. Do not send your password, PIN, or verification code.',
+      en: 'If you need help from the Kentexa team, open Inbox and look for your conversation with Kentexa, or start a new conversation if that option is shown. Explain the issue and which page you were using. Do not send your password, PIN, or verification code.`,
       fr: 'Si vous avez besoin de l’aide de l’équipe Kentexa, ouvrez la messagerie et recherchez votre conversation avec Kentexa, ou démarrez une nouvelle conversation si cette option est proposée. Décrivez le problème et la page utilisée. N’envoyez jamais votre mot de passe, votre code PIN ou votre code de vérification.',
     },
-    actionPage: 'SellerInbox',
+    actionPage: 'SellerInbox`,
     labels: { sw: 'Fungua Inbox', en: 'Open Inbox', fr: 'Ouvrir la messagerie' },
   },
   {
@@ -418,10 +418,10 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     ],
     answers: {
       sw: 'Ikiwa duka lako halionekani, angalia hali ya ombi la muuzaji na uthibitisho wa kitambulisho kwenye Wasifu. Duka huonekana baada ya kitambulisho kuthibitishwa na ombi kuidhinishwa. Ikiwa kuna ujumbe wa hatua inayokosekana, fuata maelekezo yanayoonyeshwa.',
-      en: 'If your shop is not visible, check your seller application and identity-verification status in Profile. A shop becomes visible after the identity check is complete and the application is approved. If a missing step is shown, follow the instructions displayed.',
+      en: 'If your shop is not visible, check your seller application and identity-verification status in Profile. A shop becomes visible after the identity check is complete and the application is approved. If a missing step is shown, follow the instructions displayed.`,
       fr: 'Si votre boutique n’est pas visible, vérifiez l’état de votre demande de vendeur et de la vérification d’identité dans Profil. La boutique devient visible après la vérification de l’identité et l’approbation de la demande. Si une étape manque, suivez les instructions affichées.',
     },
-    actionPage: 'MyProfile',
+    actionPage: 'MyProfile`,
     labels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
   },
 ];
