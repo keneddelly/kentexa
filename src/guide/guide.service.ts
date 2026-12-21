@@ -63,13 +63,28 @@ export class GuideService {
               title, action_label AS "actionLabel", action_page AS "actionPage",
               action_param AS "actionParam", action_url AS "actionUrl", metadata,
               created_at AS "createdAt", read_at AS "readAt"
-         FROM public.ester_guide_message
-        WHERE user_id = $1
-        ORDER BY id ASC
-        LIMIT 200`,
+         FROM (
+           SELECT id, sender, content, answered, message_kind, title, action_label,
+                  action_page, action_param, action_url, metadata, created_at, read_at
+             FROM public.ester_guide_message
+            WHERE user_id = $1
+            ORDER BY id DESC
+            LIMIT 200
+         ) recent
+        ORDER BY id ASC`,
       [userId],
     );
     return { remindersEnabled: thread?.reminders_enabled !== false, messages, unreadCount: 0 };
+  }
+
+  /** Clear only the signed-in user's Ester conversation. */
+  async clearThread(userId: number) {
+    await this.ensureThread(userId);
+    await this.db.query(
+      `DELETE FROM public.ester_guide_message WHERE user_id = $1`,
+      [userId],
+    );
+    return { cleared: true };
   }
 
   async getUnreadCount(userId: number) {
