@@ -354,8 +354,10 @@ export class GuideService {
 
     // Explicit reading intent must outrank product nouns inside a Series topic
     // (for example, "find me an AI series"). Do not let the planner turn it into shopping.
-    const wantsSeries = /\\b(series|mfululizo|episode|episodes|vipindi)\\b/i.test(q);
-    if (!wantsSeries && this.isGuidanceRequest(q)) {
+    const wantsSeries = /\b(series|mfululizo|episode|episodes|vipindi)\b/i.test(q);
+    const seriesDiscoveryRequest = wantsSeries
+      && /\b(find|find me|search|looking for|recommend|suggest|show me|popular|trending|natafuta|nipe|tafuta|nataka kusoma|unanishauri)\b/i.test(q);
+    if (!seriesDiscoveryRequest && this.isGuidanceRequest(q)) {
       const lessonKey = await this.intent.classify(q, userId).catch(() => null);
       const lesson = lessonKey ? answerFromKnowledgeIntent(q, lessonKey) : null;
       const steps = lesson?.text.split('\\n').map((line) => line.trim())
