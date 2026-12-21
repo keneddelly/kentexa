@@ -50,6 +50,165 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r.text).toContain('social commerce network');
   });
 
+  it('teaches a broad Kentexa tour in Swahili and English', () => {
+    const sw = answerFromKnowledge('Niefundishe kutumia Kentexa');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('kentexa_learning_tour');
+    expect(sw.text).toContain('Soko na bidhaa');
+    expect(sw.text).toContain('Jumuiya na Live');
+    expect(sw.text).toContain('POS na usafirishaji');
+
+    const en = answerFromKnowledge('Teach me Kentexa');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('kentexa_learning_tour');
+    expect(en.text).toContain('Marketplace and products');
+    expect(en.text).toContain('Series and articles');
+  });
+
+  it('includes the broad Kentexa learning tour in Ester intent candidates', () => {
+    const candidates = getGuideIntentCandidates();
+    expect(candidates.some((candidate) => candidate.key === 'kentexa_learning_tour')).toBe(true);
+  });
+
+  it('teaches users how to discover and read Kentexa Series and episodes', () => {
+    const sw = answerFromKnowledge('Natafuta series za kusoma');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('series_and_reading');
+    expect(sw.text).toContain('episode');
+    expect(sw.text).toContain('mada');
+
+    const en = answerFromKnowledge('Where can I read episodes?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('series_and_reading');
+    expect(en.text).toContain('episode order');
+  });
+
+  it('gives practical seller shop improvement guidance in Swahili and English', () => {
+    const sw = answerFromKnowledge('Niongezeje wateja dukani na kuuza zaidi Kentexa?');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('seller_shop_growth_basics');
+    expect(sw.text).toContain('Tumia picha halisi');
+    expect(sw.text).toContain('Jibu wateja kwa wakati');
+
+    const en = answerFromKnowledge('How can I improve my Kentexa shop?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('seller_shop_growth_basics');
+    expect(en.text).toContain('Build a clear catalogue');
+    expect(en.text).toContain('Keep prices and stock accurate');
+  });
+
+  it('teaches service providers how to present and grow their services', () => {
+    const sw = answerFromKnowledge('Nipateje wateja wa huduma na kuboresha huduma zangu?');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('service_provider_growth_basics');
+    expect(sw.text).toContain('Kamilisha wasifu wa mtoa huduma');
+    expect(sw.text).toContain('Jibu maombi kupitia Inbox');
+
+    const en = answerFromKnowledge('How can I get more service customers?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('service_provider_growth_basics');
+    expect(en.text).toContain('Complete your service-provider profile');
+    expect(en.text).toContain('Respond through Inbox');
+  });
+
+  it('includes service-provider growth guidance in Ester intent candidates', () => {
+    const candidates = getGuideIntentCandidates();
+    expect(candidates.some((candidate) => candidate.key === 'service_provider_growth_basics')).toBe(true);
+  });
+
+  it('teaches community owners and creators how to grow healthy participation', () => {
+    const sw = answerFromKnowledge('Nataka kukuza jumuiya yangu na kuongeza wanachama washiriki');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('community_creator_growth');
+    expect(sw.text).toContain('Chagua lengo linaloeleweka');
+    expect(sw.text).toContain('Shirikisha wanachama');
+
+    const en = answerFromKnowledge('How can I build an active community?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('community_creator_growth');
+    expect(en.text).toContain('Choose a clear purpose');
+    expect(en.text).toContain('Invite participation');
+  });
+
+  it('includes community creator growth in Ester intent candidates', () => {
+    const candidates = getGuideIntentCandidates();
+    expect(candidates.some((candidate) => candidate.key === 'community_creator_growth')).toBe(true);
+  });
+
+  it('teaches Series and article creators how to plan and publish responsibly', () => {
+    const sw = answerFromKnowledge('Nataka kuandika series Kentexa na kuchapisha episode');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('series_creator_basics');
+    expect(sw.text).toContain('Panga muundo kabla ya kuchapisha');
+    expect(sw.text).toContain('Usichapishe kazi ya mtu mwingine');
+
+    const en = answerFromKnowledge('How do I publish my own series on Kentexa?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('series_creator_basics');
+    expect(en.text).toContain('Plan the structure');
+    expect(en.text).toContain('Respect rights to text, images, and sources');
+  });
+
+  it('includes Series creator guidance in Ester intent candidates', () => {
+    const candidates = getGuideIntentCandidates();
+    expect(candidates.some((candidate) => candidate.key === 'series_creator_basics')).toBe(true);
+  });
+
+  it('teaches buyers how to evaluate a seller and purchase safely', () => {
+    const sw = answerFromKnowledge('Ninunueje salama Kentexa na kumkagua muuzaji?');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('buyer_smart_purchase');
+    expect(sw.text).toContain('Kagua muuzaji');
+    expect(sw.text).toContain('Tumia utaratibu rasmi wa oda');
+
+    const en = answerFromKnowledge('How do I check a seller before buying safely?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('buyer_smart_purchase');
+    expect(en.text).toContain('Check the seller');
+    expect(en.text).toContain('Use the official order flow');
+  });
+
+  it('includes safe buying guidance in Ester intent candidates', () => {
+    const candidates = getGuideIntentCandidates();
+    expect(candidates.some((candidate) => candidate.key === 'buyer_smart_purchase')).toBe(true);
+  });
+
+  it('teaches delivery agents safe and reliable operating practices', () => {
+    const sw = answerFromKnowledge('Nipe viwango vya kazi kwa wakala wa Kentexa');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('agent_service_standards');
+    expect(sw.text).toContain('Thibitisha kila makabidhiano');
+
+    const en = answerFromKnowledge('What are good delivery agent best practices?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('agent_service_standards');
+    expect(en.text).toContain('Review before accepting');
+  });
+
+  it('teaches Super Agents safe parcel hub operations', () => {
+    const sw = answerFromKnowledge('Uendeshaji wa hub ya mizigo kwa Super Agent');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('super_agent_hub_operations');
+    expect(sw.text).toContain('Pokea mzigo kwa kufuata mfumo');
+
+    const en = answerFromKnowledge('How do I manage my Kentexa parcel office?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('super_agent_hub_operations');
+    expect(en.text).toContain('Store parcels securely');
+  });
+
+  it('teaches carriers reliable parcel transport practices', () => {
+    const sw = answerFromKnowledge('Ushauri kwa msafirishaji wa Kentexa');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('carrier_reliable_transport');
+    expect(sw.text).toContain('Weka njia na bei sahihi');
+
+    const en = answerFromKnowledge('What are carrier best practices on Kentexa?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('carrier_reliable_transport');
+    expect(en.text).toContain('Keep routes and prices accurate');
+  });
+
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });

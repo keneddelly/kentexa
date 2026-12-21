@@ -106,6 +106,142 @@ const LESSONS: Lesson[] = [
     labels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
   },
   {
+    key: 'agent_service_standards',
+    phrases: [
+      'delivery agent best practices', 'how can i be a good kentexa agent',
+      'agent customer service standards', 'manage parcel pickup jobs safely',
+      'viwango vya kazi kwa wakala', 'wakala mzuri wa kentexa', 'huduma bora kwa wateja kama wakala',
+      'usalama wa kuchukua na kupeleka mizigo', 'bonnes pratiques agent livraison',
+      'qualite service agent kentexa', 'securite collecte colis',
+    ],
+    answers: {
+      sw: 'Mambo muhimu ya kufanya kazi vizuri kama Wakala wa Kentexa:
+
+1. **Kagua kazi kabla ya kukubali:** soma maeneo, maelezo na hatua zinazotakiwa. Kubali kazi unayoweza kutekeleza tu.
+2. **Weka taarifa sahihi:** hakikisha kituo chako na upatikanaji vinaendana na mahali ulipo na uwezo wako wa kufanya kazi.
+3. **Wasiliana kwa heshima:** mpigie au mtumie ujumbe mtumaji au mpokeaji inapohitajika, na toa taarifa sahihi kuhusu maendeleo ya kazi.
+4. **Thibitisha kila makabidhiano:** tumia code rasmi ya tarakimu 6 kwenye hatua husika. Usimwombe mtu akutumie code kabla ya kukutana na mzigo.
+5. **Tunza mzigo:** shughulikia kifurushi kwa uangalifu na usikifungue au kubadilisha yaliyomo.
+6. **Sasisha hatua kwenye mfumo:** thibitisha kuchukua, kufika ofisini au kukabidhi kwa mpokeaji pale hatua hizo zinapotokea.
+7. **Tatua changamoto mapema:** ukichelewa au ukashindwa kutekeleza kazi, tumia chaguo rasmi la kutoweza kufika na wasiliana na wahusika.
+
+Usikubali code kwa simu kutoka kwa mtu usiyemwona, wala usiweke hatua kuwa imekamilika kabla haijatokea. Fuata maelekezo yanayoonekana kwenye dashibodi yako.',
+      en: 'Good operating practices for a Kentexa Agent:
+
+1. **Review before accepting:** check the locations, job details, and required steps. Accept only work you can complete.
+2. **Keep your availability accurate:** make sure your starting point and online status reflect where you are and what you can handle.
+3. **Communicate respectfully:** contact the sender or recipient when needed and give accurate updates about the job.
+4. **Verify every handover:** use the official six-digit code at the relevant handover step. Never ask someone to send a code before you meet them and the parcel.
+5. **Protect the parcel:** handle it carefully; do not open it or alter its contents.
+6. **Update the system at the right time:** confirm pickup, office arrival, or recipient handover only when each event actually happens.
+7. **Raise problems early:** if delayed or unable to complete a job, use the official Cannot Attend option and communicate with the relevant people.
+
+Never accept a code over the phone from someone you have not met, and never mark a step complete before it happens. Follow the instructions displayed in your dashboard.',
+      fr: 'Bonnes pratiques pour un agent Kentexa :
+
+1. **Vérifiez avant d’accepter :** consultez les lieux, les détails et les étapes demandées. Acceptez uniquement une mission que vous pouvez effectuer.
+2. **Gardez vos disponibilités exactes :** votre point de départ et votre statut en ligne doivent correspondre à votre situation réelle.
+3. **Communiquez avec respect :** contactez l’expéditeur ou le destinataire si nécessaire et donnez des informations exactes.
+4. **Vérifiez chaque remise :** utilisez le code officiel à six chiffres à l’étape prévue. Ne demandez jamais le code avant d’avoir rencontré la personne et le colis.
+5. **Protégez le colis :** manipulez-le avec soin, sans l’ouvrir ni en modifier le contenu.
+6. **Mettez le système à jour au bon moment :** confirmez l’enlèvement, l’arrivée au bureau ou la remise uniquement lorsque l’événement a réellement eu lieu.
+7. **Signalez rapidement les difficultés :** en cas de retard ou d’empêchement, utilisez l’option officielle Je ne peux pas venir et informez les personnes concernées.
+
+N’acceptez jamais un code par téléphone d’une personne que vous n’avez pas rencontrée et ne marquez jamais une étape comme terminée avant qu’elle ne le soit. Suivez les instructions affichées dans votre tableau de bord.',
+    },
+  },
+  {
+    key: 'super_agent_hub_operations',
+    phrases: [
+      'manage my kentexa parcel office', 'super agent hub management tips',
+      'how to run a parcel hub', 'office parcel receiving procedures',
+      'usimamizi wa ofisi ya kentexa', 'uendeshaji wa hub ya mizigo',
+      'namna ya kupokea mizigo ofisini', 'kanuni za super agent',
+      'gerer mon bureau kentexa', 'gestion point relais colis', 'procedures reception colis bureau',
+    ],
+    answers: {
+      sw: 'Mambo ya msingi kwa uendeshaji mzuri wa Ofisi (Super Agent) ya Kentexa:
+
+1. **Pokea mzigo kwa kufuata mfumo:** linganisha taarifa za mzigo na taarifa zinazoonekana kwenye dashibodi kabla ya kuthibitisha kupokea.
+2. **Tunza kumbukumbu:** hifadhi na toa risiti kupitia mfumo pale inapohitajika; hakikisha taarifa za mzigo zinaweza kufuatiliwa.
+3. **Panga uhifadhi salama:** weka mizigo katika eneo linalofaa, itenganishe kwa utaratibu na zuia watu wasiohusika kuifikia.
+4. **Hamisha mzigo kwa usahihi:** ukituma mzigo ofisi nyingine, fuata hatua za uhamisho na thibitisha tukio husika kwenye mfumo.
+5. **Kagua mpokeaji:** kabla ya kukabidhi, hakikisha mzigo sahihi upo mbele yako na fuata utaratibu wa code ya SMS ya tarakimu 6.
+6. **Linda code:** usimkabidhi mtu mwingine code ya mpokeaji wala kuitoa kabla ya mzigo kuonekana na kukabidhiwa.
+7. **Wasiliana kuhusu ucheleweshaji:** toa taarifa sahihi kwa wahusika na tumia hatua rasmi za mfumo.
+
+Usithibitishe kupokea au kukabidhi mzigo ambao haupo ofisini au haujakabidhiwa. Tumia dashibodi na maelekezo ya sasa ya Kentexa kwa kila hatua.',
+      en: 'Core practices for operating a Kentexa Office (Super Agent) well:
+
+1. **Receive through the system:** compare the parcel details with the dashboard record before confirming receipt.
+2. **Keep records:** retain and issue receipts through the system where required, so parcel movements remain traceable.
+3. **Store parcels securely:** use an appropriate storage area, organise parcels clearly, and restrict access to authorised people.
+4. **Forward parcels correctly:** when sending a parcel to another office, follow the transfer steps and record the event in the system.
+5. **Verify the recipient:** before handover, make sure the correct parcel is physically present and follow the six-digit SMS handover process.
+6. **Protect codes:** do not give a recipient’s code to another person or disclose it before the parcel is ready for handover.
+7. **Communicate delays:** give accurate updates to the relevant people and use the official system steps.
+
+Never confirm receipt or handover for a parcel that is not physically at the office or has not been handed over. Use the current Kentexa dashboard instructions for each step.',
+      fr: 'Bonnes pratiques pour gérer un bureau Kentexa (Super Agent) :
+
+1. **Enregistrez la réception dans le système :** comparez les informations du colis avec celles du tableau de bord avant de confirmer sa réception.
+2. **Conservez les traces :** gardez et émettez les reçus via le système lorsque cela est demandé afin de pouvoir suivre les mouvements.
+3. **Stockez les colis en sécurité :** utilisez un espace adapté, organisez les colis et limitez l’accès aux personnes autorisées.
+4. **Transférez correctement les colis :** pour envoyer un colis vers un autre bureau, suivez les étapes de transfert et enregistrez l’événement.
+5. **Vérifiez le destinataire :** avant la remise, assurez-vous que le bon colis est physiquement présent et suivez la procédure du code SMS à six chiffres.
+6. **Protégez les codes :** ne transmettez pas le code du destinataire à une autre personne et ne le communiquez pas avant que le colis soit prêt à être remis.
+7. **Signalez les retards :** informez correctement les personnes concernées et utilisez les étapes officielles du système.
+
+Ne confirmez jamais la réception ou la remise d’un colis qui n’est pas physiquement au bureau ou qui n’a pas été remis. Suivez les instructions actuelles du tableau de bord Kentexa.',
+    },
+  },
+  {
+    key: 'carrier_reliable_transport',
+    phrases: [
+      'how to manage parcel transport routes', 'carrier best practices kentexa',
+      'bus parcel transport operations', 'transport provider route reliability',
+      'uendeshaji wa njia za mizigo', 'ushauri kwa msafirishaji wa kentexa',
+      'kusimamia ratiba za kusafirisha mizigo', 'usalama wa mizigo kwenye basi',
+      'bonnes pratiques transporteur colis', 'gerer les itineraires de transport colis',
+      'fiabilite transporteur kentexa',
+    ],
+    answers: {
+      sw: 'Miongozo ya msingi kwa Msafirishaji wa Kentexa:
+
+1. **Weka njia na bei sahihi:** hakikisha njia kuu, aina ya gari, uwezo wa kubeba na bei unazoweka zinaendana na huduma unayotoa.
+2. **Kagua mzigo kabla ya kupokea:** linganisha taarifa za mzigo na makubaliano ya usafirishaji, na fuata masharti ya vitu vinavyoruhusiwa.
+3. **Panga nafasi ya mizigo:** usikubali mizigo inayozidi uwezo wa gari au kuhatarisha abiria na mizigo mingine.
+4. **Linda mizigo:** hakikisha mizigo imepangwa na kufungwa kwa usalama wakati wa safari.
+5. **Toa taarifa sahihi:** wasiliana na ofisi au wahusika kuhusu safari na mabadiliko yanayotokea; usitoe muda wa kufika ambao huwezi kuthibitisha.
+6. **Thibitisha makabidhiano:** fuata hatua za mfumo wakati wa kupokea na kupeleka mzigo kwenye ofisi inayohusika.
+7. **Sasisha huduma:** badilisha njia, bei au uwezo pale vinapobadilika ili taarifa zinazoonekana kwa wateja ziwe sahihi.
+
+Usichukue mzigo usioruhusiwa au unaozidi uwezo wako. Bei na muda wa safari hutegemea taarifa halisi za njia na huduma yako; usibuni makadirio.',
+      en: 'Core guidance for a Kentexa Carrier:
+
+1. **Keep routes and prices accurate:** make sure your main routes, vehicle type, carrying capacity, and listed prices reflect the service you actually provide.
+2. **Check parcels before accepting:** compare parcel details with the transport arrangement and follow the applicable rules for permitted items.
+3. **Manage capacity:** do not accept loads beyond the vehicle’s capacity or loads that put passengers or other parcels at risk.
+4. **Secure the cargo:** arrange and secure parcels safely for the journey.
+5. **Communicate accurately:** keep the relevant office or people informed about the trip and changes; do not promise an arrival time you cannot verify.
+6. **Record handovers:** follow the system steps when receiving and delivering parcels to the relevant office.
+7. **Keep your service updated:** change routes, prices, or capacity when they change so customers see accurate information.
+
+Do not carry prohibited items or accept loads beyond your capacity. Prices and journey times depend on the actual route and service; never invent estimates.',
+      fr: 'Conseils essentiels pour un transporteur Kentexa :
+
+1. **Gardez les itinéraires et tarifs exacts :** vos itinéraires, le type de véhicule, la capacité et les prix affichés doivent correspondre au service réel.
+2. **Vérifiez les colis avant acceptation :** comparez les détails du colis avec l’accord de transport et respectez les règles applicables aux articles autorisés.
+3. **Gérez la capacité :** n’acceptez pas une charge supérieure à la capacité du véhicule ni une charge qui met en danger les passagers ou d’autres colis.
+4. **Sécurisez le chargement :** rangez et fixez les colis de manière sûre pendant le trajet.
+5. **Communiquez avec précision :** informez le bureau ou les personnes concernées du trajet et des changements ; ne promettez pas une heure d’arrivée non vérifiée.
+6. **Enregistrez les remises :** suivez les étapes du système lors de la réception et de la livraison au bureau concerné.
+7. **Actualisez votre service :** modifiez les itinéraires, tarifs ou capacités lorsqu’ils changent afin que les clients voient des informations exactes.
+
+Ne transportez pas d’articles interdits et n’acceptez pas une charge supérieure à votre capacité. Les prix et durées dépendent de l’itinéraire et du service réels ; n’inventez jamais d’estimations.',
+    },
+  },
+  {
     key: 'carrier_workflow',
     phrases: [
       'i own a bus and want to transport parcels', 'how do carriers set route prices', 'register a bus for cargo',

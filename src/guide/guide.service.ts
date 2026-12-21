@@ -139,6 +139,136 @@ export class GuideService {
     });
   }
 
+  /**
+   * Read a minimal, private account snapshot for contextual guidance.
+   * Never include phone, email, payout details, credentials, or precise addresses
+   * in the model prompt. Missing tables/legacy rows fail closed to no context.
+   */
+  private async loadAccountContext(userId: number): Promise<Record<string, unknown> | null> {
+    try {
+      const [users, roles] = await Promise.all([
+        this.db.query(
+          `SELECT role, "activeRoles", "onboardingCompleted", "kycLevel",
+                  "storeName", "storeDescription", logo, "businessLocation",
+                  "businessHours", "followersCount", "completedOrders",
+                  rating, "reviewsCount"
+             FROM public."user"
+            WHERE id = $1
+            LIMIT 1`,
+          [userId],
+        ),
+        this.db.query(
+          `SELECT ar."roleType", ar.status,
+                  (ars.id IS NOT NULL) AS "isActiveRole"
+             FROM public.account_role ar
+             LEFT JOIN LATERAL (
+               SELECT id
+                 FROM public.active_role_session
+                WHERE "accountRoleId" = ar.id
+                  AND "userId" = ar."userId"
+                  AND "revokedAt" IS NULL
+                  AND "expiresAt" > now()
+                  AND "contextVersion" = ar."contextVersion"
+                ORDER BY "createdAt" DESC
+                LIMIT 1
+             ) ars ON true
+            WHERE ar."userId" = $1
+            ORDER BY ar."createdAt" ASC`,
+          [userId],
+        ),
+      ]);
+      const user = users?.[0];
+      if (!user) return null;
+      // Aggregate only the signed-in user's own catalogue activity. Do not load
+      // listing text, customer records, costs, contacts, or workspace data.
+      const [activityRows] = await Promise.all([
+        this.db.query(
+          `SELECT
+             (SELECT COUNT(*)::int FROM public.product p WHERE p."sellerId" = $1) AS "productsTotal",
+             (SELECT COUNT(*)::int FROM public.product p WHERE p."sellerId" = $1 AND p."isActive" = true AND p."isAvailable" = true) AS "productsLive",
+             (SELECT COUNT(*)::int FROM public.product p WHERE p."sellerId" = $1 AND (COALESCE(BTRIM(p.description), '') = '' OR COALESCE(BTRIM(p.images), '') = '' OR COALESCE(BTRIM(p.category), '') = '' OR p."basePrice" <= 0)) AS "productsIncomplete",
+             (SELECT COUNT(*)::int FROM public.service_ad s WHERE s."providerId" = $1) AS "servicesTotal",
+             (SELECT COUNT(*)::int FROM public.service_ad s WHERE s."providerId" = $1 AND s.status = 'active' AND s."isAvailableForBooking" = true) AS "servicesLive",
+             (SELECT COUNT(*)::int FROM public.classified c WHERE c."sellerId" = $1) AS "classifiedsTotal",
+             (SELECT COUNT(*)::int FROM public.classified c WHERE c."sellerId" = $1 AND c.status = 'active') AS "classifiedsLive"
+          `,
+          [userId],
+        ),
+      ]);
+      const activity = activityRows?.[0] ?? {};
+      const providerRows = await this.db.query(
+        `SELECT status, "businessName", "businessDescription", "primaryCategory",
+                city, "logoUrl", "website"
+           FROM public.service_provider
+          WHERE "userId" = $1
+          ORDER BY "createdAt" DESC
+          LIMIT 1`,
+        [userId],
+      );
+      const provider = providerRows?.[0] ?? null;
+      const roleRows = Array.isArray(roles) ? roles : [];
+      const activeRoles = roleRows.filter((r: any) => r.status === 'active').map((r: any) => ({
+        role: String(r.roleType),
+        activeSession: Boolean(r.isActiveRole),
+      }));
+      const profileFields = [
+        ['storeName', user.storeName],
+        ['storeDescription', user.storeDescription],
+        ['logo', user.logo],
+        ['businessLocation', user.businessLocation],
+        ['businessHours', user.businessHours],
+      ];
+      const missingStoreDetails = profileFields.filter(([, value]) => !String(value ?? '').trim()).map(([key]) => key);
+      const productsTotal = Number(activity.productsTotal || 0);
+      const productsLive = Number(activity.productsLive || 0);
+      const productsIncomplete = Number(activity.productsIncomplete || 0);
+      const servicesTotal = Number(activity.servicesTotal || 0);
+      const servicesLive = Number(activity.servicesLive || 0);
+      const classifiedsTotal = Number(activity.classifiedsTotal || 0);
+      const classifiedsLive = Number(activity.classifiedsLive || 0);
+      const growthSignals: string[] = [];
+      if (productsTotal > 0 && productsLive === 0) growthSignals.push('products_exist_but_none_are_live');
+      if (productsIncomplete > 0) growthSignals.push('some_products_need_listing_details');
+      if (servicesTotal > 0 && servicesLive === 0) growthSignals.push('services_exist_but_none_are_bookable');
+      if (classifiedsTotal > 0 && classifiedsLive === 0) growthSignals.push('classifieds_exist_but_none_are_active');
+      if (missingStoreDetails.length > 0) growthSignals.push('seller_store_profile_has_missing_details');
+      const providerMissingDetails = provider ? [
+        !String(provider.businessName || '').trim() ? 'businessName' : null,
+        !String(provider.businessDescription || '').trim() ? 'businessDescription' : null,
+        !String(provider.primaryCategory || '').trim() ? 'primaryCategory' : null,
+        !String(provider.city || '').trim() ? 'city' : null,
+        !String(provider.logoUrl || '').trim() ? 'logo' : null,
+      ].filter(Boolean) : [];
+      if (providerMissingDetails.length > 0) growthSignals.push('service_provider_profile_has_missing_details');
+      return {
+        legacyRole: user.role || 'user',
+        activeRoles,
+        onboardingCompleted: Boolean(user.onboardingCompleted),
+        kycLevel: user.kycLevel || 'none',
+        sellerProfile: {
+          present: Boolean(user.storeName || user.storeDescription || user.logo || user.businessLocation),
+          missingDetails: missingStoreDetails,
+          followers: Number(user.followersCount || 0),
+          completedOrders: Number(user.completedOrders || 0),
+          rating: Number(user.rating || 0),
+          reviews: Number(user.reviewsCount || 0),
+        },
+        businessActivity: {
+          products: { total: productsTotal, live: productsLive, incomplete: productsIncomplete },
+          services: { total: servicesTotal, live: servicesLive },
+          classifieds: { total: classifiedsTotal, live: classifiedsLive },
+        },
+        growthSignals,
+        serviceProviderProfile: provider ? {
+          status: String(provider.status || 'unknown'),
+          missingDetails: providerMissingDetails,
+        } : null,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   /** AI-first conversation flow: understand intent, retrieve trusted Kentexa evidence, then answer naturally. */
   async ask(userId: number, question: unknown): Promise<GuideAnswer> {
     const q = typeof question === 'string' ? question.trim() : '';
@@ -147,6 +277,7 @@ export class GuideService {
     await this.ensureThread(userId);
 
     let answer: GuideAnswer = answerFromKnowledge(q);
+    const accountContext = await this.loadAccountContext(userId);
     let discoveryAnswer: GuideAnswer | null = null;
     let aiAvailable = false;
 
@@ -190,7 +321,8 @@ export class GuideService {
       const responsePrompt = this.prompts.esterResponsePrompt();
       const response = await this.ai.generate<{ text: string }>({
         task: 'ester-chat', system: responsePrompt.system,
-        prompt: JSON.stringify({ userMessage: q, evidence,
+        prompt: JSON.stringify({ userMessage: q, evidence, accountContext,
+          accountContextInstruction: 'Use this private account snapshot only when relevant. Distinguish active role memberships from the currently active role session. Use the businessActivity aggregates to identify practical catalogue improvements; distinguish total from live listings and incomplete product records. Do not claim access to individual listings, customers, orders, revenue, or metrics not included here. If context is null, answer normally without assuming account details.',
           hasLiveSearchResults: !!discoveryAnswer,
           resultCount: discoveryAnswer?.recommendations?.length || 0 }),
         schema: responsePrompt.schema, schemaName: responsePrompt.schemaName,
