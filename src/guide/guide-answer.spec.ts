@@ -50,6 +50,26 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(r.text).toContain('social commerce network');
   });
 
+  it('teaches a broad Kentexa tour in Swahili and English', () => {
+    const sw = answerFromKnowledge('Niefundishe kutumia Kentexa');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('kentexa_learning_tour');
+    expect(sw.text).toContain('Soko na bidhaa');
+    expect(sw.text).toContain('Jumuiya na Live');
+    expect(sw.text).toContain('POS na usafirishaji');
+
+    const en = answerFromKnowledge('Teach me Kentexa');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('kentexa_learning_tour');
+    expect(en.text).toContain('Marketplace and products');
+    expect(en.text).toContain('Series and articles');
+  });
+
+  it('includes the broad Kentexa learning tour in Ester intent candidates', () => {
+    const candidates = getGuideIntentCandidates();
+    expect(candidates.some((candidate) => candidate.key === 'kentexa_learning_tour')).toBe(true);
+  });
+
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
