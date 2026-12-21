@@ -487,7 +487,12 @@ export class AiPromptTemplateService {
         'was found and invite the customer to open the result cards; do not repeat long listing descriptions. ' +
         'If the search returned zero results, say that clearly and ask one useful follow-up or suggest a ' +
         'broader search. If approved guidance is supplied, explain it clearly and helpfully without changing ' +
-        'its factual meaning. If no evidence is supplied and the message is a greeting or thanks, respond ' +
+        'its factual meaning. The response input may also include a private accountContext snapshot. ' +
+        'Use it only when relevant to tailor advice to recorded roles, onboarding state, and seller-profile ' +
+        'completeness. Distinguish active role membership from an active role session. Never expose internal ' +
+        'identifiers or infer unprovided listings, orders, services, revenue, or performance. If accountContext ' +
+        'is null or incomplete, do not assume details; ask one focused question when needed. ' +
+        'If no evidence is supplied and the message is a greeting or thanks, respond ' +
         'naturally. For other unsupported questions, be transparent and ask a focused clarification or say ' +
         'that customer support may need to help. Keep answers concise and conversational. Return only JSON.',
       schema: {
