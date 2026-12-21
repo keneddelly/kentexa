@@ -139,6 +139,78 @@ export class GuideService {
     });
   }
 
+  /**
+   * Read a minimal, private account snapshot for contextual guidance.
+   * Never include phone, email, payout details, credentials, or precise addresses
+   * in the model prompt. Missing tables/legacy rows fail closed to no context.
+   */
+  private async loadAccountContext(userId: number): Promise<Record<string, unknown> | null> {
+    try {
+      const [users, roles] = await Promise.all([
+        this.db.query(
+          `SELECT role, "activeRoles", "onboardingCompleted", "kycLevel",
+                  "storeName", "storeDescription", logo, "businessLocation",
+                  "businessHours", "followersCount", "completedOrders",
+                  rating, "reviewsCount"
+             FROM public."user"
+            WHERE id = $1
+            LIMIT 1`,
+          [userId],
+        ),
+        this.db.query(
+          `SELECT ar."roleType", ar.status,
+                  (ars.id IS NOT NULL) AS "isActiveRole"
+             FROM public.account_role ar
+             LEFT JOIN LATERAL (
+               SELECT id
+                 FROM public.active_role_session
+                WHERE "accountRoleId" = ar.id
+                  AND "userId" = ar."userId"
+                  AND "revokedAt" IS NULL
+                  AND "expiresAt" > now()
+                  AND "contextVersion" = ar."contextVersion"
+                ORDER BY "createdAt" DESC
+                LIMIT 1
+             ) ars ON true
+            WHERE ar."userId" = $1
+            ORDER BY ar."createdAt" ASC`,
+          [userId],
+        ),
+      ]);
+      const user = users?.[0];
+      if (!user) return null;
+      const roleRows = Array.isArray(roles) ? roles : [];
+      const activeRoles = roleRows.filter((r: any) => r.status === 'active').map((r: any) => ({
+        role: String(r.roleType),
+        activeSession: Boolean(r.isActiveRole),
+      }));
+      const profileFields = [
+        ['storeName', user.storeName],
+        ['storeDescription', user.storeDescription],
+        ['logo', user.logo],
+        ['businessLocation', user.businessLocation],
+        ['businessHours', user.businessHours],
+      ];
+      const missingStoreDetails = profileFields.filter(([, value]) => !String(value ?? '').trim()).map(([key]) => key);
+      return {
+        legacyRole: user.role || 'user',
+        activeRoles,
+        onboardingCompleted: Boolean(user.onboardingCompleted),
+        kycLevel: user.kycLevel || 'none',
+        sellerProfile: {
+          present: Boolean(user.storeName || user.storeDescription || user.logo || user.businessLocation),
+          missingDetails: missingStoreDetails,
+          followers: Number(user.followersCount || 0),
+          completedOrders: Number(user.completedOrders || 0),
+          rating: Number(user.rating || 0),
+          reviews: Number(user.reviewsCount || 0),
+        },
+      };
+    } catch {
+      return null;
+    }
+  }
+
   /** AI-first conversation flow: understand intent, retrieve trusted Kentexa evidence, then answer naturally. */
   async ask(userId: number, question: unknown): Promise<GuideAnswer> {
     const q = typeof question === 'string' ? question.trim() : '';
@@ -147,6 +219,7 @@ export class GuideService {
     await this.ensureThread(userId);
 
     let answer: GuideAnswer = answerFromKnowledge(q);
+    const accountContext = await this.loadAccountContext(userId);
     let discoveryAnswer: GuideAnswer | null = null;
     let aiAvailable = false;
 
@@ -190,7 +263,8 @@ export class GuideService {
       const responsePrompt = this.prompts.esterResponsePrompt();
       const response = await this.ai.generate<{ text: string }>({
         task: 'ester-chat', system: responsePrompt.system,
-        prompt: JSON.stringify({ userMessage: q, evidence,
+        prompt: JSON.stringify({ userMessage: q, evidence, accountContext,
+          accountContextInstruction: 'Use this private account snapshot only when relevant. Distinguish active role memberships from the currently active role session. Recommend only improvements supported by these fields; do not claim access to orders, listings, services, or metrics not included here. If context is null, answer normally without assuming account details.',
           hasLiveSearchResults: !!discoveryAnswer,
           resultCount: discoveryAnswer?.recommendations?.length || 0 }),
         schema: responsePrompt.schema, schemaName: responsePrompt.schemaName,
