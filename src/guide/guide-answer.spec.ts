@@ -173,6 +173,42 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(candidates.some((candidate) => candidate.key === 'buyer_smart_purchase')).toBe(true);
   });
 
+  it('teaches delivery agents safe and reliable operating practices', () => {
+    const sw = answerFromKnowledge('Nipe viwango vya kazi kwa wakala wa Kentexa');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('agent_service_standards');
+    expect(sw.text).toContain('Thibitisha kila makabidhiano');
+
+    const en = answerFromKnowledge('What are good delivery agent best practices?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('agent_service_standards');
+    expect(en.text).toContain('Review before accepting');
+  });
+
+  it('teaches Super Agents safe parcel hub operations', () => {
+    const sw = answerFromKnowledge('Uendeshaji wa hub ya mizigo kwa Super Agent');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('super_agent_hub_operations');
+    expect(sw.text).toContain('Pokea mzigo kwa kufuata mfumo');
+
+    const en = answerFromKnowledge('How do I manage my Kentexa parcel office?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('super_agent_hub_operations');
+    expect(en.text).toContain('Store parcels securely');
+  });
+
+  it('teaches carriers reliable parcel transport practices', () => {
+    const sw = answerFromKnowledge('Ushauri kwa msafirishaji wa Kentexa');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('carrier_reliable_transport');
+    expect(sw.text).toContain('Weka njia na bei sahihi');
+
+    const en = answerFromKnowledge('What are carrier best practices on Kentexa?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('carrier_reliable_transport');
+    expect(en.text).toContain('Keep routes and prices accurate');
+  });
+
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
