@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/api';
 import BackBar from '../components/BackBar';
@@ -14,6 +14,43 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [preferenceBusy, setPreferenceBusy] = useState(false);
   const [personalizedEnabled, setPersonalizedEnabled] = useState(true);
+  const [nearBottom, setNearBottom] = useState(true);
+  const threadRef = useRef(null);
+  const nearBottomRef = useRef(true);
+
+  useEffect(() => {
+    const node = threadRef.current;
+    if (!node || !nearBottomRef.current) return;
+    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+  }, [messages, busy, loading]);
+
+  const handleThreadScroll = () => {
+    const node = threadRef.current;
+    if (!node) return;
+    const atBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 90;
+    nearBottomRef.current = atBottom;
+    setNearBottom(atBottom);
+  };
+
+  const scrollToLatest = () => {
+    const node = threadRef.current;
+    if (!node) return;
+    nearBottomRef.current = true;
+    setNearBottom(true);
+    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+  };
+
+  const clearConversation = async () => {
+    if (busy || !window.confirm('Futa mazungumzo yote ya Ester? Huwezi kuyarejesha.')) return;
+    try {
+      await api.delete('/guide/thread');
+      setMessages([]);
+      nearBottomRef.current = true;
+      setNearBottom(true);
+    } catch {
+      setMessages((m) => [...m, { from: 'guide', text: t('guide.error'), answered: false }]);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -143,6 +180,12 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
           }}>×</button>
         </div>
       ) : <BackBar title="Ester" onBack={() => onNavigate('back')} />}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 14px 7px' }}>
+        <button type="button" data-testid="guide-clear-thread" onClick={clearConversation} disabled={busy}
+          style={{ border: 0, background: 'transparent', color: '#b91c1c', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>
+          Futa mazungumzo
+        </button>
+      </div>
       {!floating && <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 16px 8px' }}>
         <button type="button" data-testid="guide-reminder-preference" onClick={toggleReminders} disabled={preferenceBusy}
           style={{ border: 'none', background: 'transparent', color: '#536471', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>
@@ -155,7 +198,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
           {personalizedEnabled ? 'Zima mapendekezo binafsi' : 'Washa mapendekezo binafsi'}
         </button>
       </div>}
-      <div data-testid="guide-thread" aria-live="polite" style={{
+      <div ref={threadRef} onScroll={handleThreadScroll} data-testid="guide-thread" aria-live="polite" style={{
         flex: '1 1 0', minHeight: 0, minWidth: 0, padding: '12px 14px',
         display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto',
         overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch',
@@ -204,6 +247,14 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
           </div>
         ))}
         {busy && <span style={{ color: '#536471', fontSize: 13 }}>{t('guide.typing')}</span>}
+        {!nearBottom && (
+          <button type="button" data-testid="guide-scroll-latest" onClick={scrollToLatest}
+            style={{ position: 'sticky', alignSelf: 'center', bottom: 8, zIndex: 3, border: 0, borderRadius: 20,
+              padding: '9px 15px', background: '#1d4ed8', color: '#fff', fontSize: 13, fontWeight: 700,
+              boxShadow: '0 3px 12px rgba(15,23,42,.2)', cursor: 'pointer' }}>
+            ↓ Ujumbe wa mwisho
+          </button>
+        )}
       </div>
       <form onSubmit={send} style={{
         display: 'flex', flex: '0 0 auto', alignItems: 'center', gap: 8,

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Patch, Post, Request, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Patch, Post, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { GuideService } from './guide.service';
 
@@ -9,6 +9,9 @@ export class GuideController {
 
   @Get('thread')
   getThread(@Request() req) { return this.guide.getThread(Number(req.user.id)); }
+
+  @Delete('thread')
+  clearThread(@Request() req) { return this.guide.clearThread(Number(req.user.id)); }
 
   @Get('unread-count')
   getUnreadCount(@Request() req) { return this.guide.getUnreadCount(Number(req.user.id)); }
