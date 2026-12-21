@@ -292,6 +292,7 @@ describe('EsterDiscoveryService', () => {
         id: 701,
         type: 'profile',
         title: 'Kariakoo Camera House',
+        sellerDestination: 'CommerceProfile-44',
         sellerCommerceProfileId: 701,
         destination: 'CommerceProfile-44',
         location: 'Kariakoo, Dar es Salaam',
