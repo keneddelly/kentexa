@@ -71,6 +71,52 @@ const RESOURCES: Resource[] = [
     },
   },
   {
+    key: 'service_provider_growth_basics',
+    phrases: [
+      'grow my service business', 'get more service customers', 'improve my service provider profile',
+      'how to promote my services', 'how can customers find my services', 'service provider tips',
+      'boresha huduma zangu', 'nipateje wateja wa huduma', 'nataka kukuza biashara ya huduma',
+      'nitangazaje huduma zangu', 'boresha wasifu wa mtoa huduma',
+      'developper mon activite de services', 'trouver plus de clients pour mes services',
+      'ameliorer mon profil prestataire', 'promouvoir mes services',
+    ],
+    answers: {
+      sw: 'Ili kukuza huduma zako Kentexa na kuwasaidia wateja wakupate:
+
+1. **Kamilisha wasifu wa mtoa huduma:** tumia jina linalotambulika, maelezo sahihi ya biashara na eneo unalohudumia.
+2. **Orodhesha huduma zako kwa uwazi:** chagua kundi linalofaa na eleza kila huduma unayotoa. Usiorodheshe huduma ambazo huwezi kutoa.
+3. **Eleza kazi na mipaka yake:** fafanua mteja atapata nini, mahitaji ya awali na kama huduma inafanyika eneo la mteja au sehemu nyingine.
+4. **Weka bei kwa uaminifu:** ikiwa sehemu ya bei au makadirio ipo, weka taarifa unazoweza kuthibitisha. Ikiwa gharama hutegemea kazi, eleza kuwa mteja anahitaji kupata makadirio baada ya maelezo zaidi.
+5. **Onyesha mifano halisi:** tumia picha za kazi zako mwenyewe pale zinapokubalika, na usidai kuwa picha au kazi ni yako ikiwa si kweli.
+6. **Jibu maombi kupitia Inbox:** uliza maelezo muhimu, kubaliana na mteja kuhusu kazi, gharama na muda kabla ya kuanza.
+7. **Sasisha taarifa zako:** badilisha eneo, upatikanaji na huduma pale hali inapobadilika. Tumia Moments au post kushiriki taarifa muhimu za kazi zako.
+
+Usiahidi muda, ubora au gharama usizoweza kutimiza. Mteja akitafuta huduma, anaweza kuvinjari kundi na eneo linalomhusu. Niambie huduma unayotoa nikusaidie kuboresha maelezo yake.',
+      en: 'To grow your services on Kentexa and help customers find you:
+
+1. **Complete your service-provider profile:** use a recognisable name, accurate business details, and the area you serve.
+2. **List your services clearly:** choose a relevant category and describe each service you actually provide. Do not list work you cannot do.
+3. **Explain the scope:** tell customers what is included, any requirements, and whether you work at the customer’s location or elsewhere.
+4. **Be clear about pricing:** if a price or estimate field is available, enter information you can stand behind. If the cost depends on the job, explain that you need more details before quoting.
+5. **Show genuine examples:** use photos of your own work where supported. Never present someone else’s work as yours.
+6. **Respond through Inbox:** ask for the details needed, then agree on the work scope, cost, and timing with the customer before starting.
+7. **Keep your information current:** update your service area, availability, and services when they change. Use Moments or posts to share useful updates about your work.
+
+Do not promise a timeline, quality, or price you cannot deliver. Customers can browse services by relevant category and area. Tell me what service you offer and I can help improve its description.',
+      fr: 'Pour développer vos services sur Kentexa et aider les clients à vous trouver :
+
+1. **Complétez votre profil de prestataire :** indiquez un nom reconnaissable, des informations exactes et votre zone d’intervention.
+2. **Présentez clairement vos services :** choisissez une catégorie pertinente et décrivez les prestations que vous proposez réellement.
+3. **Précisez le périmètre :** expliquez ce qui est inclus, les conditions nécessaires et le lieu d’intervention.
+4. **Soyez transparent sur les tarifs :** si un champ de prix ou de devis est disponible, indiquez des informations fiables. Si le coût dépend du travail, précisez que des détails sont nécessaires avant de proposer un devis.
+5. **Montrez des exemples authentiques :** utilisez des photos de vos propres réalisations lorsque cette option est disponible. Ne présentez pas le travail d’autrui comme le vôtre.
+6. **Répondez dans la messagerie :** demandez les précisions nécessaires et convenez du travail, du coût et du délai avec le client avant de commencer.
+7. **Actualisez vos informations :** mettez à jour votre zone, vos disponibilités et vos services. Utilisez Moments ou les publications pour partager des informations utiles.
+
+Ne promettez pas un délai, une qualité ou un prix que vous ne pouvez pas respecter. Les clients peuvent rechercher des services par catégorie et zone. Dites-moi quel service vous proposez et je vous aiderai à améliorer sa présentation.',
+    },
+  },
+  {
     key: 'account_access',
     phrases: [
       'create an account', 'sign up on kentexa', 'register on kentexa', 'join kentexa',
