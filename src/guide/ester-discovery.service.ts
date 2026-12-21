@@ -7,6 +7,7 @@ import { ProductsService } from '../products/products.service';
 import { ClassifiedsService } from '../classifieds/classifieds.service';
 import { ServicesService } from '../services/services.service';
 import { AiCategorySuggestionService } from '../ai/ai-category-suggestion.service';
+import { CommerceProfilesService } from '../commerce-profiles/commerce-profiles.service';
 
 type Language = 'sw' | 'en' | 'fr';
 type DiscoveryType = 'product' | 'classified' | 'service' | 'profile' | 'moment' | 'transport_route' | 'series' | 'article';
@@ -21,6 +22,7 @@ export class EsterDiscoveryService {
     private readonly services: ServicesService,
     private readonly db: DataSource,
     private readonly categorySuggestion: AiCategorySuggestionService,
+    private readonly commerceProfiles: CommerceProfilesService,
   ) {}
 
   private languageOf(value: string): Language {
@@ -126,7 +128,9 @@ export class EsterDiscoveryService {
         && Number(row.commerceProfile?.ownerId || row.seller?.id || row.provider?.userId || row.sellerId || row.providerId || row.ownerId || row.userId) > 0
         ? `CommerceProfile-${Number(row.commerceProfile?.ownerId || row.seller?.id || row.provider?.userId || row.sellerId || row.providerId || row.ownerId || row.userId)}`
         : null,
-      sellerCommerceProfileId: Number(row.commerceProfile?.id) > 0 ? Number(row.commerceProfile.id) : null,
+      sellerCommerceProfileId: Number(row.commerceProfile?.id || (type === 'profile' ? row.id : 0)) > 0
+        ? Number(row.commerceProfile?.id || row.id)
+        : null,
       sellerViewLabel: ({ sw: 'Tembelea duka', en: 'Visit Store', fr: 'Visiter la boutique' }[language]),
       location: location ? String(location) : null,
       destination, why, facts: uniqueFacts,
@@ -238,11 +242,31 @@ export class EsterDiscoveryService {
     const includeProducts = domain === 'all' || domain === 'product';
     const includeClassifieds = domain === 'all' || domain === 'classified';
     const includeServices = domain === 'all' || domain === 'service';
-    const [productRows, classifiedRows, serviceResult, semanticRows, contentRows] = await Promise.all([
+    const [productRows, classifiedRows, serviceResult, semanticRows, businessProfiles, contentRows] = await Promise.all([
       includeProducts ? this.products.search(query, filters).catch(() => []) : Promise.resolve([]),
       includeClassifieds ? this.classifieds.search(query, filters).catch(() => []) : Promise.resolve([]),
       includeServices ? this.services.browse({ q: query, city: filters.location, category: hasReliableServiceCategory ? serviceIntent!.category : undefined, subcategory: hasReliableServiceCategory ? serviceIntent!.subcategory || undefined : undefined, limit: 12 }).catch(() => ({ ads: [] })) : Promise.resolve({ ads: [] }),
       this.unifiedSearch.semanticSearch(query, viewerId).catch(() => []),
+      domain === 'business'
+        ? this.commerceProfiles.search(query, 30, filters.location).then((profiles) =>
+            profiles.filter((profile) => profile.type === 'business').map((profile) => ({
+              id: profile.id,
+              ownerId: profile.ownerId,
+              displayName: profile.displayName,
+              username: profile.username,
+              bio: profile.bio,
+              description: profile.bio,
+              category: profile.category,
+              location: profile.location,
+              photoUrl: profile.photoUrl,
+              coverImage: profile.coverImage,
+              isVerified: profile.isVerified,
+              followersCount: profile.followersCount,
+              commerceProfile: { id: profile.id, ownerId: profile.ownerId, displayName: profile.displayName },
+              _type: 'profile',
+            })))
+          .catch(() => [])
+        : Promise.resolve([]),
       this.contentResults(query),
     ]);
     const serviceRows: any[] = Array.isArray(serviceResult) ? serviceResult : (serviceResult as any)?.ads || [];
@@ -250,6 +274,7 @@ export class EsterDiscoveryService {
       ...productRows.map((row: any) => ({ ...row, _type: 'product' })),
       ...classifiedRows.map((row: any) => ({ ...row, _type: 'classified' })),
       ...serviceRows.map((row: any) => ({ ...row, _type: 'service' })),
+      ...businessProfiles,
       ...semanticRows.filter((row: any) => {
         // Semantic search spans the whole marketplace. Keep each request in
         // its requested domain so a camera cannot leak into a used-car or
