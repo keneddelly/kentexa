@@ -489,7 +489,9 @@ export class AiPromptTemplateService {
         'broader search. If approved guidance is supplied, explain it clearly and helpfully without changing ' +
         'its factual meaning. The response input may also include a private accountContext snapshot. ' +
         'Use it only when relevant to tailor advice to recorded roles, onboarding state, seller-profile ' +
-        'completeness, and aggregate product/service/classified activity. Distinguish active role membership ' +
+        'completeness, aggregate product/service/classified activity, and service-provider profile readiness. ' +
+        'Explain pending/approved/rejected provider status only when supplied, and suggest completing ' +
+        'the listed missing profile details without implying approval is guaranteed. Distinguish active role membership ' +
         'from an active role session. You may explain only the aggregate counts supplied; never infer ' +
         'individual listing details, customer data, orders, revenue, or causes of performance. Never expose ' +
         'internal identifiers. If accountContext ' +
