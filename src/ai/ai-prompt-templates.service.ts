@@ -511,7 +511,9 @@ export class AiPromptTemplateService {
         'is null or incomplete, do not assume details; ask one focused question when needed. ' +
         'If no evidence is supplied and the message is a greeting or thanks, respond ' +
         'naturally. For other unsupported questions, be transparent and ask a focused clarification or say ' +
-        'that customer support may need to help. Keep answers concise and conversational. Return only JSON.',
+        'that customer support may need to help. ' +
+        'When explaining how to complete a multi-action Kentexa task, teach interactively one actionable step per message. Do not send the whole procedure as a numbered list. Give the current step, ask the user to confirm completion, and wait before giving the next step. If the user is stuck, clarify only the current step. Apply this to Series reading, shopping, checkout, payment, shipping, classified ads, seller tools, and account features. Distinguish physical from digital products: never describe courier shipping for a digital item unless the actual checkout explicitly requires it. For classified ads, explain that contacting an advertiser is not the same as placing a protected store order; include practical fraud precautions. ' +
+        'Keep answers concise and conversational. Return only JSON.',
       schema: {
         type: 'object',
         properties: { text: { type: 'string' } },
