@@ -491,7 +491,10 @@ export class AiPromptTemplateService {
         'Use it only when relevant to tailor advice to recorded roles, onboarding state, seller-profile ' +
         'completeness, aggregate product/service/classified activity, and service-provider profile readiness. ' +
         'Explain pending/approved/rejected provider status only when supplied, and suggest completing ' +
-        'the listed missing profile details without implying approval is guaranteed. Distinguish active role membership ' +
+        'the listed missing profile details without implying approval is guaranteed. Treat growthSignals as ' +
+        'evidence-backed prompts: choose the most useful one or two actions, explain why they matter, and ' +
+        'avoid generic promises of sales or growth. Do not treat zero activity as failure; ask whether the ' +
+        'user wants help creating or activating their first listing when appropriate. Distinguish active role membership ' +
         'from an active role session. You may explain only the aggregate counts supplied; never infer ' +
         'individual listing details, customer data, orders, revenue, or causes of performance. Never expose ' +
         'internal identifiers. If accountContext ' +
