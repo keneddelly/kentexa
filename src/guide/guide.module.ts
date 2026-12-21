@@ -10,9 +10,10 @@ import { ProductsModule } from '../products/products.module';
 import { ClassifiedsModule } from '../classifieds/classifieds.module';
 import { ServicesModule } from '../services/services.module';
 import { SearchModule } from '../search/search.module';
+import { CommerceProfilesModule } from '../commerce-profiles/commerce-profiles.module';
 
 @Module({
-  imports: [NotificationsModule, AiModule, ProductsModule, ClassifiedsModule, ServicesModule, SearchModule],
+  imports: [NotificationsModule, AiModule, ProductsModule, ClassifiedsModule, ServicesModule, SearchModule, CommerceProfilesModule],
   controllers: [GuideController],
   providers: [GuideService, EsterAccountCompletionService, EsterDiscoveryService, EsterIntentService],
   exports: [GuideService],
