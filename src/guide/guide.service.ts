@@ -298,16 +298,16 @@ export class GuideService {
     const step = String(state.steps[index] || '');
     const intro = String(state.intro || '');
     const text = language === 'sw'
-      ? `${intro ? intro + '\\n\\n' : ''}Hatua ya ${index + 1} kati ya ${total}: ${step}\\n\\nUkimaliza, niambie “nimekamilisha” au “sawa” tuendelee. Ukikwama, niambie ulipoishia.`
+      ? `${intro ? intro + '\n\n' : ''}Hatua ya ${index + 1} kati ya ${total}: ${step}\n\nUkimaliza, niambie “nimekamilisha” au “sawa” tuendelee. Ukikwama, niambie ulipoishia.`
       : language === 'fr'
-        ? `${intro ? intro + '\\n\\n' : ''}Étape ${index + 1} sur ${total} : ${step}\\n\\nQuand c’est fait, dites « terminé » ou « d’accord » pour continuer. Si vous êtes bloqué, dites-moi où.`
-        : `${intro ? intro + '\\n\\n' : ''}Step ${index + 1} of ${total}: ${step}\\n\\nWhen you finish, say “done” or “okay” and we’ll continue. If you get stuck, tell me where.`;
+        ? `${intro ? intro + '\n\n' : ''}Étape ${index + 1} sur ${total} : ${step}\n\nQuand c’est fait, dites « terminé » ou « d’accord » pour continuer. Si vous êtes bloqué, dites-moi où.`
+        : `${intro ? intro + '\n\n' : ''}Step ${index + 1} of ${total}: ${step}\n\nWhen you finish, say “done” or “okay” and we’ll continue. If you get stuck, tell me where.`;
     return { answered: true, text, featureKeys: [String(state.key || 'guided_lesson')],
       ...(state.actionLabel && state.actionPage ? { actionLabel: state.actionLabel, actionPage: state.actionPage } : {}) };
   }
 
   private isGuidanceRequest(question: string): boolean {
-    return /\\b(how do i|how can i|how to|teach me|guide me|walk me through|show me how|help me use|explain how|nifanyeje|naanzaje|nawezaje|nifundishe|nisaidie kutumia|nielekeze|jinsi ya|namna ya)\\b/i.test(question);
+    return /\b(how do i|how can i|how to|teach me|guide me|walk me through|show me how|help me use|explain how|nifanyeje|naanzaje|nawezaje|nifundishe|nisaidie kutumia|nielekeze|jinsi ya|namna ya)\b/i.test(question);
   }
 
   /** AI-first conversation flow: understand intent, retrieve trusted Kentexa evidence, then answer naturally. */
@@ -326,14 +326,14 @@ export class GuideService {
       [userId, q],
     );
 
-    const language = /\\b(terminé|d'accord|bonjour|acheter|recherche)\\b/i.test(q) ? 'fr'
-      : /\\b(i|my|me|how|what|where|please|help|done|okay|yes|step)\\b/i.test(q) ? 'en' : 'sw';
-    const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();
+    const language = /\b(terminé|d'accord|bonjour|acheter|recherche)\b/i.test(q) ? 'fr'
+      : /\b(i|my|me|how|what|where|please|help|done|okay|yes|step)\b/i.test(q) ? 'en' : 'sw';
+    const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     const completedStep = /^(done|yes|yeah|yep|okay|ok|alright|next|continue|finished|completed|sawa|ndio|nimekamilisha|nimefanya|imekamilika|nimeelewa|poa|endelea|terminé|oui|d'accord|c'est fait)[.! ]*$/i.test(normalizedReply);
-    const cancelLesson = /\\b(stop|cancel|acha|sitaki|badili mada|another question|different question)\\b/i.test(normalizedReply);
-    const newTask = this.isGuidanceRequest(q) || /\\b(find me|recommend|show me|natafuta|nipe|tafuta|suggest)\\b/i.test(q);
+    const cancelLesson = /\b(stop|cancel|acha|sitaki|badili mada|another question|different question)\b/i.test(normalizedReply);
+    const newTask = this.isGuidanceRequest(q) || /\b(find me|recommend|show me|natafuta|nipe|tafuta|suggest)\b/i.test(q);
 
-    if (previousGuidedLesson && !cancelLesson && !newTask && (completedStep || q.length < 65 || /\\b(stuck|help|sijaona|sielewi|kwama|imeshindwa|where|which|what|how|wapi|ipi|nini)\\b/i.test(q))) {
+    if (previousGuidedLesson && !cancelLesson && !newTask && (completedStep || q.length < 65 || /\b(stuck|help|sijaona|sielewi|kwama|imeshindwa|where|which|what|how|wapi|ipi|nini)\b/i.test(q))) {
       const nextIndex = completedStep ? Number(previousGuidedLesson.index || 0) + 1 : Number(previousGuidedLesson.index || 0);
       if (nextIndex >= previousGuidedLesson.steps.length) {
         const finished: GuideAnswer = { answered: true, text: language === 'sw'
