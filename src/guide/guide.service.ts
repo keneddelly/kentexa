@@ -360,12 +360,12 @@ export class GuideService {
     if (!seriesDiscoveryRequest && this.isGuidanceRequest(q)) {
       const lessonKey = await this.intent.classify(q, userId).catch(() => null);
       const lesson = lessonKey ? answerFromKnowledgeIntent(q, lessonKey) : null;
-      const steps = lesson?.text.split('\\n').map((line) => line.trim())
-        .filter((line) => /^\\d+[.)]\\s+/.test(line))
-        .map((line) => line.replace(/^\\d+[.)]\\s+/, '').trim()).filter(Boolean) || [];
+      const steps = lesson?.text.split('\n').map((line) => line.trim())
+        .filter((line) => /^\d+[.)]\s+/.test(line))
+        .map((line) => line.replace(/^\d+[.)]\s+/, '').trim()).filter(Boolean) || [];
       if (lesson?.answered && steps.length > 1) {
-        const rawLines = lesson.text.split('\\n').map((line) => line.trim()).filter(Boolean);
-        const firstStepIndex = rawLines.findIndex((line) => /^\\d+[.)]\\s+/.test(line));
+        const rawLines = lesson.text.split('\n').map((line) => line.trim()).filter(Boolean);
+        const firstStepIndex = rawLines.findIndex((line) => /^\d+[.)]\s+/.test(line));
         const state = { key: lessonKey, steps, index: 0,
           intro: firstStepIndex > 0 ? rawLines.slice(0, firstStepIndex).join(' ') : '',
           actionLabel: lesson.actionLabel, actionPage: lesson.actionPage };
