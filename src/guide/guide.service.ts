@@ -275,6 +275,14 @@ export class GuideService {
     if (q.length < 2) throw new BadRequestException('QUESTION_TOO_SHORT');
     if (q.length > MAX_QUESTION) throw new BadRequestException('QUESTION_TOO_LONG');
     await this.ensureThread(userId);
+    // Persist the customer's turn before calling external AI/search providers.
+    // If a request times out or the process restarts, the user's message remains
+    // in their own thread and can be recovered on the next visit.
+    await this.db.query(
+      `INSERT INTO public.ester_guide_message (user_id, sender, content, answered, feature_keys)
+       VALUES ($1, 'user', $2, NULL, '[]'::jsonb)`,
+      [userId, q],
+    );
 
     let answer: GuideAnswer = answerFromKnowledge(q);
     const accountContext = await this.loadAccountContext(userId);
@@ -343,11 +351,6 @@ export class GuideService {
     }
 
     await this.db.transaction(async (manager) => {
-      await manager.query(
-        `INSERT INTO public.ester_guide_message (user_id, sender, content, answered, feature_keys)
-         VALUES ($1, 'user', $2, NULL, '[]'::jsonb)`,
-        [userId, q],
-      );
       await manager.query(
         `INSERT INTO public.ester_guide_message
           (user_id, sender, content, answered, feature_keys, action_label, action_page, metadata)
