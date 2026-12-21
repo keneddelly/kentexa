@@ -286,7 +286,7 @@ export class GuideService {
       const response = await this.ai.generate<{ text: string }>({
         task: 'ester-chat', system: responsePrompt.system,
         prompt: JSON.stringify({ userMessage: q, evidence, accountContext,
-          accountContextInstruction: 'Use this private account snapshot only when relevant. Distinguish active role memberships from the currently active role session. Recommend only improvements supported by these fields; do not claim access to orders, listings, services, or metrics not included here. If context is null, answer normally without assuming account details.',
+          accountContextInstruction: 'Use this private account snapshot only when relevant. Distinguish active role memberships from the currently active role session. Use the businessActivity aggregates to identify practical catalogue improvements; distinguish total from live listings and incomplete product records. Do not claim access to individual listings, customers, orders, revenue, or metrics not included here. If context is null, answer normally without assuming account details.',
           hasLiveSearchResults: !!discoveryAnswer,
           resultCount: discoveryAnswer?.recommendations?.length || 0 }),
         schema: responsePrompt.schema, schemaName: responsePrompt.schemaName,
