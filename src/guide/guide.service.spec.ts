@@ -29,11 +29,11 @@ describe('GuideService conversation integrity', () => {
     await service.ask(77, 'Nisaidie kutumia Kentexa');
 
     expect(db.query).toHaveBeenNthCalledWith(
-      2,
+      3,
       expect.stringContaining("INSERT INTO public.ester_guide_message (user_id, sender, content"),
       [77, 'Nisaidie kutumia Kentexa'],
     );
-    expect(db.query.mock.invocationCallOrder[1]).toBeLessThan(ai.generate.mock.invocationCallOrder[0]);
+    expect(db.query.mock.invocationCallOrder[2]).toBeLessThan(ai.generate.mock.invocationCallOrder[0]);
     expect(db.transaction).toHaveBeenCalledTimes(1);
   });
 
@@ -46,4 +46,31 @@ describe('GuideService conversation integrity', () => {
       [77],
     );
   });
+  it('starts a guided lesson with only the first actionable step', async () => {
+    intent.classify.mockResolvedValue('place_product_order');
+
+    const answer = await service.ask(77, 'How do I order a product on Kentexa?');
+
+    expect(answer.text).toContain('Step 1 of');
+    expect(answer.text).not.toContain('Step 2 of');
+    expect(answer.text).toContain('say “done”');
+    expect(ai.generate).not.toHaveBeenCalled();
+  });
+
+  it('keeps a guided lesson active when the user asks how to complete the current step', async () => {
+    db.query.mockImplementation(async (sql: string) => {
+      if (String(sql).includes('SELECT metadata FROM public.ester_guide_message')) {
+        return [{ metadata: { guidedLesson: { key: 'place_product_order', steps: ['Open Search.', 'Open the product.'], index: 0, intro: 'Let us order a product.' } } }];
+      }
+      return [];
+    });
+
+    const answer = await service.ask(77, 'How do I open Search?');
+
+    expect(answer.text).toContain('Step 1 of 2');
+    expect(answer.text).toContain('Open Search.');
+    expect(answer.text).not.toContain('Step 2 of 2');
+    expect(ai.generate).not.toHaveBeenCalled();
+  });
+
 });
