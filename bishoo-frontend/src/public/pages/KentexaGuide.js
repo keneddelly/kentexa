@@ -21,7 +21,8 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
   useEffect(() => {
     const node = threadRef.current;
     if (!node || !nearBottomRef.current) return;
-    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+    if (typeof node.scrollTo === 'function') node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+    else node.scrollTop = node.scrollHeight;
   }, [messages, busy, loading]);
 
   const handleThreadScroll = () => {
@@ -37,7 +38,8 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
     if (!node) return;
     nearBottomRef.current = true;
     setNearBottom(true);
-    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+    if (typeof node.scrollTo === 'function') node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+    else node.scrollTop = node.scrollHeight;
   };
 
   const clearConversation = async () => {
@@ -227,7 +229,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
                       <div style={{ fontWeight: 800 }}>{item.title}</div>
                       {item.price != null && <div style={{ fontWeight: 700, marginTop: 4 }}>TZS {Number(item.price).toLocaleString('en-US')}</div>}
                       {item.sellerName && <div style={{ color: '#536471', fontSize: 12, marginTop: 3 }}>{item.sellerName}</div>}
-                      {item.sellerDestination && <button type="button" data-testid="guide-recommendation-store" onClick={() => onNavigate(item.sellerDestination)} style={{ display: 'inline-block', marginTop: 5, minHeight: 32, padding: '0 11px', border: '1px solid #1d4ed8', borderRadius: 16, background: '#fff', color: '#1d4ed8', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{item.sellerViewLabel || 'Visit Store'}</button>}
+                      {item.sellerDestination && <button type="button" data-testid="guide-recommendation-store" onClick={() => onNavigate(item.sellerDestination, item.sellerCommerceProfileId ? { commerceProfileId: item.sellerCommerceProfileId } : null)} style={{ display: 'inline-block', marginTop: 5, minHeight: 32, padding: '0 11px', border: '1px solid #1d4ed8', borderRadius: 16, background: '#fff', color: '#1d4ed8', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{item.sellerViewLabel || 'Visit Store'}</button>}
                       {item.location && <div style={{ color: '#536471', fontSize: 12 }}>{item.location}</div>}
                       <div style={{ fontSize: 13, lineHeight: 1.4, marginTop: 7 }}>{item.why}</div>
                       {Array.isArray(item.facts) && item.facts.length > 0 && <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.4 }}>{item.facts.map((fact, index) => <li key={index}>{fact}</li>)}</ul>}

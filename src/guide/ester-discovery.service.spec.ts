@@ -30,7 +30,7 @@ describe('EsterDiscoveryService', () => {
     products.search.mockResolvedValue([{
       id: 81, name: 'Home security camera', basePrice: 85000, displayPrice: 80000,
       images: ['https://example.com/camera.jpg'], description: 'Indoor camera with night vision.',
-      features: ['Night vision'], specs: { resolution: '2K' }, commerceProfile: { id: 900, displayName: 'Example Store' }, seller: { storeName: 'Example Store' },
+      features: ['Night vision'], specs: { resolution: '2K' }, commerceProfile: { id: 900, displayName: 'Example Store' }, seller: { id: 21, storeName: 'Example Store' },
     }]);
     classifieds.search.mockResolvedValue([]);
     services.browse.mockResolvedValue({ ads: [], total: 0 });
@@ -48,7 +48,7 @@ describe('EsterDiscoveryService', () => {
     expect(result?.recommendations).toEqual(expect.arrayContaining([
       expect.objectContaining({
         id: 81, type: 'product', title: 'Home security camera', price: 80000,
-        sellerName: 'Example Store', sellerDestination: 'CommerceProfile-900', sellerViewLabel: 'Visit Store', imageUrl: 'https://example.com/camera.jpg',
+        sellerName: 'Example Store', sellerDestination: 'CommerceProfile-21', sellerCommerceProfileId: 900, sellerViewLabel: 'Visit Store', imageUrl: 'https://example.com/camera.jpg',
         destination: 'ProductDetail-81',
         facts: expect.arrayContaining(['Night vision', 'resolution: 2K']),
       }),

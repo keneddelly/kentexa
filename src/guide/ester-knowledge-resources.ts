@@ -81,7 +81,7 @@ const RESOURCES: Resource[] = [
       'ameliorer mon profil prestataire', 'promouvoir mes services',
     ],
     answers: {
-      sw: 'Ili kukuza huduma zako Kentexa na kuwasaidia wateja wakupate:
+      sw: `Ili kukuza huduma zako Kentexa na kuwasaidia wateja wakupate:
 
 1. **Kamilisha wasifu wa mtoa huduma:** tumia jina linalotambulika, maelezo sahihi ya biashara na eneo unalohudumia.
 2. **Orodhesha huduma zako kwa uwazi:** chagua kundi linalofaa na eleza kila huduma unayotoa. Usiorodheshe huduma ambazo huwezi kutoa.
@@ -91,8 +91,8 @@ const RESOURCES: Resource[] = [
 6. **Jibu maombi kupitia Inbox:** uliza maelezo muhimu, kubaliana na mteja kuhusu kazi, gharama na muda kabla ya kuanza.
 7. **Sasisha taarifa zako:** badilisha eneo, upatikanaji na huduma pale hali inapobadilika. Tumia Moments au post kushiriki taarifa muhimu za kazi zako.
 
-Usiahidi muda, ubora au gharama usizoweza kutimiza. Mteja akitafuta huduma, anaweza kuvinjari kundi na eneo linalomhusu. Niambie huduma unayotoa nikusaidie kuboresha maelezo yake.',
-      en: 'To grow your services on Kentexa and help customers find you:
+Usiahidi muda, ubora au gharama usizoweza kutimiza. Mteja akitafuta huduma, anaweza kuvinjari kundi na eneo linalomhusu. Niambie huduma unayotoa nikusaidie kuboresha maelezo yake.`,
+      en: `To grow your services on Kentexa and help customers find you:
 
 1. **Complete your service-provider profile:** use a recognisable name, accurate business details, and the area you serve.
 2. **List your services clearly:** choose a relevant category and describe each service you actually provide. Do not list work you cannot do.
@@ -102,8 +102,8 @@ Usiahidi muda, ubora au gharama usizoweza kutimiza. Mteja akitafuta huduma, anaw
 6. **Respond through Inbox:** ask for the details needed, then agree on the work scope, cost, and timing with the customer before starting.
 7. **Keep your information current:** update your service area, availability, and services when they change. Use Moments or posts to share useful updates about your work.
 
-Do not promise a timeline, quality, or price you cannot deliver. Customers can browse services by relevant category and area. Tell me what service you offer and I can help improve its description.',
-      fr: 'Pour développer vos services sur Kentexa et aider les clients à vous trouver :
+Do not promise a timeline, quality, or price you cannot deliver. Customers can browse services by relevant category and area. Tell me what service you offer and I can help improve its description.`,
+      fr: `Pour développer vos services sur Kentexa et aider les clients à vous trouver :
 
 1. **Complétez votre profil de prestataire :** indiquez un nom reconnaissable, des informations exactes et votre zone d’intervention.
 2. **Présentez clairement vos services :** choisissez une catégorie pertinente et décrivez les prestations que vous proposez réellement.
@@ -113,7 +113,7 @@ Do not promise a timeline, quality, or price you cannot deliver. Customers can b
 6. **Répondez dans la messagerie :** demandez les précisions nécessaires et convenez du travail, du coût et du délai avec le client avant de commencer.
 7. **Actualisez vos informations :** mettez à jour votre zone, vos disponibilités et vos services. Utilisez Moments ou les publications pour partager des informations utiles.
 
-Ne promettez pas un délai, une qualité ou un prix que vous ne pouvez pas respecter. Les clients peuvent rechercher des services par catégorie et zone. Dites-moi quel service vous proposez et je vous aiderai à améliorer sa présentation.',
+Ne promettez pas un délai, une qualité ou un prix que vous ne pouvez pas respecter. Les clients peuvent rechercher des services par catégorie et zone. Dites-moi quel service vous proposez et je vous aiderai à améliorer sa présentation.`,
     },
   },
   {
@@ -129,7 +129,7 @@ Ne promettez pas un délai, une qualité ou un prix que vous ne pouvez pas respe
       'augmenter engagement publications', 'conseils createur contenu',
     ],
     answers: {
-      sw: 'Ili kujenga Jumuiya yenye ushiriki na kukuza maudhui yako Kentexa:
+      sw: `Ili kujenga Jumuiya yenye ushiriki na kukuza maudhui yako Kentexa:
 
 1. **Chagua lengo linaloeleweka:** eleza Jumuiya inahusu nini na watu gani watafaidika nayo.
 2. **Andika maelezo mazuri:** tumia jina linaloeleweka na maelezo yanayoonyesha mada, manufaa na aina ya mijadala inayokubalika.
@@ -140,8 +140,8 @@ Ne promettez pas un délai, une qualité ou un prix que vous ne pouvez pas respe
 7. **Tumia Moments na post:** shiriki taarifa fupi kuhusu shughuli au mada zako na uwaalike watu wanaoweza kuvutiwa kujiunga.
 8. **Jifunze kutokana na mwitikio:** angalia mada zinazoleta mazungumzo yenye manufaa na boresha maudhui yako.
 
-Usitumie akaunti bandia, spam au ahadi za kupotosha ili kuongeza wanachama. Kama unasimamia Jumuiya, fuata zana za usimamizi zinazoonekana kwenye akaunti yako. Niambie mada ya Jumuiya yako nikusaidie kuandaa maelezo au wazo la post ya kwanza.',
-      en: 'To build an active Kentexa Community and grow your content:
+Usitumie akaunti bandia, spam au ahadi za kupotosha ili kuongeza wanachama. Kama unasimamia Jumuiya, fuata zana za usimamizi zinazoonekana kwenye akaunti yako. Niambie mada ya Jumuiya yako nikusaidie kuandaa maelezo au wazo la post ya kwanza.`,
+      en: `To build an active Kentexa Community and grow your content:
 
 1. **Choose a clear purpose:** explain what the Community is about and who will benefit from it.
 2. **Write a useful description:** choose a recognisable name and describe its topic, value, and the discussions that belong there.
@@ -152,8 +152,8 @@ Usitumie akaunti bandia, spam au ahadi za kupotosha ili kuongeza wanachama. Kama
 7. **Use Moments and posts:** share short updates about your activities or subject and invite genuinely interested people to join.
 8. **Learn from responses:** notice which topics lead to useful discussion and improve your future content.
 
-Do not use fake accounts, spam, or misleading promises to inflate membership. If you manage a Community, use the moderation tools actually shown in your account. Tell me your Community topic and I can help draft its description or first post.',
-      fr: 'Pour créer une communauté active sur Kentexa et développer vos contenus :
+Do not use fake accounts, spam, or misleading promises to inflate membership. If you manage a Community, use the moderation tools actually shown in your account. Tell me your Community topic and I can help draft its description or first post.`,
+      fr: `Pour créer une communauté active sur Kentexa et développer vos contenus :
 
 1. **Définissez un objectif clair :** expliquez le sujet de la communauté et les personnes auxquelles elle s’adresse.
 2. **Rédigez une description utile :** choisissez un nom reconnaissable et présentez le thème, l’intérêt et les discussions attendues.
@@ -164,7 +164,7 @@ Do not use fake accounts, spam, or misleading promises to inflate membership. If
 7. **Utilisez Moments et les publications :** partagez des informations courtes sur vos activités et invitez les personnes réellement intéressées.
 8. **Tirez des enseignements des réactions :** repérez les sujets qui suscitent des échanges utiles et améliorez vos prochains contenus.
 
-N’utilisez pas de faux comptes, de spam ou de promesses trompeuses pour augmenter artificiellement le nombre de membres. Si vous gérez une communauté, utilisez les outils de modération réellement disponibles dans votre compte. Dites-moi le thème de votre communauté et je peux vous aider à rédiger sa description ou sa première publication.',
+N’utilisez pas de faux comptes, de spam ou de promesses trompeuses pour augmenter artificiellement le nombre de membres. Si vous gérez une communauté, utilisez les outils de modération réellement disponibles dans votre compte. Dites-moi le thème de votre communauté et je peux vous aider à rédiger sa description ou sa première publication.`,
     },
   },
   {
@@ -178,7 +178,7 @@ N’utilisez pas de faux comptes, de spam ou de promesses trompeuses pour augmen
       'devenir auteur de serie', 'publier des articles kentexa',
     ],
     answers: {
-      sw: 'Ukitaka kuandika na kushiriki Series au makala Kentexa, zingatia hatua hizi:
+      sw: `Ukitaka kuandika na kushiriki Series au makala Kentexa, zingatia hatua hizi:
 
 1. **Chagua mada yenye lengo:** amua unataka kuwafundisha, kuwasaidia au kuwaburudisha wasomaji kuhusu nini.
 2. **Panga muundo kabla ya kuchapisha:** kwa Series, andaa mpangilio wa vipindi na hakikisha kila episode inaendeleza mada kuu.
@@ -188,8 +188,8 @@ N’utilisez pas de faux comptes, de spam ou de promesses trompeuses pour augmen
 6. **Endeleza uhusiano na wasomaji:** jibu maoni yanapopatikana na shiriki taarifa kuhusu episode mpya kupitia post au Moments.
 7. **Boresha kutokana na mwitikio:** angalia maswali na mada zinazowavutia wasomaji ili kupanga machapisho yajayo.
 
-Chaguo za kuunda au kuchapisha hutegemea ruhusa na zana zinazoonekana kwenye akaunti yako. Usiahidi usajili, mapato au malipo kwa wasomaji isipokuwa mfumo unaonyesha wazi kuwa huduma hiyo inapatikana. Niambie mada yako nikusaidie kupanga muhtasari wa Series.',
-      en: 'If you want to write and share a Series or articles on Kentexa, use these basics:
+Chaguo za kuunda au kuchapisha hutegemea ruhusa na zana zinazoonekana kwenye akaunti yako. Usiahidi usajili, mapato au malipo kwa wasomaji isipokuwa mfumo unaonyesha wazi kuwa huduma hiyo inapatikana. Niambie mada yako nikusaidie kupanga muhtasari wa Series.`,
+      en: `If you want to write and share a Series or articles on Kentexa, use these basics:
 
 1. **Choose a clear purpose:** decide what you want readers to learn, understand, or enjoy.
 2. **Plan the structure:** for a Series, outline the episodes and make sure each one develops the central topic.
@@ -199,8 +199,8 @@ Chaguo za kuunda au kuchapisha hutegemea ruhusa na zana zinazoonekana kwenye aka
 6. **Build a relationship with readers:** respond to comments where available and share updates about new episodes through posts or Moments.
 7. **Improve from feedback:** notice readers’ questions and interests when planning future content.
 
-Creation and publishing options depend on the permissions and tools shown in your account. Do not promise subscriptions, earnings, or reader payments unless the platform explicitly shows that such a feature is available. Tell me your topic and I can help outline your Series.',
-      fr: 'Si vous souhaitez écrire et partager une série ou des articles sur Kentexa, voici quelques conseils :
+Creation and publishing options depend on the permissions and tools shown in your account. Do not promise subscriptions, earnings, or reader payments unless the platform explicitly shows that such a feature is available. Tell me your topic and I can help outline your Series.`,
+      fr: `Si vous souhaitez écrire et partager une série ou des articles sur Kentexa, voici quelques conseils :
 
 1. **Choisissez un objectif clair :** décidez ce que les lecteurs pourront apprendre, comprendre ou apprécier.
 2. **Préparez la structure :** pour une série, planifiez les épisodes et veillez à ce que chacun développe le sujet principal.
@@ -210,7 +210,7 @@ Creation and publishing options depend on the permissions and tools shown in you
 6. **Échangez avec les lecteurs :** répondez aux commentaires lorsqu’ils sont disponibles et partagez les nouveautés par des publications ou Moments.
 7. **Tenez compte des réactions :** observez les questions et les sujets qui intéressent les lecteurs pour préparer la suite.
 
-Les options de création et de publication dépendent des autorisations et des outils affichés dans votre compte. Ne promettez pas d’abonnements, de revenus ou de paiements aux lecteurs sauf si la plateforme indique explicitement que cette fonction existe. Dites-moi votre sujet et je peux vous aider à préparer le plan de votre série.',
+Les options de création et de publication dépendent des autorisations et des outils affichés dans votre compte. Ne promettez pas d’abonnements, de revenus ou de paiements aux lecteurs sauf si la plateforme indique explicitement que cette fonction existe. Dites-moi votre sujet et je peux vous aider à préparer le plan de votre série.`,
     },
   },
   {
@@ -226,7 +226,7 @@ Les options de création et de publication dépendent des autorisations et des o
       'eviter les arnaques achat en ligne', 'conseils achat en ligne securise',
     ],
     answers: {
-      sw: 'Kabla ya kununua bidhaa Kentexa, chukua muda kukagua taarifa hizi:
+      sw: `Kabla ya kununua bidhaa Kentexa, chukua muda kukagua taarifa hizi:
 
 1. **Soma tangazo lote:** hakiki jina, maelezo, picha, hali ya bidhaa, bei na taarifa za bidhaa zinazohusika.
 2. **Kagua muuzaji:** fungua wasifu au duka la muuzaji, soma taarifa zake na mapitio yanayoonekana. Mapitio pekee si dhamana ya usalama.
@@ -236,8 +236,8 @@ Les options de création et de publication dépendent des autorisations et des o
 6. **Hifadhi kumbukumbu:** hifadhi namba ya oda, risiti na mazungumzo muhimu.
 7. **Kagua unapopokea:** linganisha bidhaa uliyopokea na maelezo ya oda. Ikiwa kuna tatizo, tumia njia rasmi ya mawasiliano au msaada inayoonekana kwenye Kentexa.
 
-Usishiriki PIN, nenosiri au code za uthibitisho. Usikubali kushinikizwa kufanya malipo nje ya utaratibu rasmi. Niambie unataka kununua bidhaa gani nikusaidie kuandaa maswali ya kumuuliza muuzaji.',
-      en: 'Before buying a product on Kentexa, take time to check the following:
+Usishiriki PIN, nenosiri au code za uthibitisho. Usikubali kushinikizwa kufanya malipo nje ya utaratibu rasmi. Niambie unataka kununua bidhaa gani nikusaidie kuandaa maswali ya kumuuliza muuzaji.`,
+      en: `Before buying a product on Kentexa, take time to check the following:
 
 1. **Read the full listing:** review the title, description, photos, item condition, price, and relevant product details.
 2. **Check the seller:** open the seller’s profile or shop and review the information and visible feedback. Reviews alone are not a guarantee of safety.
@@ -247,8 +247,8 @@ Usishiriki PIN, nenosiri au code za uthibitisho. Usikubali kushinikizwa kufanya 
 6. **Keep records:** save the order number, receipt, and important conversation details.
 7. **Check the item on arrival:** compare what you receive with the order details. If there is a problem, use the official contact or support options shown on Kentexa.
 
-Never share your PIN, password, or verification codes. Do not let anyone pressure you into paying outside the official process. Tell me what you want to buy and I can help prepare questions for the seller.',
-      fr: 'Avant d’acheter un produit sur Kentexa, prenez le temps de vérifier les points suivants :
+Never share your PIN, password, or verification codes. Do not let anyone pressure you into paying outside the official process. Tell me what you want to buy and I can help prepare questions for the seller.`,
+      fr: `Avant d’acheter un produit sur Kentexa, prenez le temps de vérifier les points suivants :
 
 1. **Lisez toute l’annonce :** vérifiez le titre, la description, les photos, l’état de l’article, le prix et les détails utiles.
 2. **Examinez le vendeur :** ouvrez son profil ou sa boutique et consultez les informations et avis visibles. Les avis ne garantissent pas à eux seuls la sécurité.
@@ -258,7 +258,7 @@ Never share your PIN, password, or verification codes. Do not let anyone pressur
 6. **Conservez les preuves :** gardez le numéro de commande, le reçu et les échanges importants.
 7. **Vérifiez à la réception :** comparez l’article reçu avec les détails de la commande. En cas de problème, utilisez les moyens de contact ou d’assistance officiels affichés sur Kentexa.
 
-Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérification. Ne vous laissez pas pousser à payer en dehors du processus officiel. Dites-moi ce que vous souhaitez acheter et je peux vous aider à préparer les questions à poser au vendeur.',
+Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérification. Ne vous laissez pas pousser à payer en dehors du processus officiel. Dites-moi ce que vous souhaitez acheter et je peux vous aider à préparer les questions à poser au vendeur.`,
     },
   },
   {
