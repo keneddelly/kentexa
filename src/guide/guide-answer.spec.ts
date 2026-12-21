@@ -83,6 +83,20 @@ describe('Kentexa Guide customer-care answers', () => {
     expect(en.text).toContain('episode order');
   });
 
+  it('gives practical seller shop improvement guidance in Swahili and English', () => {
+    const sw = answerFromKnowledge('Niongezeje wateja dukani na kuuza zaidi Kentexa?');
+    expect(sw.answered).toBe(true);
+    expect(sw.featureKeys).toContain('seller_shop_growth_basics');
+    expect(sw.text).toContain('Tumia picha halisi');
+    expect(sw.text).toContain('Jibu wateja kwa wakati');
+
+    const en = answerFromKnowledge('How can I improve my Kentexa shop?');
+    expect(en.answered).toBe(true);
+    expect(en.featureKeys).toContain('seller_shop_growth_basics');
+    expect(en.text).toContain('Build a clear catalogue');
+    expect(en.text).toContain('Keep prices and stock accurate');
+  });
+
   it('gives the honest fallback while knowledge base version 0 is unapproved', () => {
     const r = answerFromKnowledge('POS ni nini?', FEATURES, 0);
     expect(r).toEqual({ answered: false, text: FALLBACK_SW, featureKeys: [] });
