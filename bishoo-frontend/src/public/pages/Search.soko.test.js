@@ -83,13 +83,13 @@ test('Soko: a seller sees all three Start selling options and can open products'
   expect(screen.queryByTestId('soko-sell-menu')).toBeNull();
 });
 
-test('Soko: a buyer sees only the ad option and the set-up link, not products or services', () => {
+test('Soko: a buyer sees ad and service options plus the set-up link, but not seller products', () => {
   const onNavigate = jest.fn();
   render(<Search onNavigate={onNavigate} isLoggedIn activeContext={{ roleType: 'buyer' }} capabilities={[]} />);
   fireEvent.click(screen.getByTestId('soko-start-selling'));
   expect(screen.getByTestId('soko-sell-CreateClassified')).toBeInTheDocument();
+  expect(screen.getByTestId('soko-sell-PostService')).toBeInTheDocument();
   expect(screen.queryByTestId('soko-sell-SellerProducts')).toBeNull();
-  expect(screen.queryByTestId('soko-sell-PostService')).toBeNull();
   fireEvent.click(screen.getByTestId('soko-sell-setup'));
   expect(onNavigate).toHaveBeenCalledWith('StartSelling');
 });
