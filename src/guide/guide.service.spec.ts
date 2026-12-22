@@ -112,6 +112,22 @@ describe('GuideService conversation integrity', () => {
     expect(ai.generate).not.toHaveBeenCalled();
   });
 
+  it('passes the detected language and brevity request to Ester response generation', async () => {
+    ai.generate
+      .mockResolvedValueOnce({ data: {
+        intent: 'support', shouldSearch: false, searchQuery: '', confidence: 'high',
+      } })
+      .mockResolvedValueOnce({ data: { text: 'Start by setting up your business profile.' } });
+
+    const answer = await service.ask(77, 'Explain to me shortly. How to start business in Kentexa?');
+
+    expect(answer.text).toBe('Start by setting up your business profile.');
+    const responseInput = JSON.parse(ai.generate.mock.calls[1][0].prompt);
+    expect(responseInput.targetLanguage).toBe('English');
+    expect(responseInput.responseStyle).toContain('Very brief');
+    expect(responseInput.accountContextInstruction).toContain('customer-facing labels');
+  });
+
   it('forces Series intent when the planner mistakes an AI Series request for a product search', async () => {
     ai.generate
       .mockResolvedValueOnce({ data: { intent: 'product', shouldSearch: true, searchQuery: 'AI', confidence: 'high' } })
