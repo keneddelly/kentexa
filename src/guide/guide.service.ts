@@ -329,7 +329,7 @@ export class GuideService {
     const language = /\b(terminé|d'accord|bonjour|acheter|recherche)\b/i.test(q) ? 'fr'
       : /\b(i|my|me|how|what|where|please|help|done|okay|yes|step)\b/i.test(q) ? 'en' : 'sw';
     const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-    const completedStep = /^(done|yes|yeah|yep|okay|ok|alright|next|continue|finished|completed|sawa|ndio|nimekamilisha|nimefanya|imekamilika|nimeelewa|poa|endelea|terminé|oui|d'accord|c'est fait)[.! ]*$/i.test(normalizedReply);
+    const completedStep = /^(done|yes|yeah|yep|okay|ok|alright|next|continue|finished|completed|sawa|ndio|nimekamilisha|nimefanya|imekamilika|nimeelewa|poa|endelea|terminé|oui|d'accord|c'est fait|i am at my order|i'm at my order|at my order|i am in my order|i'm in my order|i opened my orders|my orders is open)[.! ]*$/i.test(normalizedReply);
     const cancelLesson = /\b(stop|cancel|acha|sitaki|badili mada|another question|different question)\b/i.test(normalizedReply);
     const newTask = /\b(another topic|different topic|new topic|something else|another question|badili mada|mada nyingine|jambo lingine|nataka kuuliza kingine)\b/i.test(q)
       || /\b(find me|recommend|show me|natafuta|nipe|tafuta|suggest)\b/i.test(q);
