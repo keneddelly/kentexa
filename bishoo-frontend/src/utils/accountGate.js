@@ -6,7 +6,7 @@
  */
 export const NEEDS_PHONE_PAGES = new Set([
   'BecomeSeller', 'BecomeSuperAgentInfo', 'BecomeAgent', 'BecomeTransportProvider', 'BecomeBusiness',
-  'SendShipment', 'PostService', 'CreateClassified', 'Checkout', 'UzaTena', 'MyResales',
+  'SendShipment', 'CreateClassified', 'Checkout', 'UzaTena', 'MyResales',
 ]);
 
 /** What a signed-in person still has to add before opening `page`: [] when nothing. */
