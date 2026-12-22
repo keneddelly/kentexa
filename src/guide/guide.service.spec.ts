@@ -112,6 +112,23 @@ describe('GuideService conversation integrity', () => {
     expect(ai.generate).not.toHaveBeenCalled();
   });
 
+  it('detects ordinary French discovery wording consistently with discovery cards', async () => {
+    ai.generate
+      .mockResolvedValueOnce({ data: {
+        intent: 'product', shouldSearch: true, searchQuery: 'caméra', confidence: 'high',
+      } })
+      .mockResolvedValueOnce({ data: { text: 'Voici les résultats.' } });
+    discovery.discover.mockResolvedValue({
+      answered: true, text: 'J’ai trouvé des résultats.', featureKeys: ['live_discovery'],
+      recommendations: [{ id: 12, type: 'product', title: 'Caméra de sécurité' }],
+    });
+
+    const answer = await service.ask(77, 'Je cherche une caméra pour la maison');
+
+    expect(answer.text).toBe('Voici les résultats.');
+    expect(JSON.parse(ai.generate.mock.calls[1][0].prompt).targetLanguage).toBe('French');
+  });
+
   it('passes the detected language and brevity request to Ester response generation', async () => {
     ai.generate
       .mockResolvedValueOnce({ data: {
