@@ -57,6 +57,20 @@ describe('GuideService conversation integrity', () => {
     expect(ai.generate).not.toHaveBeenCalled();
   });
 
+  it('does not advance a guided lesson when the user only says thanks', async () => {
+    db.query.mockImplementation(async (sql: string) => {
+      if (String(sql).includes('SELECT metadata FROM public.ester_guide_message')) {
+        return [{ metadata: { guidedLesson: { key: 'place_product_order', steps: ['Open Search.', 'Open the product.'], index: 0, intro: 'Let us order a product.' } } }];
+      }
+      return [];
+    });
+
+    const answer = await service.ask(77, 'Asante');
+
+    expect(answer.text).toBe('Karibu sana!');
+    expect(ai.generate).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a guided lesson active when the user asks how to complete the current step', async () => {
     db.query.mockImplementation(async (sql: string) => {
       if (String(sql).includes('SELECT metadata FROM public.ester_guide_message')) {
