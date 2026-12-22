@@ -212,13 +212,13 @@ export class GuideService {
         activeSession: Boolean(r.isActiveRole),
       }));
       const profileFields = [
-        ['storeName', user.storeName],
-        ['storeDescription', user.storeDescription],
-        ['logo', user.logo],
-        ['businessLocation', user.businessLocation],
-        ['businessHours', user.businessHours],
+        ['Store name', user.storeName],
+        ['Store description', user.storeDescription],
+        ['Store logo', user.logo],
+        ['Business location', user.businessLocation],
+        ['Business hours', user.businessHours],
       ];
-      const missingStoreDetails = profileFields.filter(([, value]) => !String(value ?? '').trim()).map(([key]) => key);
+      const missingStoreDetails = profileFields.filter(([, value]) => !String(value ?? '').trim()).map(([label]) => label);
       const productsTotal = Number(activity.productsTotal || 0);
       const productsLive = Number(activity.productsLive || 0);
       const productsIncomplete = Number(activity.productsIncomplete || 0);
@@ -233,11 +233,11 @@ export class GuideService {
       if (classifiedsTotal > 0 && classifiedsLive === 0) growthSignals.push('classifieds_exist_but_none_are_active');
       if (missingStoreDetails.length > 0) growthSignals.push('seller_store_profile_has_missing_details');
       const providerMissingDetails = provider ? [
-        !String(provider.businessName || '').trim() ? 'businessName' : null,
-        !String(provider.businessDescription || '').trim() ? 'businessDescription' : null,
-        !String(provider.primaryCategory || '').trim() ? 'primaryCategory' : null,
-        !String(provider.city || '').trim() ? 'city' : null,
-        !String(provider.logoUrl || '').trim() ? 'logo' : null,
+        !String(provider.businessName || '').trim() ? 'Business name' : null,
+        !String(provider.businessDescription || '').trim() ? 'Business description' : null,
+        !String(provider.primaryCategory || '').trim() ? 'Business category' : null,
+        !String(provider.city || '').trim() ? 'Business city' : null,
+        !String(provider.logoUrl || '').trim() ? 'Business logo' : null,
       ].filter(Boolean) : [];
       if (providerMissingDetails.length > 0) growthSignals.push('service_provider_profile_has_missing_details');
       return {
@@ -428,7 +428,11 @@ export class GuideService {
         const response = await this.ai.generate<{ text: string }>({
           task: 'ester-chat', system: responsePrompt.system,
           prompt: JSON.stringify({ userMessage: q, evidence, accountContext,
-            accountContextInstruction: 'Use this private account snapshot only when relevant. Distinguish active role memberships from the currently active role session. Use the businessActivity aggregates to identify practical catalogue improvements; distinguish total from live listings and incomplete product records. Do not claim access to individual listings, customers, orders, revenue, or metrics not included here. If context is null, answer normally without assuming account details.',
+            targetLanguage: language === 'sw' ? 'Swahili' : language === 'fr' ? 'French' : 'English',
+            responseStyle: /\\b(shortly|briefly|in short|quickly|short answer)\\b/i.test(q)
+              ? 'Very brief: no more than 2-3 short sentences, then ask at most one focused next-step question.'
+              : 'Concise and conversational; avoid unnecessary account statistics or setup detail.',
+            accountContextInstruction: 'Use this private account snapshot only when relevant. Its missingDetails values are already customer-facing labels: repeat them as ordinary words, never convert them into database names, camelCase, API keys, or code. Distinguish active role memberships from the currently active role session. Use the businessActivity aggregates to identify practical catalogue improvements; distinguish total from live listings and incomplete product records. Do not claim access to individual listings, customers, orders, revenue, or metrics not included here. If context is null, answer normally without assuming account details.',
             hasLiveSearchResults: !!discoveryAnswer,
             resultCount: discoveryAnswer?.recommendations?.length || 0 }),
           schema: responsePrompt.schema, schemaName: responsePrompt.schemaName,
