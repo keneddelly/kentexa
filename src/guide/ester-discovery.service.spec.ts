@@ -370,4 +370,43 @@ describe('EsterDiscoveryService', () => {
     ]));
   });
 
+
+  it('reads the exact product title returned by the catalogue', async () => {
+    parser.parse.mockResolvedValue({ domain: 'product', keywords: 'A9 Mini WiFi Hidden Camera', minPrice: null, maxPrice: null, location: null, category: null });
+    products.search.mockResolvedValue([{ id: 181, name: 'A9 Mini WiFi Hidden Camera', description: 'Compact home security camera', basePrice: 30000 }]);
+
+    const result = await discovery.discover('Find A9 Mini WiFi Hidden Camera');
+
+    expect(products.search).toHaveBeenCalledWith('A9 Mini WiFi Hidden Camera', expect.any(Object));
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 181, type: 'product', title: 'A9 Mini WiFi Hidden Camera' }),
+    ]));
+  });
+
+  it('reads the exact classified title returned by the classifieds catalogue', async () => {
+    parser.parse.mockResolvedValue({ domain: 'classified', keywords: 'Toyota Premio 2012', minPrice: null, maxPrice: null, location: null, category: null });
+    categorySuggestion.suggest.mockResolvedValue({ category: 'vehicles', subcategory: 'cars', confidence: 'high' });
+    classifieds.search.mockResolvedValue([{ id: 182, title: 'Toyota Premio 2012', description: 'Well maintained vehicle', price: 18000000 }]);
+
+    const result = await discovery.discover('Find Toyota Premio 2012');
+
+    expect(classifieds.search).toHaveBeenCalledWith('Toyota Premio 2012', expect.any(Object));
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 182, type: 'classified', title: 'Toyota Premio 2012' }),
+    ]));
+  });
+
+  it('reads the exact service title returned by the services catalogue', async () => {
+    parser.parse.mockResolvedValue({ domain: 'service', keywords: 'Solar installation and maintenance', minPrice: null, maxPrice: null, location: null, category: null });
+    categorySuggestion.suggestService.mockResolvedValue({ category: 'ufundi', subcategory: 'umeme', confidence: 'high' });
+    services.browse.mockResolvedValue({ ads: [{ id: 183, title: 'Solar installation and maintenance', description: 'Residential solar systems' }], total: 1 });
+
+    const result = await discovery.discover('Find Solar installation and maintenance');
+
+    expect(services.browse).toHaveBeenCalledWith(expect.objectContaining({ q: 'Solar installation and maintenance' }));
+    expect(result?.recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 183, type: 'service', title: 'Solar installation and maintenance' }),
+    ]));
+  });
+
 });
