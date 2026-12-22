@@ -328,13 +328,16 @@ export class GuideService {
 
     const language = /\b(terminé|d'accord|bonjour|acheter|recherche)\b/i.test(q) ? 'fr'
       : /\b(i|my|me|how|what|where|please|help|done|okay|yes|step)\b/i.test(q) ? 'en' : 'sw';
-    const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-    const completedStep = /^(done|yes|yeah|yep|okay|ok|alright|next|continue|finished|completed|sawa|ndio|nimekamilisha|nimefanya|imekamilika|nimeelewa|poa|endelea|terminé|oui|d'accord|c'est fait|i am at my order|i'm at my order|at my order|i am in my order|i'm in my order|i opened my orders|my orders is open)[.! ]*$/i.test(normalizedReply);
-    const cancelLesson = /\b(stop|cancel|acha|sitaki|badili mada|another question|different question)\b/i.test(normalizedReply);
-    const newTask = /\b(another topic|different topic|new topic|something else|another question|badili mada|mada nyingine|jambo lingine|nataka kuuliza kingine)\b/i.test(q)
-      || /\b(find me|recommend|show me|natafuta|nipe|tafuta|suggest)\b/i.test(q);
+    const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();
+    // Advance only on an explicit completion acknowledgement. A short message,
+    // greeting, thanks, or unrelated question must never complete a tutorial.
+    const completedStep = /^(done|finished|completed|nimekamilisha|nimefanya|imekamilika|endelea|next|continue|terminé|c'est fait|i am at my order|i'm at my order|at my order|i am in my order|i'm in my order|i opened my orders|my orders is open)[.! ]*$/i.test(normalizedReply);
+    const asksHelpCurrentStep = /\\b(stuck|help|sijaona|sielewi|kwama|imeshindwa|where|which|what|how|wapi|ipi|nini|sijui|imekwama)\\b/i.test(normalizedReply);
+    const cancelLesson = /\\b(stop|cancel|acha|sitaki|badili mada|another question|different question)\\b/i.test(normalizedReply);
+    const newTask = /\\b(another topic|different topic|new topic|something else|another question|badili mada|mada nyingine|jambo lingine|nataka kuuliza kingine)\\b/i.test(q)
+      || /\\b(find me|recommend|show me|natafuta|nipe|tafuta|suggest)\\b/i.test(q);
 
-    if (previousGuidedLesson && !cancelLesson && !newTask && (completedStep || q.length < 65 || /\b(stuck|help|sijaona|sielewi|kwama|imeshindwa|where|which|what|how|wapi|ipi|nini)\b/i.test(q))) {
+    if (previousGuidedLesson && !cancelLesson && !newTask && (completedStep || asksHelpCurrentStep)) {
       const nextIndex = completedStep ? Number(previousGuidedLesson.index || 0) + 1 : Number(previousGuidedLesson.index || 0);
       if (nextIndex >= previousGuidedLesson.steps.length) {
         const finished: GuideAnswer = { answered: true, text: language === 'sw'
@@ -418,18 +421,22 @@ export class GuideService {
           }))
         : answer.answered ? [{ approvedKentexaGuidance: answer.text }] : [];
 
-      const responsePrompt = this.prompts.esterResponsePrompt();
-      const response = await this.ai.generate<{ text: string }>({
-        task: 'ester-chat', system: responsePrompt.system,
-        prompt: JSON.stringify({ userMessage: q, evidence, accountContext,
-          accountContextInstruction: 'Use this private account snapshot only when relevant. Distinguish active role memberships from the currently active role session. Use the businessActivity aggregates to identify practical catalogue improvements; distinguish total from live listings and incomplete product records. Do not claim access to individual listings, customers, orders, revenue, or metrics not included here. If context is null, answer normally without assuming account details.',
-          hasLiveSearchResults: !!discoveryAnswer,
-          resultCount: discoveryAnswer?.recommendations?.length || 0 }),
-        schema: responsePrompt.schema, schemaName: responsePrompt.schemaName,
-        userId, maxTokens: 500, temperature: 0.35,
-      });
-      const generatedText = String(response.data?.text || '').trim();
-      if (generatedText) answer = { ...answer, text: generatedText };
+      // Reviewed knowledge is authoritative. Do not ask a generative model to
+      // rewrite approved instructions, safety guidance, or deterministic lessons.
+      if (!answer.answered || discoveryAnswer) {
+        const responsePrompt = this.prompts.esterResponsePrompt();
+        const response = await this.ai.generate<{ text: string }>({
+          task: 'ester-chat', system: responsePrompt.system,
+          prompt: JSON.stringify({ userMessage: q, evidence, accountContext,
+            accountContextInstruction: 'Use this private account snapshot only when relevant. Distinguish active role memberships from the currently active role session. Use the businessActivity aggregates to identify practical catalogue improvements; distinguish total from live listings and incomplete product records. Do not claim access to individual listings, customers, orders, revenue, or metrics not included here. If context is null, answer normally without assuming account details.',
+            hasLiveSearchResults: !!discoveryAnswer,
+            resultCount: discoveryAnswer?.recommendations?.length || 0 }),
+          schema: responsePrompt.schema, schemaName: responsePrompt.schemaName,
+          userId, maxTokens: 500, temperature: 0.35,
+        });
+        const generatedText = String(response.data?.text || '').trim();
+        if (generatedText) answer = { ...answer, text: generatedText };
+      }
     } catch {
       // AI unavailable: preserve the existing deterministic safety-net path.
       if (!aiAvailable) {
@@ -452,6 +459,7 @@ export class GuideService {
           JSON.stringify({
             ...(answer.recommendations?.length ? { recommendations: answer.recommendations } : {}),
             ...(discoveryAnswer && !answer.answered ? { discovery: { attempted: true, noMatches: true } } : {}),
+            ...(!cancelLesson && !newTask && previousGuidedLesson ? { guidedLesson: previousGuidedLesson } : {}),
           })],
       );
     });
