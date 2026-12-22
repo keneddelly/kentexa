@@ -328,14 +328,14 @@ export class GuideService {
 
     const language = /\b(terminé|d'accord|bonjour|acheter|recherche)\b/i.test(q) ? 'fr'
       : /\b(i|my|me|how|what|where|please|help|done|okay|yes|step)\b/i.test(q) ? 'en' : 'sw';
-    const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();
+    const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     // Advance only on an explicit completion acknowledgement. A short message,
     // greeting, thanks, or unrelated question must never complete a tutorial.
     const completedStep = /^(done|finished|completed|nimekamilisha|nimefanya|imekamilika|endelea|next|continue|terminé|c'est fait|i am at my order|i'm at my order|at my order|i am in my order|i'm in my order|i opened my orders|my orders is open)[.! ]*$/i.test(normalizedReply);
-    const asksHelpCurrentStep = /\\b(stuck|help|sijaona|sielewi|kwama|imeshindwa|where|which|what|how|wapi|ipi|nini|sijui|imekwama)\\b/i.test(normalizedReply);
-    const cancelLesson = /\\b(stop|cancel|acha|sitaki|badili mada|another question|different question)\\b/i.test(normalizedReply);
-    const newTask = /\\b(another topic|different topic|new topic|something else|another question|badili mada|mada nyingine|jambo lingine|nataka kuuliza kingine)\\b/i.test(q)
-      || /\\b(find me|recommend|show me|natafuta|nipe|tafuta|suggest)\\b/i.test(q);
+    const asksHelpCurrentStep = /\b(stuck|help|sijaona|sielewi|kwama|imeshindwa|where|which|what|how|wapi|ipi|nini|sijui|imekwama)\b/i.test(normalizedReply);
+    const cancelLesson = /\b(stop|cancel|acha|sitaki|badili mada|another question|different question)\b/i.test(normalizedReply);
+    const newTask = /\b(another topic|different topic|new topic|something else|another question|badili mada|mada nyingine|jambo lingine|nataka kuuliza kingine)\b/i.test(q)
+      || /\b(find me|recommend|show me|natafuta|nipe|tafuta|suggest)\b/i.test(q);
 
     if (previousGuidedLesson && !cancelLesson && !newTask && (completedStep || asksHelpCurrentStep)) {
       const nextIndex = completedStep ? Number(previousGuidedLesson.index || 0) + 1 : Number(previousGuidedLesson.index || 0);
@@ -364,7 +364,7 @@ export class GuideService {
       // Prefer reviewed knowledge-base matches before AI intent planning.
       // This keeps known Lipa Namba questions on the verified guided path.
       const directLesson = answerFromKnowledge(q);
-      const isLipaNumberQuestion = /\\b(lipa\\s*(?:number|namba)|how to pay|how do i pay|pay with)\\b/i.test(q);
+      const isLipaNumberQuestion = /\b(lipa\s*(?:number|namba)|how to pay|how do i pay|pay with)\b/i.test(q);
       const directKey = isLipaNumberQuestion ? 'payment_guidance'
         : directLesson.answered && directLesson.featureKeys?.length ? directLesson.featureKeys[0] : null;
       const lessonKey = directKey || await this.intent.classify(q, userId).catch(() => null);
