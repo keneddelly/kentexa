@@ -1391,7 +1391,7 @@ function App() {
         </Suspense>
       </PageErrorBoundary>
       <SlowNetworkNotice page={page} />
-      {isLoggedIn && currentUser && !needsProfilePhoto && !needsOnboarding && (
+      {!needsProfilePhoto && !needsOnboarding && (
         <EsterFloatingAssistant
           currentUser={currentUser}
           onNavigate={handleNavigate}
