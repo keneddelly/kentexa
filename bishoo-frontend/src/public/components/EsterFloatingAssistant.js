@@ -21,10 +21,11 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
   const [open, setOpen] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const memberId = currentUser?.id;
+  const isLoggedIn = Boolean(memberId);
   const welcomeMessage = useMemo(() => greetingFor(currentUser), [currentUser]);
 
   useEffect(() => {
-    if (!memberId || hidden) return;
+    if (!isLoggedIn || hidden) return;
     try {
       const key = `kentexa_ester_greeted_${memberId}`;
       if (!window.localStorage.getItem(key)) {
@@ -34,13 +35,26 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
     } catch {
       setShowWelcome(false);
     }
-  }, [memberId, hidden]);
+  }, [memberId, isLoggedIn, hidden]);
 
-  if (hidden || !memberId) return null;
+  if (hidden) return null;
+
+  const openEster = () => {
+    if (!isLoggedIn) {
+      // Reuse Kentexa's existing post-auth destination mechanism. Login and
+      // registration both return the visitor directly to Ester after account setup.
+      try {
+        window.localStorage.setItem('kentexa_after_login', 'KentexaGuide');
+      } catch { /* navigation still takes the visitor to sign in */ }
+      onNavigate('PublicLogin');
+      return;
+    }
+    setOpen(true);
+  };
 
   return createPortal((
     <>
-      {showWelcome && !open && (
+      {isLoggedIn && showWelcome && !open && (
         <div data-testid="ester-welcome-preview" style={{
           position: 'fixed', right: 16, bottom: 'calc(152px + env(safe-area-inset-bottom))',
           zIndex: 1501, width: 'min(300px, calc(100vw - 32px))',
@@ -49,7 +63,7 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
           display: 'flex', alignItems: 'center', gap: 10,
         }}>
           <EsterAvatar size={38} />
-          <button type="button" onClick={() => setOpen(true)} style={{
+          <button type="button" onClick={openEster} style={{
             flex: 1, border: 0, padding: 0, textAlign: 'left', background: 'transparent',
             color: 'inherit', font: 'inherit', fontSize: 14, lineHeight: 1.45, cursor: 'pointer',
           }}>{welcomeMessage}</button>
@@ -58,7 +72,7 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
           }}>×</button>
         </div>
       )}
-      {open && (
+      {open && isLoggedIn && (
         <div data-testid="ester-floating-panel" role="dialog" aria-modal="true" aria-label="Ester customer care" style={{
           position: 'fixed', zIndex: 20000, inset: 0,
           width: '100vw', height: '100vh', minHeight: '100dvh', maxHeight: '100dvh',
@@ -78,7 +92,7 @@ export default function EsterFloatingAssistant({ currentUser, onNavigate, hidden
       )}
       {!open && (
         <button type="button" data-testid="ester-floating-button" aria-label="Ongea na Ester"
-          onClick={() => setOpen(true)}
+          onClick={openEster}
           style={{
             position: 'fixed', right: 16, bottom: 'calc(84px + env(safe-area-inset-bottom))',
             zIndex: 1503, width: 60, height: 60, padding: 0,
