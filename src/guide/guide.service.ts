@@ -331,7 +331,7 @@ export class GuideService {
     const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     // Advance only on an explicit completion acknowledgement. A short message,
     // greeting, thanks, or unrelated question must never complete a tutorial.
-    const completedStep = /^(done|finished|completed|nimekamilisha|nimefanya|imekamilika|endelea|next|continue|terminé|c'est fait|i am at my order|i'm at my order|at my order|i am in my order|i'm in my order|i opened my orders|my orders is open)[.! ]*$/i.test(normalizedReply);
+    const completedStep = /^(done|yes|okay|ok|sawa|ndio|ndiyo|poa|finished|completed|nimekamilisha|nimefanya|imekamilika|endelea|next|continue|terminé|c'est fait|i am at my order|i'm at my order|at my order|i am in my order|i'm in my order|i opened my orders|my orders is open)[.! ]*$/i.test(normalizedReply);
     const asksHelpCurrentStep = /\b(stuck|help|sijaona|sielewi|kwama|imeshindwa|where|which|what|how|wapi|ipi|nini|sijui|imekwama)\b/i.test(normalizedReply);
     const cancelLesson = /\b(stop|cancel|acha|sitaki|badili mada|another question|different question)\b/i.test(normalizedReply);
     const newTask = /\b(another topic|different topic|new topic|something else|another question|badili mada|mada nyingine|jambo lingine|nataka kuuliza kingine)\b/i.test(q)
