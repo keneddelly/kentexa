@@ -4,6 +4,16 @@ import api from '../../api/api';
 import BackBar from '../components/BackBar';
 import EsterAvatar from '../components/EsterAvatar';
 
+// Render the small Markdown subset Ester uses without injecting HTML.
+function renderMessageText(value) {
+  const parts = String(value || '').split(/(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*)/g);
+  return parts.map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith('*') && part.endsWith('*')) return <em key={index}>{part.slice(1, -1)}</em>;
+    return part;
+  });
+}
+
 /** Private, persistent support thread with Ester. Answers use the approved feature knowledge base. */
 export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false, onClose, welcomeMessage = '' }) {
   const { t } = useTranslation();
@@ -219,7 +229,7 @@ export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false,
                 background: m.from === 'user' ? '#1d4ed8' : '#f1f5f9', color: m.from === 'user' ? '#fff' : '#0f1419',
                 fontSize: 15, lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {m.title && <div style={{ fontWeight: 800, marginBottom: 5 }}>{m.title}</div>}
-            {m.text}
+            {renderMessageText(m.text)}
             {Array.isArray(m.recommendations) && m.recommendations.length > 0 && (
               <div data-testid="guide-recommendations" style={{ display: 'grid', gap: 10, marginTop: 10, width: 'min(100%, 340px)' }}>
                 {m.recommendations.map((item) => (
