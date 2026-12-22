@@ -430,7 +430,7 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
   {
     key: 'payment_guidance',
     phrases: [
-      'how do i pay', 'payment methods', 'pay for my order', 'is payment safe', 'where do i pay',
+      'how do i pay', 'how to pay', 'how to pay with lipa number', 'how to pay with a lipa number', 'lipa number', 'lipa namba', 'payment methods', 'pay for my order', 'is payment safe', 'where do i pay',
       'payment failed', 'my payment is pending', 'lipa vipi', 'nalipaje', 'njia za malipo',
       'malipo ya oda', 'malipo yameshindikana', 'nimekwama kulipa', 'comment payer',
       'moyens de paiement', 'mon paiement a echoue',
