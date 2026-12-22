@@ -361,8 +361,9 @@ export class GuideService {
       // Prefer reviewed knowledge-base matches before AI intent planning.
       // This keeps known Lipa Namba questions on the verified guided path.
       const directLesson = answerFromKnowledge(q);
-      const directKey = directLesson.answered && directLesson.featureKeys?.length
-        ? directLesson.featureKeys[0] : null;
+      const isLipaNumberQuestion = /\\b(lipa\\s*(?:number|namba)|how to pay|how do i pay|pay with)\\b/i.test(q);
+      const directKey = isLipaNumberQuestion ? 'payment_guidance'
+        : directLesson.answered && directLesson.featureKeys?.length ? directLesson.featureKeys[0] : null;
       const lessonKey = directKey || await this.intent.classify(q, userId).catch(() => null);
       const lesson = directKey ? directLesson : lessonKey ? answerFromKnowledgeIntent(q, lessonKey) : null;
       const steps = lesson?.text.split('\n').map((line) => line.trim())
