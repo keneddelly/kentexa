@@ -73,6 +73,18 @@ describe('GuideService conversation integrity', () => {
     expect(ai.generate).not.toHaveBeenCalled();
   });
 
+  it('recognizes short payment-verification requests as guided lessons in English', async () => {
+    intent.classify.mockResolvedValue('payment_guidance');
+
+    const answer = await service.ask(77, 'Receipt and order-status verification.');
+
+    expect(intent.classify).toHaveBeenCalledWith('Receipt and order-status verification.', 77);
+    expect(answer.text).toContain('Step 1 of');
+    expect(answer.text).not.toContain('Step 2 of');
+    expect(answer.text).toContain('say “done”');
+    expect(ai.generate).not.toHaveBeenCalled();
+  });
+
   it('forces Series intent when the planner mistakes an AI Series request for a product search', async () => {
     ai.generate
       .mockResolvedValueOnce({ data: { intent: 'product', shouldSearch: true, searchQuery: 'AI', confidence: 'high' } })
