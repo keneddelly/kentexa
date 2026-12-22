@@ -48,3 +48,15 @@ test('Ester guide is a reachable private account destination', () => {
     allowed: false, reason: 'AUTHENTICATION_REQUIRED', page: 'PublicLogin',
   });
 });
+
+
+test('any signed-in account can open service posting; identity verification controls publication in the service flow', () => {
+  for (const roleType of ['buyer', 'seller', 'service_provider', 'agent', 'transport_provider']) {
+    expect(evaluateDestination({ ...context(roleType), page: 'PostService' })).toMatchObject({
+      allowed: true, page: 'PostService', destination: { kind: 'account' },
+    });
+  }
+  expect(evaluateDestination({ page: 'PostService', isAuthenticated: false, roleType: null, capabilities: [] })).toMatchObject({
+    allowed: false, reason: 'AUTHENTICATION_REQUIRED', page: 'PublicLogin',
+  });
+});
