@@ -93,6 +93,24 @@ describe('EsterDiscoveryService', () => {
     expect(services.browse).not.toHaveBeenCalled();
   });
 
+  it('routes service searches correctly when the AI search parser is unavailable', async () => {
+    parser.parse.mockRejectedValue(new Error('parser unavailable'));
+
+    await discovery.discover('I need an electrician');
+
+    expect(services.browse).toHaveBeenCalledWith(expect.objectContaining({ q: 'I need an electrician' }));
+    expect(products.search).not.toHaveBeenCalled();
+  });
+
+  it('routes seller searches to business profiles when the AI search parser is unavailable', async () => {
+    parser.parse.mockRejectedValue(new Error('parser unavailable'));
+
+    await discovery.discover('find camera sellers');
+
+    expect(commerceProfiles.search).toHaveBeenCalled();
+    expect(products.search).not.toHaveBeenCalled();
+  });
+
   it('uses viewer-aware shared semantic retrieval alongside lexical catalogue search', async () => {
     products.search.mockResolvedValue([]);
     unifiedSearch.semanticSearch.mockResolvedValue([{
