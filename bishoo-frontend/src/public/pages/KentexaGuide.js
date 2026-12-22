@@ -15,6 +15,17 @@ function renderMessageText(value) {
 }
 
 /** Private, persistent support thread with Ester. Answers use the approved feature knowledge base. */
+/** Render the small Markdown subset Ester uses without injecting HTML. */
+function renderMessageText(value) {
+  const text = String(value || '');
+  return text.split(/(\\*\\*[^*]+\\*\\*)/g).map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    }
+    return part;
+  });
+}
+
 export default function KentexaGuide({ onNavigate, isLoggedIn, floating = false, onClose, welcomeMessage = '' }) {
   const { t } = useTranslation();
   const [question, setQuestion] = useState('');
