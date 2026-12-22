@@ -16,6 +16,13 @@ test('features that need a phone ask for what is missing; reading never asks', (
   expect(missingForPage('PostDetail-3', { phone: null })).toEqual([]);
 });
 
+// A service post has its own location picker and does not require a WhatsApp number.
+// A new personal account must be able to open the service form first.
+test('new personal accounts can open service posting without phone or saved city', () => {
+  expect(missingForPage('PostService', { phone: null, city: null })).toEqual([]);
+  expect(missingForPage('PostService', { phone: '', city: '' })).toEqual([]);
+});
+
 test('phone and region, then the SMS code; the feature opens after', async () => {
   api.post.mockImplementation((url) => Promise.resolve({ data: url === '/auth/phone/start' ? { ticket: 't1', otpSent: true } : { user: { phone: '255712345678', city: 'Mwanza' } } }));
   const onDone = jest.fn();
