@@ -108,3 +108,12 @@ test('renders live listing cards returned by Ester and opens the real listing de
   fireEvent.click(screen.getByTestId('guide-recommendation-open'));
   expect(onNavigate).toHaveBeenCalledWith('ProductDetail-81');
 });
+test('renders Ester bold Markdown labels as formatted text', async () => {
+  api.get.mockResolvedValue({ data: { remindersEnabled: true, messages: [{
+    id: 7, sender: 'ester', content: 'Open **My Orders** to continue.',
+  }] } });
+  render(<KentexaGuide isLoggedIn onNavigate={() => {}} />);
+  const boldLabel = await screen.findByText('My Orders');
+  expect(boldLabel.tagName).toBe('STRONG');
+  expect(screen.queryByText('**My Orders**')).toBeNull();
+});
