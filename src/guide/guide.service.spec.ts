@@ -100,6 +100,17 @@ describe('GuideService conversation integrity', () => {
     expect(answer.text).toBe('I found an AI Series.');
   });
 
+  it('forces direct Lipa Namba questions into the verified one-step payment lesson', async () => {
+    intent.classify.mockResolvedValue(null);
+
+    const answer = await service.ask(77, 'how to pay with lipa number');
+
+    expect(answer.text).toContain('Step 1 of');
+    expect(answer.text).toContain('My Orders');
+    expect(answer.text).not.toContain('Step 2 of');
+    expect(ai.generate).not.toHaveBeenCalled();
+  });
+
   it('starts guided payment help from short instruction and verification phrases', async () => {
     intent.classify.mockResolvedValue('payment_guidance');
 
