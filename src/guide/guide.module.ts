@@ -11,9 +11,10 @@ import { ClassifiedsModule } from '../classifieds/classifieds.module';
 import { ServicesModule } from '../services/services.module';
 import { SearchModule } from '../search/search.module';
 import { CommerceProfilesModule } from '../commerce-profiles/commerce-profiles.module';
+import { BusinessModule } from '../business/business.module';
 
 @Module({
-  imports: [NotificationsModule, AiModule, ProductsModule, ClassifiedsModule, ServicesModule, SearchModule, CommerceProfilesModule],
+  imports: [NotificationsModule, AiModule, ProductsModule, ClassifiedsModule, ServicesModule, SearchModule, CommerceProfilesModule, BusinessModule],
   controllers: [GuideController],
   providers: [GuideService, EsterAccountCompletionService, EsterDiscoveryService, EsterIntentService],
   exports: [GuideService],

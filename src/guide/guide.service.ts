@@ -5,6 +5,8 @@ import { EsterDiscoveryService } from './ester-discovery.service';
 import { EsterIntentService } from './ester-intent.service';
 import { AiService } from '../ai/ai.service';
 import { AiPromptTemplateService } from '../ai/ai-prompt-templates.service';
+import { ProductsService } from '../products/products.service';
+import type { SellerScope } from '../business/seller-scope.service';
 
 const MAX_QUESTION = 500;
 const INTERNAL_ACTION_PAGES = new Set([
@@ -36,7 +38,55 @@ export class GuideService {
     private readonly intent: EsterIntentService,
     private readonly ai: AiService,
     private readonly prompts: AiPromptTemplateService,
+    private readonly products: ProductsService,
   ) {}
+
+  /**
+   * Read-only seller listing audit. Product retrieval is delegated to the
+   * existing ownership/profile/workspace-scoped ProductsService method.
+   * Only customer-facing listing fields are returned; internal costs and
+   * operational identifiers are deliberately excluded.
+   */
+  async getProductCoaching(sellerId: number, scope: SellerScope, productId?: number) {
+    const products = await this.products.findMyProducts({ id: sellerId } as any, scope.commerceProfileId ?? undefined, scope);
+    const selected = productId ? products.filter((product: any) => Number(product.id) === productId) : products;
+    if (productId && selected.length === 0) {
+      throw new BadRequestException('PRODUCT_NOT_FOUND_IN_ACTIVE_SELLER_CONTEXT');
+    }
+    const listings = selected.slice(0, 50).map((product: any) => {
+      const images = Array.isArray(product.images) ? product.images : [];
+      const description = String(product.description || '').trim();
+      const title = String(product.name || '').trim();
+      const category = String(product.category || '').trim();
+      const price = Number(product.basePrice || 0);
+      const findings: string[] = [];
+      if (title.length < 12) findings.push('Make the product title more specific so buyers can identify it quickly.');
+      if (description.length < 80) findings.push('Add a clearer description covering the product condition, key features and intended use.');
+      if (!category || category.toLowerCase() === 'general') findings.push('Choose the closest accurate product category.');
+      if (images.length === 0) findings.push('Add clear product photos from more than one useful angle.');
+      if (!(price > 0)) findings.push('Add a valid selling price.');
+      if (product.isActive === false || product.isAvailable === false) findings.push('This listing is not currently active and available to buyers.');
+      if (product.stock === 0 && product.productType !== 'digital') findings.push('Stock is zero; update availability or stock before promoting the listing.');
+      return {
+        id: product.id,
+        title,
+        description,
+        category,
+        subcategory: product.subcategory || null,
+        model: product.model || null,
+        price,
+        currency: 'TZS',
+        imageCount: images.length,
+        stock: Number(product.stock || 0),
+        productType: product.productType || 'physical',
+        isActive: Boolean(product.isActive),
+        isAvailable: Boolean(product.isAvailable),
+        findings,
+        status: findings.length ? 'needs_attention' : 'looks_complete',
+      };
+    });
+    return { count: listings.length, truncated: selected.length > listings.length, listings };
+  }
 
   private async ensureThread(userId: number): Promise<void> {
     await this.db.query(
