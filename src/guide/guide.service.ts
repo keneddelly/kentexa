@@ -326,8 +326,11 @@ export class GuideService {
       [userId, q],
     );
 
-    const language = /\b(terminé|d'accord|bonjour|acheter|recherche)\b/i.test(q) ? 'fr'
-      : /\b(i|my|me|how|what|where|please|help|done|okay|yes|step)\b/i.test(q) ? 'en' : 'sw';
+    // Keep conversation-language detection aligned with discovery so the
+    // assistant and its result cards never answer the same French request
+    // in different languages.
+    const language = /\b(terminé|d'accord|bonjour|acheter|cherche|recherche|besoin|produit|service|annonce|caméra|maison|trouver|recommander|je|j'ai)\b/i.test(q) ? 'fr'
+      : /\b(i|my|me|how|what|where|please|help|done|okay|yes|step|need|looking|find|search|buy|purchase|recommend|camera|security|product|service|classified|listing|home|business|people|transport|series|article|reading)\b/i.test(q) ? 'en' : 'sw';
     const normalizedReply = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     // Advance only on an explicit completion acknowledgement. A short message,
     // greeting, thanks, or unrelated question must never complete a tutorial.
