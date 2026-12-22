@@ -6,7 +6,7 @@ import EsterAvatar from '../components/EsterAvatar';
 
 // Render the small Markdown subset Ester uses without injecting HTML.
 function renderMessageText(value) {
-  const parts = String(value || '').split(/(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*)/g);
+  const parts = String(value || '').split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g)
   return parts.map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>;
     if (part.startsWith('*') && part.endsWith('*')) return <em key={index}>{part.slice(1, -1)}</em>;
