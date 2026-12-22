@@ -307,7 +307,7 @@ export class GuideService {
   }
 
   private isGuidanceRequest(question: string): boolean {
-    return /\b(how do i|how can i|how to|teach me|guide me|walk me through|show me how|help me use|explain how|nifanyeje|naanzaje|nawezaje|nifundishe|nisaidie kutumia|nielekeze|jinsi ya|namna ya)\b/i.test(question);
+    return /\\b(how do i|how can i|how to|teach me|guide me|walk me through|show me how|help me use|explain how|instructions?|verification|verify|check (?:my )?(?:order|receipt|payment)|order status|payment status|nifanyeje|naanzaje|nawezaje|nifundishe|nisaidie kutumia|nielekeze|jinsi ya|namna ya|maelekezo|uthibitisho|hakiki|kuangalia hali ya oda)\\b/i.test(question);
   }
 
   /** AI-first conversation flow: understand intent, retrieve trusted Kentexa evidence, then answer naturally. */
