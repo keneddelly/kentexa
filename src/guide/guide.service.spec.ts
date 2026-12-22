@@ -46,6 +46,19 @@ describe('GuideService conversation integrity', () => {
       [77],
     );
   });
+  it('does not let generated AI text rewrite an approved knowledge answer', async () => {
+    ai.generate.mockResolvedValueOnce({ data: {
+      intent: 'support', shouldSearch: false, searchQuery: '', confidence: 'high',
+    } });
+
+    const answer = await service.ask(77, 'POS ni nini?');
+
+    expect(answer.answered).toBe(true);
+    expect(answer.featureKeys).toContain('pos');
+    expect(answer.text).toContain('POS');
+    expect(ai.generate).toHaveBeenCalledTimes(1);
+  });
+
   it('starts a guided lesson with only the first actionable step', async () => {
     intent.classify.mockResolvedValue('place_product_order');
 
