@@ -100,4 +100,14 @@ describe('GuideService conversation integrity', () => {
     expect(answer.text).toBe('I found an AI Series.');
   });
 
+  it('starts guided payment help from short instruction and verification phrases', async () => {
+    intent.classify.mockResolvedValue('payment_guidance');
+
+    const answer = await service.ask(77, 'Receipt and order-status verification.');
+
+    expect(intent.classify).toHaveBeenCalledWith('Receipt and order-status verification.', 77);
+    expect(answer.text).toContain('Step 1 of');
+    expect(answer.text).not.toContain('Step 2 of');
+  });
+
 });
