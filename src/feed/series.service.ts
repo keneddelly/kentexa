@@ -593,79 +593,64 @@ export class SeriesService {
 
   /** Admin-only listing for Kentexa's own series email opt-ins; never used by the legacy audience importer. */
   async adminEmailSubscribers(opts: { search?: string; status?: string; page?: number; limit?: number } = {}) {
-    if (!(await this.ready())) return { rows: [], total: 0, page: 1, limit: 50, counts: { total: 0, active: 0, unsubscribed: 0 } };
+    if (!(await this.ready())) {
+      return { rows: [], total: 0, page: 1, limit: 50, counts: { total: 0, active: 0, unsubscribed: 0 } };
+    }
+
     const page = Math.max(1, Math.floor(Number(opts.page) || 1));
     const limit = Math.min(100, Math.max(1, Math.floor(Number(opts.limit) || 50)));
     const params: any[] = [];
-    const where: string[] = [];
-    const search = String(opts.search || '').trim().slice(0, 254);
-    if (search) { params.push('%' + search.toLowerCase() + '%'); where.push('(lower(sub.email) LIKE 
-    const parsed = verifySeriesEmailToken(rawToken, process.env.JWT_SECRET || '');
-    if (!parsed) return false;
-    const rows = await this.db.query(
-      `UPDATE public.content_series_email_subscription
-          SET status = 'unsubscribed', "updatedAt" = now()
-        WHERE id = $1::int AND "seriesId" = $2::int AND status <> 'unsubscribed'
-        RETURNING id`,
-      [parsed.subscriptionId, parsed.seriesId],
-    );
-    return Array.isArray(rows) && rows.length > 0;
-  }
+    const filters: string[] = [];
 
+    const search = String(opts.search || '').trim().slice(0, 254).toLowerCase();
+    if (search) {
+      params.push(`%${search}%`);
+      const p = params.length;
+      filters.push(`(lower(sub.email) LIKE $${p} OR lower(s.title) LIKE $${p})`);
+    }
 
-}
- + params.length + ' OR lower(s.title) LIKE 
-    const parsed = verifySeriesEmailToken(rawToken, process.env.JWT_SECRET || '');
-    if (!parsed) return false;
-    const rows = await this.db.query(
-      `UPDATE public.content_series_email_subscription
-          SET status = 'unsubscribed', "updatedAt" = now()
-        WHERE id = $1::int AND "seriesId" = $2::int AND status <> 'unsubscribed'
-        RETURNING id`,
-      [parsed.subscriptionId, parsed.seriesId],
-    );
-    return Array.isArray(rows) && rows.length > 0;
-  }
+    if (opts.status === 'active' || opts.status === 'unsubscribed') {
+      params.push(opts.status);
+      filters.push(`sub.status = $${params.length}`);
+    }
 
-
-}
- + params.length + ')'); }
-    if (opts.status === 'active' || opts.status === 'unsubscribed') { params.push(opts.status); where.push('sub.status = 
-    const parsed = verifySeriesEmailToken(rawToken, process.env.JWT_SECRET || '');
-    if (!parsed) return false;
-    const rows = await this.db.query(
-      `UPDATE public.content_series_email_subscription
-          SET status = 'unsubscribed', "updatedAt" = now()
-        WHERE id = $1::int AND "seriesId" = $2::int AND status <> 'unsubscribed'
-        RETURNING id`,
-      [parsed.subscriptionId, parsed.seriesId],
-    );
-    return Array.isArray(rows) && rows.length > 0;
-  }
-
-
-}
- + params.length); }
-    const clause = where.length ? 'WHERE ' + where.join(' AND ') : '';
+    const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
     const countRows: any[] = await this.db.query(
       `SELECT COUNT(*)::int AS total,
-              COUNT(*) FILTER (WHERE status = 'active')::int AS active,
-              COUNT(*) FILTER (WHERE status = 'unsubscribed')::int AS unsubscribed
-         FROM public.content_series_email_subscription`,
+              COUNT(*) FILTER (WHERE sub.status = 'active')::int AS active,
+              COUNT(*) FILTER (WHERE sub.status = 'unsubscribed')::int AS unsubscribed
+         FROM public.content_series_email_subscription sub
+         JOIN public.content_series s ON s.id = sub."seriesId"
+         ${where}`,
+      params,
     );
+
     const total = Number(countRows[0]?.total || 0);
     const listParams = [...params, limit, (page - 1) * limit];
+    const limitParam = params.length + 1;
+    const offsetParam = params.length + 2;
     const rows: any[] = await this.db.query(
       `SELECT sub.id, sub.email, sub.status, sub."consentedAt", sub."createdAt", sub."updatedAt",
               s.id AS "seriesId", s.title AS "seriesTitle"
          FROM public.content_series_email_subscription sub
          JOIN public.content_series s ON s.id = sub."seriesId"
-         ${clause}
+         ${where}
         ORDER BY sub."createdAt" DESC, sub.id DESC
-        LIMIT ${listParams.length - 1} OFFSET ${listParams.length}`,
+        LIMIT $${limitParam} OFFSET $${offsetParam}`,
       listParams,
     );
-    return { rows, total, page, limit, counts: { total, active: Number(countRows[0]?.active || 0), unsubscribed: Number(countRows[0]?.unsubscribed || 0) } };
+
+    return {
+      rows,
+      total,
+      page,
+      limit,
+      counts: {
+        total,
+        active: Number(countRows[0]?.active || 0),
+        unsubscribed: Number(countRows[0]?.unsubscribed || 0),
+      },
+    };
   }
 
   async unsubscribeByEmailToken(rawToken: unknown): Promise<boolean> {
