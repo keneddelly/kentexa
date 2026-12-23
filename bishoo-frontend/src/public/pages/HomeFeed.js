@@ -952,7 +952,12 @@ export const PostCard = ({ post: postProp, isLoggedIn, onNavigate, currentUser, 
   // One KenteXa text style (#374 part E): a title that is not a product's name becomes the bold
   // start of the caption ("Title: text"); the same words twice show once. Display only.
   const commerceBox = price > 0 || !!(entityId && (isProduct || isService));
-  const caption = commerceBox ? { lead: '', text: postText } : formatCaption(headline, postText);
+  // Moments are personal writing: preserve the creator's exact capitalization after publishing.
+  // Keep the shared sentence/shouting formatter for ordinary posts and commerce captions.
+  const isMoment = post.type === 'moment' || post.postType === 'moment';
+  const caption = isMoment
+    ? { lead: headline, text: postText }
+    : (commerceBox ? { lead: '', text: postText } : formatCaption(headline, postText));
   const priceText = formatPrice(price);
   const icon = (d, filled) => (
     <svg width="22" height="22" viewBox="0 0 24 24" fill={filled || 'none'} stroke={filled || INK_TX} strokeWidth="2" aria-hidden="true"><path d={d} /></svg>
