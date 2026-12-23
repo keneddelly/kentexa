@@ -9,6 +9,7 @@ import PlaceSearchField, { placeLabel } from '../components/PlaceSearchField';
 import VerifyIdentityModal from '../components/VerifyIdentityModal';
 import { createSubmissionLock, emptyLocation, locationFromText, normalizeListingError, runOnce, validateImageSelection, validateProductListing } from '../utils/listingForm';
 import { useStudioQueue } from '../components/StudioQueue';
+import { listingImageAlt } from '../utils/listingImageAlt';
 
 const TZ_CITIES = [
   'Dar es Salaam','Mwanza','Arusha','Dodoma','Mbeya','Tanga','Zanzibar',
@@ -914,7 +915,7 @@ const SellerProducts = ({ onNavigate, editProductId, activeProfileId }) => {
                 <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                   {imagePreviews.map((preview, i) => (
                     <div key={i} style={{ position: 'relative' }}>
-                      <img src={preview} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '2px solid #e2e8f0' }} />
+                      <img src={preview} alt={listingImageAlt(form.name, 'product', i)} style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '2px solid #e2e8f0' }} />
                       <button onClick={() => removeImage(i)} style={{ position: 'absolute', top: -6, right: -6, backgroundColor: '#dc2626', color: '#fff', border: 'none', borderRadius: '50%', width: 18, height: 18, cursor: 'pointer', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
                     </div>
                   ))}

@@ -21,6 +21,7 @@ import PlaceSearchField, { placeLabel } from '../components/PlaceSearchField';
 import { identityState, needsIdentityStep, afterIdentitySent } from '../../utils/identityState';
 import useIdentityRefresh from '../../utils/useIdentityRefresh';
 import { useStudioQueue } from '../components/StudioQueue';
+import { listingImageAlt } from '../utils/listingImageAlt';
 
 const getCategories = (t) => [
   { value: 'ufundi',       label: t('post_service.cat_ufundi') },
@@ -231,7 +232,7 @@ const PostService = ({ onNavigate, isLoggedIn = true, currentUser, activeProfile
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
           {imagePreviews.map((src, i) => (
             <div key={i} style={{ position: 'relative', width: 72, height: 72 }}>
-              <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 10 }} />
+              <img src={src} alt={listingImageAlt(form.title, 'service', i)} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 10 }} />
               <button type="button" onClick={() => removeImage(i)} aria-label="x"
                 style={{ position: 'absolute', top: -6, right: -6, backgroundColor: '#dc2626', color: '#fff', border: 'none', borderRadius: '50%',
                   width: 18, height: 18, cursor: 'pointer', fontSize: 11 }}>×</button>
