@@ -12,6 +12,7 @@ import { productLink } from '../utils/shareLinks';
 import ResalePanel from '../components/ResalePanel';
 import { applyPageSeo, absoluteImageUrl } from '../../utils/pageSeo';
 import { formatName, formatText } from '../utils/kentexaText';
+import { listingImageAlt } from '../utils/listingImageAlt';
 
 /** "Uza tena": the reseller's offer in a shared link (/product/42-name?offer=7) for this product. */
 const offerIdFromUrl = (productId) => {
@@ -470,7 +471,7 @@ const ProductDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, productId, 
           <div className="pd-media" style={{ position:'relative', backgroundColor:'#f7f9f9' }}>
             <div style={{ width:'100%', aspectRatio:'1/1', overflow:'hidden', position:'relative' }}>
               {product.images?.[selectedImage] ? (
-                <img src={product.images[selectedImage]} alt={product.name} style={{ width:'100%', height:'100%', objectFit:'cover', display:'block' }} />
+                <img src={product.images[selectedImage]} alt={listingImageAlt(product.name, 'product', selectedImage)} style={{ width:'100%', height:'100%', objectFit:'cover', display:'block' }} />
               ) : (
                 <div style={{ width:'100%', height:'100%', display:'flex', alignItems:'center', justifyContent:'center' }}><Icon d={IC.photo} size={56} color="#cfd9de" /></div>
               )}
@@ -489,7 +490,7 @@ const ProductDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, productId, 
                   <button type="button" key={i} aria-label={`Picha ${i + 1}`} onClick={() => setSelectedImage(i)}
                     style={{ width:56, height:56, padding:0, borderRadius:10, overflow:'hidden', flexShrink:0, cursor:'pointer',
                       border: i === selectedImage ? `2px solid ${B}` : `2px solid ${LINE}`, background:'none' }}>
-                    <img src={img} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                    <img src={img} alt={listingImageAlt(product.name, 'product', i)} loading="lazy" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
                   </button>
                 ))}
               </div>
