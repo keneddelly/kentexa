@@ -13,6 +13,7 @@ import { extname } from 'path';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { v2 as cloudinary } from 'cloudinary';
 import { LIPA_PROOF_FOLDER, lipaProofRef } from '../orders/lipa-proof';
+import { assertUploadedDigitalFile, assertUploadedImage } from './upload-validation';
 
 // ✅ Cloudinary configuration
 cloudinary.config({
@@ -49,6 +50,9 @@ export class UploadController {
     if (!files || files.length === 0) {
       throw new BadRequestException('No files uploaded');
     }
+
+    // Validate every file before sending any of the batch to Cloudinary.
+    await Promise.all(files.map(assertUploadedImage));
 
     const urls: string[] = [];
 
@@ -99,6 +103,7 @@ export class UploadController {
   )
   async uploadPaymentProof(@UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file uploaded');
+    await assertUploadedImage(file);
 
     const result = await new Promise<{ public_id: string; format: string }>((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
@@ -146,6 +151,7 @@ export class UploadController {
   )
   async uploadDigitalFile(@UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file uploaded');
+    await assertUploadedDigitalFile(file);
 
     const format = extname(file.originalname).toLowerCase().replace('.', '');
 
