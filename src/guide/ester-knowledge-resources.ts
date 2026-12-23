@@ -491,6 +491,53 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     actionPage: 'MyProfile',
     labels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
   },
+
+  {
+    key: 'kentexa_founder',
+    phrases: [
+      'who founded kentexa', 'who is the founder of kentexa', 'kentexa founder',
+      'who created kentexa', 'who started kentexa', 'founder of kentexa',
+      'nani mwanzilishi wa kentexa', 'kentexa ilianzishwa na nani', 'nani alianzisha kentexa',
+      'mwanzilishi kentexa ni nani', 'mwenye kentexa ni nani',
+      'qui a fonde kentexa', 'fondateur de kentexa', 'qui a cree kentexa',
+    ],
+    answers: {
+      sw: 'Mwanzilishi mkuu wa Kentexa ni **Kened Delly**, ambaye pia ndiye mwanzilishi wa **Bishoo Intelligence Systems (BIS)**. Kened Delly ni mwanafunzi aliyeacha masomo katika Chuo Kikuu cha Dar es Salaam, School of CONAS. Kwa sasa ndiye mwanzilishi wa BIS, kampuni ya ubunifu inayojihusisha na teknolojia za usalama. Kentexa ni sehemu ya safari yake ya kujenga mtandao unaounganisha watu, biashara, bidhaa, huduma na jumuiya kupitia ugunduzi, mawasiliano na biashara.',
+      en: 'The primary founder of Kentexa is **Kened Delly**, who is also the founder of **Bishoo Intelligence Systems (BIS)**. Kened Delly is a discontinued student of the University of Dar es Salaam, School of CONAS. He is also the founder of BIS, an innovation company focused on security technology. Kentexa is part of his work to build a network connecting people, businesses, products, services, and communities through discovery, communication, and commerce.',
+      fr: 'Le fondateur principal de Kentexa est **Kened Delly**, également fondateur de **Bishoo Intelligence Systems (BIS)**. Kened Delly a interrompu ses études à l’Université de Dar es Salaam, School of CONAS. Il est aussi le fondateur de BIS, une entreprise d’innovation spécialisée dans les technologies de sécurité. Kentexa s’inscrit dans son travail visant à connecter les personnes, les entreprises, les produits, les services et les communautés grâce à la découverte, à la communication et au commerce.',
+    },
+  },
+  {
+    key: 'bishoo_intelligence_systems',
+    phrases: [
+      'what is bishoo intelligence systems', 'what is bis', 'tell me about bis',
+      'who founded bis', 'who founded bishoo intelligence systems',
+      'bis company', 'bishoo intelligence systems founder',
+      'bis ni nini', 'bishoo intelligence systems ni nini', 'nani alianzisha bis',
+      'kampuni ya bis', 'bishoo intelligence systems ilianzishwa na nani',
+      'qu est ce que bis', 'qui a fonde bis', 'bishoo intelligence systems',
+    ],
+    answers: {
+      sw: '**Bishoo Intelligence Systems (BIS)** ni kampuni ya ubunifu inayojihusisha na teknolojia za usalama. Mwanzilishi wake ni **Kened Delly**, ambaye pia ndiye mwanzilishi mkuu wa Kentexa. BIS na Kentexa ni miradi yenye maeneo tofauti: BIS inalenga teknolojia za usalama, wakati Kentexa ni mtandao wa kijamii na biashara unaounganisha watu, biashara, bidhaa, huduma na jumuiya.',
+      en: '**Bishoo Intelligence Systems (BIS)** is an innovation company focused on security technology. It was founded by **Kened Delly**, who is also the primary founder of Kentexa. BIS and Kentexa have different focuses: BIS works in security technology, while Kentexa is a social commerce network connecting people, businesses, products, services, and communities.',
+      fr: '**Bishoo Intelligence Systems (BIS)** est une entreprise d’innovation spécialisée dans les technologies de sécurité. Elle a été fondée par **Kened Delly**, également fondateur principal de Kentexa. BIS et Kentexa ont des domaines différents : BIS se concentre sur les technologies de sécurité, tandis que Kentexa est un réseau social et commercial reliant les personnes, les entreprises, les produits, les services et les communautés.',
+    },
+  },
+  {
+    key: 'kentexa_purpose',
+    phrases: [
+      'why was kentexa created', 'what is the purpose of kentexa', 'why does kentexa exist',
+      'what problem does kentexa solve', 'kentexa mission', 'kentexa vision',
+      'kwa nini kentexa ilianzishwa', 'lengo la kentexa ni nini', 'kusudi la kentexa',
+      'kwa nini kentexa ipo', 'kentexa inalenga nini', 'dhamira ya kentexa',
+      'pourquoi kentexa existe', 'quel est le but de kentexa', 'mission de kentexa', 'vision de kentexa',
+    ],
+    answers: {
+      sw: 'Lengo la Kentexa ni kuunganisha watu, biashara, bidhaa, huduma na jumuiya katika mtandao mmoja wa kijamii na biashara. Inalenga kurahisisha watu kugundua bidhaa na huduma, kuwasiliana, kushiriki maarifa na maudhui, na kufanya shughuli za biashara kwa kutumia zana zinazopatikana kwenye akaunti zao. Haya yanaeleza madhumuni ya jukwaa; kwa maelezo rasmi ya mission na vision, Ester anapaswa kutumia maandishi yaliyoidhinishwa kwenye ukurasa wa About Us wa Kentexa badala ya kubuni kauli mpya.',
+      en: 'Kentexa’s purpose is to connect people, businesses, products, services, and communities in one social commerce network. It aims to make it easier to discover products and services, communicate, share knowledge and content, and carry out commerce using the tools available to each account. This describes the platform’s purpose; for the official mission and vision statements, Ester should rely on the approved wording on Kentexa’s About Us page rather than inventing new statements.',
+      fr: 'Kentexa a pour objectif de connecter les personnes, les entreprises, les produits, les services et les communautés au sein d’un réseau social et commercial. La plateforme vise à faciliter la découverte de produits et services, la communication, le partage de connaissances et de contenus, ainsi que les activités commerciales grâce aux outils accessibles selon chaque compte. Cela décrit l’objectif de la plateforme ; pour les déclarations officielles de mission et de vision, Ester doit reprendre le texte approuvé de la page À propos de Kentexa plutôt que d’en inventer.',
+    },
+  },
 ];
 
 const normalise = (value: string) => value.toLowerCase()
