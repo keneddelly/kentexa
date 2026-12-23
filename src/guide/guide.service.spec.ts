@@ -181,4 +181,24 @@ describe('GuideService conversation integrity', () => {
     expect(answer.text).not.toContain('Step 2 of');
   });
 
+
+  it.each([
+    'Nani mwanzilishi wa Kentexa?',
+    'Kentexa ilianzishwa na nani?',
+    'Who founded Kentexa?',
+  ])('answers verified founder questions without claiming legal ownership: %s', async (question) => {
+    const answer = await service.ask(77, question);
+    expect(answer.answered).toBe(true);
+    expect(answer.featureKeys).toContain('kentexa_founder');
+    expect(answer.text).toContain('Kened Dezdery Francis');
+    expect(answer.text).not.toContain('University of Dar es Salaam');
+  });
+
+  it('describes Kentexa purpose without presenting it as official mission wording', async () => {
+    const answer = await service.ask(77, 'What is the purpose of Kentexa?');
+    expect(answer.answered).toBe(true);
+    expect(answer.featureKeys).toContain('kentexa_purpose');
+    expect(answer.text).toContain('not a quotation');
+  });
+
 });
