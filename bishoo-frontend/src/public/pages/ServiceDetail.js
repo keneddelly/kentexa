@@ -19,6 +19,7 @@ import { serviceLink } from '../utils/shareLinks';
 import { formatText, formatTitle } from '../utils/kentexaText';
 import ListingStatsCard from '../components/ListingStatsCard';
 import { applyPageSeo, absoluteImageUrl } from '../../utils/pageSeo';
+import { listingImageAlt } from '../utils/listingImageAlt';
 
 const B = '#1d4ed8';
 const DK = '#0f1419';
@@ -191,7 +192,7 @@ const ServiceDetail = ({ onNavigate, isLoggedIn, serviceId, currentUser, onOpenM
 
       {ad.images?.length > 0 && (
         <div style={{ position: 'relative', aspectRatio: '4 / 3', maxWidth: '100%', background: '#f7f9f9' }}>
-          <img src={ad.images[0]} alt={ad.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={(e) => { e.target.style.display = 'none'; }} />
+          <img src={ad.images[0]} alt={listingImageAlt(ad.title, 'service')} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={(e) => { e.target.style.display = 'none'; }} />
           <span style={{ position: 'absolute', top: 10, right: 10, width: 38, height: 38, borderRadius: 19, background: 'rgba(255,255,255,0.92)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <WishlistHeart entityType="service" entityId={ad.id} isLoggedIn={isLoggedIn} onNavigate={onNavigate} size={20} />
           </span>
