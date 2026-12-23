@@ -13,6 +13,7 @@ import { extname } from 'path';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { v2 as cloudinary } from 'cloudinary';
 import { LIPA_PROOF_FOLDER, lipaProofRef } from '../orders/lipa-proof';
+import { assertUploadedDigitalFile, assertUploadedImage } from './upload-validation';
 
 // ✅ Cloudinary configuration
 cloudinary.config({
@@ -50,7 +51,7 @@ export class UploadController {
       throw new BadRequestException('No files uploaded');
     }
 
-    const urls: string[] = [];
+    // Validate every file before sending any of the batch to Cloudinary.\n    await Promise.all(files.map(assertUploadedImage));\n\n    const urls: string[] = [];
 
     for (const file of files) {
       // Upload buffer directly to Cloudinary
