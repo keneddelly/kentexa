@@ -7,6 +7,7 @@ import VerifyIdentityModal from '../components/VerifyIdentityModal';
 import { createSubmissionLock, emptyLocation, locationFromText, normalizeListingError, runOnce, validateClassifiedListing, validateImageSelection } from '../utils/listingForm';
 import MyListingStats from '../components/MyListingStats';
 import { useStudioQueue } from '../components/StudioQueue';
+import { listingImageAlt } from '../utils/listingImageAlt';
 
 // Categories fetched from GET /categories (src/categories/categories.data.ts
 // — the single source of truth). This used to be its own independently-
@@ -535,7 +536,7 @@ const SellerClassifieds = ({ onNavigate, isLoggedIn, onLogout, userRole, current
                 <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                   {imagePreviews.map((p, i) => (
                     <div key={i} style={{ position: 'relative' }}>
-                      <img src={p} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '2px solid #e2e8f0' }} />
+                      <img src={p} alt={listingImageAlt(form.title, 'classified', i)} style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '2px solid #e2e8f0' }} />
                       <button onClick={() => removeImage(i)} style={{ position: 'absolute', top: -6, right: -6, backgroundColor: '#dc2626', color: '#fff', border: 'none', borderRadius: '50%', width: 18, height: 18, cursor: 'pointer', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
                     </div>
                   ))}
