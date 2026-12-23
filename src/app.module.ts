@@ -54,7 +54,6 @@ import { KentexaFeeModule } from './kentexa-fee/kentexa-fee.module';
 import { TeamInvitationsModule } from './team-invitations/team-invitations.module';
 import { ContactModule } from './contact/contact.module';
 import { ServiceProvidersModule } from './service-providers/service-providers.module';
-import { EarlyAccessModule } from './early-access/early-access.module';
 import { SearchModule } from './search/search.module';
 import { ShipmentsModule } from './shipments/shipments.module';
 import { DispatchRemindersModule } from './dispatch-reminders/dispatch-reminders.module';
@@ -168,7 +167,6 @@ export const allowDevelopmentSchemaSync =
     TeamInvitationsModule,
     ContactModule,
     ServiceProvidersModule,
-    EarlyAccessModule,
     SearchModule,
     ShipmentsModule,
     DispatchRemindersModule,
@@ -196,7 +194,7 @@ export const allowDevelopmentSchemaSync =
     QuoteRequestsModule,
     SellerAgentPartnersModule,
     // Blanket default rate limit — most controllers had none at all (only
-    // auth/transport/search/early-access separately registered their own
+    // auth/transport/search separately registered their own
     // tighter ThrottlerModule + guard). This adds a global floor via
     // APP_GUARD below without touching those already-protected modules;
     // their own local guard still applies on top, just tighter.
