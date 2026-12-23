@@ -100,6 +100,7 @@ export class UploadController {
   )
   async uploadPaymentProof(@UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file uploaded');
+    await assertUploadedImage(file);
 
     const result = await new Promise<{ public_id: string; format: string }>((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
@@ -147,6 +148,7 @@ export class UploadController {
   )
   async uploadDigitalFile(@UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file uploaded');
+    await assertUploadedDigitalFile(file);
 
     const format = extname(file.originalname).toLowerCase().replace('.', '');
 
