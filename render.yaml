@@ -1,4 +1,4 @@
-# Render Blueprint for Kentexa: the main backend + the Early Access Portal,
+# Render Blueprint for Kentexa: the main backend and frontend,
 # plus a managed Postgres database for the backend.
 #
 # Payment providers (ClickPesa, Selcom) are intentionally left unconfigured —
@@ -12,7 +12,7 @@
 # these) in each service's Environment tab.
 databases:
   - name: kentexa-db
-    plan: free # Render free Postgres is deleted after 90 days of inactivity-free lifetime unless upgraded — fine for a time-boxed early-access period, revisit before then
+    plan: free # Review the database plan and retention policy before production use.
     databaseName: kentexa
     user: kentexa
 
@@ -20,7 +20,7 @@ services:
   - type: web
     name: bishoo-backend
     runtime: node
-    plan: starter # paid — always-on, no free-tier spin-down/cold-start on the OTP + registration API
+    plan: starter # paid — always-on backend service
     # --include=dev is required: NODE_ENV=production below makes npm skip
     # devDependencies by default, but @nestjs/cli (the `nest` build command)
     # lives there and is only needed at build time, not at runtime.
@@ -89,21 +89,6 @@ services:
         fromDatabase:
           name: kentexa-db
           property: database
-
-  - type: web
-    name: kentexa-early-access
-    runtime: node
-    plan: starter # paid — always-on, no free-tier spin-down/cold-start on the landing page itself
-    rootDir: kentexa-early-access
-    buildCommand: npm install && npm run build
-    startCommand: npm run start
-    envVars:
-      - key: NODE_VERSION
-        value: 20.18.0
-      - key: NEXT_PUBLIC_API_URL
-        sync: false # set to the bishoo-backend service's URL once it's deployed (see above)
-      - key: NEXT_PUBLIC_META_PIXEL_ID
-        sync: false # optional — your Meta (Facebook/Instagram) Pixel ID from Events Manager; leave unset to disable Pixel tracking entirely
 
   - type: web
     name: bishoo-frontend
