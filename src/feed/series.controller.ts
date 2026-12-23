@@ -101,6 +101,13 @@ export class SeriesController {
   // ── Admin ──
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
+  @Get('admin/email-subscribers')
+  adminEmailSubscribers(@Query('search') search?: string, @Query('status') status?: string, @Query('page') page?: string, @Query('limit') limit?: string) {
+    return this.series.adminEmailSubscribers({ search, status, page: Number(page) || 1, limit: Number(limit) || 50 });
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
   @Get('admin/all')
   adminList() {
     return this.series.adminList();
