@@ -51,7 +51,10 @@ export class UploadController {
       throw new BadRequestException('No files uploaded');
     }
 
-    // Validate every file before sending any of the batch to Cloudinary.\n    await Promise.all(files.map(assertUploadedImage));\n\n    const urls: string[] = [];
+    // Validate every file before sending any of the batch to Cloudinary.
+    await Promise.all(files.map(assertUploadedImage));
+
+    const urls: string[] = [];
 
     for (const file of files) {
       // Upload buffer directly to Cloudinary
