@@ -3,8 +3,6 @@ import { AppModule } from './app.module';
 import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { EarlyAccessModule } from './early-access/early-access.module';
 import helmet from 'helmet';
 import { trustProxyHops } from './common/trust-proxy';
 import { requestMetricsMiddleware, startEventLoopMonitor } from './metrics/request-metrics';
@@ -22,13 +20,8 @@ async function bootstrap() {
   startEventLoopMonitor();
   app.use(requestMetricsMiddleware);
 
-  // Baseline security headers (X-Frame-Options, HSTS, no-sniff, etc.).
-  // contentSecurityPolicy is off — this is a JSON API plus a Swagger UI
-  // route (/early-access/docs) that needs inline scripts/styles; a default
-  // CSP would break that without a real gain here. crossOriginResourcePolicy
-  // is relaxed so /uploads/* (served below) keeps loading from the
-  // frontend's separate origin — the default 'same-origin' policy would
-  // silently break every product/listing image.
+  // Baseline security headers. crossOriginResourcePolicy is relaxed so /uploads/*
+  // (served below) keeps loading from the frontend's separate origin.
   app.use(
     helmet({
       contentSecurityPolicy: false,
@@ -45,34 +38,22 @@ async function bootstrap() {
   app.enableCors({
     origin: [
       'http://localhost:3000',
-      'http://localhost:3002', // Kentexa Early Access Portal (Next.js dev)
+      'http://localhost:3002',
       'https://kentexa.com',
       'https://www.kentexa.com',
       'https://staging.kentexa.com',
       ...(process.env.STAGE3KR_FRONTEND_ORIGIN
         ? [process.env.STAGE3KR_FRONTEND_ORIGIN]
         : []),
-      'https://earlyaccess.kentexa.com', // Kentexa Early Access Portal (prod custom domain — not yet set up)
-      'https://kentexa-early-access.onrender.com', // Kentexa Early Access Portal (actual Render URL)
-      'https://bishoo-frontend.onrender.com', // Main Kentexa app (actual Render URL)
-      'capacitor://localhost', // Native app WebView — Capacitor's default iOS origin
-      'http://localhost', // Native app WebView — Capacitor's default Android origin
-      'ionic://localhost', // Native app WebView — Capacitor's default iOS origin on older versions
+      'https://earlyaccess.kentexa.com',
+      'https://kentexa-early-access.onrender.com',
+      'https://bishoo-frontend.onrender.com',
+      'capacitor://localhost',
+      'http://localhost',
+      'ionic://localhost',
     ],
     credentials: true,
   });
-
-  // Swagger — scoped to the Early Access module only, not the whole app
-  const earlyAccessDocConfig = new DocumentBuilder()
-    .setTitle('Kentexa Early Access API')
-    .setDescription('Public registration + admin API for the Kentexa Early Access Portal')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const earlyAccessDoc = SwaggerModule.createDocument(app, earlyAccessDocConfig, {
-    include: [EarlyAccessModule],
-  });
-  SwaggerModule.setup('early-access/docs', app, earlyAccessDoc);
 
   // Validation
   app.useGlobalPipes(
