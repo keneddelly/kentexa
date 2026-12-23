@@ -181,4 +181,20 @@ describe('GuideService conversation integrity', () => {
     expect(answer.text).not.toContain('Step 2 of');
   });
 
+  it.each([
+    'Nani mmiliki wa Kentexa?',
+    'Mmiliki wa Kentexa ni nani?',
+    'Kentexa ni ya nani?',
+    'Nani mwanzilishi wa Kentexa?',
+    'Who owns Kentexa?',
+    'Who founded Kentexa?',
+  ])('answers founder and ownership questions deterministically: %s', async (question) => {
+    const answer = await service.ask(77, question);
+
+    expect(answer.answered).toBe(true);
+    expect(answer.featureKeys).toContain('kentexa_founder');
+    expect(answer.text).toContain('Kened Delly');
+    expect(answer.text).toContain('Bishoo Intelligence Systems');
+  });
+
 });
