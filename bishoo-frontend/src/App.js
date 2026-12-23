@@ -198,6 +198,7 @@ const AdminAdvertisers = lazyPage(() => import('./admin/pages/AdminAdvertisers')
 const AdminKentexaFees = lazyPage(() => import('./admin/pages/AdminKentexaFees'));
 const AdminSeries = lazyPage(() => import('./admin/pages/AdminSeries'));
 const AudienceSubscribers = lazyPage(() => import('./admin/pages/AudienceSubscribers'));
+const SeriesEmailSubscribers = lazyPage(() => import('./admin/pages/SeriesEmailSubscribers'));
 const AdminLiveDiscussions = lazyPage(() => import('./admin/pages/AdminLiveDiscussions'));
 const AdminGrowth = lazyPage(() => import('./admin/pages/AdminGrowth'));
 const AdminWriters = lazyPage(() => import('./admin/pages/AdminWriters'));
@@ -1300,6 +1301,7 @@ function App() {
       // Mfululizo na Mada (#410 phase 3).
       case 'AdminSeries': return requireAdmin(<AdminSeries activePage={page} {...adminProps} />);
       case 'AudienceSubscribers': return requireAdmin(<AudienceSubscribers activePage={page} {...adminProps} />);
+      case 'SeriesEmailSubscribers': return requireAdmin(<SeriesEmailSubscribers activePage={page} {...adminProps} />);
       case 'AdminLiveDiscussions': return requireAdmin(<AdminLiveDiscussions activePage={page} {...adminProps} />);
       // Kentexa Growth (issue #510, phase 1): admin only; nothing is sent by the system.
       case 'AdminGrowth': return requireAdmin(<AdminGrowth activePage={page} {...adminProps} />);
