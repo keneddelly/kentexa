@@ -490,7 +490,7 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     },
     actionPage: 'MyProfile',
     labels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
-  },,
+  },
   {
     key: 'kentexa_founder',
     phrases: [
