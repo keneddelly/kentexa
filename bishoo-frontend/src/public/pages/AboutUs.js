@@ -4,7 +4,7 @@ import BackBar from '../components/BackBar';
 import LineIcon from '../components/LineIcon';
 
 const AboutUs = ({ onNavigate }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const team = [
     { name: t('about_us.team1_name'), role: t('about_us.team1_role'), emoji: 'person', desc: t('about_us.team1_desc') },
     { name: t('about_us.team2_name'), role: t('about_us.team2_role'), emoji: 'person', desc: t('about_us.team2_desc') },
@@ -50,6 +50,20 @@ const AboutUs = ({ onNavigate }) => {
       </div>
 
       <div style={{ maxWidth: 800, margin: '0 auto', width: '100%', padding: '0 16px' }}>
+
+        {/* Founder — placed before the mission, as requested. */}
+        <div style={{ backgroundColor: '#fff', borderRadius: 16, padding: '28px 24px', margin: '24px 0 16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+          <h2 style={{ fontSize: 20, fontWeight: 800, color: '#1e293b', margin: '0 0 14px', fontFamily: 'inherit' }}>
+            {({ sw: 'Mwanzilishi wa Kentexa', en: 'The Founder of Kentexa', fr: 'Le fondateur de Kentexa' })[(i18n.language || 'sw').split('-')[0]] || 'The Founder of Kentexa'}
+          </h2>
+          <p style={{ fontSize: 15, color: '#475569', lineHeight: 1.8, margin: 0 }}>
+            {({
+              sw: <><strong>Kened Delly</strong> ndiye mwanzilishi mkuu wa Kentexa na pia mwanzilishi wa <strong>Bishoo Intelligence Systems (BIS)</strong>, kampuni ya ubunifu inayojihusisha na teknolojia za usalama. Kened aliwahi kusoma katika Chuo Kikuu cha Dar es Salaam, School of CONAS, lakini aliacha masomo kabla ya kuyakamilisha. Kupitia Kentexa, analenga kujenga mtandao unaowaunganisha watu, biashara, bidhaa, huduma na jumuiya kupitia ugunduzi, mawasiliano, maarifa na biashara.</>,
+              en: <><strong>Kened Delly</strong> is the primary founder of Kentexa and the founder of <strong>Bishoo Intelligence Systems (BIS)</strong>, an innovation company focused on security technology. He studied at the University of Dar es Salaam, School of CONAS, but discontinued his studies before completing them. Through Kentexa, he aims to build a network connecting people, businesses, products, services and communities through discovery, communication, knowledge and commerce.</>,
+              fr: <><strong>Kened Delly</strong> est le fondateur principal de Kentexa et le fondateur de <strong>Bishoo Intelligence Systems (BIS)</strong>, une entreprise d’innovation spécialisée dans les technologies de sécurité. Il a étudié à l’Université de Dar es Salaam, School of CONAS, mais a interrompu ses études avant de les terminer. Avec Kentexa, il souhaite construire un réseau reliant les personnes, les entreprises, les produits, les services et les communautés grâce à la découverte, à la communication, au partage des connaissances et au commerce.</>,
+            })[(i18n.language || 'sw').split('-')[0]] || 'Kened Delly is the primary founder of Kentexa and the founder of Bishoo Intelligence Systems (BIS), an innovation company focused on security technology.'}
+          </p>
+        </div>
 
         {/* Mission */}
         <div style={{ backgroundColor: '#fff', borderRadius: 16, padding: '28px 24px', margin: '24px 0 16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
