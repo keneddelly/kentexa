@@ -15,6 +15,7 @@ import { formatText, formatTitle } from '../utils/kentexaText';
 import ListingStatsCard from '../components/ListingStatsCard';
 
 import { applyPageSeo, absoluteImageUrl } from '../../utils/pageSeo';
+import { listingImageAlt } from '../utils/listingImageAlt';
 
 /**
  * ClassifiedDetail — one listing (owner 2026-10-26 redesign, same look as the
@@ -300,7 +301,7 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
           <div className="cd-media" style={{ position:'relative', backgroundColor:'#f7f9f9' }}>
             <div style={{ width:'100%', aspectRatio:'4/3', overflow:'hidden', position:'relative', maxHeight:500 }}>
               {classified.images?.[selectedImage] ? (
-                <img src={classified.images[selectedImage]} alt={classified.title} style={{ width:'100%', height:'100%', objectFit:'cover', display:'block' }} />
+                <img src={classified.images[selectedImage]} alt={listingImageAlt(classified.title, 'classified', selectedImage)} style={{ width:'100%', height:'100%', objectFit:'cover', display:'block' }} />
               ) : (
                 <div style={{ width:'100%', height:'100%', display:'flex', alignItems:'center', justifyContent:'center' }}><Icon d={IC.photo} size={56} color="#cfd9de" /></div>
               )}
@@ -325,7 +326,7 @@ const ClassifiedDetail = ({ onNavigate, isLoggedIn, onLogout, userRole, classifi
                   <button type="button" key={i} aria-label={`Picha ${i + 1}`} onClick={() => setSelectedImage(i)}
                     style={{ width:56, height:56, padding:0, borderRadius:10, overflow:'hidden', flexShrink:0, cursor:'pointer',
                       border: i === selectedImage ? `2px solid ${B}` : `2px solid ${LINE}`, background:'none' }}>
-                    <img src={img} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                    <img src={img} alt={listingImageAlt(classified.title, 'classified', i)} loading="lazy" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
                   </button>
                 ))}
               </div>
