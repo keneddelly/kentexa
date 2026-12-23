@@ -1,5 +1,4 @@
 import { BadRequestException } from '@nestjs/common';
-import { fileTypeFromBuffer } from 'file-type';
 import { extname } from 'path';
 
 const IMAGE_TYPES: Record<string, string[]> = {
@@ -47,6 +46,7 @@ async function assertFileSignature(
     throw new BadRequestException(message);
   }
 
+  const { fileTypeFromBuffer } = await import('file-type');
   const detected = await fileTypeFromBuffer(file.buffer);
   if (!detected || !expectedMimeTypes.includes(detected.mime)) {
     throw new BadRequestException(message);
