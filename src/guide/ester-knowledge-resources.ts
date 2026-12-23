@@ -491,6 +491,37 @@ Ne partagez jamais votre code PIN, votre mot de passe ou vos codes de vérificat
     actionPage: 'MyProfile',
     labels: { sw: 'Fungua Wasifu', en: 'Open Profile', fr: 'Ouvrir le profil' },
   },
+
+  {
+    key: 'kentexa_founder',
+    phrases: [
+      'who founded kentexa', 'who is the founder of kentexa', 'kentexa founder',
+      'who created kentexa', 'who started kentexa', 'founder of kentexa',
+      'nani mwanzilishi wa kentexa', 'kentexa ilianzishwa na nani',
+      'nani alianzisha kentexa', 'mwanzilishi kentexa ni nani',
+      'qui a fonde kentexa', 'fondateur de kentexa', 'qui a cree kentexa',
+    ],
+    answers: {
+      sw: 'Mwanzilishi wa Kentexa ni **Kened Dezdery Francis**. Hili linahusu taarifa ya mwanzilishi; si uthibitisho wa umiliki wa kisheria wa kampuni.',
+      en: 'Kentexa was founded by **Kened Dezdery Francis**. This identifies the founder; it is not a statement about the company’s current legal ownership.',
+      fr: 'Kentexa a été fondée par **Kened Dezdery Francis**. Cette réponse identifie le fondateur et ne constitue pas une déclaration sur la propriété juridique actuelle de l’entreprise.',
+    },
+  },
+  {
+    key: 'kentexa_purpose',
+    phrases: [
+      'what is the purpose of kentexa', 'why was kentexa created', 'why does kentexa exist',
+      'what problem does kentexa solve', 'kentexa mission', 'kentexa vision',
+      'lengo la kentexa ni nini', 'kusudi la kentexa', 'kwa nini kentexa ilianzishwa',
+      'kentexa inalenga nini', 'dhamira ya kentexa',
+      'quel est le but de kentexa', 'pourquoi kentexa existe', 'mission de kentexa', 'vision de kentexa',
+    ],
+    answers: {
+      sw: 'Kentexa inalenga kuunganisha watu, biashara, bidhaa, huduma na jumuiya katika mtandao mmoja wa kijamii na biashara. Inaleta pamoja ugunduzi, mawasiliano, kushiriki maarifa, biashara na huduma za kusaidia shughuli za biashara. Huu ni muhtasari wa madhumuni ya jukwaa, si nukuu ya mission au vision rasmi.',
+      en: 'Kentexa aims to connect people, businesses, products, services, and communities in one social commerce network. It brings together discovery, communication, knowledge sharing, commerce, and tools that support business activity. This is a summary of the platform’s purpose, not a quotation of its official mission or vision.',
+      fr: 'Kentexa vise à connecter les personnes, les entreprises, les produits, les services et les communautés au sein d’un réseau social et commercial. La plateforme réunit la découverte, la communication, le partage des connaissances, le commerce et des outils qui soutiennent les activités professionnelles. Il s’agit d’un résumé de son objectif, et non d’une citation de sa mission ou vision officielle.',
+    },
+  },
 ];
 
 const normalise = (value: string) => value.toLowerCase()
