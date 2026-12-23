@@ -37,3 +37,15 @@ test('#374 B: no handle known, the time still shows', async () => {
   await show({ ...base, business: { ...base.business, username: null } });
   expect(screen.getByTestId('post-byline').textContent).toMatch(/^ · /);
 });
+
+test('Moments preserve the creator\'s original capitalization after publishing', async () => {
+  const shout = 'HISTORIA YA BIASHARA AFRIKA NA CHANGAMOTO ZA WAFANYABIASHARA';
+  await show({ ...base, title: shout, body: shout });
+  expect(screen.getByTestId('post-text').textContent).toBe(shout);
+});
+
+test('ordinary posts keep the shared sentence-case formatting', async () => {
+  const shout = 'HISTORIA YA BIASHARA AFRIKA NA CHANGAMOTO ZA WAFANYABIASHARA';
+  await show({ ...base, type: 'announcement', title: '', body: shout });
+  expect(screen.getByTestId('post-text').textContent).toBe('Historia ya biashara afrika na changamoto za wafanyabiashara');
+});
