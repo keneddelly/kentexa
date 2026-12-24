@@ -17,7 +17,7 @@ describe('SalesService — Cash on Delivery', () => {
   let growthInvite: any;
 
   const seller = { id: 1, name: 'Duka Store' } as any;
-  const product = { id: 10, seller, displayPrice: 50_000, sku: 'SKU1', name: 'Item', availableInStore: true } as any;
+  const product = { id: 10, seller, displayPrice: 50_000, costPrice: 12_500, sku: 'SKU1', name: 'Item', availableInStore: true } as any;
 
   beforeEach(() => {
     const mockManager = {
