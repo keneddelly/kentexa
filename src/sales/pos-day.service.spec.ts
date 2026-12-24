@@ -13,7 +13,7 @@ describe('PosDayService — sale-time profit coverage', () => {
         return [{ profit: items.reduce((sum, i) => sum + i.lineTotal - (i.unitCostSnapshot ?? 0) * i.quantity, 0),
           known: known.length, total: items.length }];
       }
-      if (sql.includes('GROUP BY i."productName"')) return [{ name: ' bidhaa', qty: 2 }];
+      if (sql.includes('GROUP BY i."productName"')) return [{ name: 'Item', qty: 2 }];
       if (sql.includes('GROUP BY 1, 2')) return [];
       if (sql.includes("to_regclass('public.pos_shift')")) return [{ ok: false }];
       if (sql.includes('FROM public.pos_expense')) return [];
