@@ -657,4 +657,3 @@ export class SeriesService {
     return Array.isArray(rows) && rows.length > 0;
   }
 }
-}
