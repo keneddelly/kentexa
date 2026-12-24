@@ -74,11 +74,14 @@ export class PosDayService {
     let top: Array<{ name: string; qty: number }> = [];
     if (ids.length) {
       const [p] = await this.db.query(`
-        SELECT COALESCE(SUM((i."unitPrice" - p."costPrice") * i.quantity - COALESCE(i."lineDiscount", 0)), 0) AS profit,
-               COUNT(*) FILTER (WHERE p."costPrice" IS NOT NULL)::int AS known
-          FROM public.sale_item i JOIN public.product p ON p.id = i."productId"
-         WHERE i."saleId" = ANY($1::int[]) AND p."costPrice" IS NOT NULL`, [ids]);
-      profit = Number(p?.known) > 0 ? Math.round(Number(p.profit)) : null;
+        SELECT COALESCE(SUM(i."lineTotal" - i."unitCostSnapshot" * i.quantity), 0) AS profit,
+               COUNT(*) FILTER (WHERE i."unitCostSnapshot" IS NOT NULL)::int AS known,
+               COUNT(*)::int AS total
+          FROM public.sale_item i
+         WHERE i."saleId" = ANY($1::int[])`, [ids]);
+      profit = Number(p?.known) > 0 && Number(p?.known) === Number(p?.total) ? Math.round(Number(p.profit)) : null;
+      var profitCoverage = { knownItems: Number(p?.known) || 0, totalItems: Number(p?.total) || 0,
+        complete: Number(p?.known) > 0 && Number(p?.known) === Number(p?.total) };
       top = (await this.db.query(`
         SELECT i."productName" AS name, SUM(i.quantity)::int AS qty FROM public.sale_item i
          WHERE i."saleId" = ANY($1::int[]) GROUP BY i."productName" ORDER BY qty DESC, name ASC LIMIT 5`, [ids]))
@@ -112,6 +115,7 @@ export class PosDayService {
       total: Math.round(total),
       byMethod: sumByMethod(sales),
       profit,
+      profitCoverage: ids.length ? profitCoverage : { knownItems: 0, totalItems: 0, complete: true },
       top,
       byCashier,
       expenses,
