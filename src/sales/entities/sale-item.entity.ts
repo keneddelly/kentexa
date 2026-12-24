@@ -47,4 +47,9 @@ export class SaleItem {
 
   @Column('decimal', { precision: 12, scale: 2 })
   lineTotal: number;
+
+  // Immutable unit acquisition cost captured when the sale is created.
+  // NULL means the historical cost was not known; never infer it from today's product cost.
+  @Column('decimal', { precision: 12, scale: 2, nullable: true })
+  unitCostSnapshot: number | null;
 }
