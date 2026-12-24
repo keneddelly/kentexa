@@ -179,6 +179,7 @@ export class SalesService {
           unitPrice,
           lineDiscount,
           lineTotal,
+          unitCostSnapshot: product.costPrice == null ? null : Number(product.costPrice),
         });
         items.push(item);
       }
