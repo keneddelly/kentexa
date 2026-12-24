@@ -87,6 +87,7 @@ describe('SalesService — Cash on Delivery', () => {
     expect(result.amountPaid).toBe(20_000);
     expect(result.balanceDue).toBe(30_000);
     expect(result.changeDue).toBe(0);
+    expect(result.items[0].unitCostSnapshot).toBe(12_500);
   });
 
   it('rejects a COD sale where amountPaid exceeds the total', async () => {
