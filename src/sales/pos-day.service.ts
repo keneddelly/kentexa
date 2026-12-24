@@ -71,6 +71,7 @@ export class PosDayService {
     const ids = sales.map((s) => Number(s.id));
     const total = sales.reduce((sum, s) => sum + Number(s.total || 0), 0);
     let profit: number | null = null;
+    let profitCoverage = { knownItems: 0, totalItems: 0, complete: true };
     let top: Array<{ name: string; qty: number }> = [];
     if (ids.length) {
       const [p] = await this.db.query(`
@@ -80,8 +81,8 @@ export class PosDayService {
           FROM public.sale_item i
          WHERE i."saleId" = ANY($1::int[])`, [ids]);
       profit = Number(p?.known) > 0 && Number(p?.known) === Number(p?.total) ? Math.round(Number(p.profit)) : null;
-      var profitCoverage = { knownItems: Number(p?.known) || 0, totalItems: Number(p?.total) || 0,
-        complete: Number(p?.known) > 0 && Number(p?.known) === Number(p?.total) };
+      profitCoverage = { knownItems: Number(p?.known) || 0, totalItems: Number(p?.total) || 0,
+        complete: Number(p?.known) === Number(p?.total) };
       top = (await this.db.query(`
         SELECT i."productName" AS name, SUM(i.quantity)::int AS qty FROM public.sale_item i
          WHERE i."saleId" = ANY($1::int[]) GROUP BY i."productName" ORDER BY qty DESC, name ASC LIMIT 5`, [ids]))
