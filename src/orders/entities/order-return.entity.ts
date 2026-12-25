@@ -48,10 +48,10 @@ export class OrderReturn {
   status: OrderReturnStatus;
 
   @Column({ type: 'int', nullable: true })
-  approvedByUserId: number | null;
+  reviewedByUserId: number | null;
 
   @Column({ type: 'timestamptz', nullable: true })
-  approvedAt: Date | null;
+  reviewedAt: Date | null;
 
   @Column({ type: 'int', nullable: true })
   receivedByUserId: number | null;
