@@ -214,12 +214,14 @@ export class OrderReturnsService {
     if (role?.roleType !== AccountRoleType.TRANSPORT_PROVIDER) throw new ForbiddenException('Active transport-provider role required.');
     return this.dataSource.transaction(async (manager) => {
       const [assignment] = await manager.query(
-        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId"
+        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",p.status::text AS "providerStatus"
            FROM public.order_return_transport_assignment a
-           WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
+           JOIN public.transport_provider p ON p.id=a."providerId"
+          WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
       );
       if (!assignment) throw new NotFoundException('Reverse assignment not found.');
       if (Number(assignment.providerId) !== Number(role.profileId)) throw new ForbiddenException('This assignment belongs to another transport provider.');
+      if (!['verified', 'active'].includes(assignment.providerStatus)) throw new ForbiddenException('This transport provider is no longer active.');
       if (assignment.status === (accept ? 'accepted' : 'declined')) return this.getReturn(manager, Number(assignment.returnId));
       if (assignment.status !== 'offered') throw new ConflictException('This assignment is no longer awaiting a response.');
       await manager.query(
@@ -245,6 +247,7 @@ export class OrderReturnsService {
       );
       if (!assignment) throw new NotFoundException('Reverse assignment not found.');
       if (Number(assignment.providerId) !== Number(role.profileId)) throw new ForbiddenException('Only the assigned carrier can collect this return.');
+      if (!['verified', 'active'].includes(assignment.providerStatus)) throw new ForbiddenException('This transport provider is no longer active.');
       const [ret] = await manager.query(`SELECT id,status,"buyerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)]);
       if (!ret) throw new NotFoundException('Return not found.');
       if (assignment.status === 'collected' || assignment.status === 'in_transit') return this.getReturn(manager, Number(ret.id));
@@ -275,6 +278,7 @@ export class OrderReturnsService {
       );
       if (!assignment) throw new NotFoundException('Reverse assignment not found.');
       if (Number(assignment.providerId) !== Number(role.profileId)) throw new ForbiddenException('Only the assigned carrier can deliver this return.');
+      if (!['verified', 'active'].includes(assignment.providerStatus)) throw new ForbiddenException('This transport provider is no longer active.');
       const [ret] = await manager.query(`SELECT id,status,"sellerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)]);
       if (!ret) throw new NotFoundException('Return not found.');
       if (assignment.status === 'delivered') return this.getReturn(manager, Number(ret.id));
