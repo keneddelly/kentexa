@@ -161,6 +161,13 @@ export async function syncQueue({ post, isSameTill }) {
   out.left = remaining.filter((e) => e.status !== 'failed').length;
   return out;
 }
+/** Re-open a rejected sale for an explicit cashier retry after resolving its cause. */
+export async function retryFailed(clientSaleId) {
+  const entry = await get('queue', clientSaleId);
+  if (!entry || entry.status !== 'failed') return false;
+  await put('queue', clientSaleId, { ...entry, status: 'waiting', error: null, retriedAt: new Date().toISOString() });
+  return true;
+}
 export async function dropFailed(clientSaleId) { await del('queue', clientSaleId); }
 
 // ── Sales put aside ("Weka kando") ────────────────────────────────────────
