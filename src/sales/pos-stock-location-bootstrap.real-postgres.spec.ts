@@ -123,6 +123,18 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
       WHERE "productId"=$1 AND "eventType"='reconcile'`, [productId]))[0].outcome).toBe('mismatch');
   });
 
+  it('marks a matching quantity as inconsistent when its outlet no longer belongs to the workspace', async () => {
+    const { productId, locationId } = await fixture(6);
+    await service.bootstrapLocation(1, 2, {
+      productId, stockLocationId: locationId, operationKey: '123e4567-e89b-42d3-a456-426614174016',
+    }, scope);
+    await ds.query('UPDATE public.pos_outlet SET "workspaceId"=11 WHERE id=(SELECT "outletId" FROM public.pos_stock_location WHERE id=$1)', [locationId]);
+    const result = await service.reconcileLocation(1, 2, {
+      productId, operationKey: '123e4567-e89b-42d3-a456-426614174017',
+    }, scope);
+    expect(result).toMatchObject({ consistent: false, productStock: 6, locationTotal: 6, invalidLocationCount: 1, delta: 0 });
+  });
+
   it('does not bootstrap a legacy product without an explicit workspace', async () => {
     const [product] = await ds.query(`INSERT INTO public.product ("sellerId","workspaceId",stock)
       VALUES (1,NULL,4) RETURNING id`);
