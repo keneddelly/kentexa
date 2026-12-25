@@ -153,6 +153,18 @@ test('offline installed till restores only its own cached stock locations for a 
   expect(api.get).not.toHaveBeenCalled();
 });
 
+test('offline installed till refuses checkout when stock-location metadata has never been cached', async () => {
+  saveSession({ userId: 70, accountRoleId: 7, shopName: 'BIS Store', cashier: 'Asha' });
+  await saveCatalog([{ id: 1, name: 'Sukari 1kg', price: 3200, stock: 48 }]);
+  render(<POS onNavigate={jest.fn()} offlineBoot />);
+  fireEvent.click(await screen.findByTestId('pos-product-1'));
+  fireEvent.click(screen.getByTestId('pos-pay'));
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  expect(await screen.findByText(/Unganisha mtandao kwanza ili POS ithibitishe/)).toBeInTheDocument();
+  expect(await listQueue()).toHaveLength(0);
+  expect(api.post).not.toHaveBeenCalled();
+});
+
 test('Weka kando keeps the cart aside and brings it back', async () => {
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
   fireEvent.click(await screen.findByTestId('pos-product-1'));
