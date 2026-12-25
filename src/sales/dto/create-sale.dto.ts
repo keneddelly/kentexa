@@ -105,5 +105,9 @@ export class CreateSaleDto {
   // "Badilisha mhudumu" (owner 2026-11-03): the cashier on duty at the till (checked by the server).
   @IsOptional()
   @IsInt()
+  stockLocationId?: number;
+
+  @IsOptional()
+  @IsInt()
   cashierUserId?: number;
 }
