@@ -488,22 +488,21 @@ export class SalesService {
            FROM public.parcel p JOIN public."order" o ON o.id = p."orderId"
           WHERE p."saleId" = $1 AND o.source::text = 'seller_shipment' AND o.status::text <> 'cancelled'
           ORDER BY p.id FOR UPDATE OF o, p`, [sale.id]);
-      const linked = linkedRows.find((row: any) =>
+      const linkedOpenRows = linkedRows.filter((row: any) =>
         row.paymentMethod === 'cod' && !row.codBalanceCollected);
-      const linkedOpen = !!linked;
+      const linkedOpen = linkedOpenRows.length > 0;
       if (linkedOpen) {
         // Lock every parcel/task associated with this sale: legacy data can contain
         // more than one parcel for an order, so checking only the newest could miss
         // an Agent who already claimed an older direct-delivery task.
-        const parcelIds = linkedRows.map((row: any) => Number(row.parcelId));
+        const parcelIds = linkedOpenRows.map((row: any) => Number(row.parcelId));
         const tasks: any[] = parcelIds.length
           ? await em.query(
             `SELECT id, status, "servicePath" FROM public.parcel_pickup_task
               WHERE "parcelId" = ANY($1::int[]) AND status IN ('requested','claimed','collected','awaiting_hub')
               ORDER BY "parcelId", id FOR UPDATE`, [parcelIds])
           : [];
-        const officeHandles = linkedRows.some((row: any) =>
-          row.paymentMethod === 'cod' && !row.codBalanceCollected && !!row.officeHandles);
+        const officeHandles = linkedOpenRows.some((row: any) => !!row.officeHandles);
         const agentHolds = tasks.some((task: any) =>
           task.servicePath === 'direct_delivery' && ['claimed', 'collected'].includes(task.status));
         if (officeHandles || agentHolds) {
@@ -522,7 +521,9 @@ export class SalesService {
       await em.query(
         `UPDATE public.sale SET "amountPaid" = total, "balanceDue" = 0, payments = $2::jsonb
           WHERE id = $1`, [sale.id, JSON.stringify(history)]);
-      if (linkedOpen) await recordSellerCodReceived(em, Number(linked.id));
+      for (const orderId of new Set(linkedOpenRows.map((row: any) => Number(row.id)))) {
+        await recordSellerCodReceived(em, orderId);
+      }
       sale.amountPaid = sale.total;
       sale.balanceDue = 0;
       sale.payments = history;
