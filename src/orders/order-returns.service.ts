@@ -61,6 +61,16 @@ export class OrderReturnsService {
         [orderId],
       );
       if (active[0]) throw new ConflictException('An active return already exists for this order.');
+      const [returned] = await manager.query(
+        `SELECT COALESCE(SUM(i.quantity),0)::int AS quantity
+           FROM public.order_return_item i
+           JOIN public.order_return r ON r.id=i."returnId"
+          WHERE r."orderId"=$1 AND r.status NOT IN ('rejected')`,
+        [orderId],
+      );
+      if (Number(returned?.quantity || 0) + requestedQty > Number(order.quantity)) {
+        throw new ConflictException('Requested quantity exceeds the remaining returnable order quantity.');
+      }
 
       const inserted = await manager.query(
         `INSERT INTO public.order_return ("orderId","buyerId","sellerId","requestKey",reason,status)
@@ -108,9 +118,11 @@ export class OrderReturnsService {
   }
 
   async markInTransit(returnId: number, actorId: number, role: RoleContext, evidenceRef?: string) {
-    if (![AccountRoleType.ADMIN, AccountRoleType.MANAGER, AccountRoleType.AGENT,
-      AccountRoleType.SUPER_AGENT, AccountRoleType.TRANSPORT_PROVIDER].includes(role?.roleType as any)) {
-      throw new ForbiddenException('Authorized logistics role required.');
+    // Until reverse-return assignments are linked to a verified provider/hub,
+    // only platform operations may advance this transition. A role alone is
+    // not proof that the caller has custody of this specific return.
+    if (role?.roleType !== AccountRoleType.ADMIN && role?.roleType !== AccountRoleType.MANAGER) {
+      throw new ForbiddenException('A verified return-custody assignment is required.');
     }
     return this.transition(returnId, actorId, role.roleType, OrderReturnStatus.APPROVED,
       OrderReturnStatus.IN_TRANSIT, 'return_dispatched', evidenceRef);
