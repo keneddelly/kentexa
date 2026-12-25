@@ -20,6 +20,8 @@ describe('PosDayService historical cost reporting', () => {
   it('reports profit only when every sold item has an immutable cost snapshot', async () => {
     const complete = harness(2, 2, 4200);
     await expect(complete.service.today(1, 7)).resolves.toMatchObject({ profit: 4200 });
+    const profitSql = complete.query.mock.calls.find(([sql]) => String(sql).includes('item_cost'))?.[0] as string;
+    expect(profitSql).toContain('GREATEST(s."discountAmount" - ic."lineDiscount", 0)');
 
     const legacy = harness(2, 1, 2100);
     await expect(legacy.service.today(1, 7)).resolves.toMatchObject({ profit: null });
