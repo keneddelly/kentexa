@@ -33,7 +33,7 @@ export class SalesController {
   ) {}
 
   // ── POS part 2 (owner approved 2026-11-03): Leo, Matumizi, Zamu. Declared before ':id'. ──
-  private async till(req: any, ctx: RoleContext, perm: 'canOperatePOS' | 'canViewRevenue' = 'canOperatePOS') {
+  private async till(req: any, ctx: RoleContext, perm: 'canOperatePOS' | 'canViewRevenue' | 'canManageInventory' = 'canOperatePOS') {
     const sellerId = await this.sellerScope.resolve(req.user, perm);
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, ctx);
     return { sellerId, scope };
