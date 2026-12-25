@@ -3855,7 +3855,7 @@ export class OrdersService {
         -Number(result.order.quantity || 1),
         InventoryMovementReason.ORDER_CANCELLED,
         { referenceType: 'order', referenceId: id, userId: user.id },
-      );
+      ).catch((e: any) => console.error(`Legacy stock restoration on cancel failed for order #${id}:`, e?.message));
     }
     return { message: 'Order cancelled successfully' };
   }
@@ -4279,7 +4279,10 @@ export class OrdersService {
                 "productId", quantity, "sellerId", "buyerId"
            FROM public."order" WHERE id = $1 FOR UPDATE`, [orderId]);
       if (!o) throw new NotFoundException('Order not found');
-      if (o.status === OrderStatus.CANCELLED) return { o, replay: true, parcels: 0, hadAllocation: true };
+      if (o.status === OrderStatus.CANCELLED) {
+        const hadAllocation = await this.reverseOrderStockAllocation(m, orderId, admin?.id ?? null);
+        return { o, replay: true, parcels: 0, hadAllocation };
+      }
       if ([OrderStatus.DELIVERED, OrderStatus.COMPLETED].includes(o.status)) {
         throw new BadRequestException('Oda hii imeshafikishwa kwa mnunuzi; haiwezi kufutwa.');
       }
