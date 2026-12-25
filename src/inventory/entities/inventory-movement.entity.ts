@@ -46,7 +46,7 @@ export class InventoryMovement {
   // the referenced table varies by reason, same pattern as
   // Classified/Product.commerceProfileId elsewhere in this codebase.
   @Column({ type: 'varchar', nullable: true })
-  referenceType: 'order' | 'sale' | 'order_return' | null;
+  referenceType: 'order' | 'sale' | 'order_return' | 'pos_location_receipt' | null;
 
   @Column({ type: 'int', nullable: true })
   referenceId: number | null;
