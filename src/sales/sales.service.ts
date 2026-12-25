@@ -38,16 +38,24 @@ const CLIENT_SALE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]
  * A split payment, checked: each part a known method and a positive amount. The sale's
  * paymentMethod is the largest part; amountPaid is the sum. Null when none was sent.
  */
+const MAX_SALE_AMOUNT = 9_999_999_999.99;
+
 export function normalizePayments(raw: unknown): { method: string; amount: number; reference: string | null }[] | null {
   if (raw == null) return null;
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > 6) throw new BadRequestException(POS_MESSAGES.badPayments);
-  return raw.map((p: any) => {
+  const normalized = raw.map((p: any) => {
     const method = String(p?.method || '');
     const amount = Math.round(Number(p?.amount) * 100) / 100;
-    if (!PAY_METHODS.includes(method) || !Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_MESSAGES.badPayments);
+    if (!PAY_METHODS.includes(method) || !Number.isFinite(amount) || amount <= 0 || amount > MAX_SALE_AMOUNT) {
+      throw new BadRequestException(POS_MESSAGES.badPayments);
+    }
     const reference = typeof p?.reference === 'string' && p.reference.trim() ? p.reference.trim().slice(0, 60) : null;
     return { method, amount, reference };
   });
+  const total = Math.round(normalized.reduce((sum, part) => sum + part.amount, 0) * 100) / 100;
+  // sale.amountPaid is numeric(12,2); reject overflow before the database write.
+  if (!Number.isFinite(total) || total > MAX_SALE_AMOUNT) throw new BadRequestException(POS_MESSAGES.badPayments);
+  return normalized;
 }
 
 @Injectable()
