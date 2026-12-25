@@ -18,9 +18,9 @@ describe('OrderReturnsService safety gates', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
-  it('does not allow a seller to classify an item as sellable before location-aware stock posting exists', async () => {
+  it('rejects unknown inspection dispositions before opening a transaction', async () => {
     await expect(service.inspectReturn(
-      1, 2, 2, OrderReturnDisposition.RESTOCK, 'Looks good',
+      1, 2, 2, 'sellable-but-unknown' as OrderReturnDisposition, 'Looks good',
     )).rejects.toBeInstanceOf(BadRequestException);
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
