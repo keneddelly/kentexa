@@ -166,11 +166,11 @@ suite('POS order return lifecycle: real PostgreSQL', () => {
     const providerRole = { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: provider.id } as any;
     await service.respondReverseCarrierAssignment(assignmentId, 3, providerRole, true);
     await service.collectReverseReturn(assignmentId, 3, providerRole,
-      'https://cdn.kentexa.com/returns/collection-10.jpg');
+      'https://res.cloudinary.com/kentexa/image/upload/returns/collection-10.jpg');
     await service.deliverReverseReturn(assignmentId, 3, providerRole,
-      'https://cdn.kentexa.com/returns/delivery-10.jpg');
+      'https://res.cloudinary.com/kentexa/image/upload/returns/delivery-10.jpg');
     await service.confirmSellerReceipt(requested.id, 2, 2,
-      'https://cdn.kentexa.com/returns/seller-receipt-10.jpg');
+      'https://res.cloudinary.com/kentexa/image/upload/returns/seller-receipt-10.jpg');
 
     const [ret] = await ds.query('SELECT status FROM public.order_return WHERE id=$1', [requested.id]);
     expect(ret.status).toBe('received');
