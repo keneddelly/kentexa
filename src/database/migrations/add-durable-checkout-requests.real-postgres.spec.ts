@@ -108,6 +108,25 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
     `, [request.id])).rejects.toThrow();
   });
 
+  it('requires claim ownership only while a line is processing', async () => {
+    await up();
+    const [request] = await ds.query(`
+      INSERT INTO public.checkout_request ("buyerId","checkoutKey","payloadHash")
+      VALUES (1,'checkout-claim',repeat('a',64)) RETURNING id
+    `);
+    await expect(ds.query(`
+      INSERT INTO public.checkout_request_line ("checkoutRequestId","lineIndex","lineHash",status)
+      VALUES ($1,0,repeat('b',64),'processing')
+    `, [request.id])).rejects.toThrow();
+    await expect(ds.query(`
+      INSERT INTO public.checkout_request_line ("checkoutRequestId","lineIndex","lineHash",status,"claimToken")
+      VALUES ($1,0,repeat('b',64),'processing',repeat('c',32))
+    `, [request.id])).resolves.toHaveLength(1);
+    await expect(ds.query(`
+      UPDATE public.checkout_request_line SET status='pending' WHERE "checkoutRequestId"=$1
+    `, [request.id])).resolves.toHaveLength(1);
+  });
+
   it('protects referenced buyers and orders, validates hashes, and blocks destructive rollback', async () => {
     await up();
     const [request] = await ds.query(`
