@@ -180,7 +180,7 @@ export class OrderReturnsService {
     this.assertAdmin(role);
     if (!Number.isSafeInteger(providerId) || providerId < 1) throw new BadRequestException('A valid transport provider is required.');
     return this.dataSource.transaction(async (manager) => {
-      const [ret] = await manager.query(`SELECT id,status FROM public.order_return WHERE id=$1 FOR UPDATE`, [returnId]);
+      const [ret] = await manager.query(`SELECT id,status,"buyerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [returnId]);
       if (!ret) throw new NotFoundException('Return not found');
       if (ret.status !== OrderReturnStatus.APPROVED) throw new ConflictException('Only an approved return can be assigned to a carrier.');
       const [provider] = await manager.query(
@@ -205,7 +205,7 @@ export class OrderReturnsService {
         [returnId, providerId, hubId ?? null, actorId, note?.trim() || null],
       ));
       await this.recordEvent(manager, returnId, 'reverse_carrier_offered', `reverse-offer:${assignment.id}`,
-        actorId, role.roleType, 'buyer', 'transport', note?.trim() || null);
+        actorId, role.roleType, 'buyer', 'transport', note?.trim() || null, null, hubId ?? null, Number(assignment.id), providerId, Number(ret.buyerId), providerId);
       return this.getReturn(manager, returnId);
     });
   }
