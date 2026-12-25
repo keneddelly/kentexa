@@ -982,6 +982,7 @@ export class ProductsService {
       referenceType?: 'order' | 'sale' | null;
       referenceId?: number | null;
       userId?: number | null;
+      manager?: EntityManager;
     } = {},
   ) {
     return this.inventory.adjustStock(id, -quantity, reason, opts);
