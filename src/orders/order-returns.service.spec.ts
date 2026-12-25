@@ -110,6 +110,28 @@ describe('OrderReturnsService safety gates', () => {
     expect(manager.query).toHaveBeenCalledTimes(2);
   });
 
+  it('links carrier acceptance and decline audit events to the reverse assignment', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{
+          id: 8, returnId: 7, status: 'offered', providerId: 44, hubId: 3,
+          providerStatus: 'verified',
+        }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await service.respondReverseCarrierAssignment(
+      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any,
+      true, 'Accepted',
+    );
+    expect(manager.query.mock.calls[2][1]).toEqual([
+      7, 'reverse_carrier_accepted', 'reverse-response:8', 501,
+      AccountRoleType.TRANSPORT_PROVIDER, 'buyer', 'transport', 'Accepted',
+      null, 3, 8, 44, null, 44,
+    ]);
+  });
+
   it('records buyer-to-carrier custody only for the assigned active provider after acceptance', async () => {
     const manager = {
       query: jest.fn()
