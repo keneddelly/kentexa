@@ -328,6 +328,62 @@ export class PosStockService {
    * updates Product.stock, the selected location balance, receipt, item rows,
    * and inventory movements.
    */
+  async setOnlineFulfilmentLocation(sellerId: number, userId: number, body: any, scope?: SellerScope) {
+    const workspaceId = Number(scope?.workspaceId);
+    const productId = Number(body?.productId);
+    const stockLocationId = Number(body?.stockLocationId);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0 ||
+      !Number.isSafeInteger(productId) || productId <= 0 ||
+      !Number.isSafeInteger(stockLocationId) || stockLocationId <= 0) {
+      throw new BadRequestException('Choose a valid workspace, product and online fulfilment location.');
+    }
+    const [schema] = await this.db.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='pos_product_stock_configuration'
+           AND column_name='onlineFulfilmentLocationId'
+      ) AS ok
+    `);
+    if (!schema?.ok) throw new BadRequestException('Online fulfilment location configuration is not installed yet.');
+
+    return this.db.transaction(async (manager) => {
+      const [product] = queryRows(await manager.query(`
+        SELECT id,stock,"sellerId","workspaceId" FROM public.product WHERE id=$1::int FOR UPDATE
+      `, [productId]));
+      if (!product) throw new NotFoundException('Product not found.');
+      if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+        throw new ForbiddenException('Product does not belong to this seller workspace.');
+      }
+      const [configuration] = queryRows(await manager.query(`
+        SELECT status FROM public.pos_product_stock_configuration
+         WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
+      `, [productId, workspaceId]));
+      if (!configuration) throw new ConflictException('Bootstrap this product before selecting its online fulfilment location.');
+      if (configuration.status !== 'prepared') {
+        throw new ConflictException('Online fulfilment location can only be changed before product activation.');
+      }
+      const [location] = queryRows(await manager.query(`
+        SELECT l.id FROM public.pos_stock_location l
+        JOIN public.pos_outlet o ON o.id=l."outletId"
+        WHERE l.id=$1::int AND l.status='active' AND o.status='active'
+          AND o."workspaceId"=$2::int FOR UPDATE OF l,o
+      `, [stockLocationId, workspaceId]));
+      if (!location) throw new ForbiddenException('Online fulfilment location is not active in the authenticated workspace.');
+      await this.assertLocationStockConsistent(manager, productId, workspaceId, Number(product.stock));
+      const [balance] = queryRows(await manager.query(`
+        SELECT id FROM public.pos_stock_balance
+         WHERE "productId"=$1::int AND "stockLocationId"=$2::int FOR UPDATE
+      `, [productId, stockLocationId]));
+      if (!balance) throw new ConflictException('The product has no stock balance at the selected fulfilment location.');
+      await manager.query(`
+        UPDATE public.pos_product_stock_configuration
+           SET "onlineFulfilmentLocationId"=$3::int,"updatedAt"=now()
+         WHERE "productId"=$1::int AND "workspaceId"=$2::int AND status='prepared'
+      `, [productId, workspaceId, stockLocationId]);
+      return { productId, onlineFulfilmentLocationId: stockLocationId, activated: false };
+    });
+  }
+
   async receiveAtLocation(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.assertLocationReceivingTablesReady();
     const workspaceId = Number(scope?.workspaceId);
