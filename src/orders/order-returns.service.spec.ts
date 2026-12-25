@@ -26,8 +26,8 @@ describe('OrderReturnsService safety gates', () => {
   });
 
   it('rejects free-text custody evidence instead of accepting an arbitrary reference', async () => {
-    await expect(service.markInTransit(
-      1, 99, { roleType: AccountRoleType.ADMIN } as any, 'evidence-ref-123',
+    await expect(service.confirmSellerReceipt(
+      1, 99, 99, 'evidence-ref-123',
     )).rejects.toBeInstanceOf(BadRequestException);
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
@@ -38,9 +38,7 @@ describe('OrderReturnsService safety gates', () => {
       'https://example.com/returns/proof.jpg',
       'https://res.cloudinary.com.evil.example/kentexa/image/upload/returns/proof.jpg',
     ]) {
-      await expect(service.markInTransit(
-        1, 99, { roleType: AccountRoleType.ADMIN } as any, value,
-      )).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.confirmSellerReceipt(1, 99, 99, value)).rejects.toBeInstanceOf(BadRequestException);
     }
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
