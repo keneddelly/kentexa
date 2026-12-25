@@ -142,6 +142,15 @@ describe('OrdersService.adminCancel', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('does not reverse an allocation on replay of an order cancelled by another workflow', async () => {
+    const t = build(order({ status: 'cancelled' }));
+    t.raw.reverseOrderStockAllocation = jest.fn();
+    await expect(t.svc.adminCancel(9, { id: 1 } as any, 'replay', admin))
+      .resolves.toMatchObject({ replay: true });
+    expect(t.raw.reverseOrderStockAllocation).not.toHaveBeenCalled();
+    expect(t.raw.productsService.decreaseStock).not.toHaveBeenCalled();
+  });
+
   it('does not commit admin cancellation when legacy stock restoration fails', async () => {
     const t = build(order());
     t.raw.productsService.decreaseStock.mockRejectedValueOnce(new Error('inventory write failed'));
