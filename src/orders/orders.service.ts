@@ -47,6 +47,7 @@ import {
 } from './direct-payment';
 import { ProductsService } from '../products/products.service';
 import { InventoryMovementReason } from '../inventory/entities/inventory-movement.entity';
+import { PosStockAllocation, PosStockAllocationMode, PosStockAllocationStatus } from '../inventory/entities/pos-stock-allocation.entity';
 import { User, UserRole } from '../users/entities/user.entity';
 import { AccountRoleType } from '../role-context/entities/account-role.entity';
 import { RoleContext } from '../role-context/role-context.types';
@@ -492,11 +493,62 @@ export class OrdersService {
       } : {}),
     } as any);
 
-    const saved = (await this.repo.save(order)) as unknown as Order;
-    // Set permanent tracking number immediately — KTX-ORD-{id} is the single source of truth
-    await this.repo.update(saved.id, {
-      trackingNumber: `KTX-ORD-${saved.id}`,
-    });
+    let saved: Order;
+    if (opts.checkout) {
+      // A checkout line is one durable unit: order, tracking number, shared-stock
+      // deduction, exact movement allocation. The Product row lock in
+      // InventoryService remains the serialization point for competing buyers.
+      saved = await this.repo.manager.transaction(async (manager) => {
+        const orderRepo = manager.getRepository(Order);
+        const created = await orderRepo.save(order) as unknown as Order;
+        const trackingNumber = `KTX-ORD-${created.id}`;
+        await orderRepo.update(created.id, { trackingNumber });
+
+        const deduction = await this.productsService.decreaseStockWithMovement(
+          product.id,
+          dto.quantity,
+          InventoryMovementReason.KENTEXA_ONLINE,
+          {
+            referenceType: 'order',
+            referenceId: created.id,
+            userId: user.id,
+            manager,
+          },
+        );
+        if (!deduction.movement) {
+          throw new Error(`Checkout stock deduction did not create an inventory movement for order #${created.id}`);
+        }
+
+        await manager.getRepository(PosStockAllocation).save(
+          manager.getRepository(PosStockAllocation).create({
+            orderId: created.id,
+            productId: product.id,
+            stockMode: PosStockAllocationMode.LEGACY_SHARED,
+            stockLocationId: null,
+            quantity: dto.quantity,
+            deductionMovementId: deduction.movement.id,
+            reversalMovementId: null,
+            status: PosStockAllocationStatus.ACTIVE,
+            reversedAt: null,
+            reversalError: null,
+          }),
+        );
+        created.trackingNumber = trackingNumber;
+        return created;
+      });
+    } else {
+      saved = (await this.repo.save(order)) as unknown as Order;
+      // Set permanent tracking number immediately — KTX-ORD-{id} is the single source of truth
+      await this.repo.update(saved.id, {
+        trackingNumber: `KTX-ORD-${saved.id}`,
+      });
+      await this.productsService.decreaseStock(
+        product.id,
+        dto.quantity,
+        InventoryMovementReason.KENTEXA_ONLINE,
+        { referenceType: 'order', referenceId: saved.id, userId: user.id },
+      );
+    }
     // Resolve the seller's CommerceProfile so this event is aggregatable by
     // business identity (Phase 2 of the intelligence architecture) — Order
     // has no direct CommerceProfile link, only a seller User relation.
@@ -516,13 +568,6 @@ export class OrdersService {
       targetId: saved.id,
       metadata: { productId: product.id, quantity: dto.quantity, totalAmount },
     });
-    await this.productsService.decreaseStock(
-      product.id,
-      dto.quantity,
-      InventoryMovementReason.KENTEXA_ONLINE,
-      { referenceType: 'order', referenceId: saved.id, userId: user.id },
-    );
-
     let invoiceNumber: string | null = null;
     // Release F: a direct-payment order is never paid to KenteXa, so it gets no KenteXa invoice
     // ("pay this to KenteXa") and no seller payout row (KenteXa owes the seller nothing).
