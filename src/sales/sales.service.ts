@@ -724,6 +724,7 @@ export class SalesService {
     const byPaymentMethod: Record<string, number> = {};
     let itemsSoldToday = 0;
     let costOfGoodsToday = 0;
+    let costOfGoodsComplete = true;
 
     for (const s of salesToday) {
       byChannel[s.channel] = (byChannel[s.channel] || 0) + Number(s.total);
@@ -747,21 +748,24 @@ export class SalesService {
       }
       for (const item of s.items) {
         itemsSoldToday += item.quantity;
-        if (item.product?.costPrice != null) {
-          costOfGoodsToday += Number(item.product.costPrice) * item.quantity;
+        if (item.costPriceSnapshot == null) {
+          costOfGoodsComplete = false;
+        } else {
+          costOfGoodsToday += Number(item.costPriceSnapshot) * item.quantity;
         }
       }
     }
     for (const o of onlineOrdersToday) {
       byChannel.kentexa_online += Number(o.totalAmount || 0);
       itemsSoldToday += o.quantity;
-      if (o.product?.costPrice != null) {
-        costOfGoodsToday += Number(o.product.costPrice) * o.quantity;
-      }
+      // Online Order has no immutable sale-time cost snapshot yet. Do not mix
+      // today's mutable Product.costPrice into a historical dashboard margin.
+      costOfGoodsComplete = false;
     }
 
     const grossSales = byChannel.local_pos + byChannel.manual + byChannel.kentexa_online;
-    const grossProfit = grossSales - costOfGoodsToday;
+    const reportedCostOfGoods = costOfGoodsComplete ? costOfGoodsToday : null;
+    const grossProfit = reportedCostOfGoods == null ? null : grossSales - reportedCostOfGoods;
 
     // Inventory snapshot — current, not "today".
     const products = await this.productRepo.find({ where: { seller: { id: sellerId } } });
@@ -816,7 +820,7 @@ export class SalesService {
         itemsSold: itemsSoldToday,
       },
       grossSales,
-      costOfGoods: costOfGoodsToday,
+      costOfGoods: reportedCostOfGoods,
       grossProfit,
       inventory: { totalProducts: products.length, totalStockUnits },
       lowStock,
