@@ -421,12 +421,18 @@ export class OrdersService {
     quantity: number,
     orderId: number,
     userId: number,
+    options: {
+      reason?: InventoryMovementReason;
+      stockLocationId?: number | null;
+      requireExplicitLocation?: boolean;
+    } = {},
   ): Promise<{
     movementId: number;
     stockMode: PosStockAllocationMode;
     stockLocationId: number | null;
     soldOut: boolean;
   }> {
+    const reason = options.reason ?? InventoryMovementReason.KENTEXA_ONLINE;
     const [product] = queryRows(await manager.query(
       `SELECT id,stock,"sellerId","workspaceId" FROM public.product WHERE id=$1::int FOR UPDATE`,
       [productId],
@@ -439,8 +445,11 @@ export class OrdersService {
     ));
 
     if (!configuration || configuration.status === 'prepared') {
+      if (options.stockLocationId != null) {
+        throw new ConflictException('Location selection requires an activated location-managed product.');
+      }
       const deduction = await this.productsService.decreaseStockWithMovement(
-        productId, quantity, InventoryMovementReason.KENTEXA_ONLINE,
+        productId, quantity, reason,
         { referenceType: 'order', referenceId: orderId, userId, manager },
       );
       if (!deduction.movement?.id) {
@@ -459,14 +468,20 @@ export class OrdersService {
     }
     const workspaceId = Number(product.workspaceId);
     const configuredWorkspaceId = Number(configuration.workspaceId);
-    const stockLocationId = Number(configuration.onlineFulfilmentLocationId);
+    const stockLocationId = options.stockLocationId ?? Number(configuration.onlineFulfilmentLocationId);
     if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0 ||
       configuredWorkspaceId !== workspaceId || !Number.isSafeInteger(stockLocationId) || stockLocationId <= 0) {
-      throw new ConflictException('Activated product has no valid workspace-scoped online fulfilment location.');
+      throw new ConflictException('Activated product has no valid workspace-scoped stock location.');
+    }
+    if (options.requireExplicitLocation && options.stockLocationId == null) {
+      throw new ConflictException('Choose a stock location for this seller-created order.');
     }
     const deduction = await this.productsService.decreaseStockAtLocationWithMovement(
-      productId, quantity, InventoryMovementReason.KENTEXA_ONLINE, stockLocationId, workspaceId,
-      { referenceType: 'order', referenceId: orderId, userId, manager },
+      productId, quantity, reason, stockLocationId, workspaceId,
+      {
+        referenceType: 'order', referenceId: orderId, userId, manager,
+        locationPurpose: options.stockLocationId != null ? 'selected_location' : 'online_order',
+      },
     );
     if (!deduction.movement?.id) {
       throw new Error(`Location stock deduction did not create an inventory movement for order #${orderId}`);
