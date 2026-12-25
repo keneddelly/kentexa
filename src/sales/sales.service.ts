@@ -487,7 +487,7 @@ export class SalesService {
   // customer pays on delivery/pickup. No payment-gateway involvement here,
   // same as the rest of this manual-sale flow: Kentexa records that money
   // changed hands, it never held or moved it electronically.
-  async recordCodBalancePayment(sellerId: number, saleId: number, paymentMethod: string, scope?: SellerScope): Promise<Sale> {
+  async recordCodBalancePayment(sellerId: number, saleId: number, paymentMethod: string, scope?: SellerScope, cashierId?: number): Promise<Sale> {
     if (!PAY_METHODS.includes(paymentMethod)) throw new BadRequestException('Chagua njia sahihi ya kupokea salio.');
     const sale = await this.saleRepo.findOne({ where: { id: saleId, sellerId, ...this.saleWs(scope) } });
     if (!sale) throw new NotFoundException('Sale not found');
@@ -505,6 +505,23 @@ export class SalesService {
     // parcel -> task locking; taking those same locks here makes seller collection
     // serialize with a concurrent Agent claim instead of racing a pre-transaction read.
     const updated = await this.dataSource.transaction(async (em) => {
+      const actorId = Number(cashierId) > 0 ? Number(cashierId) : sellerId;
+      await lockPosCashierShift(em, sellerId, actorId);
+      const [shiftTable] = await em.query(`SELECT to_regclass('public.pos_shift') IS NOT NULL AS ok`);
+      if (shiftTable?.ok) {
+        const shiftParams: any[] = [sellerId, actorId];
+        let workspaceSql = '';
+        if (scope && !scope.delegated && ownershipFlag('SALE_WORKSPACE_ENFORCE')) {
+          shiftParams.push(scope.workspaceId ?? null);
+          workspaceSql = ` AND sh."workspaceId" IS NOT DISTINCT FROM $3::int`;
+        }
+        const [latestShift] = await em.query(`SELECT sh.status FROM public.pos_shift sh
+          WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int${workspaceSql}
+          ORDER BY sh.id DESC LIMIT 1`, shiftParams);
+        if (latestShift?.status === 'closed') {
+          throw new BadRequestException('Cashier shift is closed. Open a new shift before collecting this balance.');
+        }
+      }
       const [current] = await em.query(
         `SELECT "amountPaid", "balanceDue", payments, "paymentMethod"::text AS "paymentMethod" FROM public.sale
           WHERE id = $1 AND "sellerId" = $2 FOR UPDATE`, [sale.id, sellerId]);
@@ -551,6 +568,12 @@ export class SalesService {
       await em.query(
         `UPDATE public.sale SET "amountPaid" = total, "balanceDue" = 0, payments = $2::jsonb
           WHERE id = $1`, [sale.id, JSON.stringify(history)]);
+      const [debtTable] = await em.query(`SELECT to_regclass('public.pos_debt_payment') IS NOT NULL AS ok`);
+      if (debtTable?.ok) {
+        await em.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "saleId", amount, method, "createdByUserId")
+          VALUES ($1::int, $2::int, 'customer', $3::int, $4::numeric, $5::varchar, $6::int)`,
+          [sellerId, scope?.workspaceId ?? null, sale.id, balance, paymentMethod, actorId]);
+      }
       for (const orderId of new Set(linkedOpenRows.map((row: any) => Number(row.id)))) {
         await recordSellerCodReceived(em, orderId);
       }
