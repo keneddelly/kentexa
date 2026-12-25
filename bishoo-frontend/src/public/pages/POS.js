@@ -31,6 +31,7 @@ import TourTrigger from '../../onboarding/TourTrigger';
 import { isAppleMobile } from '../utils/isAppleMobile';
 import {
   newSaleId, saveSession, loadSession, saveCatalog, loadCatalog, takeFromCatalog,
+  saveSaleLocationOptions, loadSaleLocationOptions,
   enqueueSale, listQueue, syncQueue, dropFailed, parkSale, listParked, unpark,
 } from '../../utils/posOffline';
 
@@ -225,19 +226,31 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   useEffect(() => enterPosApp(), []);
   useEffect(() => { if (online && !offlineBoot) refreshCashiers(); }, [online, offlineBoot, refreshCashiers]);
   useEffect(() => {
-    if (!online || offlineBoot) return undefined;
     let live = true;
+    if (!online || offlineBoot) {
+      loadSaleLocationOptions().then((cached) => {
+        if (!live) return;
+        setSaleLocationOptions(cached);
+        setStockLocationId((current) => cached.locations.some((l) => Number(l.id) === Number(current)) ? current : '');
+      }).catch(() => {});
+      return () => { live = false; };
+    }
     Promise.resolve(api.get('/sales/pos/stock/location/sale-options'))
-      .then((r) => {
+      .then(async (r) => {
         if (!live) return;
         const next = {
           locations: Array.isArray(r?.data?.locations) ? r.data.locations : [],
           managedProductIds: Array.isArray(r?.data?.managedProductIds) ? r.data.managedProductIds.map(Number) : [],
         };
+        await saveSaleLocationOptions(next);
+        if (!live) return;
         setSaleLocationOptions(next);
         setStockLocationId((current) => next.locations.some((l) => Number(l.id) === Number(current)) ? current : '');
       })
-      .catch(() => { if (live) setSaleLocationOptions({ locations: [], managedProductIds: [] }); });
+      .catch(async () => {
+        const cached = await loadSaleLocationOptions().catch(() => ({ locations: [], managedProductIds: [] }));
+        if (live) setSaleLocationOptions(cached);
+      });
     return () => { live = false; };
   }, [online, offlineBoot, productProfileId]);
   const pickCashier = (c) => { setOnDuty(c); saveOnDuty(c); setShowSwitch(false); setShiftWarn(false); };
