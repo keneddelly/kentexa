@@ -5,6 +5,7 @@ import { AddPosLocationReceiving1800007000000 } from './1800007000000-AddPosLoca
 import { AddPosLocationCountsAndTransfers1800008000000 } from './1800008000000-AddPosLocationCountsAndTransfers';
 import { ConfigurePosOnlineFulfilmentLocation1800009000000 } from './1800009000000-ConfigurePosOnlineFulfilmentLocation';
 import { AddSaleItemStockAllocation1800010000000 } from './1800010000000-AddSaleItemStockAllocation';
+import { AddSaleItemStockAllocation1800010000000 } from './1800010000000-AddSaleItemStockAllocation';
 import { AddPosStockAllocations1799270000000 } from './1799270000000-AddPosStockAllocations';
 import { migrationTimestamp, selectMigrations } from '../run-migrations-direct';
 
@@ -182,6 +183,26 @@ describe('ConfigurePosOnlineFulfilmentLocation1800009000000', () => {
 
   it('preserves online fulfilment configuration on rollback', async () => {
     await expect(new ConfigurePosOnlineFulfilmentLocation1800009000000().down())
+      .rejects.toThrow('intentionally non-reversible');
+  });
+});
+
+
+describe('AddSaleItemStockAllocation1800010000000', () => {
+  it('adds sale-item location and immutable movement references with constraints', async () => {
+    const executed: string[] = [];
+    const runner: any = { query: jest.fn(async (sql: string) => { executed.push(sql); return []; }) };
+    await new AddSaleItemStockAllocation1800010000000().up(runner);
+    const ddl = executed.join('\\n');
+    expect(ddl).toContain('ADD COLUMN IF NOT EXISTS "stockMode" varchar(24) NOT NULL DEFAULT \'legacy_shared\'');
+    expect(ddl).toContain('FOREIGN KEY ("stockLocationId") REFERENCES public.pos_stock_location(id) ON DELETE RESTRICT');
+    expect(ddl).toContain('FOREIGN KEY ("deductionMovementId") REFERENCES public.inventory_movement(id) ON DELETE RESTRICT');
+    expect(ddl).toContain('UQ_sale_item_deduction_movement');
+    expect(ddl).toContain('UQ_sale_item_reversal_movement');
+  });
+
+  it('preserves sale-item allocation history on rollback', async () => {
+    await expect(new AddSaleItemStockAllocation1800010000000().down())
       .rejects.toThrow('intentionally non-reversible');
   });
 });
