@@ -222,6 +222,37 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
       { method: 'cash', amount: 4000, reference: null }, { method: 'mpesa', amount: 6000, reference: 'QK12' }]), false]);
   });
 
+  it('calculates line and order discounts in integer cents and keeps receipt totals consistent', async () => {
+    const h = harness();
+    const sale: any = await h.service.createSale(1, 9, {
+      ...base,
+      items: [{ productId: 10, quantity: 2, lineDiscount: 10.005 }],
+      discountAmount: 5.005,
+      amountPaid: 9985,
+    } as any);
+    expect(sale).toMatchObject({
+      subtotal: 10000,
+      discountAmount: 15.01,
+      total: 9984.99,
+      amountPaid: 9985,
+      changeDue: 0.01,
+    });
+    expect(sale.items[0]).toMatchObject({ unitPrice: 5000, lineDiscount: 10.01, lineTotal: 9989.99 });
+  });
+
+  it('rejects a line discount larger than that line value before saving a sale', async () => {
+    const h = harness();
+    await expect(h.service.createSale(1, 9, {
+      ...base,
+      items: [{ productId: 10, quantity: 1, lineDiscount: 5000.01 }],
+      amountPaid: 0,
+      credit: true,
+      customerName: 'Neema',
+      customerPhone: '0712345678',
+    } as any)).rejects.toThrow(/Line discount cannot exceed/);
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
   it('the same offline sale sent twice is recorded once', async () => {
     const h = harness({ existing: { id: 44, receiptNumber: 'R-44' } });
     await expect(h.service.createSale(1, 9, { ...base, amountPaid: 10000, clientSaleId: id, soldAt: new Date().toISOString() } as any))
