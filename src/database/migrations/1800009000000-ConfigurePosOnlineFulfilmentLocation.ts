@@ -38,6 +38,21 @@ export class ConfigurePosOnlineFulfilmentLocation1800009000000 implements Migrat
       CREATE INDEX IF NOT EXISTS "IDX_pos_product_stock_configuration_online_location"
         ON public.pos_product_stock_configuration ("onlineFulfilmentLocationId")
     `);
+    await q.query(`
+      CREATE TABLE IF NOT EXISTS public.pos_product_online_fulfilment_event (
+        id SERIAL PRIMARY KEY,
+        "productId" integer NOT NULL REFERENCES public.product(id) ON DELETE RESTRICT,
+        "workspaceId" integer NOT NULL REFERENCES public.operational_workspace(id) ON DELETE RESTRICT,
+        "previousLocationId" integer NULL REFERENCES public.pos_stock_location(id) ON DELETE RESTRICT,
+        "newLocationId" integer NOT NULL REFERENCES public.pos_stock_location(id) ON DELETE RESTRICT,
+        "actorUserId" integer NOT NULL REFERENCES public."user"(id) ON DELETE RESTRICT,
+        "createdAt" timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+    await q.query(`
+      CREATE INDEX IF NOT EXISTS "IDX_pos_product_online_fulfilment_event_product_created"
+        ON public.pos_product_online_fulfilment_event ("productId","createdAt" DESC)
+    `);
   }
 
   async down(): Promise<void> {
