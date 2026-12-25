@@ -123,6 +123,16 @@ export class OrdersController {
 
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
   @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
+  @Get('returns/reverse-assignments')
+  getMyReverseCarrierAssignments(
+    @Query('status') status: string,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.getMyReverseCarrierAssignments(roleContext, status);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
   @Patch('returns/reverse-assignments/:assignmentId/respond')
   respondReverseCarrier(
     @Param('assignmentId', ParseIntPipe) assignmentId: number,
