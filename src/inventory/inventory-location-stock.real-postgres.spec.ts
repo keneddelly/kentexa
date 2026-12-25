@@ -111,6 +111,32 @@ suite('POS Gate D online fulfilment stock deduction: real PostgreSQL', () => {
     expect(otherLocationId).toBeGreaterThan(locationId);
   });
 
+  it('allows a POS sale from another active location in the same workspace', async () => {
+    const { productId, otherLocationId } = await fixture();
+    const result = await ds.transaction((manager) => inventory.adjustStockAtLocationWithMovement(
+      productId, -2, InventoryMovementReason.LOCAL_POS, otherLocationId, 10,
+      { referenceType: 'sale', locationPurpose: 'pos_sale', referenceId: 9006, userId: 2, manager },
+    ));
+    expect(result.appliedDelta).toBe(-2);
+    expect(result.movement).toMatchObject({ referenceType: 'sale', stockLocationId: otherLocationId, delta: -2 });
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(8);
+    expect((await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 AND "stockLocationId"=$2',
+      [productId, otherLocationId]))[0].quantity).toBe(2);
+  });
+
+  it('floors an offline POS sale at the selected location without negative stock', async () => {
+    const { productId, locationId } = await fixture(10, [1,9]);
+    const result = await ds.transaction((manager) => inventory.adjustStockAtLocationWithMovement(
+      productId, -4, InventoryMovementReason.LOCAL_POS, locationId, 10,
+      { referenceType: 'sale', locationPurpose: 'pos_sale', floorAtZero: true, referenceId: 9007, userId: 2, manager },
+    ));
+    expect(result.appliedDelta).toBe(-1);
+    expect(result.movement).toMatchObject({ delta: -1, stockLocationId: locationId });
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(9);
+    expect((await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 AND "stockLocationId"=$2',
+      [productId, locationId]))[0].quantity).toBe(0);
+  });
+
   it('rejects a different location from the configured online fulfilment location', async () => {
     const { productId, otherLocationId } = await fixture();
     await expect(ds.transaction((manager) => inventory.adjustStockAtLocationWithMovement(
