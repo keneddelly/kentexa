@@ -963,21 +963,32 @@ export class OrdersService {
     const place = await this.resolveCheckoutPlace(dto.regionId ?? null, districtId ?? null, wardId ?? null);
     if (place) shared.deliveryAddress = place.label;
     let lines: { item: CreateCheckoutDto['items'][number]; product: any }[];
-    if (durable) {
-      const pendingItems = items.filter((_, index) => durable.lines[index]?.status !== CheckoutRequestLineStatus.CREATED);
-      const pendingLines = await this.checkCheckoutItems(pendingItems);
-      let pendingCursor = 0;
-      lines = await Promise.all(items.map(async (item, index) => {
-        if (durable.lines[index]?.status === CheckoutRequestLineStatus.CREATED) {
-          return { item, product: await this.productsService.findOne(item.productId) };
-        }
-        return pendingLines[pendingCursor++];
-      }));
-    } else {
-      lines = await this.checkCheckoutItems(items);
+    let lipa: boolean;
+    let proofs: Map<number, { url: string; reference: string | null }>;
+    try {
+      if (durable) {
+        const pendingItems = items.filter((_, index) => durable.lines[index]?.status !== CheckoutRequestLineStatus.CREATED);
+        const pendingLines = await this.checkCheckoutItems(pendingItems);
+        let pendingCursor = 0;
+        lines = await Promise.all(items.map(async (item, index) => {
+          if (durable.lines[index]?.status === CheckoutRequestLineStatus.CREATED) {
+            return { item, product: await this.productsService.findOne(item.productId) };
+          }
+          return pendingLines[pendingCursor++];
+        }));
+      } else {
+        lines = await this.checkCheckoutItems(items);
+      }
+      lipa = marketplacePaymentMode() === 'cod_lipa' && dto.paymentMethod === CheckoutPaymentMethod.LIPA_NAMBA;
+      proofs = lipa ? this.checkLipaProofs(lines, lipaProofs) : new Map<number, { url: string; reference: string | null }>();
+    } catch (error) {
+      if (durable) {
+        await this.repo.manager.getRepository(CheckoutRequest).update(durable.id, {
+          status: CheckoutRequestStatus.PARTIAL,
+        });
+      }
+      throw error;
     }
-    const lipa = marketplacePaymentMode() === 'cod_lipa' && dto.paymentMethod === CheckoutPaymentMethod.LIPA_NAMBA;
-    const proofs = lipa ? this.checkLipaProofs(lines, lipaProofs) : new Map<number, { url: string; reference: string | null }>();
     const orders: any[] = [];
     const newlyCreatedOrders: any[] = [];
     let failure: unknown = null;
