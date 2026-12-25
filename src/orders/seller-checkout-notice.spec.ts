@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import {
   NoticeOrder,
@@ -346,13 +346,16 @@ describe('OrdersService.createCheckout() — one seller notice per checkout', ()
     }
   });
 
-  it('the same checkoutKey twice (double tap): one set of orders, one notice', async () => {
+  it('the same checkoutKey submitted concurrently: one worker creates orders and the other is told it is in progress', async () => {
     const { svc, smsService, repo } = setup();
-    const [a, b] = await Promise.all([
+    const outcomes = await Promise.allSettled([
       checkout(svc, 'lipa_namba', { checkoutKey: 'k-1' }),
       checkout(svc, 'lipa_namba', { checkoutKey: 'k-1' }),
     ]);
-    expect(a).toBe(b);
+    expect(outcomes.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect(outcomes.filter((x) => x.status === 'rejected')).toHaveLength(1);
+    const rejected = outcomes.find((x) => x.status === 'rejected') as PromiseRejectedResult;
+    expect(rejected.reason).toBeInstanceOf(ConflictException);
     expect(repo.save).toHaveBeenCalledTimes(2);
     expect(sellerSms(smsService.sendSms)).toHaveLength(1);
   });
