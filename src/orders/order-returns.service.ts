@@ -300,7 +300,7 @@ export class OrderReturnsService {
         [returnId, actorId, note?.trim() || null],
       );
       await this.recordEvent(manager, returnId, 'return_inspected', `inspection:${returnId}`,
-        actorId, 'seller', 'seller', sellerId, note || disposition);
+        actorId, 'seller', 'seller', note || disposition, null);
       return this.getReturn(manager, returnId);
     });
   }
