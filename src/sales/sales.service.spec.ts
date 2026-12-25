@@ -243,7 +243,7 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     } as any);
     expect(sale).toMatchObject({
       subtotal: 10000,
-      discountAmount: 15.01,
+      discountAmount: 15.02,
       total: 9984.98,
       amountPaid: 9985,
       changeDue: 0.02,
