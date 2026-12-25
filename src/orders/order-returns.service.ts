@@ -196,7 +196,7 @@ export class OrderReturnsService {
     if (role?.roleType !== AccountRoleType.TRANSPORT_PROVIDER) throw new ForbiddenException('Active transport-provider role required.');
     return this.dataSource.transaction(async (manager) => {
       const [assignment] = await manager.query(
-        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",p."userId"
+        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId"
            FROM public.order_return_transport_assignment a
            WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
       );
@@ -223,11 +223,10 @@ export class OrderReturnsService {
       const [assignment] = await manager.query(
         `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId"
            FROM public.order_return_transport_assignment a
-           JOIN public.transport_provider p ON p.id=a."providerId"
           WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
       );
       if (!assignment) throw new NotFoundException('Reverse assignment not found.');
-      if (Number(assignment.userId) !== actorId) throw new ForbiddenException('Only the assigned carrier can collect this return.');
+      if (Number(assignment.providerId) !== Number(role.profileId)) throw new ForbiddenException('Only the assigned carrier can collect this return.');
       const [ret] = await manager.query(`SELECT id,status,"buyerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)]);
       if (!ret) throw new NotFoundException('Return not found.');
       if (assignment.status === 'collected' || assignment.status === 'in_transit') return this.getReturn(manager, Number(ret.id));
@@ -252,7 +251,7 @@ export class OrderReturnsService {
     this.assertEvidence(evidenceRef);
     return this.dataSource.transaction(async (manager) => {
       const [assignment] = await manager.query(
-        `SELECT a.id,a."returnId",a.status,a."providerId",p."userId"
+        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId"
            FROM public.order_return_transport_assignment a
            JOIN public.transport_provider p ON p.id=a."providerId"
           WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
