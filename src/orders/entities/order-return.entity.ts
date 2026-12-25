@@ -47,6 +47,11 @@ export class OrderReturn {
   @Column({ type: 'varchar', length: 24, default: OrderReturnStatus.REQUESTED })
   status: OrderReturnStatus;
 
+  // Explicit review decision is persisted independently of lifecycle status so
+  // a closed rejection never consumes the buyer's returnable quantity.
+  @Column({ type: 'boolean', default: false })
+  reviewApproved: boolean;
+
   @Column({ type: 'int', nullable: true })
   reviewedByUserId: number | null;
 
