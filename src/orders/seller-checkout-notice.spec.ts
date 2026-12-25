@@ -180,12 +180,14 @@ function setup(opts: { sellerPhone?: string | null; storeWhatsApp?: string | nul
     return [];
   });
   let nextId = 900;
+  const savedOrders: any[] = [];
   let requestRow: any = null;
   const durableLines: any[] = [];
   let movementId = 0;
   const repo: any = {
     create: jest.fn((v) => v),
-    save: jest.fn(async (v) => ({ ...v, id: ++nextId })),
+    save: jest.fn(async (v) => { const saved = { ...v, id: ++nextId }; savedOrders.push(saved); return saved; }),
+    findOne: jest.fn(async ({ where }: any) => savedOrders.find((order) => order.id === where.id) ?? null),
     update: jest.fn().mockResolvedValue(undefined),
   };
   const lineRepo: any = {
