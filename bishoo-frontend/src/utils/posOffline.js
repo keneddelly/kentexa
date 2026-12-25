@@ -97,6 +97,20 @@ export async function saveCatalog(products) {
 export async function loadCatalog() {
   return (await get('catalog', 'products')) || { products: [], savedAt: null };
 }
+
+/** Cache the authenticated workspace's active POS stock-location options for offline checkout. */
+export async function saveSaleLocationOptions(options) {
+  await put('catalog', 'sale-location-options', {
+    locations: Array.isArray(options?.locations) ? options.locations : [],
+    managedProductIds: Array.isArray(options?.managedProductIds) ? options.managedProductIds.map(Number) : [],
+    savedAt: new Date().toISOString(),
+  });
+}
+export async function loadSaleLocationOptions() {
+  const value = await get('catalog', 'sale-location-options');
+  return value && Array.isArray(value.locations) && Array.isArray(value.managedProductIds)
+    ? value : { locations: [], managedProductIds: [], savedAt: null };
+}
 /** Lowers the local stock after a sale made here, so the till shows what is left. */
 export async function takeFromCatalog(lines) {
   const cat = await loadCatalog();
