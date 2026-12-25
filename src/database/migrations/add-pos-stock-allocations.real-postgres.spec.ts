@@ -230,6 +230,11 @@ suite('POS stock allocation migration: real PostgreSQL', () => {
       VALUES (1,10,'legacy_shared',2,30)
     `);
 
+    const [baseline] = await ds.query(`
+      SELECT count(*)::int AS n FROM public.inventory_movement
+      WHERE "referenceType"='order' AND "referenceId"=1 AND delta > 0
+    `);
+
     await expect(ds.transaction(async (manager) => {
       const [allocation] = rowsOf(await manager.query(`
         SELECT id, quantity FROM public.pos_stock_allocation
@@ -253,10 +258,11 @@ suite('POS stock allocation migration: real PostgreSQL', () => {
     `);
     expect(allocation.status).toBe('active');
     expect(allocation.reversalMovementId).toBeNull();
-    expect((await ds.query(`
+    const [after] = await ds.query(`
       SELECT count(*)::int AS n FROM public.inventory_movement
       WHERE "referenceType"='order' AND "referenceId"=1 AND delta > 0
-    `))[0].n).toBe(0);
+    `);
+    expect(after.n).toBe(baseline.n);
   });
 
   it('does not backfill existing operational records and blocks destructive rollback', async () => {
