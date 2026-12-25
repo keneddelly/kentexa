@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { UNSTAMPED_FOR } from '../commerce-profiles/legacy-rows';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, MoreThan, LessThanOrEqual } from 'typeorm';
+import { Repository, In, MoreThan, LessThanOrEqual, EntityManager } from 'typeorm';
 import { v2 as cloudinary } from 'cloudinary';
 import { Product } from './entities/products.entity';
 import { ProductReview } from './entities/product-review.entity';
@@ -985,6 +985,25 @@ export class ProductsService {
     } = {},
   ) {
     return this.inventory.adjustStock(id, -quantity, reason, opts);
+  }
+
+  /**
+   * Checkout-only companion to decreaseStock(): returns the exact movement
+   * created so the caller can persist a PosStockAllocation in the same
+   * transaction. Existing callers retain decreaseStock()'s Product return.
+   */
+  async decreaseStockWithMovement(
+    id: number,
+    quantity: number,
+    reason: InventoryMovementReason = InventoryMovementReason.MANUAL,
+    opts: {
+      referenceType?: 'order' | 'sale' | null;
+      referenceId?: number | null;
+      userId?: number | null;
+      manager?: EntityManager;
+    } = {},
+  ) {
+    return this.inventory.adjustStockWithMovement(id, -quantity, reason, opts);
   }
 
   // ── Social proof: track daily views ──────────────────────────────────────
