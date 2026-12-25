@@ -121,7 +121,7 @@ export class PosStockService {
       const [replay] = queryRows(await manager.query(`
         SELECT id, "eventType", "stockLocationId", "productStock", "locationTotal", outcome
           FROM public.pos_stock_reconciliation_event
-         WHERE "productId"=$1::int::int AND "operationKey"=$2::uuid
+         WHERE "productId"=$1::int AND "operationKey"=$2::uuid
          FOR UPDATE
       `, [productId, operationKey]));
       if (replay) {
@@ -140,7 +140,7 @@ export class PosStockService {
       `, [productId]));
       if (configuration) throw new ConflictException('Product already has a POS stock-location configuration.');
       const [existingBalance] = queryRows(await manager.query(`
-        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1::int LIMIT 1 FOR UPDATE
+        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1::int::int LIMIT 1 FOR UPDATE
       `, [productId]));
       if (existingBalance) {
         throw new ConflictException('Unconfigured location balances already exist; reconcile them before bootstrap.');
@@ -185,7 +185,7 @@ export class PosStockService {
     return this.db.transaction(async (manager) => {
       const [product] = queryRows(await manager.query(`
         SELECT id, "sellerId", "workspaceId", stock
-          FROM public.product WHERE id=$1 FOR UPDATE
+          FROM public.product WHERE id=$1::int FOR UPDATE
       `, [productId]));
       if (!product) throw new NotFoundException('Product not found.');
       if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
@@ -200,7 +200,7 @@ export class PosStockService {
       const [replay] = queryRows(await manager.query(`
         SELECT id,"eventType","productStock","locationTotal",delta,outcome
           FROM public.pos_stock_reconciliation_event
-         WHERE "productId"=$1 AND "operationKey"=$2
+         WHERE "productId"=$1::int AND "operationKey"=$2::uuid
          FOR UPDATE
       `, [productId, operationKey]));
       if (replay) {
