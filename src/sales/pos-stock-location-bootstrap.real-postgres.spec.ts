@@ -32,6 +32,7 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
     await ds.query(`CREATE TABLE public.product (
       id serial PRIMARY KEY, "sellerId" integer NOT NULL REFERENCES public."user"(id),
       "workspaceId" integer REFERENCES public.operational_workspace(id),
+      "isActive" boolean NOT NULL DEFAULT true,
       stock integer NOT NULL DEFAULT 0
     )`);
     await ds.query(`CREATE TABLE public.pos_outlet (
