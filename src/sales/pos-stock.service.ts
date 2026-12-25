@@ -97,7 +97,7 @@ export class PosStockService {
     return this.db.transaction(async (manager) => {
       const [product] = queryRows(await manager.query(`
         SELECT id, "sellerId", "workspaceId", stock
-          FROM public.product WHERE id=$1 FOR UPDATE
+          FROM public.product WHERE id=$1::int FOR UPDATE
       `, [productId]));
       if (!product) throw new NotFoundException('Product not found.');
       if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
@@ -112,8 +112,8 @@ export class PosStockService {
         SELECT l.id, l."outletId", o."workspaceId"
           FROM public.pos_stock_location l
           JOIN public.pos_outlet o ON o.id=l."outletId"
-         WHERE l.id=$1 AND l.status='active' AND o.status='active'
-           AND o."workspaceId"=$2
+         WHERE l.id=$1::int AND l.status='active' AND o.status='active'
+           AND o."workspaceId"=$2::int
          FOR UPDATE OF l,o
       `, [stockLocationId, workspaceId]));
       if (!location) throw new ForbiddenException('Stock location is not active in the authenticated workspace.');
@@ -121,7 +121,7 @@ export class PosStockService {
       const [replay] = queryRows(await manager.query(`
         SELECT id, "eventType", "stockLocationId", "productStock", "locationTotal", outcome
           FROM public.pos_stock_reconciliation_event
-         WHERE "productId"=$1 AND "operationKey"=$2
+         WHERE "productId"=$1::int::int AND "operationKey"=$2::uuid
          FOR UPDATE
       `, [productId, operationKey]));
       if (replay) {
@@ -136,11 +136,11 @@ export class PosStockService {
 
       const [configuration] = queryRows(await manager.query(`
         SELECT "productId" FROM public.pos_product_stock_configuration
-         WHERE "productId"=$1 FOR UPDATE
+         WHERE "productId"=$1::int FOR UPDATE
       `, [productId]));
       if (configuration) throw new ConflictException('Product already has a POS stock-location configuration.');
       const [existingBalance] = queryRows(await manager.query(`
-        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1 LIMIT 1 FOR UPDATE
+        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1::int LIMIT 1 FOR UPDATE
       `, [productId]));
       if (existingBalance) {
         throw new ConflictException('Unconfigured location balances already exist; reconcile them before bootstrap.');
@@ -149,17 +149,17 @@ export class PosStockService {
       await manager.query(`
         INSERT INTO public.pos_product_stock_configuration
           ("productId","workspaceId",status,"sourceStockSnapshot","preparedByUserId")
-        VALUES ($1,$2,'prepared',$3,$4)
+        VALUES ($1::int,$2::int,'prepared',$3::int,$4::int)
       `, [productId, workspaceId, stock, userId]);
       await manager.query(`
         INSERT INTO public.pos_stock_balance ("productId","stockLocationId",quantity)
-        VALUES ($1,$2,$3)
+        VALUES ($1::int,$2::int,$3::int)
       `, [productId, stockLocationId, stock]);
       const [event] = queryRows(await manager.query(`
         INSERT INTO public.pos_stock_reconciliation_event
           ("productId","workspaceId","operationKey","eventType","stockLocationId",
            "productStock","locationTotal",delta,outcome,"actorUserId")
-        VALUES ($1,$2,$3,'bootstrap',$4,$5,$5,0,'bootstrapped',$6)
+        VALUES ($1::int,$2::int,$3::uuid,'bootstrap',$4::int,$5::int,$5::int,0,'bootstrapped',$6::int)
         RETURNING id
       `, [productId, workspaceId, operationKey, stockLocationId, stock, userId]));
       return {
@@ -193,7 +193,7 @@ export class PosStockService {
       }
       const [configuration] = queryRows(await manager.query(`
         SELECT status FROM public.pos_product_stock_configuration
-         WHERE "productId"=$1 AND "workspaceId"=$2 FOR UPDATE
+         WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
       `, [productId, workspaceId]));
       if (!configuration) throw new ConflictException('Product has not been prepared for POS location tracking.');
 
@@ -226,7 +226,7 @@ export class PosStockService {
         INSERT INTO public.pos_stock_reconciliation_event
           ("productId","workspaceId","operationKey","eventType","productStock",
            "locationTotal",delta,outcome,"actorUserId")
-        VALUES ($1,$2,$3,'reconcile',$4,$5,$6,$7,$8)
+        VALUES ($1::int,$2::int,$3::uuid,'reconcile',$4::int,$5::int,$6::int,$7::varchar,$8::int)
         RETURNING id
       `, [productId, workspaceId, operationKey, productStock, locationTotal, delta, outcome, userId]));
       return {
