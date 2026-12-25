@@ -83,6 +83,7 @@ describe('AddOrderReturnLifecycle1800005000000', () => {
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return_custody_event');
     expect(ddl).toContain('UQ_order_return_custody_operation');
     expect(ddl).toContain('UQ_order_return_request_key');
+    expect(ddl).toContain('"evidenceRef" varchar(2048) NULL');
     expect(ddl).not.toMatch(/UPDATE\s+public\."order"/i);
   });
 
@@ -104,6 +105,8 @@ describe('AddOrderReturnTransportAssignments1800006000000', () => {
     expect(ddl).toContain('UQ_order_return_transport_active');
     expect(ddl).toContain('"cancelledByUserId" integer NULL');
     expect(ddl).toContain('"cancelledAt" timestamptz NULL');
+    expect(ddl).toContain('"collectionEvidenceRef" varchar(2048) NULL');
+    expect(ddl).toContain('"deliveryEvidenceRef" varchar(2048) NULL');
     expect(ddl).toContain('"returnTransportAssignmentId"');
     expect(ddl).not.toContain('ALTER TABLE public.transport_assignment');
   });
