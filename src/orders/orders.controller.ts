@@ -85,6 +85,16 @@ export class OrdersController {
     return this.orderReturns.requestReturn(id, req.user.id, String(body?.requestKey || ''), String(body?.reason || ''), body?.quantity);
   }
 
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
+  @Get('returns/reverse-assignments')
+  getMyReverseCarrierAssignments(
+    @Query('status') status: string,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.getMyReverseCarrierAssignments(roleContext, status);
+  }
+
   @UseGuards(JwtAuthGuard, RoleContextGuard)
   @Get('returns/:returnId')
   getOrderReturn(
@@ -119,16 +129,6 @@ export class OrdersController {
     @CurrentRoleContext() roleContext: RoleContext,
   ) {
     return this.orderReturns.assignReverseCarrier(returnId, Number(body?.providerId), req.user.id, roleContext, body?.hubId, body?.note);
-  }
-
-  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
-  @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
-  @Get('returns/reverse-assignments')
-  getMyReverseCarrierAssignments(
-    @Query('status') status: string,
-    @CurrentRoleContext() roleContext: RoleContext,
-  ) {
-    return this.orderReturns.getMyReverseCarrierAssignments(roleContext, status);
   }
 
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
