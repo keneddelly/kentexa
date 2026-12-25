@@ -56,7 +56,7 @@ export class AddDurableCheckoutRequests1800004000000 implements MigrationInterfa
           CHECK ("lineHash" ~ '^[0-9a-f]{64}$'),
         CONSTRAINT "CK_checkout_request_line_status"
           CHECK (
-            (status = 'pending' AND "orderId" IS NULL AND "errorCode" IS NULL)
+            (status IN ('pending', 'processing') AND "orderId" IS NULL AND "errorCode" IS NULL)
             OR (status = 'created' AND "orderId" IS NOT NULL AND "errorCode" IS NULL)
             OR (status = 'failed' AND "orderId" IS NULL AND "errorCode" IS NOT NULL)
           )
