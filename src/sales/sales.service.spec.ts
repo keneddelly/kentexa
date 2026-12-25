@@ -323,3 +323,52 @@ describe('SalesService — Gate E: explicit POS stock location', () => {
     expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
   });
 });
+
+
+describe('SalesService — Gate E: location-aware POS sale void', () => {
+  function harness(movement: any = { id: 301, delta: -2, stockLocationId: 12 }) {
+    const sale = {
+      id: 77, sellerId: 1, status: 'completed', items: [{ productId: 10, quantity: 2 }],
+    };
+    const saleRepo = {
+      findOne: jest.fn(async () => sale),
+      save: jest.fn(async (value) => value),
+    };
+    const managerQuery = jest.fn()
+      .mockResolvedValueOnce([{ status: 'active', workspaceId: 9 }])
+      .mockResolvedValueOnce(movement ? [movement] : []);
+    const manager: any = {
+      query: managerQuery,
+      getRepository: () => saleRepo,
+    };
+    const dataSource: any = { transaction: jest.fn((cb) => cb(manager)) };
+    const inventory: any = {
+      adjustStockAtLocationWithMovement: jest.fn(async () => ({ soldOut: false })),
+      adjustStock: jest.fn(async () => undefined),
+    };
+    const service: any = Object.assign(Object.create(SalesService.prototype), {
+      dataSource, inventory, saleWs: () => ({}),
+    });
+    return { service, inventory, saleRepo, managerQuery };
+  }
+
+  it('restores a location-managed sale to the exact location recorded by its original movement', async () => {
+    const h = harness();
+    await h.service.voidSale(1, 77, 'wrong sale', 5);
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenCalledWith(
+      10, 2, InventoryMovementReason.ADJUSTMENT, 12, 9,
+      expect.objectContaining({ referenceType: 'sale', referenceId: 77, userId: 5, allowAnyActiveLocation: true }),
+    );
+    expect(h.inventory.adjustStock).not.toHaveBeenCalled();
+    expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
+  });
+
+  it('refuses to void a location-managed sale when its original location movement is missing', async () => {
+    const h = harness(null);
+    await expect(h.service.voidSale(1, 77, 'wrong sale', 5))
+      .rejects.toThrow(/original stock-location movement is missing or inconsistent/);
+    expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
+    expect(h.inventory.adjustStock).not.toHaveBeenCalled();
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+});
