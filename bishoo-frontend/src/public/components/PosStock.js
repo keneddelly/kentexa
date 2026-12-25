@@ -50,6 +50,17 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
   const [locationProductId, setLocationProductId] = useState('');
   const [locationId, setLocationId] = useState('');
   const [reconciledProductId, setReconciledProductId] = useState(null);
+  const [locationReceiveProductId, setLocationReceiveProductId] = useState('');
+  const [locationReceiveQty, setLocationReceiveQty] = useState('');
+  const [locationReceiveCost, setLocationReceiveCost] = useState('');
+  const [locationSupplierId, setLocationSupplierId] = useState('');
+  const [locationCountProductId, setLocationCountProductId] = useState('');
+  const [locationCountValue, setLocationCountValue] = useState('');
+  const [locationCountReason, setLocationCountReason] = useState('');
+  const [transferProductId, setTransferProductId] = useState('');
+  const [transferSourceId, setTransferSourceId] = useState('');
+  const [transferDestinationId, setTransferDestinationId] = useState('');
+  const [transferQuantity, setTransferQuantity] = useState('');
 
   const load = () => Promise.resolve(api.get('/sales/pos/stock')).then((r) => setInfo(r?.data || null)).catch(() => setInfo(null));
   const loadLocations = () => Promise.resolve(api.get('/sales/pos/stock/location/overview'))
@@ -62,6 +73,31 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
   const selectedLocationProduct = products.find((p) => String(p.id) === String(locationProductId));
   const selectedLocationConfig = locationOverview.configurations.find((x) => String(x.productId) === String(locationProductId));
   const activeLocations = locationOverview.locations.filter((x) => x.status === 'active');
+  const activeLocationProducts = locationOverview.configurations.filter((x) => x.status === 'active');
+  const receiveLocationStock = async () => {
+    if (!locationId || !locationReceiveProductId || !(Number(locationReceiveQty) > 0)) return;
+    await runLocationAction('/sales/pos/stock/location/receive', {
+      stockLocationId: Number(locationId), supplierId: locationSupplierId ? Number(locationSupplierId) : null,
+      operationKey: operationKey(), items: [{ productId: Number(locationReceiveProductId), qty: Number(locationReceiveQty), unitCost: Number(locationReceiveCost) || 0 }],
+    }, 'Mzigo umepokelewa kwenye eneo lililochaguliwa.');
+    setLocationReceiveQty(''); setLocationReceiveCost('');
+  };
+  const countLocationStock = async () => {
+    if (!locationId || !locationCountProductId || locationCountValue === '' || locationCountReason.trim().length < 3) return;
+    await runLocationAction('/sales/pos/stock/location/count', {
+      stockLocationId: Number(locationId), operationKey: operationKey(), reason: locationCountReason.trim(),
+      items: [{ productId: Number(locationCountProductId), counted: Number(locationCountValue) }],
+    }, 'Hesabu ya eneo imehifadhiwa.');
+    setLocationCountValue(''); setLocationCountReason('');
+  };
+  const transferLocationStock = async () => {
+    if (!transferProductId || !transferSourceId || !transferDestinationId || !(Number(transferQuantity) > 0)) return;
+    await runLocationAction('/sales/pos/stock/location/transfer', {
+      productId: Number(transferProductId), sourceLocationId: Number(transferSourceId),
+      destinationLocationId: Number(transferDestinationId), quantity: Number(transferQuantity), operationKey: operationKey(),
+    }, 'Uhamisho wa bidhaa umekamilika.');
+    setTransferQuantity('');
+  };
   const runLocationAction = async (url, body, success) => {
     setBusy(true); setError(''); setDone('');
     try {
@@ -122,10 +158,10 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
         </div>
         {info && !info.ready && <p style={{ margin: 0, color: MUTED }}>Stoo bado haijawashwa.</p>}
         <nav role="tablist" style={{ display: 'flex', borderBottom: `1px solid ${LINE}` }}>
-          {[['receive', 'Pokea mzigo'], ['count', 'Hesabu stoo'], ['locations', 'Maeneo'], ['low', `Zinakaribia kuisha${info?.low?.length ? ` ${info.low.length}` : ''}`]].map(([k, l]) => {
+          {[['receive', 'Pokea mzigo'], ['count', 'Hesabu stoo'], ['locations', 'Maeneo'], ['location-receive', 'Pokea eneo'], ['location-count', 'Hesabu eneo'], ['transfer', 'Hamisha'], ['low', `Zinakaribia kuisha${info?.low?.length ? ` ${info.low.length}` : ''}`]].map(([k, l]) => {
             const on = tab === k;
             return (
-              <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { setTab(k); setError(''); setDone(''); if (k === 'locations') loadLocations(); }}
+              <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { setTab(k); setError(''); setDone(''); if (['locations', 'location-receive', 'location-count', 'transfer'].includes(k)) loadLocations(); }}
                 style={{ flex: 1, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: '10px 0 0', display: 'flex', flexDirection: 'column',
                   alignItems: 'center', fontSize: 14, fontWeight: on ? 800 : 600, color: on ? INK : MUTED }}>
                 {l}<span style={{ marginTop: 10, height: 4, width: 40, borderRadius: 2, background: on ? BLUE : 'transparent' }} />
@@ -256,6 +292,72 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
                 }} style={pill(true, busy || !selectedLocationConfig.onlineFulfilmentLocationId || reconciledProductId !== Number(locationProductId))}>Washa ufuatiliaji wa maeneo</button>
               </>
             )}
+          </section>
+        )}
+
+        {tab === 'location-receive' && (
+          <section style={{ display: 'grid', gap: 12 }}>
+            <p style={{ margin: 0, color: MUTED, fontSize: 14 }}>Pokea bidhaa kwenye eneo maalum. Hii inapatikana kwa bidhaa ambazo tayari zimewashwa kwenye mfumo wa stoo kwa maeneo.</p>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 700 }}>Eneo la kupokea
+              <select aria-label="Eneo la kupokea mzigo" value={locationId} onChange={(e) => setLocationId(e.target.value)} style={input}>
+                <option value="">Chagua eneo</option>{activeLocations.map((l) => <option key={l.id} value={l.id}>{l.outletName} · {l.name}</option>)}
+              </select>
+            </label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 700 }}>Bidhaa iliyowashwa
+              <select aria-label="Bidhaa ya kupokea eneo" value={locationReceiveProductId} onChange={(e) => setLocationReceiveProductId(e.target.value)} style={input}>
+                <option value="">Chagua bidhaa</option>{activeLocationProducts.map((p) => <option key={p.productId} value={p.productId}>{p.productName}</option>)}
+              </select>
+            </label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 700 }}>Msambazaji
+              <select aria-label="Msambazaji wa eneo" value={locationSupplierId} onChange={(e) => setLocationSupplierId(e.target.value)} style={input}>
+                <option value="">Hakuna / lipa moja kwa moja</option>{(info?.suppliers || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </label>
+            <input aria-label="Idadi ya kupokea eneo" inputMode="numeric" placeholder="Idadi iliyopokelewa" value={locationReceiveQty} onChange={(e) => setLocationReceiveQty(digits(e.target.value))} style={input} />
+            <input aria-label="Gharama ya kipande eneo" inputMode="numeric" placeholder="Gharama ya kipande (TZS)" value={locationReceiveCost} onChange={(e) => setLocationReceiveCost(digits(e.target.value))} style={input} />
+            <button type="button" disabled={busy || !locationId || !locationReceiveProductId || !(Number(locationReceiveQty) > 0)} onClick={receiveLocationStock} style={pill(true, busy || !locationId || !locationReceiveProductId || !(Number(locationReceiveQty) > 0))}>Hifadhi mapokezi ya eneo</button>
+          </section>
+        )}
+
+        {tab === 'location-count' && (
+          <section style={{ display: 'grid', gap: 12 }}>
+            <p style={{ margin: 0, color: MUTED, fontSize: 14 }}>Hesabu bidhaa iliyowashwa katika eneo moja. Mfumo utarekebisha jumla ya bidhaa kwa tofauti halisi.</p>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 700 }}>Eneo
+              <select aria-label="Eneo la kuhesabu" value={locationId} onChange={(e) => setLocationId(e.target.value)} style={input}>
+                <option value="">Chagua eneo</option>{activeLocations.map((l) => <option key={l.id} value={l.id}>{l.outletName} · {l.name}</option>)}
+              </select>
+            </label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 700 }}>Bidhaa iliyowashwa
+              <select aria-label="Bidhaa ya kuhesabu eneo" value={locationCountProductId} onChange={(e) => setLocationCountProductId(e.target.value)} style={input}>
+                <option value="">Chagua bidhaa</option>{activeLocationProducts.map((p) => <option key={p.productId} value={p.productId}>{p.productName}</option>)}
+              </select>
+            </label>
+            <input aria-label="Idadi iliyohesabiwa eneo" inputMode="numeric" placeholder="Idadi halisi uliyohesabu" value={locationCountValue} onChange={(e) => setLocationCountValue(digits(e.target.value))} style={input} />
+            <input aria-label="Sababu ya hesabu ya eneo" placeholder="Sababu (angalau herufi 3)" value={locationCountReason} onChange={(e) => setLocationCountReason(e.target.value)} style={input} />
+            <button type="button" disabled={busy || !locationId || !locationCountProductId || locationCountValue === '' || locationCountReason.trim().length < 3} onClick={countLocationStock} style={pill(true, busy || !locationId || !locationCountProductId || locationCountValue === '' || locationCountReason.trim().length < 3)}>Hifadhi hesabu ya eneo</button>
+          </section>
+        )}
+
+        {tab === 'transfer' && (
+          <section style={{ display: 'grid', gap: 12 }}>
+            <p style={{ margin: 0, color: MUTED, fontSize: 14 }}>Hamisha bidhaa kati ya maeneo mawili hai. Jumla ya bidhaa haibadiliki; mfumo huhifadhi rekodi za pande zote mbili.</p>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 700 }}>Bidhaa iliyowashwa
+              <select aria-label="Bidhaa ya kuhamisha" value={transferProductId} onChange={(e) => setTransferProductId(e.target.value)} style={input}>
+                <option value="">Chagua bidhaa</option>{activeLocationProducts.map((p) => <option key={p.productId} value={p.productId}>{p.productName}</option>)}
+              </select>
+            </label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 700 }}>Kutoka
+              <select aria-label="Eneo chanzo" value={transferSourceId} onChange={(e) => setTransferSourceId(e.target.value)} style={input}>
+                <option value="">Chagua eneo chanzo</option>{activeLocations.map((l) => <option key={l.id} value={l.id}>{l.outletName} · {l.name}</option>)}
+              </select>
+            </label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 700 }}>Kwenda
+              <select aria-label="Eneo lengwa" value={transferDestinationId} onChange={(e) => setTransferDestinationId(e.target.value)} style={input}>
+                <option value="">Chagua eneo lengwa</option>{activeLocations.filter((l) => String(l.id) !== String(transferSourceId)).map((l) => <option key={l.id} value={l.id}>{l.outletName} · {l.name}</option>)}
+              </select>
+            </label>
+            <input aria-label="Idadi ya kuhamisha" inputMode="numeric" placeholder="Idadi ya kuhamisha" value={transferQuantity} onChange={(e) => setTransferQuantity(digits(e.target.value))} style={input} />
+            <button type="button" disabled={busy || !transferProductId || !transferSourceId || !transferDestinationId || !(Number(transferQuantity) > 0)} onClick={transferLocationStock} style={pill(true, busy || !transferProductId || !transferSourceId || !transferDestinationId || !(Number(transferQuantity) > 0))}>Thibitisha uhamisho</button>
           </section>
         )}
 
