@@ -119,6 +119,29 @@ test('without internet: the sale is kept on this computer, then sent once the in
   await waitFor(async () => expect(await listQueue()).toHaveLength(0));
 });
 
+
+test('a rejected offline sale can be explicitly retried after the cashier resolves the issue', async () => {
+  const clientSaleId = '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f';
+  await enqueueSale({
+    clientSaleId, createdAt: new Date().toISOString(),
+    body: { clientSaleId, channel: 'local_pos', amountPaid: 3200 },
+    userId: CTX.userId, accountRoleId: CTX.accountRoleId,
+    summary: { total: 3200 },
+  });
+  api.post
+    .mockRejectedValueOnce({ response: { status: 409, data: { message: 'Stoo halina salio la kutosha' } } })
+    .mockResolvedValueOnce({ data: { id: 88, receiptNumber: 'R-88' } });
+
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
+  const retry = await screen.findByRole('button', { name: 'Jaribu tena' });
+  expect(screen.getByText(/Stoo halina salio la kutosha/)).toBeInTheDocument();
+  fireEvent.click(retry);
+
+  await waitFor(async () => expect(await listQueue()).toHaveLength(0));
+  expect(api.post).toHaveBeenCalledTimes(2);
+  expect(api.post).toHaveBeenLastCalledWith('/sales', expect.objectContaining({ clientSaleId }));
+});
+
 test('a waiting sale of another account or role is never sent from this session', async () => {
   await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1 }, userId: 99, accountRoleId: 1, summary: { total: 1 } });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
