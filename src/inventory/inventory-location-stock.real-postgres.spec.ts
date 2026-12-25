@@ -78,8 +78,8 @@ suite('POS Gate D online fulfilment stock deduction: real PostgreSQL', () => {
   afterAll(async () => { if (ds) await ds.destroy(); });
 
   async function fixture(productStock = 10, locationStock = [6,4]) {
-    const [product] = await ds.query(`INSERT INTO public.product ("sellerId","workspaceId",stock)
-      VALUES (1,10,$1) RETURNING id`, [productStock]);
+    const [product] = await ds.query(`INSERT INTO public.product ("sellerId","workspaceId",name,stock)
+      VALUES (1,10,'Online fulfilment test item',$1) RETURNING id`, [productStock]);
     const [outlet] = await ds.query(`INSERT INTO public.pos_outlet ("workspaceId",status)
       VALUES (10,'active') RETURNING id`);
     const [a] = await ds.query(`INSERT INTO public.pos_stock_location ("outletId",status)
