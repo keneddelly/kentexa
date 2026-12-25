@@ -14,7 +14,9 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.checkout_request_line');
     expect(ddl).toContain('UNIQUE INDEX IF NOT EXISTS "UQ_checkout_request_line_index"');
     expect(ddl).toContain('FOREIGN KEY ("orderId") REFERENCES public."order"(id) ON DELETE RESTRICT');
-    expect(ddl).toContain("status = 'created' AND \"orderId\" IS NOT NULL");
+    expect(ddl).toContain('"claimToken" varchar(32) NULL');
+    expect(ddl).toContain("status = 'processing' AND \"claimToken\" IS NOT NULL");
+    expect(ddl).toContain("status = 'created' AND \"claimToken\" IS NULL AND \"orderId\" IS NOT NULL");
     expect(ddl).toContain("status = 'failed' AND \"orderId\" IS NULL AND \"errorCode\" IS NOT NULL");
   });
 
