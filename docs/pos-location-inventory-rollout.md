@@ -174,7 +174,7 @@ This table is not yet written by order creation or cancellation. No historical r
 - Gate C: transactional location receiving, counting, and transfer ledger with real-PostgreSQL concurrency tests.
 - Gate D: refactor online order creation/checkout and cancellation into an idempotent atomic stock-reservation lifecycle; prove payment and retry compatibility.
 - Gate E: add location-aware POS sales with original-location offline sync semantics.
-- Gate F: enable by a controlled feature flag for a small workspace cohort; reconcile totals and monitor before expansion.
+- Gate F: guarded backend activation endpoint and immutable activation audit are implemented in PR #692. Remaining: operator UI, pending offline-sale safeguards, open legacy-order review, controlled cohort rollout, and post-activation monitoring.
 
 ## Explicit non-goals for this PR
 
