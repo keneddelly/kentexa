@@ -50,7 +50,9 @@ describe('OrdersService.adminCancel', () => {
     };
     const update = jest.fn().mockResolvedValue({ affected: 1 });
     const manager: any = {
-      query: jest.fn(async () => [allocation]),
+      query: jest.fn(async (sql: string) => sql.includes('FROM public.pos_stock_allocation')
+        ? [allocation]
+        : [{ productId: 4, delta: -2, referenceType: 'order', referenceId: 9, stockLocationId: null }]),
       getRepository: jest.fn(() => ({ update })),
     };
     const t = build(order());
@@ -79,14 +81,65 @@ describe('OrdersService.adminCancel', () => {
     expect(t.raw.productsService.decreaseStockWithMovement).not.toHaveBeenCalled();
   });
 
-  it('refuses to restore location-managed allocation into global shared stock', async () => {
+  it('restores location-managed stock to the immutable original location, not the current outlet default', async () => {
+    const allocation = {
+      id: 22, productId: 4, stockMode: 'location_managed',
+      stockLocationId: 20, quantity: 2, deductionMovementId: 70, status: 'active',
+    };
+    const calls: string[] = [];
+    const update = jest.fn().mockResolvedValue({ affected: 1 });
     const manager: any = {
-      query: jest.fn(async () => [{ id: 22, productId: 4, stockMode: 'location_managed', stockLocationId: 20, quantity: 2, status: 'active' }]),
-      getRepository: jest.fn(),
+      query: jest.fn(async (sql: string) => {
+        calls.push(sql);
+        if (sql.includes('FROM public.pos_stock_allocation')) return [allocation];
+        if (sql.includes('FROM public.inventory_movement')) return [{
+          productId: 4, delta: -2, referenceType: 'order', referenceId: 9, stockLocationId: 20,
+        }];
+        if (sql.includes('FROM public.product')) return [{ id: 4, stock: 10 }];
+        if (sql.includes('FROM public.pos_stock_balance')) return [{ id: 31, quantity: 5 }];
+        if (sql.includes('UPDATE public.pos_stock_balance')) return [{ quantity: 7 }];
+        if (sql.includes('UPDATE public.product')) return [{ stock: 12 }];
+        if (sql.includes('INSERT INTO public.inventory_movement')) return [{ id: 82 }];
+        return [];
+      }),
+      getRepository: jest.fn(() => ({ update })),
     };
     const t = build(order());
-    await expect((t.raw as any).reverseOrderStockAllocation(manager, 9, 1)).rejects.toThrow('location reversal workflow');
-    expect(t.raw.productsService.decreaseStockWithMovement).toBeUndefined();
+    const reversed = await (t.raw as any).reverseOrderStockAllocation(manager, 9, 1);
+    expect(reversed).toBe(true);
+    expect(calls.some((sql) => sql.includes('"stockLocationId" = $2'))).toBe(true);
+    expect(calls.some((sql) => sql.includes('UPDATE public.pos_stock_balance'))).toBe(true);
+    expect(calls.some((sql) => sql.includes('UPDATE public.product SET stock = stock + $2'))).toBe(true);
+    expect(calls.some((sql) => sql.includes('INSERT INTO public.inventory_movement'))).toBe(true);
+    expect(calls.some((sql) => /outlet|default/i.test(sql))).toBe(false);
+    expect(update).toHaveBeenCalledWith(
+      { id: 22, status: 'active' },
+      expect.objectContaining({ status: 'reversed', reversalMovementId: 82, reversedAt: expect.any(Date) }),
+    );
+  });
+
+  it('does not mark a location allocation reversed when its original balance is missing', async () => {
+    const allocation = {
+      id: 22, productId: 4, stockMode: 'location_managed',
+      stockLocationId: 20, quantity: 2, deductionMovementId: 70, status: 'active',
+    };
+    const update = jest.fn();
+    const manager: any = {
+      query: jest.fn(async (sql: string) => {
+        if (sql.includes('FROM public.pos_stock_allocation')) return [allocation];
+        if (sql.includes('FROM public.inventory_movement')) return [{
+          productId: 4, delta: -2, referenceType: 'order', referenceId: 9, stockLocationId: 20,
+        }];
+        if (sql.includes('FROM public.product')) return [{ id: 4, stock: 10 }];
+        if (sql.includes('FROM public.pos_stock_balance')) return [];
+        return [];
+      }),
+      getRepository: jest.fn(() => ({ update })),
+    };
+    const t = build(order());
+    await expect((t.raw as any).reverseOrderStockAllocation(manager, 9, 1))
+      .rejects.toThrow('Original stock balance is missing');
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('refused: delivered, parcel already at an office, paid online, no reason, not admin', async () => {
