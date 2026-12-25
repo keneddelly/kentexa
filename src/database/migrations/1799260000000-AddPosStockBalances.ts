@@ -33,16 +33,26 @@ export class AddPosStockBalances1799260000000 implements MigrationInterface {
         ON public.pos_stock_balance ("stockLocationId")
     `);
 
+    // Check each column independently. A partially provisioned schema may
+    // already have one column but not the other (e.g. after a manual repair).
     const movementHasLocation = await queryRunner.hasColumn('inventory_movement', 'stockLocationId');
     if (!movementHasLocation) {
       await queryRunner.query(`
         ALTER TABLE public.inventory_movement
-          ADD COLUMN "stockLocationId" integer NULL,
+          ADD COLUMN "stockLocationId" integer NULL
+      `);
+    }
+    const movementHasLocationBalance = await queryRunner.hasColumn('inventory_movement', 'locationBalanceAfter');
+    if (!movementHasLocationBalance) {
+      await queryRunner.query(`
+        ALTER TABLE public.inventory_movement
           ADD COLUMN "locationBalanceAfter" integer NULL
       `);
     }
     const fk = await queryRunner.query(
-      `SELECT 1 FROM pg_constraint WHERE conname = 'FK_inventory_movement_stock_location'`,
+      `SELECT 1 FROM pg_constraint
+       WHERE conname = 'FK_inventory_movement_stock_location'
+         AND conrelid = 'public.inventory_movement'::regclass`,
     );
     if (!fk.length) {
       await queryRunner.query(`
