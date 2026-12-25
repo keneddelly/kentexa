@@ -3809,6 +3809,9 @@ export class OrdersService {
 
     let reversalMovementId: number;
     if (allocation.stockMode === PosStockAllocationMode.LEGACY_SHARED && allocation.stockLocationId == null) {
+      if (deduction.stockLocationId != null) {
+        throw new Error(`Legacy stock allocation points to a location movement for order #${orderId}`);
+      }
       const reversal = await this.productsService.decreaseStockWithMovement(
         productId,
         -quantity,
