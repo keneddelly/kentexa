@@ -140,13 +140,15 @@ export class InventoryService {
     stockLocationId: number,
     workspaceId: number,
     opts: {
-      referenceType: 'order';
+      referenceType: 'order' | 'sale';
+      locationPurpose?: 'online_order' | 'pos_sale';
+      floorAtZero?: boolean;
       referenceId: number;
       note?: string | null;
       userId?: number | null;
       manager: EntityManager;
     },
-  ): Promise<{ product: Product; movement: InventoryMovement; soldOut: boolean }> {
+  ): Promise<{ product: Product; movement: InventoryMovement | null; soldOut: boolean; appliedDelta: number }> {
     if (!opts?.manager) throw new BadRequestException('Location stock changes require an active transaction.');
     if (!Number.isSafeInteger(productId) || productId <= 0 || !Number.isSafeInteger(stockLocationId) ||
       stockLocationId <= 0 || !Number.isSafeInteger(workspaceId) || workspaceId <= 0 ||
@@ -174,7 +176,11 @@ export class InventoryService {
         FROM public.pos_product_stock_configuration
        WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
     `, [productId, workspaceId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
-    if (configuration?.status !== 'active' || Number(configuration.onlineFulfilmentLocationId) !== stockLocationId) {
+    if (configuration?.status !== 'active') {
+      throw new ConflictException('Product does not have an active location-managed stock configuration.');
+    }
+    if ((opts.locationPurpose ?? 'online_order') === 'online_order' &&
+      Number(configuration.onlineFulfilmentLocationId) !== stockLocationId) {
       throw new ConflictException('Product does not have this active online fulfilment location.');
     }
 
@@ -197,46 +203,54 @@ export class InventoryService {
        WHERE "productId"=$1::int AND "stockLocationId"=$2::int FOR UPDATE
     `, [productId, stockLocationId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
     if (!balance) throw new ConflictException('Online fulfilment location has no product stock balance.');
-    const nextProductStock = currentStock + delta;
-    const nextLocationBalance = Number(balance.quantity) + delta;
+    let appliedDelta = delta;
+    if (delta < 0 && opts.floorAtZero && Number(balance.quantity) + delta < 0) {
+      appliedDelta = -Number(balance.quantity);
+    }
+    const nextProductStock = currentStock + appliedDelta;
+    const nextLocationBalance = Number(balance.quantity) + appliedDelta;
     if (!Number.isSafeInteger(nextProductStock) || nextProductStock < 0 || nextProductStock > 2_147_483_647 ||
       !Number.isSafeInteger(nextLocationBalance) || nextLocationBalance < 0 || nextLocationBalance > 2_147_483_647) {
       throw new BadRequestException(
-        delta < 0 ? `Insufficient stock at the online fulfilment location — have ${Number(balance.quantity)}, need ${-delta}`
+        delta < 0 ? `Insufficient stock at the selected location — have ${Number(balance.quantity)}, need ${-delta}`
           : 'Location stock would exceed the supported range.',
       );
     }
-    await manager.query(`
-      UPDATE public.product SET stock=$2::int,
-        "isAvailable"=CASE WHEN $2::int <= 0 THEN false ELSE "isAvailable" END,
-        "updatedAt"=now()
-       WHERE id=$1::int
-    `, [productId, nextProductStock]);
-    await manager.query(`
-      UPDATE public.pos_stock_balance SET quantity=$2::int,"updatedAt"=now() WHERE id=$1::int
-    `, [Number(balance.id), nextLocationBalance]);
-    const [movement] = await manager.query(`
-      INSERT INTO public.inventory_movement
-        ("productId",delta,reason,"referenceType","referenceId","stockLocationId",
-         "locationBalanceAfter","balanceAfter",note,"createdByUserId")
-      VALUES ($1::int,$2::int,$3,$4::varchar,$5::int,$6::int,$7::int,$8::int,$9::varchar,$10::int)
-      RETURNING id
-    `, [productId, delta, reason, opts.referenceType, opts.referenceId, stockLocationId,
-      nextLocationBalance, nextProductStock, opts.note ?? null, opts.userId ?? null]);
+    let savedMovement: InventoryMovement | null = null;
+    if (appliedDelta !== 0) {
+      await manager.query(`
+        UPDATE public.product SET stock=$2::int,
+          "isAvailable"=CASE WHEN $2::int <= 0 THEN false ELSE "isAvailable" END,
+          "updatedAt"=now()
+         WHERE id=$1::int
+      `, [productId, nextProductStock]);
+      await manager.query(`
+        UPDATE public.pos_stock_balance SET quantity=$2::int,"updatedAt"=now() WHERE id=$1::int
+      `, [Number(balance.id), nextLocationBalance]);
+      const [movement] = await manager.query(`
+        INSERT INTO public.inventory_movement
+          ("productId",delta,reason,"referenceType","referenceId","stockLocationId",
+           "locationBalanceAfter","balanceAfter",note,"createdByUserId")
+        VALUES ($1::int,$2::int,$3,$4::varchar,$5::int,$6::int,$7::int,$8::int,$9::varchar,$10::int)
+        RETURNING id
+      `, [productId, appliedDelta, reason, opts.referenceType, opts.referenceId, stockLocationId,
+        nextLocationBalance, nextProductStock, opts.note ?? null, opts.userId ?? null]);
+      if (!movement?.id) throw new Error('Location inventory movement was not recorded.');
+      savedMovement = {
+        id: Number(movement.id), productId, delta: appliedDelta, reason,
+        referenceType: opts.referenceType, referenceId: opts.referenceId,
+        stockLocationId, locationBalanceAfter: nextLocationBalance,
+        balanceAfter: nextProductStock, note: opts.note ?? null,
+        createdByUserId: opts.userId ?? null,
+      } as InventoryMovement;
+    }
     const updatedProduct = {
       ...product,
       stock: nextProductStock,
       isAvailable: nextProductStock <= 0 ? false : product.isAvailable,
     } as Product;
-    const savedMovement = {
-      id: Number(movement.id), productId, delta, reason,
-      referenceType: opts.referenceType, referenceId: opts.referenceId,
-      stockLocationId, locationBalanceAfter: nextLocationBalance,
-      balanceAfter: nextProductStock, note: opts.note ?? null,
-      createdByUserId: opts.userId ?? null,
-    } as InventoryMovement;
     const soldOut = currentStock > 0 && nextProductStock <= 0;
-    return { product: updatedProduct, movement: savedMovement, soldOut };
+    return { product: updatedProduct, movement: savedMovement, soldOut, appliedDelta };
   }
 
   /** Notify only after the transaction that depleted stock has committed. */
