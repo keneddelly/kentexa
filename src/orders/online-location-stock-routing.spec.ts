@@ -61,6 +61,32 @@ describe('OrdersService online location stock routing', () => {
     expect(service.productsService.decreaseStockWithMovement).not.toHaveBeenCalled();
   });
 
+  it('uses an explicitly selected location for a seller-created manual order', async () => {
+    const service = subject();
+    const manager = { query: jest.fn()
+      .mockResolvedValueOnce([{ id: 5, stock: 9, workspaceId: 10 }])
+      .mockResolvedValueOnce([{ status: 'active', workspaceId: 10, onlineFulfilmentLocationId: 4 }]) };
+    const result = await service.deductOrderStockWithinTransaction(manager, 5, 2, 74, 3, {
+      reason: InventoryMovementReason.MANUAL, stockLocationId: 8, requireExplicitLocation: true,
+    });
+    expect(result).toMatchObject({ stockMode: PosStockAllocationMode.LOCATION_MANAGED, stockLocationId: 8 });
+    expect(service.productsService.decreaseStockAtLocationWithMovement).toHaveBeenCalledWith(
+      5, 2, InventoryMovementReason.MANUAL, 8, 10,
+      { referenceType: 'order', referenceId: 74, userId: 3, manager, locationPurpose: 'selected_location' },
+    );
+  });
+
+  it('requires an explicit location for seller-created orders on active products', async () => {
+    const service = subject();
+    const manager = { query: jest.fn()
+      .mockResolvedValueOnce([{ id: 5, stock: 9, workspaceId: 10 }])
+      .mockResolvedValueOnce([{ status: 'active', workspaceId: 10, onlineFulfilmentLocationId: 4 }]) };
+    await expect(service.deductOrderStockWithinTransaction(manager, 5, 2, 75, 3, {
+      reason: InventoryMovementReason.MANUAL, requireExplicitLocation: true,
+    })).rejects.toThrow('Choose a stock location');
+    expect(service.productsService.decreaseStockAtLocationWithMovement).not.toHaveBeenCalled();
+  });
+
   it('blocks suspended product configuration instead of silently falling back to shared stock', async () => {
     const service = subject();
     const manager = { query: jest.fn()
