@@ -1016,7 +1016,7 @@ export class ProductsService {
     workspaceId: number,
     opts: {
       referenceType: 'order' | 'sale';
-      locationPurpose?: 'online_order' | 'pos_sale';
+      locationPurpose?: 'online_order' | 'pos_sale' | 'selected_location';
       floorAtZero?: boolean;
       referenceId: number;
       userId?: number | null;
