@@ -471,25 +471,38 @@ export class SalesService {
       throw new BadRequestException('No balance is due on this sale');
     }
 
-    // A shipped COD sale: the order on its parcel moves with it. An Agent or office carrying
-    // it collects the cash at the door instead, so the till must not take it too.
-    const [linked] = await this.dataSource.query(
-      `SELECT o.id, o."codBalanceCollected", o."paymentMethod"::text AS "paymentMethod",
-              (p."superAgentId" IS NOT NULL OR p."destinationSuperAgentId" IS NOT NULL) AS "officeHandles"
-         FROM public.parcel p JOIN public."order" o ON o.id = p."orderId"
-        WHERE p."saleId" = $1 AND o.source::text = 'seller_shipment' AND o.status::text <> 'cancelled'
-        ORDER BY p.id DESC LIMIT 1`, [sale.id]);
-    const linkedOpen = linked && linked.paymentMethod === 'cod' && !linked.codBalanceCollected;
-    if (linkedOpen && (linked.officeHandles || await agentHoldsDelivery(this.dataSource.manager, Number(linked.id)))) {
-      throw new BadRequestException('Mzigo huu unapelekwa na KenteXa: wakala au ofisi atapokea pesa kwa mteja.');
-    }
-
+    // Lock the sale first, then its linked order/parcel/pickup task. Agent claim uses
+    // parcel -> task locking; taking those same locks here makes seller collection
+    // serialize with a concurrent Agent claim instead of racing a pre-transaction read.
     const updated = await this.dataSource.transaction(async (em) => {
       const [current] = await em.query(
         `SELECT "amountPaid", "balanceDue", payments, "paymentMethod"::text AS "paymentMethod" FROM public.sale
           WHERE id = $1 AND "sellerId" = $2 FOR UPDATE`, [sale.id, sellerId]);
       const balance = Number(current?.balanceDue ?? 0);
       if (!(balance > 0)) throw new BadRequestException('No balance is due on this sale');
+
+      const [linked] = await em.query(
+        `SELECT o.id, o."codBalanceCollected", o."paymentMethod"::text AS "paymentMethod",
+                (p."superAgentId" IS NOT NULL OR p."destinationSuperAgentId" IS NOT NULL) AS "officeHandles",
+                p.id AS "parcelId"
+           FROM public.parcel p JOIN public."order" o ON o.id = p."orderId"
+          WHERE p."saleId" = $1 AND o.source::text = 'seller_shipment' AND o.status::text <> 'cancelled'
+          ORDER BY p.id DESC LIMIT 1 FOR UPDATE OF o, p`, [sale.id]);
+      const linkedOpen = linked && linked.paymentMethod === 'cod' && !linked.codBalanceCollected;
+      if (linkedOpen) {
+        // Match the pickup claim path's parcel -> task serialization boundary.
+        const tasks: any[] = await em.query(
+          `SELECT id, status, "servicePath" FROM public.parcel_pickup_task
+            WHERE "parcelId" = $1 AND status IN ('requested','claimed','collected','awaiting_hub')
+            ORDER BY id FOR UPDATE`, [Number(linked.parcelId)]);
+        const officeHandles = !!linked.officeHandles;
+        const agentHolds = tasks.some((task: any) =>
+          task.servicePath === 'direct_delivery' && ['claimed', 'collected'].includes(task.status));
+        if (officeHandles || agentHolds) {
+          throw new BadRequestException('Mzigo huu unapelekwa na KenteXa: wakala au ofisi atapokea pesa kwa mteja.');
+        }
+      }
+
       let history: Array<{ method: string; amount: number; reference: string | null; kind?: string }> = [];
       if (Array.isArray(current?.payments)) {
         history = current.payments.filter((p: any) => p && PAY_METHODS.includes(String(p.method)) && Number.isFinite(Number(p.amount)) && Number(p.amount) > 0);
