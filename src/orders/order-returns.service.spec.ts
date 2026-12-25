@@ -78,6 +78,12 @@ describe('OrderReturnsService safety gates', () => {
     expect(movementCall[1]).toEqual([40, 1, 7, 5, 3, 10, 'Return #7 inspected and restocked', 30]);
     expect(manager.query.mock.calls.some((call: any[]) =>
       String(call[0]).includes('UPDATE public.pos_stock_balance'))).toBe(true);
+    const inspectionEvent = manager.query.mock.calls.find((call: any[]) =>
+      String(call[0]).includes('INSERT INTO public.order_return_custody_event') &&
+      call[1]?.[1] === 'return_inspected');
+    expect(inspectionEvent?.[1]).toEqual([
+      7, 'return_inspected', 'inspection:7', 'seller', 'seller', 30, 'seller', 'Seal intact', null,
+    ]);
   });
 
   it('records quarantine without changing sellable inventory', async () => {
