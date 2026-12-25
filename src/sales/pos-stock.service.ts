@@ -936,10 +936,21 @@ export class PosStockService {
       // Cash debt collections are part of the drawer snapshot. Serialize them
       // with sale creation and shift closing so no payment falls across close.
       await lockPosCashierShift(em, sellerId, userId);
-      const sales = (await this.creditSales(sellerId, scope))
+      const saleParams: any[] = [sellerId];
+      const saleWorkspace = this.ws(scope, 's', saleParams);
+      // Lock candidate debts before calculating the balance so two cashiers
+      // cannot both accept the same stale customer debt.
+      const sales = queryRows<any>(await em.query(`
+        SELECT s.id, s."receiptNumber", s."customerName", s."customerPhone", s."balanceDue", s.total,
+               COALESCE(s."soldAt", s."createdAt") AS at
+          FROM public.sale s
+         WHERE s."sellerId" = $1::int AND s.status = 'completed'
+           AND s."creditSale" = true AND s."balanceDue" > 0${saleWorkspace}
+         ORDER BY COALESCE(s."soldAt", s."createdAt") ASC, s.id ASC
+         FOR UPDATE`, saleParams))
         .filter((s) => customerKey(s.customerPhone, s.customerName) === String(body?.customerKey ?? ''));
       if (!sales.length) throw new BadRequestException(POS_STOCK_TEXT.noDebt);
-      const owed = sales.reduce((t, s) => t + s.balanceDue, 0);
+      const owed = sales.reduce((t, s) => t + Number(s.balanceDue || 0), 0);
       if (amount > Math.round(owed)) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
       let left = amount;
       for (const s of sales) {
@@ -966,12 +977,28 @@ export class PosStockService {
       // Supplier cash-outs also affect expected drawer cash and must be ordered
       // before or after shift close as one atomic operation.
       await lockPosCashierShift(em, sellerId, userId);
-      const supplier = (await this.debts(sellerId, scope)).suppliers.find((s: any) => s.id === Number(body?.supplierId));
-      if (!supplier) throw new BadRequestException(POS_STOCK_TEXT.noSupplier);
-      if (amount > supplier.owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
+      const supplierId = Number(body?.supplierId);
+      const supplierParams: any[] = [sellerId, supplierId];
+      const supplierWorkspace = this.ws(scope, 'sp', supplierParams);
+      const [supplierRow] = queryRows<any>(await em.query(`
+        SELECT sp.id FROM public.pos_supplier sp
+         WHERE sp."sellerId" = $1::int AND sp.id = $2::int${supplierWorkspace}
+         FOR UPDATE`, supplierParams));
+      if (!supplierRow) throw new BadRequestException(POS_STOCK_TEXT.noSupplier);
+      const [balance] = queryRows<any>(await em.query(`
+        SELECT
+          COALESCE((SELECT SUM(total) FROM public.pos_stock_receipt r
+                     WHERE r."supplierId" = sp.id AND r.unpaid = true), 0)
+        + COALESCE((SELECT SUM(total) FROM public.pos_location_stock_receipt lr
+                     WHERE lr."supplierId" = sp.id AND lr.unpaid = true), 0)
+        - COALESCE((SELECT SUM(amount) FROM public.pos_debt_payment p
+                     WHERE p."supplierId" = sp.id AND p.kind = 'supplier'), 0) AS owed
+          FROM public.pos_supplier sp WHERE sp.id = $1::int`, [supplierId]));
+      const owed = Math.max(0, Math.round(Number(balance?.owed) || 0));
+      if (amount > owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
       await em.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "supplierId", amount, method, "createdByUserId")
-        VALUES ($1::int, $2::int, 'supplier', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, supplier.id, amount, method, userId]);
-      return { paid: amount, left: supplier.owed - amount };
+        VALUES ($1::int, $2::int, 'supplier', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, supplierId, amount, method, userId]);
+      return { paid: amount, left: owed - amount };
     });
   }
 
