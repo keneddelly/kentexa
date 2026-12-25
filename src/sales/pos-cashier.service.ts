@@ -91,6 +91,10 @@ export class PosCashierService {
   /** Records the cashier once. Idempotent retries must never replace the original cashier. */
   async stamp(saleId: number, cashierUserId: number) {
     if (!Number.isSafeInteger(saleId) || saleId <= 0 || !Number.isSafeInteger(cashierUserId) || cashierUserId <= 0 || !(await this.tablesReady())) return;
-    await this.db.query(`UPDATE public.sale SET "cashierUserId" = $2::int WHERE id = $1::int AND "cashierUserId" IS NULL`, [saleId, cashierUserId]).catch(() => undefined);
+    try {
+      await this.db.query(`UPDATE public.sale SET "cashierUserId" = $2::int WHERE id = $1::int AND "cashierUserId" IS NULL`, [saleId, cashierUserId]);
+    } catch {
+      // Attribution is best-effort and must never break an otherwise successful POS sale.
+    }
   }
 }
