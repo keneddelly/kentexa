@@ -4,7 +4,7 @@ const REQUIRED_POS_MIGRATION_BOUND = 1800004000000;
 
 function assertMinimumMigrationBound(raw = process.env.MIGRATION_RUN_UPTO) {
   const value = raw === undefined ? REQUIRED_POS_MIGRATION_BOUND : Number(raw);
-  if (raw !== undefined && !/^[1-9]\\d*$/.test(raw)) {
+  if (raw !== undefined && !/^[1-9]\d*$/.test(raw)) {
     throw new Error('MIGRATION_RUN_UPTO must be a plain positive integer migration timestamp.');
   }
   if (!Number.isSafeInteger(value) || value < REQUIRED_POS_MIGRATION_BOUND) {
