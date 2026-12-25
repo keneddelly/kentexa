@@ -58,6 +58,40 @@ describe('OrderReturnsService safety gates', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
+  it('allows an admin to cancel an offered reverse assignment before collection', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 8, returnId: 7, status: 'offered' }])
+        .mockResolvedValueOnce([{ id: 7, status: 'approved' }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await service.cancelReverseCarrierAssignment(
+      8, 99, { roleType: AccountRoleType.ADMIN } as any, 'Provider unavailable',
+    );
+    expect(String(manager.query.mock.calls[2][0])).toContain("status='cancelled'");
+    expect(manager.query.mock.calls[2][1]).toEqual([8, 99, 'Provider unavailable']);
+    expect(manager.query.mock.calls[3][1]).toEqual([
+      7, 'reverse_carrier_cancelled', 'reverse-cancel:8', 'buyer', 'transport', 99,
+      AccountRoleType.ADMIN, 'Provider unavailable',
+    ]);
+  });
+
+  it('does not allow cancellation after physical collection', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 8, returnId: 7, status: 'collected' }])
+        .mockResolvedValueOnce([{ id: 7, status: 'in_transit' }]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await expect(service.cancelReverseCarrierAssignment(
+      8, 99, { roleType: AccountRoleType.ADMIN } as any,
+    )).rejects.toBeInstanceOf(ConflictException);
+    expect(manager.query).toHaveBeenCalledTimes(2);
+  });
+
   it('records buyer-to-carrier custody only for the assigned active provider after acceptance', async () => {
     const manager = {
       query: jest.fn()
