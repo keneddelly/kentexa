@@ -163,6 +163,40 @@ suite('POS Gate C2/C3 location counts and transfers: real PostgreSQL', () => {
     expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(0);
   });
 
+  it('rejects a reused transfer key with a changed payload and preserves the original transfer', async () => {
+    const { productId, sourceId, destinationId } = await fixture();
+    const body = {
+      productId, sourceLocationId: sourceId, destinationLocationId: destinationId, quantity: 2,
+      operationKey: '123e4567-e89b-42d3-a456-426614174035',
+    };
+    await service.transferAtLocation(1, 2, body, scope);
+    await expect(service.transferAtLocation(1, 2, { ...body, quantity: 3 }, scope)).rejects.toThrow();
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(10);
+    const balances = await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 ORDER BY "stockLocationId"', [productId]);
+    expect(balances.map((x: any) => Number(x.quantity))).toEqual([4, 6]);
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_stock_transfer'))[0].n).toBe(1);
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(2);
+  });
+
+  it('serializes concurrent duplicate transfer requests and records one paired movement', async () => {
+    const { productId, sourceId, destinationId } = await fixture();
+    const body = {
+      productId, sourceLocationId: sourceId, destinationLocationId: destinationId, quantity: 2,
+      operationKey: '123e4567-e89b-42d3-a456-426614174036',
+    };
+    const results = await Promise.all([
+      service.transferAtLocation(1, 2, body, scope),
+      service.transferAtLocation(1, 3, body, scope),
+    ]);
+    expect(results.filter((x) => x.idempotentReplay === false)).toHaveLength(1);
+    expect(results.filter((x) => x.idempotentReplay === true)).toHaveLength(1);
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(10);
+    const balances = await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 ORDER BY "stockLocationId"', [productId]);
+    expect(balances.map((x: any) => Number(x.quantity))).toEqual([4, 6]);
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_stock_transfer'))[0].n).toBe(1);
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(2);
+  });
+
   it('rejects a count when product and location totals have drifted', async () => {
     const { productId, sourceId } = await fixture();
     await ds.query('UPDATE public.product SET stock=11 WHERE id=$1', [productId]);
