@@ -30,7 +30,10 @@ export class AddPosShiftsAndExpenses1794800000000 implements MigrationInterface 
       difference numeric(14,2) NULL,
       note varchar(200) NULL
     )`);
-    await q.query(`CREATE UNIQUE INDEX IF NOT EXISTS "UQ_pos_shift_open" ON public.pos_shift ("sellerId", "openedByUserId") WHERE status = 'open'`);
+    // Workspace is part of the till identity. COALESCE keeps legacy NULL-workspace
+    // tills unique while allowing the same cashier to open a separate shift per business.
+    await q.query(`DROP INDEX IF EXISTS public."UQ_pos_shift_open"`);
+    await q.query(`CREATE UNIQUE INDEX "UQ_pos_shift_open" ON public.pos_shift ("sellerId", COALESCE("workspaceId", 0), "openedByUserId") WHERE status = 'open'`);
     await q.query(`CREATE INDEX IF NOT EXISTS "IDX_pos_shift_seller" ON public.pos_shift ("sellerId", "openedAt")`);
     await q.query(`CREATE TABLE IF NOT EXISTS public.pos_expense (
       id SERIAL PRIMARY KEY,
