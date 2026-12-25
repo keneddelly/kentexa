@@ -261,7 +261,9 @@ export class OrderReturnsService {
         [assignmentId, accept ? 'accepted' : 'declined', accept, note?.trim() || null],
       );
       await this.recordEvent(manager, Number(assignment.returnId), accept ? 'reverse_carrier_accepted' : 'reverse_carrier_declined',
-        `reverse-response:${assignmentId}`, actorId, role.roleType, 'buyer', 'transport', note?.trim() || null);
+        `reverse-response:${assignmentId}`, actorId, role.roleType, 'buyer', 'transport', note?.trim() || null,
+        null, Number(assignment.hubId) || null, Number(assignment.id), Number(assignment.providerId),
+        null, Number(assignment.providerId));
       return this.getReturn(manager, Number(assignment.returnId));
     });
   }
