@@ -267,7 +267,7 @@ export class SalesService {
         );
         if (stockConfiguration?.status === 'active') {
           const workspaceId = Number(stockConfiguration.workspaceId);
-          const stockLocationId = Number(stockConfiguration.onlineFulfilmentLocationId);
+          const stockLocationId = Number(dto.stockLocationId);
           if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0 ||
               !Number.isSafeInteger(stockLocationId) || stockLocationId <= 0 ||
               (scope?.workspaceId != null && Number(scope.workspaceId) !== workspaceId) ||
@@ -283,6 +283,7 @@ export class SalesService {
               referenceId: saved.id,
               userId: cashierId,
               manager,
+              allowAnyActiveLocation: true,
             } as any,
           );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
