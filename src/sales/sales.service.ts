@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  ConflictException,
 } from '@nestjs/common';
 import { agentHoldsDelivery, recordSellerCodReceived } from '../orders/order-delivery-sync';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -21,6 +22,10 @@ import { InvoicesService } from '../invoices/invoices.service';
 import { SmsService } from '../sms/sms.service';
 import { GrowthInviteService, InviteContext } from '../sms/growth-invite.service';
 import { COD_MESSAGES } from '../super-agents/cod-sms';
+
+function queryRows<T = any>(result: any): T[] {
+  return Array.isArray(result?.[0]) ? result[0] : result;
+}
 
 /** POS part 1 (owner 2026-10-27): what the till may send for an offline, split or credit sale. */
 export const POS_MESSAGES = {
@@ -252,8 +257,52 @@ export class SalesService {
           ? InventoryMovementReason.LOCAL_POS
           : InventoryMovementReason.MANUAL;
       for (const item of saved.items) {
-        // Keep lightweight legacy test doubles and older injected adapters compatible;
-        // the production InventoryService exposes the transaction-aware helper.
+        const [configuration] = queryRows(await manager.query(
+          `SELECT status FROM public.pos_product_stock_configuration WHERE "productId"=$1::int`,
+          [item.productId],
+        ));
+        if (configuration?.status === 'active') {
+          const workspaceId = Number((item.product as any)?.workspaceId ?? scope?.workspaceId);
+          const stockLocationId = Number(dto.stockLocationId);
+          if (!Number.isSafeInteger(stockLocationId) || stockLocationId <= 0) {
+            throw new BadRequestException('Chagua eneo la stoo kabla ya kuuza bidhaa inayotumia stock ya maeneo.');
+          }
+          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) {
+            throw new ForbiddenException('Bidhaa hii haina business workspace halali kwa mauzo ya POS ya eneo.');
+          }
+          if (typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
+            throw new ConflictException('Location-aware POS stock is not available yet.');
+          }
+          const adjustment = await this.inventory.adjustStockAtLocationWithMovement(
+            item.productId!,
+            -item.quantity,
+            reason,
+            stockLocationId,
+            workspaceId,
+            {
+              referenceType: 'sale',
+              locationPurpose: 'pos_sale',
+              referenceId: saved.id,
+              userId: cashierId,
+              manager,
+              floorAtZero: offline,
+            },
+          );
+          await manager.getRepository(SaleItem).update(
+            { id: item.id },
+            {
+              stockMode: 'location_managed',
+              stockLocationId,
+              deductionMovementId: adjustment.movement?.id ?? null,
+            },
+          );
+          if (adjustment.soldOut) depletedProductIds.add(item.productId!);
+          continue;
+        }
+        if (configuration && configuration.status !== 'prepared') {
+          throw new ConflictException('This product stock configuration is suspended; POS sale is blocked until it is reconciled.');
+        }
+        // Prepared/unconfigured products retain the legacy shared-stock path.
         if (typeof this.inventory.adjustStockWithMovement === 'function') {
           const adjustment = await this.inventory.adjustStockWithMovement(item.productId!, -item.quantity, reason, {
             referenceType: 'sale',
@@ -262,6 +311,10 @@ export class SalesService {
             manager,
             floorAtZero: offline,
           });
+          await manager.getRepository(SaleItem).update(
+            { id: item.id },
+            { stockMode: 'legacy_shared', stockLocationId: null, deductionMovementId: adjustment.movement?.id ?? null },
+          );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
         } else {
           await this.inventory.adjustStock(item.productId!, -item.quantity, reason, {
@@ -271,6 +324,10 @@ export class SalesService {
             manager,
             floorAtZero: offline,
           });
+          await manager.getRepository(SaleItem).update(
+            { id: item.id },
+            { stockMode: 'legacy_shared', stockLocationId: null, deductionMovementId: null },
+          );
         }
       }
 
