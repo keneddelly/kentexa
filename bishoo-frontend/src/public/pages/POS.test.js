@@ -53,6 +53,31 @@ test('online: a split payment goes to the server with its own id and both parts'
   expect(await screen.findByTestId('pos-receipt')).toHaveTextContent('Risiti R-9');
 });
 
+test('location-managed POS product requires cashier location selection and sends it with the sale', async () => {
+  api.get.mockImplementation((url) => Promise.resolve(
+    url === '/products/my/products' ? { data: PRODUCTS }
+      : url === '/sales/pos/stock/location/sale-options'
+        ? { data: { locations: [{ id: 7, label: 'Mahali #7' }, { id: 8, label: 'Mahali #8' }], managedProductIds: [1] } }
+        : { data: { today: { total: 0 } } },
+  ));
+  api.post.mockResolvedValue({ data: { id: 12, receiptNumber: 'R-12', balanceDue: 0, items: [] } });
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
+  fireEvent.click(await screen.findByTestId('pos-product-1'));
+  fireEvent.click(screen.getByTestId('pos-pay'));
+  expect(await screen.findByTestId('pos-stock-location')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Chagua stoo hai');
+  expect(api.post).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByTestId('pos-stock-location'), { target: { value: '8' } });
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/sales', expect.objectContaining({
+    stockLocationId: 8,
+    items: [expect.objectContaining({ productId: 1, quantity: 1 })],
+  })));
+});
+
 test('Deni needs the customer and leaves the rest owed', async () => {
   api.post.mockResolvedValue({ data: { id: 10, receiptNumber: 'R-10', balanceDue: 1200, items: [] } });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
