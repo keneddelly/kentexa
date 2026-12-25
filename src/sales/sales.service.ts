@@ -481,21 +481,29 @@ export class SalesService {
       const balance = Number(current?.balanceDue ?? 0);
       if (!(balance > 0)) throw new BadRequestException('No balance is due on this sale');
 
-      const [linked] = await em.query(
+      const linkedRows: any[] = await em.query(
         `SELECT o.id, o."codBalanceCollected", o."paymentMethod"::text AS "paymentMethod",
                 (p."superAgentId" IS NOT NULL OR p."destinationSuperAgentId" IS NOT NULL) AS "officeHandles",
                 p.id AS "parcelId"
            FROM public.parcel p JOIN public."order" o ON o.id = p."orderId"
           WHERE p."saleId" = $1 AND o.source::text = 'seller_shipment' AND o.status::text <> 'cancelled'
-          ORDER BY p.id DESC LIMIT 1 FOR UPDATE OF o, p`, [sale.id]);
-      const linkedOpen = linked && linked.paymentMethod === 'cod' && !linked.codBalanceCollected;
+          ORDER BY p.id FOR UPDATE OF o, p`, [sale.id]);
+      const linked = linkedRows.find((row: any) =>
+        row.paymentMethod === 'cod' && !row.codBalanceCollected);
+      const linkedOpen = !!linked;
       if (linkedOpen) {
-        // Match the pickup claim path's parcel -> task serialization boundary.
-        const tasks: any[] = await em.query(
-          `SELECT id, status, "servicePath" FROM public.parcel_pickup_task
-            WHERE "parcelId" = $1 AND status IN ('requested','claimed','collected','awaiting_hub')
-            ORDER BY id FOR UPDATE`, [Number(linked.parcelId)]);
-        const officeHandles = !!linked.officeHandles;
+        // Lock every parcel/task associated with this sale: legacy data can contain
+        // more than one parcel for an order, so checking only the newest could miss
+        // an Agent who already claimed an older direct-delivery task.
+        const parcelIds = linkedRows.map((row: any) => Number(row.parcelId));
+        const tasks: any[] = parcelIds.length
+          ? await em.query(
+            `SELECT id, status, "servicePath" FROM public.parcel_pickup_task
+              WHERE "parcelId" = ANY($1::int[]) AND status IN ('requested','claimed','collected','awaiting_hub')
+              ORDER BY "parcelId", id FOR UPDATE`, [parcelIds])
+          : [];
+        const officeHandles = linkedRows.some((row: any) =>
+          row.paymentMethod === 'cod' && !row.codBalanceCollected && !!row.officeHandles);
         const agentHolds = tasks.some((task: any) =>
           task.servicePath === 'direct_delivery' && ['claimed', 'collected'].includes(task.status));
         if (officeHandles || agentHolds) {
