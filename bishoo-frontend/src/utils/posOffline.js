@@ -99,15 +99,17 @@ export async function loadCatalog() {
 }
 
 /** Cache the authenticated workspace's active POS stock-location options for offline checkout. */
-export async function saveSaleLocationOptions(options) {
-  await put('catalog', 'sale-location-options', {
+export async function saveSaleLocationOptions(scopeKey, options) {
+  const key = `sale-location-options:${String(scopeKey || 'unscoped')}`;
+  await put('catalog', key, {
     locations: Array.isArray(options?.locations) ? options.locations : [],
     managedProductIds: Array.isArray(options?.managedProductIds) ? options.managedProductIds.map(Number) : [],
     savedAt: new Date().toISOString(),
   });
 }
-export async function loadSaleLocationOptions() {
-  const value = await get('catalog', 'sale-location-options');
+export async function loadSaleLocationOptions(scopeKey) {
+  const key = `sale-location-options:${String(scopeKey || 'unscoped')}`;
+  const value = await get('catalog', key);
   return value && Array.isArray(value.locations) && Array.isArray(value.managedProductIds)
     ? value : { locations: [], managedProductIds: [], savedAt: null };
 }
