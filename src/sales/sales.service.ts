@@ -508,6 +508,21 @@ export class SalesService {
       }
 
       for (const [productId, totalQuantity] of quantitiesByProduct) {
+        // Read the immutable sale movements before consulting current configuration.
+        // A product may have been switched back to prepared or its configuration
+        // removed since the sale; that must never turn a location-aware reversal
+        // into an aggregate stock adjustment.
+        const originalMovements = await manager.query(
+          `SELECT delta, "stockLocationId"
+             FROM public.inventory_movement
+            WHERE "productId" = $1::int
+              AND "referenceType" = 'sale'
+              AND "referenceId" = $2::int
+              AND delta < 0
+            ORDER BY id ASC
+            FOR UPDATE`,
+          [productId, sale.id],
+        );
         const [configuration] = await manager.query(
           `SELECT status, "workspaceId" AS "workspaceId"
              FROM public.pos_product_stock_configuration
@@ -515,18 +530,11 @@ export class SalesService {
             FOR UPDATE`,
           [productId],
         );
-        if (configuration?.status === 'active') {
-          const originalMovements = await manager.query(
-            `SELECT delta, "stockLocationId"
-               FROM public.inventory_movement
-              WHERE "productId" = $1::int
-                AND "referenceType" = 'sale'
-                AND "referenceId" = $2::int
-                AND delta < 0
-              ORDER BY id ASC
-              FOR UPDATE`,
-            [productId, sale.id],
-          );
+        const hasLocationAwareMovement = originalMovements.some(
+          (movement: any) => movement.stockLocationId != null,
+        );
+
+        if (configuration?.status === 'active' || hasLocationAwareMovement) {
           const originalLocations = new Set(
             originalMovements.map((movement: any) => Number(movement.stockLocationId)),
           );
@@ -535,7 +543,8 @@ export class SalesService {
             0,
           );
           const originalLocationId = originalMovements[0]?.stockLocationId;
-          if (!originalMovements.length ||
+          if (configuration?.status !== 'active' ||
+              !originalMovements.length ||
               originalDelta !== -totalQuantity ||
               originalMovements.some((movement: any) =>
                 movement.stockLocationId == null ||
@@ -545,7 +554,7 @@ export class SalesService {
               !Number.isSafeInteger(Number(originalLocationId)) ||
               Number(originalLocationId) <= 0) {
             throw new BadRequestException(
-              'Cannot void this location-managed sale safely: its original stock-location movement is missing or inconsistent.',
+              'Cannot void this location-managed sale safely: its active configuration or original stock-location movement is missing or inconsistent.',
             );
           }
           if (typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {

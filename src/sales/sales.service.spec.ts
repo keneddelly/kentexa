@@ -330,6 +330,7 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
   function harness(
     movement: any = { id: 301, delta: -2, stockLocationId: 12 },
     items = [{ productId: 10, quantity: 2 }],
+    configuration: any = { status: 'active', workspaceId: 9 },
   ) {
     const sale = {
       id: 77, sellerId: 1, status: 'completed', items,
@@ -339,8 +340,8 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
       save: jest.fn(async (value) => value),
     };
     const managerQuery = jest.fn()
-      .mockResolvedValueOnce([{ status: 'active', workspaceId: 9 }])
-      .mockResolvedValueOnce(Array.isArray(movement) ? movement : movement ? [movement] : []);
+      .mockResolvedValueOnce(Array.isArray(movement) ? movement : movement ? [movement] : [])
+      .mockResolvedValueOnce(configuration ? [configuration] : []);
     const manager: any = {
       query: managerQuery,
       getRepository: () => saleRepo,
@@ -394,5 +395,33 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
     expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
     expect(h.inventory.adjustStock).not.toHaveBeenCalled();
     expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('fails closed if location-aware stock configuration was changed back to prepared after the sale', async () => {
+    const h = harness({ id: 301, delta: -2, stockLocationId: 12 }, undefined, { status: 'prepared', workspaceId: 9 });
+    await expect(h.service.voidSale(1, 77, 'configuration changed', 5))
+      .rejects.toThrow(/active configuration or original stock-location movement/);
+    expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
+    expect(h.inventory.adjustStock).not.toHaveBeenCalled();
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('fails closed if location-aware stock configuration was deleted after the sale', async () => {
+    const h = harness({ id: 301, delta: -2, stockLocationId: 12 }, undefined, null);
+    await expect(h.service.voidSale(1, 77, 'configuration deleted', 5))
+      .rejects.toThrow(/active configuration or original stock-location movement/);
+    expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
+    expect(h.inventory.adjustStock).not.toHaveBeenCalled();
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('keeps legacy aggregate reversal for a prepared product with a non-location sale movement', async () => {
+    const h = harness({ id: 301, delta: -2, stockLocationId: null }, undefined, { status: 'prepared', workspaceId: 9 });
+    await h.service.voidSale(1, 77, 'legacy sale', 5);
+    expect(h.inventory.adjustStock).toHaveBeenCalledWith(
+      10, 2, InventoryMovementReason.ADJUSTMENT,
+      expect.objectContaining({ referenceType: 'sale', referenceId: 77, userId: 5 }),
+    );
+    expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
   });
 });
