@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { OrderReturnsService } from './order-returns.service';
 import { AccountRoleType } from '../role-context/entities/account-role.entity';
 import { OrderReturnDisposition } from './entities/order-return.entity';
@@ -25,9 +25,15 @@ describe('OrderReturnsService safety gates', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
-  it('does not let an agent advance a return without a verified return-custody assignment', async () => {
+  it('blocks dispatch for agents until a verified reverse assignment exists', async () => {
     await expect(service.markInTransit(1, 2, { roleType: AccountRoleType.AGENT } as any, 'evidence-ref-123'))
-      .rejects.toBeInstanceOf(ForbiddenException);
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('also blocks admin dispatch without a reverse assignment instead of treating a role as proof of movement', async () => {
+    await expect(service.markInTransit(1, 99, { roleType: AccountRoleType.ADMIN } as any, 'evidence-ref-123'))
+      .rejects.toBeInstanceOf(ConflictException);
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
