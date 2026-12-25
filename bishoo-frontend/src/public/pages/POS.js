@@ -170,13 +170,17 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   // (owner 2026-11-03: "the invited user do not see products"); a till saved on this phone is refreshed.
   const [team, setTeam] = useState(posTeam);
   const productProfileId = posTeam ? team?.commerceProfileId : activeProfileId;
-  const saleLocationScopeKey = [
+  const computedSaleLocationScopeKey = [
     activeContext?.userId ?? session?.userId ?? 'guest',
     activeContext?.accountRoleId ?? session?.accountRoleId ?? 0,
-    activeContext?.workspaceId ?? 0,
-    posTeam?.sellerId ?? activeContext?.sellerId ?? 0,
-    productProfileId ?? 0,
+    activeContext?.workspaceId ?? session?.workspaceId ?? 0,
+    posTeam?.sellerId ?? activeContext?.sellerId ?? session?.sellerId ?? 0,
+    productProfileId ?? session?.commerceProfileId ?? 0,
   ].join(':');
+  // An installed till must retain the exact business scope it last synchronized,
+  // not silently reconstruct a personal/owner scope when opened offline.
+  const saleLocationScopeKey = !activeContext && !posTeam && !activeProfileId && session?.scopeKey
+    ? session.scopeKey : computedSaleLocationScopeKey;
   useEffect(() => {
     if (!posTeam?.sellerId || offlineBoot) return undefined;
     let live = true;
@@ -327,7 +331,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           setCatalogAt(new Date().toISOString());
           saveCatalog(list).catch(() => {});
           if (activeContext) {
-            saveSession({ userId: activeContext.userId, accountRoleId: activeContext.accountRoleId, shopName, cashier });
+            saveSession({ userId: activeContext.userId, accountRoleId: activeContext.accountRoleId, workspaceId: activeContext.workspaceId ?? 0, sellerId: posTeam?.sellerId ?? activeContext.sellerId ?? 0, commerceProfileId: productProfileId ?? 0, scopeKey: saleLocationScopeKey, shopName, cashier });
           }
         } catch (err) {
           if (!err?.response) setOnline(false);
