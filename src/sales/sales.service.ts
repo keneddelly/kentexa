@@ -486,7 +486,7 @@ export class SalesService {
 
     const updated = await this.dataSource.transaction(async (em) => {
       const [current] = await em.query(
-        `SELECT "amountPaid", "balanceDue", "paymentMethod"::text AS "paymentMethod", payments FROM public.sale
+        `SELECT "amountPaid", "balanceDue", payments, "paymentMethod"::text AS "paymentMethod" FROM public.sale
           WHERE id = $1 AND "sellerId" = $2 FOR UPDATE`, [sale.id, sellerId]);
       const balance = Number(current?.balanceDue ?? 0);
       if (!(balance > 0)) throw new BadRequestException('No balance is due on this sale');
