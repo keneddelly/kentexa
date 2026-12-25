@@ -223,7 +223,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const [saleLocationOptions, setSaleLocationOptions] = useState({ locations: [], managedProductIds: [] });
   // Without a cached options snapshot, an offline till cannot know whether a
   // product is location-managed. Fail closed rather than queueing an unsafe sale.
-  const [saleLocationOptionsKnown, setSaleLocationOptionsKnown] = useState(false);
+  const [saleLocationOptionsKnownFor, setSaleLocationOptionsKnownFor] = useState(null);
   const [stockLocationId, setStockLocationId] = useState('');
   const managedProductIds = saleLocationOptions.managedProductIds || [];
   const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
@@ -240,7 +240,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
       loadSaleLocationOptions(saleLocationScopeKey).then((cached) => {
         if (!live) return;
         setSaleLocationOptions(cached);
-        setSaleLocationOptionsKnown(Boolean(cached.savedAt));
+        setSaleLocationOptionsKnownFor(cached.savedAt ? saleLocationScopeKey : null);
         setStockLocationId((current) => cached.locations.some((l) => Number(l.id) === Number(current)) ? current : '');
       }).catch(() => {});
       return () => { live = false; };
@@ -253,7 +253,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           managedProductIds: Array.isArray(r?.data?.managedProductIds) ? r.data.managedProductIds.map(Number) : [],
         };
         setSaleLocationOptions(next);
-        setSaleLocationOptionsKnown(true);
+        setSaleLocationOptionsKnownFor(saleLocationScopeKey);
         setStockLocationId((current) => next.locations.some((l) => Number(l.id) === Number(current)) ? current : '');
         // IndexedDB is a resilience cache, not a prerequisite for an online checkout.
         await saveSaleLocationOptions(saleLocationScopeKey, next).catch(() => {});
@@ -262,11 +262,11 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
         const cached = await loadSaleLocationOptions(saleLocationScopeKey).catch(() => ({ locations: [], managedProductIds: [] }));
         if (live) {
           setSaleLocationOptions(cached);
-          setSaleLocationOptionsKnown(Boolean(cached.savedAt));
+          setSaleLocationOptionsKnownFor(cached.savedAt ? saleLocationScopeKey : null);
         }
       });
     return () => { live = false; };
-  }, [online, offlineBoot, productProfileId]);
+  }, [online, offlineBoot, saleLocationScopeKey]);
   const pickCashier = (c) => { setOnDuty(c); saveOnDuty(c); setShowSwitch(false); setShiftWarn(false); };
   const openSwitch = () => {
     setShowSwitch(true); setShiftWarn(false);
@@ -457,7 +457,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
     if (owes && totals.left <= 0) { setError('Amelipa yote: hakuna deni.'); return; }
     if (toShip && !cod && (!customer.name.trim() || !customer.phone.trim())) { setError('Mzigo wa kutuma unahitaji jina na simu ya mteja.'); setShowCustomer(true); return; }
     if (totals.overNonCash) { setError('Kiasi cha simu au benki kimezidi jumla.'); return; }
-    if ((!online || offlineBoot) && !saleLocationOptionsKnown) {
+    if ((!online || offlineBoot) && saleLocationOptionsKnownFor !== saleLocationScopeKey) {
       setError('Unganisha mtandao kwanza ili POS ithibitishe kama bidhaa zinahitaji stoo maalum. Pakua taarifa za stoo kabla ya kutumia POS bila mtandao.');
       return;
     }
