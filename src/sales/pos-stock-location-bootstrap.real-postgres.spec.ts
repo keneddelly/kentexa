@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { getB5BTestConnectionConfig, resetB5BTestSchema } from '../business/b5b-closure-test-db';
 import { AddPosLocationBootstrap1800006000000 } from '../database/migrations/1800006000000-AddPosLocationBootstrap';
 import { ConfigurePosOnlineFulfilmentLocation1800009000000 } from '../database/migrations/1800009000000-ConfigurePosOnlineFulfilmentLocation';
+import { AddPosLocationStockActivation1800013000000 } from '../database/migrations/1800013000000-AddPosLocationStockActivation';
 import { PosStockService } from './pos-stock.service';
 
 const config = getB5BTestConnectionConfig();
@@ -52,13 +53,14 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
     try {
       await new AddPosLocationBootstrap1800006000000().up(runner);
       await new ConfigurePosOnlineFulfilmentLocation1800009000000().up(runner);
+      await new AddPosLocationStockActivation1800013000000().up(runner);
     }
     finally { await runner.release(); }
     service = new PosStockService(ds, {} as any);
   });
 
   beforeEach(async () => {
-    await ds.query(`TRUNCATE TABLE public.pos_product_online_fulfilment_event, public.pos_stock_reconciliation_event,
+    await ds.query(`TRUNCATE TABLE public.pos_product_stock_activation_event, public.pos_product_online_fulfilment_event, public.pos_stock_reconciliation_event,
       public.pos_product_stock_configuration, public.pos_stock_balance,
       public.pos_stock_location, public.pos_outlet, public.product,
       public.operational_workspace, public."user" RESTART IDENTITY CASCADE`);
@@ -103,6 +105,35 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
       [productId]))[0]).toMatchObject({ status: 'prepared', onlineFulfilmentLocationId: locationId });
     expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_product_online_fulfilment_event WHERE "productId"=$1',
       [productId]))[0].n).toBe(1);
+  });
+
+  it('activates only a reconciled prepared product with an active online fulfilment location and is idempotent', async () => {
+    const { productId, locationId } = await fixture(6);
+    await service.bootstrapLocation(1, 2, { productId, stockLocationId: locationId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174021' }, scope);
+    await expect(service.activateLocationProduct(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174022' }, scope)).rejects.toThrow(/fulfilment location/i);
+    await service.setOnlineFulfilmentLocation(1, 2, { productId, stockLocationId: locationId }, scope);
+    const first = await service.activateLocationProduct(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174022' }, scope);
+    const replay = await service.activateLocationProduct(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174022' }, scope);
+    expect(first).toMatchObject({ idempotentReplay: false, activated: true, productId, onlineFulfilmentLocationId: locationId, quantity: 6 });
+    expect(replay).toMatchObject({ idempotentReplay: true, activated: true, productId });
+    expect((await ds.query('SELECT status FROM public.pos_product_stock_configuration WHERE "productId"=$1', [productId]))[0].status).toBe('active');
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_product_stock_activation_event WHERE "productId"=$1', [productId]))[0].n).toBe(1);
+  });
+
+  it('refuses activation when Product.stock and location balances do not reconcile', async () => {
+    const { productId, locationId } = await fixture(6);
+    await service.bootstrapLocation(1, 2, { productId, stockLocationId: locationId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174023' }, scope);
+    await service.setOnlineFulfilmentLocation(1, 2, { productId, stockLocationId: locationId }, scope);
+    await ds.query('UPDATE public.product SET stock=7 WHERE id=$1', [productId]);
+    await expect(service.activateLocationProduct(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174024' }, scope)).rejects.toThrow(/not reconciled/i);
+    expect((await ds.query('SELECT status FROM public.pos_product_stock_configuration WHERE "productId"=$1', [productId]))[0].status).toBe('prepared');
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_product_stock_activation_event WHERE "productId"=$1', [productId]))[0].n).toBe(0);
   });
 
   it('rejects a product outside the authenticated workspace without creating configuration or balance', async () => {
