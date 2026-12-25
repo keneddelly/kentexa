@@ -712,6 +712,14 @@ export class PosStockService {
         };
       }
 
+      const [product] = queryRows(await manager.query(`
+        SELECT id,name,stock,"sellerId","workspaceId" FROM public.product WHERE id=$1::int FOR UPDATE
+      `, [productId]));
+      if (!product) throw new NotFoundException('Product not found.');
+      if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+        throw new ForbiddenException('Product does not belong to this seller workspace.');
+      }
+
       const locationIds = [sourceLocationId, destinationLocationId].sort((a, b) => a - b);
       const locations = queryRows(await manager.query(`
         SELECT l.id FROM public.pos_stock_location l
@@ -721,14 +729,6 @@ export class PosStockService {
         ORDER BY l.id FOR UPDATE OF l,o
       `, [locationIds, workspaceId]));
       if (locations.length !== 2) throw new ForbiddenException('Both stock locations must be active in the authenticated workspace.');
-
-      const [product] = queryRows(await manager.query(`
-        SELECT id,name,stock,"sellerId","workspaceId" FROM public.product WHERE id=$1::int FOR UPDATE
-      `, [productId]));
-      if (!product) throw new NotFoundException('Product not found.');
-      if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
-        throw new ForbiddenException('Product does not belong to this seller workspace.');
-      }
       const [configuration] = queryRows(await manager.query(`
         SELECT status FROM public.pos_product_stock_configuration
          WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
