@@ -12,6 +12,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
+import { OrderReturnsService } from './order-returns.service';
+import { OrderReturnDisposition } from './entities/order-return.entity';
 import { LipaReviewService } from './lipa-review.service';
 import { marketplacePaymentMode } from './direct-payment';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -40,6 +42,7 @@ export class OrdersController {
     private verification: VerificationService,
     private codCalculation: CodCalculationService,
     private lipaReview: LipaReviewService,
+    private readonly orderReturns: OrderReturnsService,
   ) {}
 
   // ── Lipa Namba payment review (owner 2026-10-23) ─────────────────────────
@@ -67,6 +70,81 @@ export class OrdersController {
   @Post(':id/lipa/proof')
   resendLipaProof(@Param('id', ParseIntPipe) id: number, @Body() body: { proofId?: string; reference?: string }, @Request() req) {
     return this.lipaReview.resend(req.user, id, body);
+  }
+
+
+  // ── Physical order returns: buyer request ────────────────────────────────
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.BUYER)
+  @Post(':id/returns')
+  requestOrderReturn(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req,
+    @Body() body: { requestKey: string; reason: string; quantity?: number },
+  ) {
+    return this.orderReturns.requestReturn(id, req.user.id, body?.requestKey, body?.reason, body?.quantity);
+  }
+
+  // Admin review is deliberately separate from order cancellation/refunds.
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Patch('returns/:returnId/review')
+  reviewOrderReturn(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @Body() body: { approve: boolean; note?: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    if (typeof body?.approve !== 'boolean') throw new BadRequestException('approve must be true or false.');
+    return this.orderReturns.reviewReturn(returnId, req.user.id, roleContext, body.approve, body.note);
+  }
+
+  // A seller can confirm receipt only after the return is marked in transit.
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Patch('returns/:returnId/seller-receipt')
+  async sellerConfirmOrderReturnReceipt(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
+    @Body() body: { evidenceRef?: string },
+  ) {
+    const sellerId = await this.sellerScope.resolve(req.user, 'canCreateOrders');
+    return this.orderReturns.confirmSellerReceipt(returnId, sellerId, req.user.id, body?.evidenceRef);
+  }
+
+  // Seller inspection never silently increases stock: only quarantine/missing
+  // dispositions are accepted until the location-aware restock ledger is wired.
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Patch('returns/:returnId/inspect')
+  async inspectOrderReturn(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
+    @Body() body: { disposition: OrderReturnDisposition; note?: string },
+  ) {
+    const sellerId = await this.sellerScope.resolve(req.user, 'canCreateOrders');
+    return this.orderReturns.inspectReturn(returnId, sellerId, req.user.id, body?.disposition, body?.note);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Patch('returns/:returnId/in-transit')
+  markOrderReturnInTransit(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
+    @Body() body: { evidenceRef?: string },
+  ) {
+    return this.orderReturns.markInTransit(returnId, req.user.id, roleContext, body?.evidenceRef);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Patch('returns/:returnId/close')
+  closeOrderReturn(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @Body() body: { note?: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.closeReturn(returnId, req.user.id, roleContext, body?.note);
   }
 
   // ── Customer ──────────────────────────────────────────────────────────────
