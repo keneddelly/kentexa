@@ -159,7 +159,9 @@ export class SalesController {
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, ctx);
     const cashier = await this.posCashiers.onDuty(sellerId, req.user.id, dto.cashierUserId);
     const sale = await this.service.createSale(sellerId, req.user.id, dto, scope);
-    await this.posCashiers.stamp(Number((sale as any).id), cashier === req.user.id && dto.cashierUserId == null ? null : cashier);
+    // Stamp the effective cashier even when it is the logged-in owner. The service only fills NULL,
+    // so replaying an offline clientSaleId cannot overwrite the original cashier attribution.
+    await this.posCashiers.stamp(Number((sale as any).id), cashier);
     return sale;
   }
 
