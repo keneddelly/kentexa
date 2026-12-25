@@ -52,6 +52,52 @@ describe('OrderReturnsService safety gates', () => {
     )).rejects.toBeInstanceOf(BadRequestException);
   });
 
+
+  it('posts a returned sellable item to its original POS location and records a RETURN movement atomically', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 7, status: 'received', sellerId: 30, orderId: 10 }])
+        .mockResolvedValueOnce([{ id: 8, productId: 40, quantity: 1, originalStockLocationId: 5, disposition: 'pending' }])
+        .mockResolvedValueOnce([{ productId: 40, stockMode: 'location_managed', stockLocationId: 5, quantity: 1 }])
+        .mockResolvedValueOnce([{ id: 40, stock: 9 }])
+        .mockResolvedValueOnce([{ id: 50, quantity: 2 }])
+        .mockResolvedValueOnce([{ quantity: 3 }])
+        .mockResolvedValueOnce([{ stock: 10 }])
+        .mockResolvedValueOnce([{ id: 90 }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 7, status: 'inspected' }]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await service.inspectReturn(7, 30, 30, OrderReturnDisposition.RESTOCK, 'Seal intact');
+    const movementCall = manager.query.mock.calls.find((call: any[]) =>
+      String(call[0]).includes('INSERT INTO public.inventory_movement'));
+    expect(movementCall).toBeDefined();
+    expect(movementCall[0]).toContain("'return','order_return'");
+    expect(movementCall[1]).toEqual([40, 1, 7, 5, 3, 10, 'Return #7 inspected and restocked', 30]);
+    expect(manager.query.mock.calls.some((call: any[]) =>
+      String(call[0]).includes('UPDATE public.pos_stock_balance'))).toBe(true);
+  });
+
+  it('records quarantine without changing sellable inventory', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 7, status: 'received', sellerId: 30, orderId: 10 }])
+        .mockResolvedValueOnce([{ id: 8, productId: 40, quantity: 1, disposition: 'pending' }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 7, status: 'inspected' }]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await service.inspectReturn(7, 30, 30, OrderReturnDisposition.QUARANTINE, 'Damaged packaging');
+    expect(manager.query.mock.calls.some((call: any[]) =>
+      String(call[0]).includes('INSERT INTO public.inventory_movement'))).toBe(false);
+    expect(manager.query.mock.calls.some((call: any[]) =>
+      String(call[0]).includes('UPDATE public.product SET stock'))).toBe(false);
+  });
+
   it('requires an active admin or manager role for return approval', async () => {
     await expect(service.reviewReturn(
       1, 2, { roleType: AccountRoleType.SELLER } as any, true,
