@@ -234,17 +234,16 @@ suite('POS stock allocation migration: real PostgreSQL', () => {
         SELECT id, quantity FROM public.pos_stock_allocation
         WHERE "orderId"=1 FOR UPDATE
       `);
-      await manager.query(`
+      const [movement] = await manager.query(`
         INSERT INTO public.inventory_movement
           ("productId",delta,"referenceType","referenceId")
-        VALUES (10,$1,'order',1)
+        VALUES (10,$1,'order',1) RETURNING id
       `, [allocation.quantity]);
       await manager.query(`
         UPDATE public.pos_stock_allocation
-        SET status='reversed', "reversalMovementId"=currval(pg_get_serial_sequence('public.inventory_movement','id')),
-            "reversedAt"=now()
+        SET status='reversed', "reversalMovementId"=$2, "reversedAt"=now()
         WHERE id=$1
-      `, [allocation.id]);
+      `, [allocation.id, movement.id]);
       throw new Error('simulated cancellation failure');
     })).rejects.toThrow('simulated cancellation failure');
 
