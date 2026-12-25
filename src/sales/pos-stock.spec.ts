@@ -21,7 +21,8 @@ describe('POS stock and debts', () => {
       const service = new PosStockService({ query } as any, {} as any);
       await service.stock(7, { workspaceId: 42, delegated: false } as any);
       expect(query.mock.calls[0][0]).toContain('p."workspaceId" = $2::int');
-      expect(query.mock.calls[0][1]).toEqual([7, 42]);
+      expect(query.mock.calls[0][0]).toContain('s."workspaceId" = $3::int');
+      expect(query.mock.calls[0][1]).toEqual([7, 42, 42]);
     } finally {
       if (previous === undefined) delete process.env.OWNERSHIP_FLAG_SALE_WORKSPACE_ENFORCE;
       else process.env.OWNERSHIP_FLAG_SALE_WORKSPACE_ENFORCE = previous;
