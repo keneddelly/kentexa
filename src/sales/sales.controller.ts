@@ -70,6 +70,13 @@ export class SalesController {
     return this.posStock.stock(sellerId);
   }
 
+  // Gate E: checkout may select any active stock location in the authenticated workspace.
+  @Get('pos/stock/location/sale-options')
+  async posSaleLocationOptions(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx);
+    return this.posStock.saleLocationOptions(sellerId, scope);
+  }
+
   @Post('pos/stock/receive')
   async posReceive(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx);
