@@ -907,12 +907,14 @@ export class PosStockService {
       groups.set(key, g);
     }
     const customers = [...groups.values()].sort((a, b) => b.owed - a.owed);
+    const supplierParams: any[] = [sellerId];
+    const supplierWorkspace = this.ws(scope, 'sp', supplierParams);
     const suppliers: any[] = await this.db.query(`
       SELECT sp.id, sp.name, sp.phone,
              COALESCE((SELECT SUM(total) FROM public.pos_stock_receipt r WHERE r."supplierId" = sp.id AND r.unpaid = true), 0)
            + COALESCE((SELECT SUM(total) FROM public.pos_location_stock_receipt lr WHERE lr."supplierId" = sp.id AND lr.unpaid = true), 0)
            - COALESCE((SELECT SUM(amount) FROM public.pos_debt_payment p WHERE p."supplierId" = sp.id AND p.kind = 'supplier'), 0) AS owed
-        FROM public.pos_supplier sp WHERE sp."sellerId" = $1::int`, [sellerId]);
+        FROM public.pos_supplier sp WHERE sp."sellerId" = $1::int${supplierWorkspace}`, supplierParams);
     const owing = suppliers.map((s) => ({ id: Number(s.id), name: s.name, phone: s.phone, owed: Math.max(0, Math.round(Number(s.owed))) })).filter((s) => s.owed > 0)
       .sort((a, b) => b.owed - a.owed);
     return {
@@ -963,13 +965,15 @@ export class PosStockService {
   }
 
   /** For the cashier's drawer: cash taken for customer debts and cash paid to suppliers since the shift opened. */
-  async shiftCash(sellerId: number, userId: number, since: Date | string) {
+  async shiftCash(sellerId: number, userId: number, since: Date | string, scope?: SellerScope) {
     if (!(await this.tablesReady())) return { debtIn: 0, supplierOut: 0 };
+    const params: any[] = [sellerId, userId, since];
+    const workspace = this.ws(scope, 'd', params);
     const [r] = await this.db.query(`
-      SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'customer'), 0) AS "debtIn",
-             COALESCE(SUM(amount) FILTER (WHERE kind = 'supplier'), 0) AS "supplierOut"
-        FROM public.pos_debt_payment
-       WHERE "sellerId" = $1::int AND "createdByUserId" = $2::int AND method = 'cash' AND "createdAt" >= $3::timestamptz`, [sellerId, userId, since]);
+      SELECT COALESCE(SUM(d.amount) FILTER (WHERE d.kind = 'customer'), 0) AS "debtIn",
+             COALESCE(SUM(d.amount) FILTER (WHERE d.kind = 'supplier'), 0) AS "supplierOut"
+        FROM public.pos_debt_payment d
+       WHERE d."sellerId" = $1::int AND d."createdByUserId" = $2::int AND d.method = 'cash' AND d."createdAt" >= $3::timestamptz${workspace}`, params);
     return { debtIn: Number(r?.debtIn) || 0, supplierOut: Number(r?.supplierOut) || 0 };
   }
 }
