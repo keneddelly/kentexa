@@ -319,10 +319,11 @@ export class PosStockService {
   async stock(sellerId: number, scope?: SellerScope) {
     const productParams: any[] = [sellerId];
     const productWorkspace = this.ws(scope, 'p', productParams);
+    const salesWorkspace = this.ws(scope, 's', productParams);
     const low: any[] = await this.db.query(`
       SELECT p.id, p.name, p.stock, p."minStockThreshold" AS min,
              COALESCE((SELECT SUM(i.quantity) FROM public.sale_item i JOIN public.sale s ON s.id = i."saleId"
-                        WHERE i."productId" = p.id AND s.status = 'completed' AND s."createdAt" > now() - interval '7 days'), 0)::int AS "sold7"
+                        WHERE i."productId" = p.id AND s.status = 'completed' AND s."createdAt" > now() - interval '7 days'${salesWorkspace}), 0)::int AS "sold7"
         FROM public.product p
        WHERE p."sellerId" = $1::int AND p."isActive" = true${productWorkspace}
          AND p.stock <= GREATEST(COALESCE(p."minStockThreshold", 0), 3)
