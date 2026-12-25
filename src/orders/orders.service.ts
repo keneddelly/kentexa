@@ -929,11 +929,11 @@ export class OrdersService {
          ON CONFLICT ("buyerId", "checkoutKey") DO NOTHING`,
         [user.id, dto.checkoutKey, payloadHash, CheckoutRequestStatus.PROCESSING],
       );
-      const rows = await manager.query(
+      const rows = queryRows(await manager.query(
         `SELECT id, "payloadHash", status FROM checkout_request
          WHERE "buyerId" = $1 AND "checkoutKey" = $2 FOR UPDATE`,
         [user.id, dto.checkoutKey],
-      );
+      ));
       const row = rows[0];
       if (!row) throw new ConflictException('Unable to acquire checkout request. Please retry.');
       if (row.payloadHash !== payloadHash) {
