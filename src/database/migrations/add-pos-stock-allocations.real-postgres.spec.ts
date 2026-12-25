@@ -231,15 +231,15 @@ suite('POS stock allocation migration: real PostgreSQL', () => {
     `);
 
     await expect(ds.transaction(async (manager) => {
-      const [allocation] = (await manager.query(`
+      const [allocation] = rowsOf(await manager.query(`
         SELECT id, quantity FROM public.pos_stock_allocation
         WHERE "orderId"=1 FOR UPDATE
-      `))[0];
-      const [movement] = (await manager.query(`
+      `));
+      const [movement] = rowsOf(await manager.query(`
         INSERT INTO public.inventory_movement
           ("productId",delta,"referenceType","referenceId")
         VALUES (10,$1,'order',1) RETURNING id
-      `, [allocation.quantity]))[0];
+      `, [allocation.quantity]));
       await manager.query(`
         UPDATE public.pos_stock_allocation
         SET status='reversed', "reversalMovementId"=$2, "reversedAt"=now()
