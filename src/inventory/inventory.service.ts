@@ -203,8 +203,9 @@ export class InventoryService {
     const nextLocationBalance = Number(balance.quantity) + delta;
     if (!Number.isSafeInteger(nextProductStock) || nextProductStock < 0 || nextProductStock > 2_147_483_647 ||
       !Number.isSafeInteger(nextLocationBalance) || nextLocationBalance < 0 || nextLocationBalance > 2_147_483_647) {
+      const locationLabel = opts.allowAnyActiveLocation ? 'selected POS stock location' : 'online fulfilment location';
       throw new BadRequestException(
-        delta < 0 ? `Insufficient stock at the online fulfilment location — have ${Number(balance.quantity)}, need ${-delta}`
+        delta < 0 ? `Insufficient stock at the ${locationLabel} — have ${Number(balance.quantity)}, need ${-delta}`
           : 'Location stock would exceed the supported range.',
       );
     }
