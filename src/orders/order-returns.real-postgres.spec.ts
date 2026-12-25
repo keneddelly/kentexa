@@ -42,9 +42,11 @@ suite('POS order return lifecycle: real PostgreSQL', () => {
     await ds.query('CREATE TABLE public.pos_stock_location (id serial PRIMARY KEY)');
     await ds.query('CREATE TABLE public.super_agent (id serial PRIMARY KEY)');
     await ds.query('CREATE TABLE public.transport_assignment (id serial PRIMARY KEY)');
+    await ds.query(`CREATE TYPE public.inventory_movement_reason_enum AS ENUM
+      ('purchase','local_pos','kentexa_online','manual','return','damaged','adjustment','order_cancelled')`);
     await ds.query(`CREATE TABLE public.inventory_movement (
       id serial PRIMARY KEY, "productId" integer NOT NULL REFERENCES public.product(id),
-      delta integer NOT NULL, reason varchar NOT NULL, "referenceType" varchar NOT NULL,
+      delta integer NOT NULL, reason public.inventory_movement_reason_enum NOT NULL, "referenceType" varchar NOT NULL,
       "referenceId" integer, "stockLocationId" integer, "locationBalanceAfter" integer,
       "balanceAfter" integer NOT NULL, note text, "createdByUserId" integer NOT NULL REFERENCES public."user"(id),
       "createdAt" timestamptz NOT NULL DEFAULT now()
