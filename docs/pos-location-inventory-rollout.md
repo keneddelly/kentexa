@@ -104,6 +104,16 @@ Both operations require a UUID operation key, use a canonical payload hash, seri
 
 Count/transfer ledgers and their movement references are additive and non-reversible. Product activation remains deferred to Gate F; the new operations are inaccessible for products whose configuration is only `prepared`. Legacy shared-stock operations remain unchanged.
 
+## Gate D implementation: online fulfilment location and order allocation
+
+Gate D adds an explicit `onlineFulfilmentLocationId` to each POS product stock configuration. An inventory manager can set this while the product remains `prepared` using `POST /sales/pos/stock/location/online-fulfilment`. The selected location must be active, belong to the same workspace, have a balance for the product, and reconcile with the compatibility Product.stock total. This setting does not activate the product.
+
+Marketplace order creation now commits the order row, tracking number, stock movement, and `pos_stock_allocation` in one database transaction for both checkout lines and single-order creation. Products without a configuration, or still `prepared`, retain the legacy shared-stock path. An `active` configuration must have a selected online fulfilment location; checkout deducts from that exact location and the compatibility Product.stock total in the same transaction, recording a `location_managed` allocation. A suspended configuration fails closed rather than silently falling back.
+
+Existing buyer/admin cancellation reversals already use the immutable allocation and restore location-managed stock to the exact original location. The same transaction marks the allocation reversed and writes the reversal movement. A cancellation retry cannot restore stock twice.
+
+**Remaining Gate E/F boundary:** seller-created manual orders and POS till sales still need an explicit location selector and location-aware allocation before a product can be activated. Gate F must also require fresh reconciliation and verify there are no unsafe legacy open orders before activation. Until those paths are complete, this code does not activate any product.
+
 ## Durable stock-allocation schema now present; runtime contract remains gated
 
 PR #675 now adds `pos_stock_allocation` as a schema/entity foundation. It records order/product identity, stock mode, optional exact location, quantity, the required deduction movement, optional reversal movement, lifecycle status, reversal timestamp, and reversal error text. Database constraints enforce one allocation per order/product, unique deduction/reversal movement references, positive quantity, valid stock-mode/location pairing, and consistent reversed-state fields. Foreign keys protect the order, product, location, and movement history.
