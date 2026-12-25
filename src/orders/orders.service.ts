@@ -3824,6 +3824,17 @@ export class OrdersService {
         throw new BadRequestException('Only pending orders can be cancelled');
       }
       const hadAllocation = await this.reverseOrderStockAllocation(manager, id, user.id);
+      // Legacy orders have no allocation row. Restore their shared stock before
+      // committing cancellation, using this same transaction so a failed
+      // inventory write cannot leave a cancelled order with missing stock.
+      if (!hadAllocation && order.productId) {
+        await this.productsService.decreaseStock(
+          Number(order.productId),
+          -Number(order.quantity || 1),
+          InventoryMovementReason.ORDER_CANCELLED,
+          { referenceType: 'order', referenceId: id, userId: user.id, manager },
+        );
+      }
       await manager.query(
         `UPDATE public."order" SET status = 'cancelled', "updatedAt" = now() WHERE id = $1`,
         [id],
@@ -3847,16 +3858,6 @@ export class OrdersService {
       targetId: id,
     });
 
-    // Pre-ledger orders retain their historical restoration path. New checkout
-    // orders reverse atomically through their exact allocation above.
-    if (!result.hadAllocation && result.order.productId) {
-      await this.productsService.decreaseStock(
-        Number(result.order.productId),
-        -Number(result.order.quantity || 1),
-        InventoryMovementReason.ORDER_CANCELLED,
-        { referenceType: 'order', referenceId: id, userId: user.id },
-      ).catch((e: any) => console.error(`Legacy stock restoration on cancel failed for order #${id}:`, e?.message));
-    }
     return { message: 'Order cancelled successfully' };
   }
 
@@ -4295,6 +4296,16 @@ export class OrdersService {
         throw new BadRequestException('Mzigo wa oda hii umeshapokelewa ofisini au uko njiani. Urudishe kwa muuzaji kwanza, kisha ufute oda.');
       }
       const hadAllocation = await this.reverseOrderStockAllocation(m, orderId, admin?.id ?? null);
+      // Legacy orders have no allocation row. Restore shared stock inside the
+      // cancellation transaction; do not swallow failures after cancellation.
+      if (!hadAllocation && o.productId) {
+        await this.productsService.decreaseStock(
+          Number(o.productId),
+          -Number(o.quantity || 1),
+          InventoryMovementReason.ORDER_CANCELLED,
+          { referenceType: 'order', referenceId: orderId, userId: admin?.id, manager: m },
+        );
+      }
       await m.query(`UPDATE public."order" SET status = 'cancelled', "updatedAt" = now() WHERE id = $1`, [orderId]);
       for (const p of parcels) {
         // Out of every office and agent list: its shipment, pickup jobs and collection request close.
@@ -4310,14 +4321,6 @@ export class OrdersService {
     });
 
     if (!result.replay) {
-      // New checkout orders reverse their exact allocation in the same
-      // transaction as cancellation. Only pre-ledger orders use legacy restore.
-      if (!result.hadAllocation && result.o.productId) {
-        await this.productsService.decreaseStock(
-          Number(result.o.productId), -Number(result.o.quantity || 1), InventoryMovementReason.ORDER_CANCELLED,
-          { referenceType: 'order', referenceId: orderId, userId: admin?.id },
-        ).catch((e: any) => console.error(`Stock restoration for admin-cancelled order #${orderId} failed:`, e?.message));
-      }
       this.activityEvents.record({
         eventType: 'ORDER_CANCELLED', category: ActivityCategory.COMMERCE,
         actorId: admin?.id ?? null, actorType: 'admin',
