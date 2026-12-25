@@ -1006,6 +1006,11 @@ export class ProductsService {
     return this.inventory.adjustStockWithMovement(id, -quantity, reason, opts);
   }
 
+  /** Post-commit seller notice for stock depleted inside a caller-owned transaction. */
+  async notifyStockDepleted(productId: number): Promise<void> {
+    await this.inventory.notifyStockDepleted(productId);
+  }
+
   // ── Social proof: track daily views ──────────────────────────────────────
   // Fire-and-forget from the frontend — resets the counter once per day.
   async trackView(productId: number): Promise<void> {
