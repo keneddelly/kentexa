@@ -326,9 +326,12 @@ describe('SalesService — Gate E: explicit POS stock location', () => {
 
 
 describe('SalesService — Gate E: location-aware POS sale void', () => {
-  function harness(movement: any = { id: 301, delta: -2, stockLocationId: 12 }) {
+  function harness(
+    movement: any = { id: 301, delta: -2, stockLocationId: 12 },
+    items = [{ productId: 10, quantity: 2 }],
+  ) {
     const sale = {
-      id: 77, sellerId: 1, status: 'completed', items: [{ productId: 10, quantity: 2 }],
+      id: 77, sellerId: 1, status: 'completed', items,
     };
     const saleRepo = {
       findOne: jest.fn(async () => sale),
