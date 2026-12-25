@@ -27,16 +27,36 @@ function setup(opts: { codEnabled?: boolean; lipaNamba?: string | null } = {}) {
     shippingMethod: 'agent', category: 'general', seller: { id: 55 }, codEnabled: opts.codEnabled ?? true,
   };
   const seller = { regionId: 1, businessRegion: 'Dar es Salaam', lipaNamba: opts.lipaNamba === undefined ? '55771234' : opts.lipaNamba, lipaNambaName: 'Juma Shop' };
-  const query = jest.fn(async (sql: string, params: any[]) => {
-    if (/FROM public\.seller_profile/.test(sql)) return [seller];
-    if (/FROM public\.tz_region/.test(sql)) return [params[0] === 1 ? DAR : params[0] === 3 ? ARUSHA : undefined].filter(Boolean);
+  const query = jest.fn(async (sql: string, params: any[] = []) => {
+    if (/FROM public\\.seller_profile/.test(sql)) return [seller];
+    if (/FROM public\\.tz_region/.test(sql)) return [params[0] === 1 ? DAR : params[0] === 3 ? ARUSHA : undefined].filter(Boolean);
+    if (/FROM public\\.product WHERE id=\\$1::int FOR UPDATE/.test(sql)) {
+      return [{ id: 10, stock: 5, "sellerId": 55, "workspaceId": null }];
+    }
     return [];
   });
+  const orderRepo = {
+    save: jest.fn(async (v) => ({ ...v, id: 700 })),
+    update: jest.fn().mockResolvedValue(undefined),
+  };
+  const genericRepo = {
+    create: jest.fn((v) => v),
+    save: jest.fn(async (v) => ({ ...v, id: 701 })),
+    update: jest.fn().mockResolvedValue({ affected: 1 }),
+  };
+  const manager: any = {
+    query,
+    getRepository: jest.fn((entity: any) => entity?.name === 'Order' ? orderRepo : genericRepo),
+  };
   const repo = {
     create: jest.fn((v) => v), save: jest.fn(async (v) => ({ ...v, id: 700 })), update: jest.fn().mockResolvedValue(undefined),
-    manager: { query },
+    manager: { query, transaction: jest.fn(async (work: any) => work(manager)) },
   };
-  const productsService = { findOne: jest.fn().mockResolvedValue(product), decreaseStock: jest.fn().mockResolvedValue(undefined) };
+  const productsService = {
+    findOne: jest.fn().mockResolvedValue(product),
+    decreaseStock: jest.fn().mockResolvedValue(undefined),
+    decreaseStockWithMovement: jest.fn().mockResolvedValue({ movement: { id: 800 }, soldOut: false }),
+  };
   const invoicesService = { createForOrder: jest.fn() };
   const payoutRepo = { save: jest.fn(), create: jest.fn((v) => v) };
   const svc = build<OrdersService>({ repo, productsService, invoicesService, payoutRepo });
