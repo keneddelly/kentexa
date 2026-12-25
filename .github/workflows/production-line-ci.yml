@@ -24,6 +24,9 @@ on:
   push:
     branches:
       - worktree-service-provider-profiles
+      # Stacked POS gate branch: run the same backend, PostgreSQL and frontend
+      # production-line checks before this work is eligible to stack/merge.
+      - feature/pos-location-online-fulfilment
   workflow_dispatch:
 
 permissions:
