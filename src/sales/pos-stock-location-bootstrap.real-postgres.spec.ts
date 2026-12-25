@@ -58,7 +58,7 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
   });
 
   beforeEach(async () => {
-    await ds.query(`TRUNCATE TABLE public.pos_stock_reconciliation_event,
+    await ds.query(`TRUNCATE TABLE public.pos_product_online_fulfilment_event, public.pos_stock_reconciliation_event,
       public.pos_product_stock_configuration, public.pos_stock_balance,
       public.pos_stock_location, public.pos_outlet, public.product,
       public.operational_workspace, public."user" RESTART IDENTITY CASCADE`);
@@ -101,6 +101,8 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
     expect(result).toMatchObject({ productId, onlineFulfilmentLocationId: locationId, activated: false });
     expect((await ds.query('SELECT status,"onlineFulfilmentLocationId" FROM public.pos_product_stock_configuration WHERE "productId"=$1',
       [productId]))[0]).toMatchObject({ status: 'prepared', onlineFulfilmentLocationId: locationId });
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_product_online_fulfilment_event WHERE "productId"=$1',
+      [productId]))[0].n).toBe(1);
   });
 
   it('rejects a product outside the authenticated workspace without creating configuration or balance', async () => {
