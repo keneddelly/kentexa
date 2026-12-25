@@ -145,7 +145,7 @@ export class OrderReturnsService {
         [returnId, actorId],
       );
       await this.recordEvent(manager, returnId, 'seller_physically_received', `seller-receipt:${returnId}`,
-        actorId, 'seller', 'transport', null, evidenceRef || null);
+        actorId, 'seller', 'transport', null, null, evidenceRef || null);
       return this.getReturn(manager, returnId);
     });
   }
@@ -223,18 +223,18 @@ export class OrderReturnsService {
       if (item.status !== from) throw new ConflictException('Invalid return lifecycle transition.');
       await manager.query(`UPDATE public.order_return SET status=$2,"updatedAt"=now() WHERE id=$1`, [returnId, to]);
       await this.recordEvent(manager, returnId, event, `${event}:${returnId}`, actorId, actorRole,
-        'seller', null, evidenceRef || null);
+        'seller', null, null, evidenceRef || null);
       return this.getReturn(manager, returnId);
     });
   }
 
   private async recordEvent(manager: any, returnId: number, event: string, key: string,
-    actorId: number, role: string, fromType: string | null, toType: string | null, note: string | null) {
+    actorId: number, role: string, fromType: string | null, toType: string | null, note: string | null, evidenceRef: string | null = null) {
     await manager.query(
       `INSERT INTO public.order_return_custody_event
-       ("returnId","eventKind","operationKey","fromCustodianType","toCustodianType","actorUserId","actorRoleType",note)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT ("returnId","operationKey") DO NOTHING`,
-      [returnId, event, key, fromType, toType, actorId, role, note],
+       ("returnId","eventKind","operationKey","fromCustodianType","toCustodianType","actorUserId","actorRoleType",note,"evidenceRef")
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT ("returnId","operationKey") DO NOTHING`,
+      [returnId, event, key, fromType, toType, actorId, role, note, evidenceRef],
     );
   }
 
