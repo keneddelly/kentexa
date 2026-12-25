@@ -165,44 +165,59 @@ export class PosDayService {
     const reason = String(body?.reason ?? '').trim().slice(0, 120);
     if (reason.length < 3) throw new BadRequestException(POS_DAY_TEXT.badReason);
     const paidFrom = body?.paidFrom === 'mobile' ? 'mobile' : 'cash';
-    const params: any[] = [sellerId, userId];
-    const w = this.ws(scope, 'sh', params);
-    const [sh] = await this.db.query(`SELECT sh.id FROM public.pos_shift sh WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int AND sh.status = 'open'${w}`, params);
-    const [row] = await this.db.query(`
-      INSERT INTO public.pos_expense ("sellerId", "workspaceId", "shiftId", amount, reason, "paidFrom", "createdByUserId")
-      VALUES ($1::int, $2::int, $3::int, $4::numeric, $5::varchar, $6::varchar, $7::int) RETURNING id, amount, reason, "paidFrom", "createdAt"`,
-      [sellerId, scope?.workspaceId ?? null, sh?.id ?? null, amount, reason, paidFrom, userId]);
-    return { ...row, id: Number(row.id), amount: Number(row.amount) };
+    return this.db.transaction(async (manager) => {
+      const params: any[] = [sellerId, userId];
+      const w = this.ws(scope, 'sh', params);
+      // Serialize expense attachment against shift close: whichever locks first
+      // determines whether this expense belongs to the closing drawer.
+      const [sh] = await manager.query(`SELECT sh.id FROM public.pos_shift sh
+        WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int AND sh.status = 'open'${w}
+        FOR UPDATE`, params);
+      const [row] = await manager.query(`
+        INSERT INTO public.pos_expense ("sellerId", "workspaceId", "shiftId", amount, reason, "paidFrom", "createdByUserId")
+        VALUES ($1::int, $2::int, $3::int, $4::numeric, $5::varchar, $6::varchar, $7::int)
+        RETURNING id, amount, reason, "paidFrom", "createdAt"`,
+        [sellerId, scope?.workspaceId ?? null, sh?.id ?? null, amount, reason, paidFrom, userId]);
+      return { ...row, id: Number(row.id), amount: Number(row.amount) };
+    });
   }
 
   async closeShift(sellerId: number, userId: number, body: { countedCash?: unknown; note?: unknown }, scope?: SellerScope) {
     if (!(await this.tablesReady())) throw new BadRequestException(POS_DAY_TEXT.notReady);
     const counted = Math.round(Number(body?.countedCash));
     if (!Number.isFinite(counted) || counted < 0 || counted > 1_000_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
-    const params: any[] = [sellerId, userId];
-    const w = this.ws(scope, 'sh', params);
-    const [sh] = await this.db.query(`SELECT sh.* FROM public.pos_shift sh WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int AND sh.status = 'open'${w}`, params);
-    if (!sh) throw new BadRequestException(POS_DAY_TEXT.noShift);
-    const parts = await this.shiftParts(sellerId, userId, sh, scope);
-    const d = drawer(Number(sh.openingFloat), parts.cashSales, parts.cashDebtPayments, parts.cashExpenses, counted);
     const note = typeof body?.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 200) : null;
-    const [closed] = await this.db.query(`
-      UPDATE public.pos_shift SET status = 'closed', "closedAt" = now(), "closedByUserId" = $2::int,
-        "cashSales" = $3::numeric, "cashDebtPayments" = $4::numeric, "cashExpenses" = $5::numeric,
-        "expectedCash" = $6::numeric, "countedCash" = $7::numeric, difference = $8::numeric, note = $9::varchar
-       WHERE id = $1::int AND status = 'open' RETURNING *`,
-      [sh.id, userId, parts.cashSales, parts.cashDebtPayments, parts.cashExpenses, d.expected, counted, d.difference, note]);
-    if (!closed) throw new BadRequestException(POS_DAY_TEXT.noShift);
-    // The owner gets the report in the app (no SMS). The seller id is the owner's user.
+    const result = await this.db.transaction(async (manager) => {
+      const params: any[] = [sellerId, userId];
+      const w = this.ws(scope, 'sh', params);
+      // Hold the shift row until the drawer snapshot and close status commit.
+      // addExpense takes the same lock before attaching a new expense.
+      const [sh] = await manager.query(`SELECT sh.* FROM public.pos_shift sh
+        WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int AND sh.status = 'open'${w}
+        FOR UPDATE`, params);
+      if (!sh) throw new BadRequestException(POS_DAY_TEXT.noShift);
+      const parts = await this.shiftParts(sellerId, userId, sh, scope);
+      const d = drawer(Number(sh.openingFloat), parts.cashSales, parts.cashDebtPayments, parts.cashExpenses, counted);
+      const [closed] = await manager.query(`
+        UPDATE public.pos_shift SET status = 'closed', "closedAt" = now(), "closedByUserId" = $2::int,
+          "cashSales" = $3::numeric, "cashDebtPayments" = $4::numeric, "cashExpenses" = $5::numeric,
+          "expectedCash" = $6::numeric, "countedCash" = $7::numeric, difference = $8::numeric, note = $9::varchar
+         WHERE id = $1::int AND status = 'open' RETURNING *`,
+        [sh.id, userId, parts.cashSales, parts.cashDebtPayments, parts.cashExpenses, d.expected, counted, d.difference, note]);
+      if (!closed) throw new BadRequestException(POS_DAY_TEXT.noShift);
+      return { sh, closed, parts, expected: d.expected, difference: d.difference };
+    });
+    // Notifications are external side effects and must remain outside the DB transaction.
     const [who] = await this.db.query(`SELECT name FROM public."user" WHERE id = $1::int`, [userId]).catch(() => []);
-    const diff = Number(d.difference);
+    const diff = Number(result.difference);
     const diffText = diff === 0 ? 'Sawa kabisa' : diff < 0 ? `Pungufu ${tzs(-diff)}` : `Ziada ${tzs(diff)}`;
     await this.notifications?.notify({
       userId: sellerId, type: 'pos_shift_closed', title: 'Zamu imefungwa',
-      body: `${who?.name || 'Mhudumu'}: droo ${tzs(d.expected)}, amehesabu ${tzs(counted)}. ${diffText}.${note ? ` ${note}` : ''}`,
-      actionPage: 'POS', sourceType: 'pos_shift', sourceId: Number(sh.id),
+      body: `${who?.name || 'Mhudumu'}: droo ${tzs(result.expected)}, amehesabu ${tzs(counted)}. ${diffText}.${note ? ` ${note}` : ''}`,
+      actionPage: 'POS', sourceType: 'pos_shift', sourceId: Number(result.sh.id),
     }).catch(() => undefined);
-    return { id: Number(closed.id), expected: d.expected, counted, difference: d.difference, cashSales: parts.cashSales, cashExpenses: parts.cashExpenses, openingFloat: Number(sh.openingFloat) };
+    return { id: Number(result.closed.id), expected: result.expected, counted, difference: result.difference,
+      cashSales: result.parts.cashSales, cashExpenses: result.parts.cashExpenses, openingFloat: Number(result.sh.openingFloat) };
   }
 
   async shifts(sellerId: number, scope?: SellerScope) {
