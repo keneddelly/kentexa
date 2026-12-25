@@ -303,6 +303,20 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     }
   });
 
+  it('refuses a POS sale after the cashier shift is closed until a new shift opens', async () => {
+    const h = harness();
+    h.managerQuery.mockImplementation(async (sql: string) => {
+      if (sql.includes("to_regclass('public.pos_shift')")) return [{ ok: true }];
+      if (sql.includes('FROM public.pos_shift')) return [{ id: 22, status: 'closed' }];
+      return [];
+    });
+    await expect(h.service.createSale(1, 9, {
+      ...base,
+      amountPaid: 10000,
+    } as any)).rejects.toThrow(/shift is closed/i);
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
   it('rejects a line discount larger than that line value before saving a sale', async () => {
     const h = harness();
     await expect(h.service.createSale(1, 9, {
