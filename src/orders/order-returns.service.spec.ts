@@ -276,6 +276,23 @@ describe('OrderReturnsService safety gates', () => {
     expect(manager.query).toHaveBeenCalledTimes(1);
   });
 
+  it('allows seller receipt without optional evidence while recording the custody event', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 7, status: 'in_transit', sellerId: 30 }])
+        .mockResolvedValueOnce([{ id: 12, providerId: 44, hubId: 5 }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 7, status: 'received' }]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await service.confirmSellerReceipt(7, 30, 30);
+    const eventCall = manager.query.mock.calls.find((call: any[]) =>
+      String(call[0]).includes('INSERT INTO public.order_return_custody_event'));
+    expect(eventCall).toBeDefined();
+    expect(eventCall[1][8]).toBeNull();
+  });
+
   it('posts a returned sellable item to its original POS location and records a RETURN movement atomically', async () => {
     const manager = {
       query: jest.fn()
