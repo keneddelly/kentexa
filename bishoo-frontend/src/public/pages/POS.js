@@ -212,6 +212,11 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const [today, setToday] = useState(null);
   const [showToday, setShowToday] = useState(false);
   const [panel, setPanel] = useState(null); // 'stock' | 'debts'
+  // Gate E: active location-managed products require an explicit cashier stock location.
+  const [saleLocationOptions, setSaleLocationOptions] = useState({ locations: [], managedProductIds: [] });
+  const [stockLocationId, setStockLocationId] = useState('');
+  const managedProductIds = saleLocationOptions.managedProductIds || [];
+  const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
   const refreshCashiers = useCallback(() => Promise.resolve(api.get('/sales/pos/cashiers')).then((r) => {
     const list = Array.isArray(r?.data?.cashiers) ? r.data.cashiers : [];
     setCashiers(list); saveCashiers(activeContext?.userId ?? null, list);
@@ -219,6 +224,22 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   // One click to the till (owner 2026-11-03): address /pos and the "KenteXa POS" install.
   useEffect(() => enterPosApp(), []);
   useEffect(() => { if (online && !offlineBoot) refreshCashiers(); }, [online, offlineBoot, refreshCashiers]);
+  useEffect(() => {
+    if (!online || offlineBoot) return undefined;
+    let live = true;
+    Promise.resolve(api.get('/sales/pos/stock/location/sale-options'))
+      .then((r) => {
+        if (!live) return;
+        const next = {
+          locations: Array.isArray(r?.data?.locations) ? r.data.locations : [],
+          managedProductIds: Array.isArray(r?.data?.managedProductIds) ? r.data.managedProductIds.map(Number) : [],
+        };
+        setSaleLocationOptions(next);
+        setStockLocationId((current) => next.locations.some((l) => Number(l.id) === Number(current)) ? current : '');
+      })
+      .catch(() => { if (live) setSaleLocationOptions({ locations: [], managedProductIds: [] }); });
+    return () => { live = false; };
+  }, [online, offlineBoot, productProfileId]);
   const pickCashier = (c) => { setOnDuty(c); saveOnDuty(c); setShowSwitch(false); setShiftWarn(false); };
   const openSwitch = () => {
     setShowSwitch(true); setShiftWarn(false);
@@ -409,6 +430,11 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
     if (owes && totals.left <= 0) { setError('Amelipa yote: hakuna deni.'); return; }
     if (toShip && !cod && (!customer.name.trim() || !customer.phone.trim())) { setError('Mzigo wa kutuma unahitaji jina na simu ya mteja.'); setShowCustomer(true); return; }
     if (totals.overNonCash) { setError('Kiasi cha simu au benki kimezidi jumla.'); return; }
+    if (requiresStockLocation && (!stockLocationId ||
+      !saleLocationOptions.locations.some((location) => Number(location.id) === Number(stockLocationId)))) {
+      setError('Chagua stoo hai ya kutoa bidhaa kabla ya kukamilisha mauzo.');
+      return;
+    }
     const amountPaid = Math.min(totals.paid, total);
     // The server keeps the parts as paid; change given back is not part of the payment.
     const payments = totals.change > 0
@@ -422,6 +448,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
       ...(payments.length ? { payments } : {}),
       ...(credit ? { credit: true } : {}), ...(cod ? { isCod: true } : {}), ...(toShip && !cod ? { toShip: true } : {}),
       customerName: customer.name.trim() || undefined, customerPhone: customer.phone.trim() || undefined,
+      ...(requiresStockLocation ? { stockLocationId: Number(stockLocationId) } : {}),
       ...(onDuty?.userId ? { cashierUserId: onDuty.userId } : {}),
     };
     const local = {
@@ -652,6 +679,20 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
         <div className="pos-no-print" style={{ maxWidth: 520, width: '100%', margin: '0 auto', padding: 16, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <span style={{ fontSize: 14, color: MUTED }}>{customer.name || 'Mteja'} · vitu {count}</span>
           <strong data-testid="pos-due" style={{ fontSize: 40, fontVariantNumeric: 'tabular-nums' }}>{tzs(total)}</strong>
+          {requiresStockLocation && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 12, border: `1px solid ${BORDER}`, borderRadius: 12, background: '#fff' }}>
+              <label htmlFor="pos-sale-stock-location" style={{ fontSize: 14, fontWeight: 800 }}>Stoo la kutoa bidhaa</label>
+              <select id="pos-sale-stock-location" data-testid="pos-stock-location" aria-label="Chagua stoo ya kutoa bidhaa"
+                value={stockLocationId} onChange={(e) => setStockLocationId(e.target.value)} style={{ ...input, width: '100%', background: '#fff' }}>
+                <option value="">Chagua stoo</option>
+                {saleLocationOptions.locations.map((location) => (
+                  <option key={location.id} value={String(location.id)}>{location.label || `Mahali #${location.id}`}</option>
+                ))}
+              </select>
+              {!saleLocationOptions.locations.length && <span role="alert" style={{ color: RED, fontSize: 13 }}>Hakuna stoo hai iliyopatikana. Mauzo hayawezi kukamilika mpaka stoo ipatikane.</span>}
+              <span style={{ color: MUTED, fontSize: 12 }}>Bidhaa za stoo zinazofuatiliwa kwa maeneo zitapunguzwa kwenye stoo hii.</span>
+            </div>
+          )}
           <span style={{ fontSize: 14, fontWeight: 800 }}>Amelipaje</span>
           {parts.map((p, idx) => (
             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', border: `2px solid ${BLUE}`, borderRadius: 14, background: BLUE_SOFT, flexWrap: 'wrap' }}>
