@@ -485,7 +485,12 @@ export class SalesService {
   async voidSale(sellerId: number, id: number, reason: string, actorId: number, scope?: SellerScope) {
     return this.dataSource.transaction(async (manager) => {
       const saleRepo = manager.getRepository(Sale);
-      const sale = await saleRepo.findOne({ where: { id, sellerId, ...this.saleWs(scope) } });
+      // Serialize concurrent void requests. Without a row lock, two cashiers
+      // could both observe COMPLETED and restore the same stock twice.
+      const sale = await saleRepo.findOne({
+        where: { id, sellerId, ...this.saleWs(scope) },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!sale) throw new NotFoundException('Sale not found');
       if (sale.status !== SaleStatus.COMPLETED) {
         throw new BadRequestException('Only a completed sale can be voided');
