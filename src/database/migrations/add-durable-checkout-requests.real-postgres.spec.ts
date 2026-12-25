@@ -350,6 +350,8 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
       expect(completed).toMatchObject({ status: 'created', claimToken: null, orderId: 103 });
     } finally {
       await ds.query('DROP TABLE IF EXISTS public.checkout_crash_stock');
+      await ds.query('DELETE FROM public.checkout_request_line WHERE id=$1', [line.id]);
+      await ds.query('DELETE FROM public.checkout_request WHERE id=$1', [request.id]);
       await ds.query('DELETE FROM public."order" WHERE id=103');
     }
   });
