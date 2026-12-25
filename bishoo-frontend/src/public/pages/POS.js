@@ -293,8 +293,11 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
     const q = await listQueue().catch(() => []);
     setQueue({
       waiting: q.filter((e) => e.status !== 'failed' && isSameTill(e)).length,
-      failed: q.filter((e) => e.status === 'failed'),
-      blocked: q.filter((e) => e.status !== 'failed' && !isSameTill(e)),
+      // Failed-sale details belong to the exact till scope that created them.
+      // Other tills see only the generic blocked count, never another shop's
+      // totals, timestamps, rejection reasons, or retry/delete controls.
+      failed: q.filter((e) => e.status === 'failed' && isSameTill(e)),
+      blocked: q.filter((e) => !isSameTill(e)),
     });
     return q;
   }, [isSameTill]);
