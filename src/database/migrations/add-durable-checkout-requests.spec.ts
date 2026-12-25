@@ -102,6 +102,8 @@ describe('AddOrderReturnTransportAssignments1800006000000', () => {
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return_transport_assignment');
     expect(ddl).toContain('REFERENCES public.transport_provider(id) ON DELETE RESTRICT');
     expect(ddl).toContain('UQ_order_return_transport_active');
+    expect(ddl).toContain('"cancelledByUserId" integer NULL');
+    expect(ddl).toContain('"cancelledAt" timestamptz NULL');
     expect(ddl).toContain('"returnTransportAssignmentId"');
     expect(ddl).not.toContain('ALTER TABLE public.transport_assignment');
   });
