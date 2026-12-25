@@ -282,9 +282,17 @@ export class OrderReturnsService {
           locationBalanceAfter, Number(updatedProduct.stock),
           `Return #${returnId} inspected and restocked`, Number(actorId),
         ];
-        if (![movementParams[0], movementParams[1], movementParams[2], movementParams[5], movementParams[7]]
-          .every(Number.isSafeInteger)) {
-          throw new ConflictException('Return restock ledger data is incomplete; no stock movement was posted.');
+        const requiredMovementIntegers = {
+          productId: movementParams[0], quantity: movementParams[1],
+          returnId: movementParams[2], balanceAfter: movementParams[5],
+          actorId: movementParams[7],
+        };
+        const invalidMovementFields = Object.entries(requiredMovementIntegers)
+          .filter(([, value]) => !Number.isSafeInteger(value)).map(([field]) => field);
+        if (invalidMovementFields.length) {
+          throw new ConflictException(
+            `Return restock ledger data is incomplete (${invalidMovementFields.join(', ')}); no stock movement was posted.`,
+          );
         }
         const [movement] = await manager.query(
           `INSERT INTO public.inventory_movement
