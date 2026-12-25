@@ -38,6 +38,26 @@ describe('OrderReturnsService safety gates', () => {
   });
 
 
+  it('prevents a different transport-provider profile from accepting a reverse assignment', async () => {
+    const manager = {
+      query: jest.fn().mockResolvedValueOnce([{
+        id: 8, returnId: 7, status: 'offered', providerId: 44,
+      }]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await expect(service.respondReverseCarrierAssignment(
+      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 45 } as any, true,
+    )).rejects.toBeInstanceOf(ForbiddenException);
+    expect(manager.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires an active transport-provider role before accepting a reverse assignment', async () => {
+    await expect(service.respondReverseCarrierAssignment(
+      8, 501, { roleType: AccountRoleType.SELLER, profileId: 44 } as any, true,
+    )).rejects.toBeInstanceOf(ForbiddenException);
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
   it('rejects return requests from a user who does not own the order', async () => {
     const manager = { query: jest.fn().mockResolvedValueOnce([{
       id: 10, buyerId: 999, sellerId: 30, productId: 40, quantity: 1, status: 'delivered',
@@ -88,7 +108,7 @@ describe('OrderReturnsService safety gates', () => {
       String(call[0]).includes('INSERT INTO public.order_return_custody_event') &&
       call[1]?.[1] === 'return_inspected');
     expect(inspectionEvent?.[1]).toEqual([
-      7, 'return_inspected', 'inspection:7', 'seller', 'seller', 30, 'seller', 'Seal intact', null,
+      7, 'return_inspected', 'inspection:7', 'seller', 'seller', 30, 'seller', 'Seal intact', null, null, null, null, null,
     ]);
   });
 
