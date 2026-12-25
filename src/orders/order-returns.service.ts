@@ -27,7 +27,9 @@ export class OrderReturnsService {
     const [result] = await this.dataSource.query(
       `SELECT r.*, COALESCE(json_agg(i.*) FILTER (WHERE i.id IS NOT NULL),'[]'::json) AS items,
         COALESCE((SELECT json_agg(e.* ORDER BY e."recordedAt") FROM public.order_return_custody_event e
-          WHERE e."returnId"=r.id),'[]'::json) AS custody
+          WHERE e."returnId"=r.id),'[]'::json) AS custody,
+        COALESCE((SELECT json_agg(a.* ORDER BY a."createdAt") FROM public.order_return_transport_assignment a
+          WHERE a."returnId"=r.id),'[]'::json) AS reverseAssignments
        FROM public.order_return r LEFT JOIN public.order_return_item i ON i."returnId"=r.id
        WHERE r.id=$1 GROUP BY r.id`, [returnId],
     );
@@ -510,7 +512,9 @@ export class OrderReturnsService {
     const [result] = await manager.query(
       `SELECT r.*, COALESCE(json_agg(i.*) FILTER (WHERE i.id IS NOT NULL),'[]'::json) AS items,
         COALESCE((SELECT json_agg(e.* ORDER BY e."recordedAt") FROM public.order_return_custody_event e
-          WHERE e."returnId"=r.id),'[]'::json) AS custody
+          WHERE e."returnId"=r.id),'[]'::json) AS custody,
+        COALESCE((SELECT json_agg(a.* ORDER BY a."createdAt") FROM public.order_return_transport_assignment a
+          WHERE a."returnId"=r.id),'[]'::json) AS reverseAssignments
        FROM public.order_return r LEFT JOIN public.order_return_item i ON i."returnId"=r.id
        WHERE r.id=$1 GROUP BY r.id`, [returnId],
     );
