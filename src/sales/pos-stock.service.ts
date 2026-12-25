@@ -873,7 +873,7 @@ export class PosStockService {
     const items = (Array.isArray(body?.items) ? body.items : []).map((i: any) => ({ productId: Number(i?.productId), counted: Math.round(Number(i?.counted)) }));
     if (!items.length) throw new BadRequestException(POS_STOCK_TEXT.noItems);
     if (items.length > 300 || items.some((i: any) => !Number.isInteger(i.productId) || !(i.counted >= 0) || i.counted > 10_000_000)) throw new BadRequestException(POS_STOCK_TEXT.badItem);
-    const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))]);
+    const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))], scope);
     const changes = items.map((i: any) => ({ productId: i.productId, name: own.get(i.productId).name, before: Number(own.get(i.productId).stock), after: i.counted }))
       .filter((c: any) => c.after !== c.before);
     if (changes.length && reason.length < 3) throw new BadRequestException(POS_STOCK_TEXT.reasonShort);
