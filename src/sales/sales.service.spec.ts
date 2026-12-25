@@ -160,6 +160,8 @@ describe('SalesService — Cash on Delivery', () => {
         : /FROM public.parcel p JOIN public."order"/.test(sql)
           ? [{ id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]
           : /FROM public.parcel_pickup_task/.test(sql) ? []
+          : /SELECT source::text AS source FROM public."order"/.test(sql) ? [{ source: 'seller_shipment' }]
+          : /SELECT id, source::text AS source/.test(sql) ? [{ id: 77, source: 'seller_shipment', status: 'in_transit', paymentStatus: 'paid', paymentMethod: 'cod', codBalanceCollected: true }]
           : []));
       await service.recordCodBalancePayment(1, 5, 'cash');
       const sqls = managerQuery.mock.calls.map((c) => String(c[0]));
