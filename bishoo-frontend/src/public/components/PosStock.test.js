@@ -4,6 +4,14 @@ import PosStock, { findProducts } from './PosStock';
 import api from '../../api/api';
 
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
+
+// jsdom does not consistently expose randomUUID; provide the browser's secure UUID API.
+beforeEach(() => {
+  Object.defineProperty(window.crypto, 'randomUUID', {
+    configurable: true,
+    value: jest.fn(() => '123e4567-e89b-42d3-a456-426614174000'),
+  });
+});
 const products = [{ id: 1, name: 'Mafuta ya kupikia 1L', stock: 4, barcode: '6201', costPrice: 4500 }, { id: 2, name: 'Sabuni ya kufulia', stock: 10 }];
 
 test('search by name or barcode', () => {
