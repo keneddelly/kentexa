@@ -142,6 +142,14 @@ describe('OrdersService.adminCancel', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('does not commit admin cancellation when legacy stock restoration fails', async () => {
+    const t = build(order());
+    t.raw.productsService.decreaseStock.mockRejectedValueOnce(new Error('inventory write failed'));
+    await expect(t.svc.adminCancel(9, { id: 1 } as any, 'inventory test', admin))
+      .rejects.toThrow('inventory write failed');
+    expect(t.writes.some((sql) => sql.includes(`UPDATE public."order" SET status = 'cancelled'`))).toBe(false);
+  });
+
   it('refused: delivered, parcel already at an office, paid online, no reason, not admin', async () => {
     await expect(build(order({ status: 'delivered' })).svc.adminCancel(9, {} as any, 'sababu', admin)).rejects.toThrow('imeshafikishwa');
     await expect(build(order(), [{ id: 70, status: 'received_at_hub' }]).svc.adminCancel(9, {} as any, 'sababu', admin))
@@ -151,5 +159,38 @@ describe('OrdersService.adminCancel', () => {
     await expect(build(order()).svc.adminCancel(9, {} as any, ' ', admin)).rejects.toBeInstanceOf(BadRequestException);
     await expect(build(order()).svc.adminCancel(9, {} as any, 'sababu', { roleType: AccountRoleType.SELLER } as any))
       .rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
+
+describe('OrdersService.adminChangeStatus cancellation guard', () => {
+  const admin = { roleType: AccountRoleType.ADMIN } as any;
+  function build() {
+    const repo = {
+      findOne: jest.fn().mockResolvedValue({ id: 12, status: 'preparing' }),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const svc: any = Object.create(OrdersService.prototype);
+    svc.repo = repo;
+    return { svc: svc as OrdersService, repo };
+  }
+
+  it('rejects direct cancelled status changes', async () => {
+    const t = build();
+    await expect(t.svc.adminChangeStatus(12, 'cancelled', admin)).rejects.toBeInstanceOf(BadRequestException);
+    expect(t.repo.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects case and whitespace variants of cancelled', async () => {
+    const t = build();
+    await expect(t.svc.adminChangeStatus(12, ' CANCELLED ', admin)).rejects.toBeInstanceOf(BadRequestException);
+    expect(t.repo.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps ordinary administrative status changes working', async () => {
+    const t = build();
+    await expect(t.svc.adminChangeStatus(12, 'confirmed', admin))
+      .resolves.toEqual({ message: 'Order #12 status changed to confirmed' });
+    expect(t.repo.update).toHaveBeenCalledWith(12, { status: 'confirmed' });
   });
 });
