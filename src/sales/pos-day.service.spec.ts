@@ -1,4 +1,5 @@
 import { PosDayService } from './pos-day.service';
+import { saleCashForShift } from './pos-day';
 
 describe('PosDayService historical cost reporting', () => {
   function harness(itemCount: number, knownCostCount: number, profit: number) {
@@ -16,6 +17,17 @@ describe('PosDayService historical cost reporting', () => {
     });
     return { service: new PosDayService({ query } as any), query };
   }
+
+  it('counts balance collection cash once through the debt ledger, not twice through sale cash', () => {
+    const sale = {
+      total: 100, paymentMethod: 'cash', amountPaid: 100, changeDue: 0, balanceDue: 0,
+      payments: [
+        { method: 'cash', amount: 40 },
+        { method: 'cash', amount: 60, kind: 'balance_collection' },
+      ],
+    };
+    expect(saleCashForShift(sale)).toBe(40);
+  });
 
   it('serializes expenses with shift close and rejects expenses after a closed shift', async () => {
     const managerQuery = jest.fn(async (sql: string) => {
