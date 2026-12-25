@@ -69,11 +69,11 @@ export class InventoryService {
       manager?: EntityManager;
       floorAtZero?: boolean;
     } = {},
-  ): Promise<{ product: Product; movement: InventoryMovement | null }> {
+  ): Promise<{ product: Product; movement: InventoryMovement | null; soldOut: boolean }> {
     if (!delta) {
       const product = await (opts.manager ?? this.dataSource.manager)
         .getRepository(Product).findOneOrFail({ where: { id: productId } });
-      return { product, movement: null };
+      return { product, movement: null, soldOut: false };
     }
 
     let soldOut = false;
@@ -125,7 +125,12 @@ export class InventoryService {
     // from inside it: a later rollback would otherwise notify about stock
     // that was never committed.
     if (!opts.manager && soldOut) await this.sendRestockNotice(productId);
-    return result;
+    return { ...result, soldOut };
+  }
+
+  /** Notify only after the transaction that depleted stock has committed. */
+  async notifyStockDepleted(productId: number): Promise<void> {
+    await this.sendRestockNotice(productId);
   }
 
   /** One in-app notice to the seller when a product's stock reaches zero. Never throws. */
