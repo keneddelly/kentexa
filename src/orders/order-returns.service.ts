@@ -11,6 +11,25 @@ import type { RoleContext } from '../role-context/role-context.types';
 export class OrderReturnsService {
   constructor(private readonly dataSource: DataSource) {}
 
+  async getReturnForActor(returnId: number, actorId: number, role?: RoleContext) {
+    const [access] = await this.dataSource.query(
+      `SELECT "buyerId","sellerId" FROM public.order_return WHERE id=$1`, [returnId],
+    );
+    if (!access) throw new NotFoundException('Return not found');
+    const isPlatformOperator = role?.roleType === AccountRoleType.ADMIN || role?.roleType === AccountRoleType.MANAGER;
+    if (!isPlatformOperator && Number(access.buyerId) !== actorId && Number(access.sellerId) !== actorId) {
+      throw new ForbiddenException('Access denied.');
+    }
+    const [result] = await this.dataSource.query(
+      `SELECT r.*, COALESCE(json_agg(i.*) FILTER (WHERE i.id IS NOT NULL),'[]'::json) AS items,
+        COALESCE((SELECT json_agg(e.* ORDER BY e."recordedAt") FROM public.order_return_custody_event e
+          WHERE e."returnId"=r.id),'[]'::json) AS custody
+       FROM public.order_return r LEFT JOIN public.order_return_item i ON i."returnId"=r.id
+       WHERE r.id=$1 GROUP BY r.id`, [returnId],
+    );
+    return result;
+  }
+
   async requestReturn(
     orderId: number,
     buyerId: number,
