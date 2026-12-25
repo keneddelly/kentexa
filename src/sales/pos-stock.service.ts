@@ -121,7 +121,7 @@ export class PosStockService {
       const [replay] = queryRows(await manager.query(`
         SELECT id, "eventType", "stockLocationId", "productStock", "locationTotal", outcome
           FROM public.pos_stock_reconciliation_event
-         WHERE "productId"=$1::int AND "operationKey"=$2::uuid
+         WHERE "productId"=$1::int::int AND "operationKey"=$2::uuid
          FOR UPDATE
       `, [productId, operationKey]));
       if (replay) {
@@ -136,11 +136,11 @@ export class PosStockService {
 
       const [configuration] = queryRows(await manager.query(`
         SELECT "productId" FROM public.pos_product_stock_configuration
-         WHERE "productId"=$1::int FOR UPDATE
+         WHERE "productId"=$1::int::int FOR UPDATE
       `, [productId]));
       if (configuration) throw new ConflictException('Product already has a POS stock-location configuration.');
       const [existingBalance] = queryRows(await manager.query(`
-        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1::int::int::int LIMIT 1 FOR UPDATE
+        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1::int::int::int::int LIMIT 1 FOR UPDATE
       `, [productId]));
       if (existingBalance) {
         throw new ConflictException('Unconfigured location balances already exist; reconcile them before bootstrap.');
@@ -193,14 +193,14 @@ export class PosStockService {
       }
       const [configuration] = queryRows(await manager.query(`
         SELECT status FROM public.pos_product_stock_configuration
-         WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
+         WHERE "productId"=$1::int::int AND "workspaceId"=$2::int FOR UPDATE
       `, [productId, workspaceId]));
       if (!configuration) throw new ConflictException('Product has not been prepared for POS location tracking.');
 
       const [replay] = queryRows(await manager.query(`
         SELECT id,"eventType","productStock","locationTotal",delta,outcome
           FROM public.pos_stock_reconciliation_event
-         WHERE "productId"=$1::int AND "operationKey"=$2::uuid
+         WHERE "productId"=$1::int::int AND "operationKey"=$2::uuid
          FOR UPDATE
       `, [productId, operationKey]));
       if (replay) {
@@ -216,7 +216,7 @@ export class PosStockService {
 
       const [totals] = queryRows(await manager.query(`
         SELECT COALESCE(SUM(quantity),0)::int AS "locationTotal"
-          FROM public.pos_stock_balance WHERE "productId"=$1
+          FROM public.pos_stock_balance WHERE "productId"=$1::int
       `, [productId]));
       const productStock = Number(product.stock);
       const locationTotal = Number(totals?.locationTotal ?? 0);
