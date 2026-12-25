@@ -64,6 +64,25 @@ export class AddDurableCheckoutRequests1800004000000 implements MigrationInterfa
           )
       )
     `);
+    // Also upgrades an earlier pre-release copy of this additive table safely.
+    await queryRunner.query(`
+      ALTER TABLE public.checkout_request_line
+        ADD COLUMN IF NOT EXISTS "claimToken" varchar(32) NULL
+    `);
+    await queryRunner.query(`
+      ALTER TABLE public.checkout_request_line
+        DROP CONSTRAINT IF EXISTS "CK_checkout_request_line_status"
+    `);
+    await queryRunner.query(`
+      ALTER TABLE public.checkout_request_line
+        ADD CONSTRAINT "CK_checkout_request_line_status"
+        CHECK (
+          (status = 'pending' AND "claimToken" IS NULL AND "orderId" IS NULL AND "errorCode" IS NULL)
+          OR (status = 'processing' AND "claimToken" IS NOT NULL AND "orderId" IS NULL AND "errorCode" IS NULL)
+          OR (status = 'created' AND "claimToken" IS NULL AND "orderId" IS NOT NULL AND "errorCode" IS NULL)
+          OR (status = 'failed' AND "claimToken" IS NULL AND "orderId" IS NULL AND "errorCode" IS NOT NULL)
+        )
+    `);
     await queryRunner.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS "UQ_checkout_request_line_index"
         ON public.checkout_request_line ("checkoutRequestId", "lineIndex")
