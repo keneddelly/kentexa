@@ -12,6 +12,7 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
   jest.setTimeout(120000);
   let ds: DataSource;
   const migration = new AddDurableCheckoutRequests1800004000000();
+  const rowsOf = (result: any) => Array.isArray(result?.[0]) ? result[0] : result;
 
   const up = async () => {
     const runner = ds.createQueryRunner();
@@ -129,9 +130,10 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
       INSERT INTO public.checkout_request_line ("checkoutRequestId","lineIndex","lineHash",status,"claimToken")
       VALUES ($1,0,repeat('b',64),'processing',repeat('c',32)) RETURNING id
     `, [request.id])).resolves.toHaveLength(1);
-    await expect(ds.query(`
+    const released = await ds.query(`
       UPDATE public.checkout_request_line SET status='pending', "claimToken"=NULL WHERE "checkoutRequestId"=$1 RETURNING id
-    `, [request.id])).resolves.toHaveLength(1);
+    `, [request.id]);
+    expect(rowsOf(released)).toHaveLength(1);
   });
 
   it('serializes simultaneous submissions for the same buyer and key', async () => {
@@ -185,13 +187,13 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
         ("checkoutRequestId","lineIndex","lineHash",status,"errorCode")
       VALUES ($1,1,repeat('c',64),'failed','checkout_line_failed')
     `, [request.id]);
-    const [retried] = await ds.query(`
+    const retryResult = await ds.query(`
       UPDATE public.checkout_request_line
       SET status='processing', "claimToken"=repeat('d',32), "errorCode"=NULL
       WHERE "checkoutRequestId"=$1 AND "lineIndex"=1 AND status='failed'
       RETURNING id
     `, [request.id]);
-    expect(retried.id).toBeTruthy();
+    expect(rowsOf(retryResult)[0]?.id).toBeTruthy();
     const lines = await ds.query(`
       SELECT "lineIndex",status,"orderId" FROM public.checkout_request_line
       WHERE "checkoutRequestId"=$1 ORDER BY "lineIndex"
@@ -220,7 +222,7 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
       RETURNING id
     `, [line.id, token]);
     const claims = await Promise.all([claim('a'.repeat(32)), claim('b'.repeat(32))]);
-    expect(claims.reduce((n, rows) => n + rows.length, 0)).toBe(1);
+    expect(claims.reduce((n, result) => n + rowsOf(result).length, 0)).toBe(1);
 
     await ds.query(`
       UPDATE public.checkout_request_line
@@ -234,7 +236,7 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
         AND "updatedAt" < NOW() - INTERVAL '10 minutes'
     `, [line.id]);
     const reclaimed = await claim('c'.repeat(32));
-    expect(reclaimed).toHaveLength(1);
+    expect(rowsOf(reclaimed)).toHaveLength(1);
 
     const staleCompletion = await ds.query(`
       UPDATE public.checkout_request_line
@@ -242,14 +244,14 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
       WHERE id=$1 AND status='processing' AND "claimToken"=$2
       RETURNING id
     `, [line.id, 'a'.repeat(32)]);
-    expect(staleCompletion).toHaveLength(0);
+    expect(rowsOf(staleCompletion)).toHaveLength(0);
     const currentCompletion = await ds.query(`
       UPDATE public.checkout_request_line
       SET status='created', "claimToken"=NULL, "orderId"=101
       WHERE id=$1 AND status='processing' AND "claimToken"=$2
       RETURNING id
     `, [line.id, 'c'.repeat(32)]);
-    expect(currentCompletion).toHaveLength(1);
+    expect(rowsOf(currentCompletion)).toHaveLength(1);
   });
 
   it('allows only one concurrent buyer to consume the final stock unit', async () => {
@@ -261,7 +263,7 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
           UPDATE public.checkout_test_stock SET stock=stock-1
           WHERE id=1 AND stock >= 1 RETURNING stock
         `);
-        return rows.length;
+        return rowsOf(rows).length;
       });
       const outcomes = await Promise.all([consume(), consume()]);
       expect(outcomes.reduce((sum, n) => sum + n, 0)).toBe(1);
