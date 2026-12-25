@@ -63,10 +63,17 @@ export class PosStockService {
   private async assertLocationTablesReady(): Promise<void> {
     const [row] = await this.db.query(`
       SELECT to_regclass('public.pos_product_stock_configuration') IS NOT NULL
-        AND to_regclass('public.pos_stock_reconciliation_event') IS NOT NULL
-        AND to_regclass('public.pos_location_stock_receipt') IS NOT NULL AS ok
+        AND to_regclass('public.pos_stock_reconciliation_event') IS NOT NULL AS ok
     `);
     if (!row?.ok) throw new BadRequestException('POS location bootstrap is not installed yet.');
+  }
+
+  private async assertLocationReceivingTablesReady(): Promise<void> {
+    await this.assertLocationTablesReady();
+    const [row] = await this.db.query(
+      `SELECT to_regclass('public.pos_location_stock_receipt') IS NOT NULL AS ok`,
+    );
+    if (!row?.ok) throw new BadRequestException('POS location receiving is not installed yet.');
   }
 
   private locationOperationKey(value: unknown): string {
@@ -298,6 +305,7 @@ export class PosStockService {
    * and inventory movements.
    */
   async receiveAtLocation(sellerId: number, userId: number, body: any, scope?: SellerScope) {
+    await this.assertLocationReceivingTablesReady();
     const workspaceId = Number(scope?.workspaceId);
     const stockLocationId = Number(body?.stockLocationId);
     const operationKey = this.locationOperationKey(body?.operationKey);
