@@ -157,11 +157,16 @@ export class PosDayService {
     if (!(await this.tablesReady())) throw new BadRequestException(POS_DAY_TEXT.notReady);
     const float = Math.round(Number(openingFloat ?? 0));
     if (!Number.isFinite(float) || float < 0 || float > 100_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
-    const rows = await this.db.query(`
-      INSERT INTO public.pos_shift ("sellerId", "workspaceId", "openedByUserId", "openingFloat")
-      VALUES ($1::int, $2::int, $3::int, $4::numeric) ON CONFLICT DO NOTHING RETURNING id`,
-      [sellerId, scope?.workspaceId ?? null, userId, float]);
-    if (!rows?.length) throw new BadRequestException(POS_DAY_TEXT.alreadyOpen);
+    const opened = await this.db.transaction(async (manager) => {
+      // Serialize opening with sale creation and shift closing for this cashier.
+      await lockPosCashierShift(manager, sellerId, userId);
+      const rows = await manager.query(`
+        INSERT INTO public.pos_shift ("sellerId", "workspaceId", "openedByUserId", "openingFloat")
+        VALUES ($1::int, $2::int, $3::int, $4::numeric) ON CONFLICT DO NOTHING RETURNING id`,
+        [sellerId, scope?.workspaceId ?? null, userId, float]);
+      if (!rows?.length) throw new BadRequestException(POS_DAY_TEXT.alreadyOpen);
+      return rows[0];
+    });
     return this.openShiftView(sellerId, userId, scope);
   }
 
