@@ -355,6 +355,10 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
   it('restores a location-managed sale to the exact location recorded by its original movement', async () => {
     const h = harness();
     await h.service.voidSale(1, 77, 'wrong sale', 5);
+    expect(h.saleRepo.findOne).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: 77, sellerId: 1 }),
+      lock: { mode: 'pessimistic_write' },
+    }));
     expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenCalledWith(
       10, 2, InventoryMovementReason.ADJUSTMENT, 12, 9,
       expect.objectContaining({ referenceType: 'sale', referenceId: 77, userId: 5, allowAnyActiveLocation: true }),
