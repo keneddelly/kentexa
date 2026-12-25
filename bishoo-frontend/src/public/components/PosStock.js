@@ -49,6 +49,7 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
   const [locationOverview, setLocationOverview] = useState({ locations: [], configurations: [] });
   const [locationProductId, setLocationProductId] = useState('');
   const [locationId, setLocationId] = useState('');
+  const [reconciledProductId, setReconciledProductId] = useState(null);
 
   const load = () => Promise.resolve(api.get('/sales/pos/stock')).then((r) => setInfo(r?.data || null)).catch(() => setInfo(null));
   const loadLocations = () => Promise.resolve(api.get('/sales/pos/stock/location/overview'))
@@ -65,6 +66,8 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
     setBusy(true); setError(''); setDone('');
     try {
       await api.post(url, body);
+      if (url.endsWith('/reconcile')) setReconciledProductId(Number(body.productId));
+      if (url.endsWith('/bootstrap')) setReconciledProductId(null);
       setDone(success);
       await loadLocations();
       await load();
@@ -245,12 +248,12 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
                   { productId: Number(locationProductId), stockLocationId: Number(locationId) },
                   'Eneo la kutimiza oda za mtandaoni limehifadhiwa.',
                 )} style={pill(false, busy || !locationId)}>Weka eneo la oda za mtandaoni</button>
-                <button type="button" disabled={busy || !selectedLocationConfig.onlineFulfilmentLocationId} onClick={() => {
+                <button type="button" disabled={busy || !selectedLocationConfig.onlineFulfilmentLocationId || reconciledProductId !== Number(locationProductId)} onClick={() => {
                   try { runLocationAction('/sales/pos/stock/location/activate', {
                     productId: Number(locationProductId), operationKey: operationKey(),
                   }, 'Bidhaa imewashwa kwenye ufuatiliaji wa stoo kwa maeneo.'); }
                   catch (e) { setError(e.message); }
-                }} style={pill(true, busy || !selectedLocationConfig.onlineFulfilmentLocationId)}>Washa ufuatiliaji wa maeneo</button>
+                }} style={pill(true, busy || !selectedLocationConfig.onlineFulfilmentLocationId || reconciledProductId !== Number(locationProductId))}>Washa ufuatiliaji wa maeneo</button>
               </>
             )}
           </section>
