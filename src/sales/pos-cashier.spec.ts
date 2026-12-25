@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { hashPin } from './pos-cashier.service';
+import { hashPin, PosCashierService } from './pos-cashier.service';
 
 // "Badilisha mhudumu" (owner approved 2026-11-03): the till checks a PIN offline with the same hash.
 describe('cashier PIN', () => {
@@ -15,7 +15,6 @@ describe('POS cashier sale attribution', () => {
     const query = jest.fn()
       .mockResolvedValueOnce([{ ok: true }])
       .mockResolvedValueOnce([]);
-    const { PosCashierService } = await import('./pos-cashier.service');
     const service = new PosCashierService({ query } as any);
 
     await service.stamp(42, 7);
@@ -29,7 +28,6 @@ describe('POS cashier sale attribution', () => {
 
   it('rejects invalid sale or cashier identifiers without writing', async () => {
     const query = jest.fn().mockResolvedValue([{ ok: true }]);
-    const { PosCashierService } = await import('./pos-cashier.service');
     const service = new PosCashierService({ query } as any);
 
     await service.stamp(0, 7);
