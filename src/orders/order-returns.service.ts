@@ -7,6 +7,10 @@ import { OrderStatus } from './entities/order.entity';
 import { AccountRoleType } from '../role-context/entities/account-role.entity';
 import type { RoleContext } from '../role-context/role-context.types';
 
+function queryRows<T = any>(result: any): T[] {
+  return Array.isArray(result?.[0]) ? result[0] : result;
+}
+
 @Injectable()
 export class OrderReturnsService {
   constructor(private readonly dataSource: DataSource) {}
@@ -101,11 +105,11 @@ export class OrderReturnsService {
         throw new ConflictException('Requested quantity exceeds the remaining returnable order quantity.');
       }
 
-      const inserted = await manager.query(
+      const inserted = queryRows(await manager.query(
         `INSERT INTO public.order_return ("orderId","buyerId","sellerId","requestKey",reason,status)
          VALUES ($1,$2,$3,$4,$5,'requested') RETURNING id`,
         [orderId, buyerId, Number(order.sellerId), key, why],
-      );
+      ));
       const returnId = Number(inserted[0].id);
       const [allocation] = await manager.query(
         `SELECT "stockLocationId" FROM public.pos_stock_allocation WHERE "orderId" = $1`,
@@ -262,19 +266,19 @@ export class OrderReturnsService {
           if (!balance) {
             throw new ConflictException('Original stock-location balance is missing; restock was not posted.');
           }
-          const [updatedBalance] = await manager.query(
+          const [updatedBalance] = queryRows(await manager.query(
             `UPDATE public.pos_stock_balance SET quantity=quantity+$3,"updatedAt"=now()
               WHERE id=$1 AND "productId"=$2 RETURNING quantity`,
             [Number(balance.id), Number(item.productId), Number(item.quantity)],
-          );
+          ));
           if (!updatedBalance) throw new ConflictException('Location stock update failed.');
           locationBalanceAfter = Number(updatedBalance.quantity);
         }
-        const [updatedProduct] = await manager.query(
+        const [updatedProduct] = queryRows(await manager.query(
           `UPDATE public.product SET stock=stock+$2,"updatedAt"=now()
             WHERE id=$1 RETURNING stock`,
           [Number(item.productId), Number(item.quantity)],
-        );
+        ));
         if (!updatedProduct) throw new ConflictException('Product compatibility stock update failed.');
 
         const movementParams = [
@@ -294,14 +298,14 @@ export class OrderReturnsService {
             `Return restock ledger data is incomplete (${invalidMovementFields.join(', ')}); no stock movement was posted.`,
           );
         }
-        const [movement] = await manager.query(
+        const [movement] = queryRows(await manager.query(
           `INSERT INTO public.inventory_movement
             ("productId",delta,reason,"referenceType","referenceId","stockLocationId",
              "locationBalanceAfter","balanceAfter",note,"createdByUserId")
            VALUES ($1,$2,'return','order_return',$3,$4,$5,$6,$7,$8)
            RETURNING id`,
           movementParams,
-        );
+        ));
         if (!movement?.id) throw new ConflictException('Return inventory movement was not recorded.');
         movementId = Number(movement.id);
       }
