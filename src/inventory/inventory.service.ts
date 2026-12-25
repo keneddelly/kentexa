@@ -141,7 +141,7 @@ export class InventoryService {
     workspaceId: number,
     opts: {
       referenceType: 'order' | 'sale';
-      locationPurpose?: 'online_order' | 'pos_sale';
+      locationPurpose?: 'online_order' | 'pos_sale' | 'selected_location';
       floorAtZero?: boolean;
       referenceId: number;
       note?: string | null;
