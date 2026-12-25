@@ -26,6 +26,44 @@ Therefore a location-aware online fulfilment deduction must NOT be added as a si
 
 These findings mean Gate D needs a durable order-to-stock reservation/deduction identity and an explicit compensation policy. A location-aware cancellation must reverse the original recorded location movement exactly once; it must not infer the location from a current default or merely add quantity to Product.stock. Any future durable idempotency mechanism must also account for the existing partial-checkout contract and payment lifecycle rather than converting the whole cart into an all-or-nothing transaction without compatibility review.
 
+## Proposed durable stock-allocation contract (design only)
+
+This is a proposed contract for a later Gate D implementation, not a claim that these tables or states already exist.
+
+1. Each stock-affecting order gets one durable allocation identity scoped to the order and product. Enforce a database unique constraint for the order/product allocation key; a process-local cache is not the idempotency authority.
+2. The allocation records quantity, stock mode (legacy shared or location-managed), the exact stock location when applicable, the originating deduction movement, and its lifecycle state. The recorded location is immutable after the first successful deduction.
+3. Order creation, allocation creation, stock decrement, and inventory movement insertion commit in one database transaction. The Product row lock remains the compatibility serialization point during the phased rollout. For location-managed stock, lock the Product and the relevant balance row in a consistent order.
+4. A repeated create request that resolves to the same durable idempotency key returns the original order/allocation outcome. A conflicting payload under the same key is rejected; it must not silently create another order or change the original quantity.
+5. Cancellation locks the order and allocation. If the allocation is still active, the same transaction marks the order cancelled, applies the compensating stock movement to the exact original stock source, and marks the allocation reversed. A repeated cancellation sees the reversed state and performs no second restoration.
+6. If a stock reversal cannot be applied, the cancellation transaction must not claim that stock was restored. The design must either keep cancellation and reversal atomic or persist a clearly visible reversal-pending state with a durable retry/operations queue. A swallowed exception with no durable recovery state is not acceptable.
+7. Existing admin restrictions remain: paid online orders require refund handling first; orders already in custody, transit, delivered, or completed retain current logistics/payment protections. The allocation contract does not authorize bypassing those guards.
+8. Keep non-stock side effects (notifications, invoices, SMS, seller notices, parcel creation) outside the core database transaction or dispatch them through an outbox after commit. Do not send them before the order/allocation transaction is durable.
+9. Checkout remains item-by-item unless a separately reviewed product decision changes that contract. Each item has its own durable outcome. The durable checkout request key must not turn an existing partial checkout into an accidental all-or-nothing cart transaction.
+10. Legacy products and orders without a provable workspace/location continue using the global Product.stock path. No location or workspace is inferred from seller identity, current default outlet, or historical movement proximity.
+
+### Required invariants
+
+- At most one active stock allocation exists for a given order/product allocation key.
+- A stock deduction is committed if and only if its allocation and movement are committed.
+- A stock reversal is applied at most once and refers to the original deduction.
+- For activated location-managed products, the sum of location balances equals the compatibility Product.stock total after each committed operation.
+- For products not explicitly activated, no location balance is read or written by the legacy path.
+- A failed transaction leaves no partial order/allocation/movement state.
+
+### Minimum tests before enabling the contract
+
+- Two concurrent orders competing for the final unit: only one allocation succeeds.
+- Duplicate create request with the same key and same payload: one order and one deduction.
+- Same key with a different product or quantity: conflict, no second mutation.
+- Crash/failure between order construction and commit: no partial persisted order/allocation/deduction.
+- Two concurrent cancellation requests: exactly one stock reversal.
+- Cancellation reversal failure: no falsely completed reversal; durable recovery state is observable.
+- Admin cancellation replay: no duplicate restoration or duplicate logistics cancellation.
+- Checkout with an early successful item and a later failing item: existing partial-completion behaviour remains explicit and tested.
+- Paid online order cancellation guard and payment/refund flows remain unchanged.
+- Location-managed cancellation restores to the original location even if the configured online fulfilment location later changes.
+- PostgreSQL integration tests cover row locks, unique constraints, rollback, and simultaneous requests; mocks alone are insufficient.
+
 ## Required stock policy before activation
 
 1. Keep `Product.stock` as the compatibility total and marketplace availability value during phased rollout.
