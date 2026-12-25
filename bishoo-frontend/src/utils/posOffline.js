@@ -117,8 +117,23 @@ export async function loadSaleLocationOptions(scopeKey) {
 export async function takeFromCatalog(lines) {
   const cat = await loadCatalog();
   if (!cat.products.length) return;
-  const sold = new Map(lines.map((l) => [l.productId, l.quantity]));
-  const products = cat.products.map((p) => (sold.has(p.id) ? { ...p, stock: Math.max(0, Number(p.stock || 0) - sold.get(p.id)) } : p));
+  // A basket may contain repeated lines for the same product (for example,
+  // imported/parked baskets). Aggregate them so the offline catalogue reflects
+  // the full quantity sold instead of letting the last line overwrite earlier ones.
+  const sold = new Map();
+  for (const line of lines) {
+    const productId = Number(line?.productId);
+    const quantity = Number(line?.quantity);
+    if (!Number.isSafeInteger(productId) || productId <= 0 ||
+        !Number.isSafeInteger(quantity) || quantity <= 0) continue;
+    sold.set(productId, (sold.get(productId) || 0) + quantity);
+  }
+  const products = cat.products.map((p) => {
+    const quantitySold = sold.get(Number(p.id));
+    return quantitySold
+      ? { ...p, stock: Math.max(0, Number(p.stock || 0) - quantitySold) }
+      : p;
+  });
   await put('catalog', 'products', { products, savedAt: cat.savedAt });
 }
 
