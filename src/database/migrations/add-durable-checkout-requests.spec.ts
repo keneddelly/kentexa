@@ -1,5 +1,5 @@
 import { AddDurableCheckoutRequests1800004000000 } from './1800004000000-AddDurableCheckoutRequests';
-import { AddOrderReturnLifecycle1800005000000 } from './1800005000000-AddOrderReturnLifecycle';
+import { AddOrderReturnLifecycle1800006000000 } from './1800005000000-AddOrderReturnLifecycle';
 import { AddPosStockAllocations1799270000000 } from './1799270000000-AddPosStockAllocations';
 import { migrationTimestamp, selectMigrations } from '../run-migrations-direct';
 
