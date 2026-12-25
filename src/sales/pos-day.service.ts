@@ -188,6 +188,15 @@ export class PosDayService {
     if (!Number.isFinite(counted) || counted < 0 || counted > 1_000_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
     const note = typeof body?.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 200) : null;
     const result = await this.db.transaction(async (manager) => {
+      // Use the same transaction-scoped advisory lock as createSale(). This
+      // creates a strict boundary: earlier local POS sales commit before the
+      // drawer snapshot; later sales start only after the shift is closed.
+      await manager.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended(
+           'kentexa:pos-shift:' || $1::text || ':' || $2::text, 0
+         ))`,
+        [sellerId, userId],
+      );
       const params: any[] = [sellerId, userId];
       const w = this.ws(scope, 'sh', params);
       // Hold the shift row until the drawer snapshot and close status commit.
