@@ -1,4 +1,6 @@
 import { AddDurableCheckoutRequests1800004000000 } from './1800004000000-AddDurableCheckoutRequests';
+import { AddPosStockAllocations1799270000000 } from './1799270000000-AddPosStockAllocations';
+import { migrationTimestamp, selectMigrations } from '../run-migrations-direct';
 
 describe('AddDurableCheckoutRequests1800004000000', () => {
   it('creates buyer-scoped durable identity and per-line outcome constraints', async () => {
@@ -26,6 +28,25 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     await new AddDurableCheckoutRequests1800004000000().up(runner);
     expect(executed.some((sql) => /INSERT\s+INTO\s+public\."order"/i.test(sql))).toBe(false);
     expect(executed.some((sql) => /UPDATE\s+public\."order"/i.test(sql))).toBe(false);
+  });
+
+  it('production startup bound includes both POS schema migrations', () => {
+    const packageJson = require('../../../package.json');
+    const startProd = String(packageJson.scripts['start:prod']);
+    const bound = startProd.match(/MIGRATION_RUN_UPTO:-(\\d+)/)?.[1];
+    expect(bound).toBe('1800004000000');
+
+    const migrations = [
+      new AddPosStockAllocations1799270000000(),
+      new AddDurableCheckoutRequests1800004000000(),
+    ].map((instance: any) => ({
+      instance,
+      name: instance.name,
+      timestamp: migrationTimestamp(instance),
+    }));
+    const selection = selectMigrations(migrations, Number(bound));
+    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000]);
+    expect(selection.excluded).toHaveLength(0);
   });
 
   it('blocks destructive rollback of checkout history', async () => {
