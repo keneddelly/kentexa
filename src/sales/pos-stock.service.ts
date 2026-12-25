@@ -339,9 +339,13 @@ export class PosStockService {
     };
   }
 
-  /** The seller's own products among these ids (anything else is refused). */
-  private async ownProducts(sellerId: number, ids: number[]) {
-    const rows: any[] = await this.db.query(`SELECT id, name, stock FROM public.product WHERE "sellerId" = $1::int AND id = ANY($2::int[])`, [sellerId, ids]);
+  /** The seller's own products in the authorized workspace among these ids. */
+  private async ownProducts(sellerId: number, ids: number[], scope?: SellerScope) {
+    const params: any[] = [sellerId, ids];
+    const workspace = this.ws(scope, 'p', params);
+    const rows: any[] = await this.db.query(
+      `SELECT p.id, p.name, p.stock FROM public.product p
+        WHERE p."sellerId" = $1::int AND p.id = ANY($2::int[]) ${workspace}`, params);
     const map = new Map(rows.map((r) => [Number(r.id), r]));
     if (ids.some((id) => !map.has(id))) throw new BadRequestException(POS_STOCK_TEXT.badItem);
     return map;
@@ -846,7 +850,7 @@ export class PosStockService {
     if (items.length > 100 || items.some((i: any) => !Number.isInteger(i.productId) || i.productId <= 0 || !(i.qty > 0) || i.qty > 1_000_000 || i.unitCost < 0)) {
       throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
-    const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))]);
+    const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))], scope);
     const supplierId = await this.supplierId(sellerId, scope, body?.supplierName, body?.supplierPhone);
     const unpaid = !!body?.unpaid && supplierId != null;
     const note = typeof body?.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 200) : null;
@@ -863,7 +867,7 @@ export class PosStockService {
     return { id: Number(row.id), total, unpaid, items: lines.length };
   }
 
-  async count(sellerId: number, userId: number, body: any) {
+  async count(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
     const reason = String(body?.reason ?? '').trim().slice(0, 150);
     const items = (Array.isArray(body?.items) ? body.items : []).map((i: any) => ({ productId: Number(i?.productId), counted: Math.round(Number(i?.counted)) }));
