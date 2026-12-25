@@ -79,7 +79,7 @@ export class SalesController {
 
   @Post('pos/stock/receive')
   async posReceive(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
-    const { sellerId, scope } = await this.till(req, ctx);
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
     return this.posStock.receive(sellerId, req.user.id, body || {}, scope);
   }
 
@@ -104,8 +104,8 @@ export class SalesController {
 
   @Post('pos/stock/count')
   async posCount(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
-    const { sellerId } = await this.till(req, ctx);
-    return this.posStock.count(sellerId, req.user.id, body || {});
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.count(sellerId, req.user.id, body || {}, scope);
   }
 
   // Gate B: prepare/reconcile an explicitly selected product and location.
