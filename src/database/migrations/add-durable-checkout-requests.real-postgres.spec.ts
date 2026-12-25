@@ -321,24 +321,24 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
       // The same live claim can retry after the failed transaction; all three
       // writes commit together, so no duplicate order or second stock deduction.
       await ds.transaction(async (manager) => {
-        const [claimed] = await manager.query(`
+        const [claimed] = rowsOf(await manager.query(`
           SELECT id FROM public.checkout_request_line
           WHERE id=$1 AND status='processing' AND "claimToken"=$2
           FOR UPDATE
-        `, [line.id, 'c'.repeat(32)]);
+        `, [line.id, 'c'.repeat(32)]));
         expect(claimed).toBeTruthy();
-        const consumed = await manager.query(`
+        const consumed = rowsOf(await manager.query(`
           UPDATE public.checkout_crash_stock SET stock=stock-1
           WHERE id=1 AND stock >= 1 RETURNING stock
-        `);
+        `));
         expect(consumed).toHaveLength(1);
         await manager.query('INSERT INTO public."order" (id) VALUES (103)');
-        const completed = await manager.query(`
+        const completed = rowsOf(await manager.query(`
           UPDATE public.checkout_request_line
           SET status='created', "claimToken"=NULL, "orderId"=103
           WHERE id=$1 AND status='processing' AND "claimToken"=$2
           RETURNING id
-        `, [line.id, 'c'.repeat(32)]);
+        `, [line.id, 'c'.repeat(32)]));
         expect(completed).toHaveLength(1);
       });
 
