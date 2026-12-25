@@ -91,8 +91,9 @@ suite('POS Gate C1 location receiving: real PostgreSQL', () => {
       VALUES ($1,'active') RETURNING id`, [outlet.id]);
     await ds.query(`INSERT INTO public.pos_stock_balance ("productId","stockLocationId",quantity)
       VALUES ($1,$2,5)`, [product.id, location.id]);
-    await ds.query(`INSERT INTO public.pos_product_stock_configuration ("productId","workspaceId",status)
-      VALUES ($1,10,$2)`, [product.id, status]);
+    await ds.query(`INSERT INTO public.pos_product_stock_configuration
+      ("productId","workspaceId",status,"sourceStockSnapshot","preparedByUserId")
+      VALUES ($1,10,$2,5,2)`, [product.id, status]);
     return { productId: Number(product.id), locationId: Number(location.id) };
   }
 
@@ -164,8 +165,9 @@ suite('POS Gate C1 location receiving: real PostgreSQL', () => {
       ("sellerId","workspaceId",name,stock) VALUES (3,10,'Other seller item',2) RETURNING id`);
     await ds.query(`INSERT INTO public.pos_stock_balance ("productId","stockLocationId",quantity)
       VALUES ($1,$2,2)`, [other.id, first.locationId]);
-    await ds.query(`INSERT INTO public.pos_product_stock_configuration ("productId","workspaceId",status)
-      VALUES ($1,10,'active')`, [other.id]);
+    await ds.query(`INSERT INTO public.pos_product_stock_configuration
+      ("productId","workspaceId",status,"sourceStockSnapshot","preparedByUserId")
+      VALUES ($1,10,'active',2,2)`, [other.id]);
     await expect(service.receiveAtLocation(1, 2, {
       stockLocationId: first.locationId, operationKey: '123e4567-e89b-42d3-a456-426614174024',
       items: [{ productId: first.productId, qty: 2, unitCost: 100 }, { productId: Number(other.id), qty: 1, unitCost: 100 }],
