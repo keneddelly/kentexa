@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import api from '../../api/api';
 import POS, { payTotals, receiptText, stockStop } from './POS';
-import { listQueue, enqueueSale, __resetPosOfflineForTests, saveCatalog, saveSession, saveSaleLocationOptions } from '../../utils/posOffline';
+import { listQueue, enqueueSale, __resetPosOfflineForTests, saveCatalog, loadCatalog, takeFromCatalog, saveSession, saveSaleLocationOptions } from '../../utils/posOffline';
 
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('../components/BackBar', () => ({ title }) => <div>{title}</div>);
@@ -30,6 +30,17 @@ test('split payment: change only comes out of cash; WhatsApp receipt text', () =
   expect(payTotals(13200, [{ method: 'mpesa', amount: '15000' }])).toMatchObject({ overNonCash: true });
   expect(receiptText({ shopName: 'BIS Store', receiptNumber: 'R-1', cashier: 'Asha', items: [{ name: 'Sukari', quantity: 2, unitPrice: 3200 }],
     total: 6400, payments: [{ method: 'mpesa', amount: 6400 }], balanceDue: 0, change: 0 })).toContain('M-Pesa TZS 6,400');
+});
+
+
+test('offline catalogue subtracts every repeated line for the same product', async () => {
+  await saveCatalog([{ id: 1, name: 'Sukari 1kg', stock: 10 }]);
+  await takeFromCatalog([
+    { productId: 1, quantity: 2 },
+    { productId: 1, quantity: 3 },
+  ]);
+  const catalog = await loadCatalog();
+  expect(catalog.products[0].stock).toBe(5);
 });
 
 test('online: a split payment goes to the server with its own id and both parts', async () => {
