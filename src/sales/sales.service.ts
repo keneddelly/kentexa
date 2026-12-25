@@ -451,7 +451,8 @@ export class SalesService {
   // customer pays on delivery/pickup. No payment-gateway involvement here,
   // same as the rest of this manual-sale flow: Kentexa records that money
   // changed hands, it never held or moved it electronically.
-  async recordCodBalancePayment(sellerId: number, saleId: number, scope?: SellerScope): Promise<Sale> {
+  async recordCodBalancePayment(sellerId: number, saleId: number, paymentMethod: string, scope?: SellerScope): Promise<Sale> {
+    if (!PAY_METHODS.includes(paymentMethod)) throw new BadRequestException('Chagua njia sahihi ya kupokea salio.');
     const sale = await this.saleRepo.findOne({ where: { id: saleId, sellerId, ...this.saleWs(scope) } });
     if (!sale) throw new NotFoundException('Sale not found');
     if (!sale.isCod) {
@@ -477,12 +478,28 @@ export class SalesService {
       throw new BadRequestException('Mzigo huu unapelekwa na KenteXa: wakala au ofisi atapokea pesa kwa mteja.');
     }
 
-    sale.amountPaid = sale.total;
-    sale.balanceDue = 0;
     const updated = await this.dataSource.transaction(async (em) => {
-      const saved = await em.getRepository(Sale).save(sale);
+      const [current] = await em.query(
+        `SELECT "amountPaid", "balanceDue", payments FROM public.sale
+          WHERE id = $1 AND "sellerId" = $2 FOR UPDATE`, [sale.id, sellerId]);
+      const balance = Number(current?.balanceDue ?? 0);
+      if (!(balance > 0)) throw new BadRequestException('No balance is due on this sale');
+      let history: Array<{ method: string; amount: number; reference: string | null; kind?: string }> = [];
+      if (Array.isArray(current?.payments)) {
+        history = current.payments.filter((p: any) => p && PAY_METHODS.includes(String(p.method)) && Number.isFinite(Number(p.amount)) && Number(p.amount) > 0);
+      } else if (Number(current?.amountPaid) > 0) {
+        // Older single-tender sales predate the JSONB breakdown.
+        history.push({ method: sale.paymentMethod, amount: Number(current.amountPaid), reference: null });
+      }
+      history.push({ method: paymentMethod, amount: balance, reference: null, kind: 'balance_collection' });
+      await em.query(
+        `UPDATE public.sale SET "amountPaid" = total, "balanceDue" = 0, payments = $2::jsonb
+          WHERE id = $1`, [sale.id, JSON.stringify(history)]);
       if (linkedOpen) await recordSellerCodReceived(em, Number(linked.id));
-      return saved;
+      sale.amountPaid = sale.total;
+      sale.balanceDue = 0;
+      sale.payments = history;
+      return sale;
     });
 
     if (updated.customerPhone) {
@@ -672,7 +689,19 @@ export class SalesService {
 
     for (const s of salesToday) {
       byChannel[s.channel] = (byChannel[s.channel] || 0) + Number(s.total);
-      byPaymentMethod[s.paymentMethod] = (byPaymentMethod[s.paymentMethod] || 0) + Number(s.total);
+      const tenderRows = Array.isArray(s.payments) ? s.payments : null;
+      if (tenderRows?.length) {
+        for (const tender of tenderRows) {
+          const method = String(tender?.method || '');
+          const amount = Number(tender?.amount);
+          if (PAY_METHODS.includes(method) && Number.isFinite(amount) && amount > 0) {
+            byPaymentMethod[method] = (byPaymentMethod[method] || 0) + amount;
+          }
+        }
+      } else if (Number(s.amountPaid) > 0) {
+        // Legacy sale without split-tender history: report only money actually received.
+        byPaymentMethod[s.paymentMethod] = (byPaymentMethod[s.paymentMethod] || 0) + Number(s.amountPaid);
+      }
       for (const item of s.items) {
         itemsSoldToday += item.quantity;
         if (item.product?.costPrice != null) {
