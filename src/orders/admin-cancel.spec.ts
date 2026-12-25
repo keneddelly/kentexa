@@ -11,6 +11,7 @@ describe('OrdersService.adminCancel', () => {
     const m = { query: jest.fn(async (sql: string) => {
       if (sql.includes('FROM public."order"')) return order ? [order] : [];
       if (sql.includes('FROM public.parcel WHERE')) return parcels;
+      if (sql.includes('FROM public.pos_stock_allocation')) return [];
       writes.push(sql.replace(/\s+/g, ' ').trim());
       return [];
     }) };
