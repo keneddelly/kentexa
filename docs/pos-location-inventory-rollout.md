@@ -1,6 +1,6 @@
 # POS outlet and location-aware inventory rollout
 
-Status: design/audit note for PR #675. This document does not enable location-aware stock or change runtime behavior.
+Status: design/audit note for PR #675. The outlet, location, balance, and allocation tables are schema foundations only; no existing runtime stock path has been switched to location-aware behavior.
 
 ## Current production-compatible inventory contract
 
@@ -26,9 +26,11 @@ Therefore a location-aware online fulfilment deduction must NOT be added as a si
 
 These findings mean Gate D needs a durable order-to-stock reservation/deduction identity and an explicit compensation policy. A location-aware cancellation must reverse the original recorded location movement exactly once; it must not infer the location from a current default or merely add quantity to Product.stock. Any future durable idempotency mechanism must also account for the existing partial-checkout contract and payment lifecycle rather than converting the whole cart into an all-or-nothing transaction without compatibility review.
 
-## Proposed durable stock-allocation contract (design only)
+## Durable stock-allocation schema now present; runtime contract remains gated
 
-This is a proposed contract for a later Gate D implementation, not a claim that these tables or states already exist.
+PR #675 now adds `pos_stock_allocation` as a schema/entity foundation. It records order/product identity, stock mode, optional exact location, quantity, the required deduction movement, optional reversal movement, lifecycle status, reversal timestamp, and reversal error text. Database constraints enforce one allocation per order/product, unique deduction/reversal movement references, positive quantity, valid stock-mode/location pairing, and consistent reversed-state fields. Foreign keys protect the order, product, location, and movement history.
+
+This table is not yet written by order creation or cancellation. No historical rows are backfilled. The following remains the required runtime contract for a later Gate D implementation:
 
 1. Each stock-affecting order gets one durable allocation identity scoped to the order and product. Enforce a database unique constraint for the order/product allocation key; a process-local cache is not the idempotency authority.
 2. The allocation records quantity, stock mode (legacy shared or location-managed), the exact stock location when applicable, the originating deduction movement, and its lifecycle state. The recorded location is immutable after the first successful deduction.
@@ -79,7 +81,7 @@ This is a proposed contract for a later Gate D implementation, not a claim that 
 
 ## Implementation gates
 
-- Gate A: complete outlet/location schema and migration tests (current PR foundation).
+- Gate A: outlet/location/balance/allocation schema and migration tests (current PR foundation; allocation runtime wiring remains gated).
 - Gate B: explicit product/workspace location configuration and an auditable bootstrap/reconciliation operation; fail closed on mismatches.
 - Gate C: transactional location receiving, counting, and transfer ledger with real-PostgreSQL concurrency tests.
 - Gate D: refactor online order creation/checkout and cancellation into an idempotent atomic stock-reservation lifecycle; prove payment and retry compatibility.
