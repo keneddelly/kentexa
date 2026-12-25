@@ -3360,6 +3360,9 @@ export class OrdersService {
       // Buyer favour is a REFUND, not seller proceeds: state change only (no gateway refund and no
       // wallet movement exists today). It also cancels any not-yet-routed seller-proceeds entry so
       // a refunded order can never later credit the seller.
+      // Do not restore inventory here: this order reached the dispute/delivery
+      // boundary, and a refund alone is not proof that sellable goods returned
+      // to the seller. A verified physical return needs its own stock receipt.
       await this.repo.update(orderId, {
         status: OrderStatus.CANCELLED,
         payoutStatus: 'refunded',
