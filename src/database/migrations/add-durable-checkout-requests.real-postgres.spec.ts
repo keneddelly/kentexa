@@ -127,6 +127,88 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
     `, [request.id])).resolves.toHaveLength(1);
   });
 
+  it('serializes simultaneous submissions for the same buyer and key', async () => {
+    await up();
+    const insert = () => ds.query(`
+      INSERT INTO public.checkout_request ("buyerId","checkoutKey","payloadHash")
+      VALUES (1,'checkout-race',repeat('a',64))
+      ON CONFLICT ("buyerId","checkoutKey") DO NOTHING
+      RETURNING id
+    `);
+    const results = await Promise.all([insert(), insert()]);
+    expect(results.reduce((n, rows) => n + rows.length, 0)).toBe(1);
+    expect((await ds.query(`
+      SELECT count(*)::int AS n FROM public.checkout_request
+      WHERE "buyerId"=1 AND "checkoutKey"='checkout-race'
+    `))[0].n).toBe(1);
+  });
+
+  it('allows only one live worker to claim a line and fences a reclaimed worker', async () => {
+    await up();
+    const [request] = await ds.query(`
+      INSERT INTO public.checkout_request ("buyerId","checkoutKey","payloadHash")
+      VALUES (1,'checkout-fence',repeat('a',64)) RETURNING id
+    `);
+    const [line] = await ds.query(`
+      INSERT INTO public.checkout_request_line ("checkoutRequestId","lineIndex","lineHash")
+      VALUES ($1,0,repeat('b',64)) RETURNING id
+    `, [request.id]);
+
+    const claim = async (token: string) => ds.query(`
+      UPDATE public.checkout_request_line
+      SET status='processing', "claimToken"=$2, "updatedAt"=NOW()
+      WHERE id=$1 AND status IN ('pending','failed')
+      RETURNING id
+    `, [line.id, token]);
+    const claims = await Promise.all([claim('a'.repeat(32)), claim('b'.repeat(32))]);
+    expect(claims.reduce((n, rows) => n + rows.length, 0)).toBe(1);
+
+    await ds.query(`
+      UPDATE public.checkout_request_line
+      SET "updatedAt"=NOW() - INTERVAL '11 minutes'
+      WHERE id=$1 AND status='processing'
+    `, [line.id]);
+    await ds.query(`
+      UPDATE public.checkout_request_line
+      SET status='pending', "claimToken"=NULL, "updatedAt"=NOW()
+      WHERE id=$1 AND status='processing'
+        AND "updatedAt" < NOW() - INTERVAL '10 minutes'
+    `, [line.id]);
+    const reclaimed = await claim('c'.repeat(32));
+    expect(reclaimed).toHaveLength(1);
+
+    const staleCompletion = await ds.query(`
+      UPDATE public.checkout_request_line
+      SET status='created', "claimToken"=NULL, "orderId"=101
+      WHERE id=$1 AND status='processing' AND "claimToken"=$2
+      RETURNING id
+    `, [line.id, 'a'.repeat(32)]);
+    expect(staleCompletion).toHaveLength(0);
+    const currentCompletion = await ds.query(`
+      UPDATE public.checkout_request_line
+      SET status='created', "claimToken"=NULL, "orderId"=101
+      WHERE id=$1 AND status='processing' AND "claimToken"=$2
+      RETURNING id
+    `, [line.id, 'c'.repeat(32)]);
+    expect(currentCompletion).toHaveLength(1);
+  });
+
+  it('allows only one concurrent buyer to consume the final stock unit', async () => {
+    await ds.query('CREATE TABLE public.checkout_test_stock (id integer PRIMARY KEY, stock integer NOT NULL CHECK (stock >= 0))');
+    await ds.query('INSERT INTO public.checkout_test_stock VALUES (1,1)');
+    const consume = () => ds.transaction(async (manager) => {
+      const rows = await manager.query(`
+        UPDATE public.checkout_test_stock SET stock=stock-1
+        WHERE id=1 AND stock >= 1 RETURNING stock
+      `);
+      return rows.length;
+    });
+    const outcomes = await Promise.all([consume(), consume()]);
+    expect(outcomes.reduce((sum, n) => sum + n, 0)).toBe(1);
+    expect((await ds.query('SELECT stock FROM public.checkout_test_stock WHERE id=1'))[0].stock).toBe(0);
+    await ds.query('DROP TABLE public.checkout_test_stock');
+  });
+
   it('protects referenced buyers and orders, validates hashes, and blocks destructive rollback', async () => {
     await up();
     const [request] = await ds.query(`
