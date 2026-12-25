@@ -162,6 +162,13 @@ export class InventoryService {
     if (Number(product.workspaceId) !== workspaceId) {
       throw new ForbiddenException('Product does not belong to the authenticated workspace.');
     }
+    const [location] = await manager.query(`
+      SELECT l.id FROM public.pos_stock_location l
+      JOIN public.pos_outlet o ON o.id=l."outletId"
+      WHERE l.id=$1::int AND l.status='active' AND o.status='active' AND o."workspaceId"=$2::int
+      FOR UPDATE OF l,o
+    `, [stockLocationId, workspaceId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
+    if (!location) throw new ForbiddenException('Online fulfilment location is not active in the authenticated workspace.');
     const [configuration] = await manager.query(`
       SELECT status,"workspaceId","onlineFulfilmentLocationId"
         FROM public.pos_product_stock_configuration
@@ -170,13 +177,6 @@ export class InventoryService {
     if (configuration?.status !== 'active' || Number(configuration.onlineFulfilmentLocationId) !== stockLocationId) {
       throw new ConflictException('Product does not have this active online fulfilment location.');
     }
-    const [location] = await manager.query(`
-      SELECT l.id FROM public.pos_stock_location l
-      JOIN public.pos_outlet o ON o.id=l."outletId"
-      WHERE l.id=$1::int AND l.status='active' AND o.status='active' AND o."workspaceId"=$2::int
-      FOR UPDATE OF l,o
-    `, [stockLocationId, workspaceId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
-    if (!location) throw new ForbiddenException('Online fulfilment location is not active in the authenticated workspace.');
 
     const [totals] = await manager.query(`
       SELECT COALESCE(SUM(b.quantity),0)::int AS "locationTotal",
