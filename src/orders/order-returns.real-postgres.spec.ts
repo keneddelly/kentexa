@@ -157,7 +157,7 @@ suite('POS order return lifecycle: real PostgreSQL', () => {
       '123e4567-e89b-42d3-a456-426614174010', 'Item arrived damaged', 1);
     await service.reviewReturn(requested.id, 3, { roleType: AccountRoleType.ADMIN } as any, true);
     const [provider] = await ds.query(
-      'INSERT INTO public.transport_provider (status,"userId") VALUES (\\'verified\\',3) RETURNING id',
+      'INSERT INTO public.transport_provider (status,"userId") VALUES (\'verified\',3) RETURNING id',
     );
     const assigned = await service.assignReverseCarrier(
       requested.id, provider.id, 3, { roleType: AccountRoleType.ADMIN } as any);
@@ -196,9 +196,9 @@ suite('POS order return lifecycle: real PostgreSQL', () => {
       '123e4567-e89b-42d3-a456-426614174011', 'Wrong item delivered', 1);
     await service.reviewReturn(requested.id, 3, { roleType: AccountRoleType.ADMIN } as any, true);
     const [provider1] = await ds.query(
-      'INSERT INTO public.transport_provider (status) VALUES (\\'verified\\') RETURNING id');
+      'INSERT INTO public.transport_provider (status) VALUES (\'verified\') RETURNING id');
     const [provider2] = await ds.query(
-      'INSERT INTO public.transport_provider (status) VALUES (\\'active\\') RETURNING id');
+      'INSERT INTO public.transport_provider (status) VALUES (\'active\') RETURNING id');
     const first = await service.assignReverseCarrier(
       requested.id, provider1.id, 3, { roleType: AccountRoleType.ADMIN } as any);
     const firstId = first.reverseAssignments?.[0]?.id;
