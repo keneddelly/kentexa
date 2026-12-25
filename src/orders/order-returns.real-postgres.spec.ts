@@ -3,6 +3,8 @@ import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import { getB5BTestConnectionConfig, resetB5BTestSchema } from '../business/b5b-closure-test-db';
 import { AddOrderReturnLifecycle1800005000000 } from '../database/migrations/1800005000000-AddOrderReturnLifecycle';
+import { AddOrderReturnTransportAssignments1800006000000 } from '../database/migrations/1800006000000-AddOrderReturnTransportAssignments';
+import { AccountRoleType } from '../role-context/entities/account-role.entity';
 import { OrderReturnsService } from './order-returns.service';
 import { OrderReturnDisposition } from './entities/order-return.entity';
 
@@ -14,6 +16,7 @@ suite('POS order return lifecycle: real PostgreSQL', () => {
   let ds: DataSource;
   let service: OrderReturnsService;
   const migration = new AddOrderReturnLifecycle1800005000000();
+  const reverseMigration = new AddOrderReturnTransportAssignments1800006000000();
 
   beforeAll(async () => {
     const client = new Client(config!);
@@ -42,6 +45,7 @@ suite('POS order return lifecycle: real PostgreSQL', () => {
     await ds.query('CREATE TABLE public.pos_stock_location (id serial PRIMARY KEY)');
     await ds.query('CREATE TABLE public.super_agent (id serial PRIMARY KEY)');
     await ds.query('CREATE TABLE public.transport_assignment (id serial PRIMARY KEY)');
+    await ds.query('CREATE TABLE public.transport_provider (id serial PRIMARY KEY, status varchar NOT NULL, "userId" integer NULL)');
     await ds.query(`CREATE TYPE public.inventory_movement_reason_enum AS ENUM
       ('purchase','local_pos','kentexa_online','manual','return','damaged','adjustment','order_cancelled')`);
     await ds.query(`CREATE TABLE public.inventory_movement (
@@ -64,14 +68,15 @@ suite('POS order return lifecycle: real PostgreSQL', () => {
     )`);
 
     const runner = ds.createQueryRunner();
-    try { await migration.up(runner); } finally { await runner.release(); }
+    try { await migration.up(runner); await reverseMigration.up(runner); } finally { await runner.release(); }
     service = new OrderReturnsService(ds);
   });
 
   beforeEach(async () => {
     await ds.query(`TRUNCATE TABLE public.order_return_custody_event, public.order_return_item,
       public.order_return, public.inventory_movement, public.pos_stock_balance,
-      public.pos_stock_allocation, public.parcel, public."order", public.product,
+      public.pos_stock_allocation, public.order_return_transport_assignment, public.transport_provider,
+      public.parcel, public."order", public.product,
       public.pos_stock_location, public."user" RESTART IDENTITY CASCADE`);
     await ds.query('INSERT INTO public."user" (id) VALUES (1),(2),(3)');
   });
@@ -143,6 +148,66 @@ suite('POS order return lifecycle: real PostgreSQL', () => {
     expect((await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 AND "stockLocationId"=$2',
       [productId, locationId]))[0].quantity).toBe(3);
     expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(0);
+  });
+
+
+  it('runs reverse carrier custody from offer through seller receipt in PostgreSQL', async () => {
+    const { orderId } = await makeLocationOrder();
+    const requested = await service.requestReturn(orderId, 1,
+      '123e4567-e89b-42d3-a456-426614174010', 'Item arrived damaged', 1);
+    await service.reviewReturn(requested.id, 3, { roleType: AccountRoleType.ADMIN } as any, true);
+    const [provider] = await ds.query(
+      'INSERT INTO public.transport_provider (status,"userId") VALUES (\\'verified\\',3) RETURNING id',
+    );
+    const assigned = await service.assignReverseCarrier(
+      requested.id, provider.id, 3, { roleType: AccountRoleType.ADMIN } as any);
+    const assignmentId = assigned.reverseAssignments?.[0]?.id;
+    expect(assignmentId).toBeTruthy();
+    const providerRole = { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: provider.id } as any;
+    await service.respondReverseCarrierAssignment(assignmentId, 3, providerRole, true);
+    await service.collectReverseReturn(assignmentId, 3, providerRole,
+      'https://cdn.kentexa.com/returns/collection-10.jpg');
+    await service.deliverReverseReturn(assignmentId, 3, providerRole,
+      'https://cdn.kentexa.com/returns/delivery-10.jpg');
+    await service.confirmSellerReceipt(requested.id, 2, 2,
+      'https://cdn.kentexa.com/returns/seller-receipt-10.jpg');
+
+    const [ret] = await ds.query('SELECT status FROM public.order_return WHERE id=$1', [requested.id]);
+    expect(ret.status).toBe('received');
+    const [assignment] = await ds.query(
+      'SELECT status FROM public.order_return_transport_assignment WHERE id=$1', [assignmentId]);
+    expect(assignment.status).toBe('delivered');
+    const events = await ds.query(
+      'SELECT "eventKind","fromCustodianId","toCustodianId","returnTransportAssignmentId" FROM public.order_return_custody_event WHERE "returnId"=$1 ORDER BY "recordedAt"',
+      [requested.id]);
+    expect(events.map((e: any) => e.eventKind)).toEqual(expect.arrayContaining([
+      'reverse_carrier_offered', 'reverse_carrier_accepted', 'reverse_carrier_collected',
+      'reverse_carrier_delivered_to_seller', 'seller_physically_received',
+    ]));
+    const collected = events.find((e: any) => e.eventKind === 'reverse_carrier_collected');
+    expect(Number(collected.fromCustodianId)).toBe(1);
+    expect(Number(collected.toCustodianId)).toBe(Number(provider.id));
+    expect(Number(collected.returnTransportAssignmentId)).toBe(Number(assignmentId));
+  });
+
+  it('allows cancellation and reassignment before collection', async () => {
+    const { orderId } = await makeLocationOrder();
+    const requested = await service.requestReturn(orderId, 1,
+      '123e4567-e89b-42d3-a456-426614174011', 'Wrong item delivered', 1);
+    await service.reviewReturn(requested.id, 3, { roleType: AccountRoleType.ADMIN } as any, true);
+    const [provider1] = await ds.query(
+      'INSERT INTO public.transport_provider (status) VALUES (\\'verified\\') RETURNING id');
+    const [provider2] = await ds.query(
+      'INSERT INTO public.transport_provider (status) VALUES (\\'active\\') RETURNING id');
+    const first = await service.assignReverseCarrier(
+      requested.id, provider1.id, 3, { roleType: AccountRoleType.ADMIN } as any);
+    const firstId = first.reverseAssignments?.[0]?.id;
+    await service.cancelReverseCarrierAssignment(firstId, 3,
+      { roleType: AccountRoleType.ADMIN } as any, 'Carrier unavailable');
+    const second = await service.assignReverseCarrier(
+      requested.id, provider2.id, 3, { roleType: AccountRoleType.ADMIN } as any);
+    expect(second.reverseAssignments?.length).toBe(2);
+    expect(second.reverseAssignments?.[1]?.status).toBe('offered');
   });
 
   it('rejects a restock when the original location balance is missing and rolls back all writes', async () => {
