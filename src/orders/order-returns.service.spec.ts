@@ -79,8 +79,8 @@ describe('OrderReturnsService safety gates', () => {
   it('allows an admin to cancel an offered reverse assignment before collection', async () => {
     const manager = {
       query: jest.fn()
-        .mockResolvedValueOnce([{ id: 8, returnId: 7, status: 'offered' }])
-        .mockResolvedValueOnce([{ id: 7, status: 'approved' }])
+        .mockResolvedValueOnce([{ id: 8, returnId: 7, status: 'offered', providerId: 44, hubId: 3 }])
+        .mockResolvedValueOnce([{ id: 7, status: 'approved', buyerId: 21 }])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]),
@@ -93,7 +93,7 @@ describe('OrderReturnsService safety gates', () => {
     expect(manager.query.mock.calls[2][1]).toEqual([8, 99, 'Provider unavailable']);
     expect(manager.query.mock.calls[3][1]).toEqual([
       7, 'reverse_carrier_cancelled', 'reverse-cancel:8', 'buyer', 'transport', 99,
-      AccountRoleType.ADMIN, 'Provider unavailable',
+      AccountRoleType.ADMIN, 'Provider unavailable', null, 3, 8, 44, 21, 44,
     ]);
   });
 
