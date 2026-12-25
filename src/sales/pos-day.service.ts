@@ -140,7 +140,7 @@ export class PosDayService {
     const [ex] = await this.db.query(`SELECT COALESCE(SUM(amount), 0) AS cash FROM public.pos_expense
       WHERE "shiftId" = $1::int AND "paidFrom" = 'cash'`, [sh.id]);
     // POS part 3: customer debts paid in cash come in; cash paid to suppliers goes out.
-    const debt = this.stock ? await this.stock.shiftCash(sellerId, userId, sh.openedAt).catch(() => ({ debtIn: 0, supplierOut: 0 })) : { debtIn: 0, supplierOut: 0 };
+    const debt = this.stock ? await this.stock.shiftCash(sellerId, userId, sh.openedAt, scope).catch(() => ({ debtIn: 0, supplierOut: 0 })) : { debtIn: 0, supplierOut: 0 };
     return { cashSales, cashDebtPayments: debt.debtIn, cashExpenses: (Number(ex?.cash) || 0) + debt.supplierOut };
   }
 
