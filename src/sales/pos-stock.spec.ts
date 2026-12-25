@@ -29,6 +29,26 @@ describe('POS stock and debts', () => {
     }
   });
 
+  it('takes the cashier shift lock before customer debt payment validation', async () => {
+    const managerQuery = jest.fn(async () => []);
+    const dbQuery = jest.fn(async (sql: string) => {
+      if (sql.includes("to_regclass('public.pos_debt_payment')")) return [{ ok: true }];
+      if (sql.includes('FROM public.sale s')) return [];
+      return [];
+    });
+    const db = {
+      query: dbQuery,
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.payCustomer(7, 19, { amount: 100, customerKey: 'p:712345678' }))
+      .rejects.toThrow('Mteja huyu hana deni.');
+    expect(managerQuery).toHaveBeenCalledWith(
+      expect.stringContaining('pg_advisory_xact_lock'),
+      [7, 19],
+    );
+  });
+
   it('every query parameter carries its type', () => {
     for (const f of ['pos-stock.service.ts', 'pos-day.service.ts']) {
       const src = readFileSync(join(__dirname, f), 'utf8');
