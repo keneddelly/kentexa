@@ -298,6 +298,55 @@ export class PosStockService {
   }
 
   // ── Stoo ──────────────────────────────────────────────────────────────
+  /** Inventory-manager view of location setup and balances, scoped to the active seller workspace. */
+  async locationStockOverview(sellerId: number, scope?: SellerScope) {
+    const workspaceId = Number(scope?.workspaceId);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) {
+      return { locations: [], configurations: [] };
+    }
+    const [schema] = await this.db.query(`
+      SELECT to_regclass('public.pos_product_stock_configuration') IS NOT NULL
+        AND to_regclass('public.pos_stock_balance') IS NOT NULL
+        AND to_regclass('public.pos_stock_location') IS NOT NULL
+        AND to_regclass('public.pos_outlet') IS NOT NULL AS ok
+    `);
+    if (!schema?.ok) return { locations: [], configurations: [] };
+    const locations = await this.db.query(`
+      SELECT l.id, l.name, l.code, l.type, l.status, l."isDefault",
+             o.id AS "outletId", o.name AS "outletName"
+        FROM public.pos_stock_location l
+        JOIN public.pos_outlet o ON o.id=l."outletId"
+       WHERE o."workspaceId"=$1::int
+       ORDER BY o.name ASC, l.name ASC, l.id ASC
+    `, [workspaceId]);
+    const configurations = await this.db.query(`
+      SELECT c."productId", c.status, c."onlineFulfilmentLocationId",
+             p.name AS "productName", p.stock AS "productStock",
+             COALESCE(json_agg(json_build_object(
+               'stockLocationId', b."stockLocationId", 'quantity', b.quantity
+             ) ORDER BY b."stockLocationId") FILTER (WHERE b.id IS NOT NULL), '[]'::json) AS balances
+        FROM public.pos_product_stock_configuration c
+        JOIN public.product p ON p.id=c."productId"
+        LEFT JOIN public.pos_stock_balance b ON b."productId"=c."productId"
+       WHERE c."workspaceId"=$1::int AND p."sellerId"=$2::int AND p."workspaceId"=$1::int
+       GROUP BY c."productId", c.status, c."onlineFulfilmentLocationId", p.name, p.stock
+       ORDER BY p.name ASC, c."productId" ASC
+    `, [workspaceId, sellerId]);
+    return {
+      locations: locations.map((row: any) => ({
+        id: Number(row.id), name: row.name, code: row.code, type: row.type,
+        status: row.status, isDefault: Boolean(row.isDefault),
+        outletId: Number(row.outletId), outletName: row.outletName,
+      })),
+      configurations: configurations.map((row: any) => ({
+        productId: Number(row.productId), productName: row.productName,
+        status: row.status, productStock: Number(row.productStock),
+        onlineFulfilmentLocationId: row.onlineFulfilmentLocationId == null ? null : Number(row.onlineFulfilmentLocationId),
+        balances: typeof row.balances === 'string' ? JSON.parse(row.balances) : row.balances,
+      })),
+    };
+  }
+
   /** Read-only POS sale options: active stock locations and products requiring a location selection. */
   async saleLocationOptions(sellerId: number, scope?: SellerScope) {
     const workspaceId = Number(scope?.workspaceId);
