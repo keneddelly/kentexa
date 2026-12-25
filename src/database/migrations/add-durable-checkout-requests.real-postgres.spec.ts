@@ -123,7 +123,7 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
       VALUES ($1,0,repeat('b',64),'processing',repeat('c',32))
     `, [request.id])).resolves.toHaveLength(1);
     await expect(ds.query(`
-      UPDATE public.checkout_request_line SET status='pending' WHERE "checkoutRequestId"=$1
+      UPDATE public.checkout_request_line SET status='pending', "claimToken"=NULL WHERE "checkoutRequestId"=$1 RETURNING id
     `, [request.id])).resolves.toHaveLength(1);
   });
 
