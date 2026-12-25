@@ -93,6 +93,17 @@ A canonical SHA-256 payload hash prevents reuse of the same operation key with c
 
 The feature is intentionally gated on `pos_product_stock_configuration.status = 'active'`. Gate B only prepares configuration; it does not activate products. No existing global receiving, counting, marketplace checkout, or POS sale behaviour is changed by this gate. Activation is deferred until location-aware sale and online order flows are complete.
 
+## Gate C2/C3 implementation: location counts and transfers
+
+The Gate C2/C3 branch adds inventory-manager endpoints:
+
+- `POST /sales/pos/stock/location/count`: submits a physical count for one active location and one or more products. The service records previous quantity, counted quantity, exact delta, and the associated adjustment movement (no movement is fabricated when the count is unchanged). It updates the selected location balance and compatibility `Product.stock` by the same delta.
+- `POST /sales/pos/stock/location/transfer`: moves a positive quantity between two distinct active locations in the same workspace. It writes a durable transfer record and paired negative/positive adjustment movements. The compatibility `Product.stock` total is unchanged.
+
+Both operations require a UUID operation key, use a canonical payload hash, serialize retries with transaction-scoped advisory locks, and run under PostgreSQL transactions. Product/location balances are locked in deterministic order. A changed payload under a reused key conflicts. Counts and transfers reject insufficient stock, missing balances, inactive/cross-workspace locations, unactivated products, and any pre-existing mismatch between `Product.stock` and the sum of location balances. They never silently repair drift.
+
+Count/transfer ledgers and their movement references are additive and non-reversible. Product activation remains deferred to Gate F; the new operations are inaccessible for products whose configuration is only `prepared`. Legacy shared-stock operations remain unchanged.
+
 ## Durable stock-allocation schema now present; runtime contract remains gated
 
 PR #675 now adds `pos_stock_allocation` as a schema/entity foundation. It records order/product identity, stock mode, optional exact location, quantity, the required deduction movement, optional reversal movement, lifecycle status, reversal timestamp, and reversal error text. Database constraints enforce one allocation per order/product, unique deduction/reversal movement references, positive quantity, valid stock-mode/location pairing, and consistent reversed-state fields. Foreign keys protect the order, product, location, and movement history.
