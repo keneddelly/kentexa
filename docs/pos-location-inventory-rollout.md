@@ -174,11 +174,18 @@ This table is not yet written by order creation or cancellation. No historical r
 - Gate C: transactional location receiving, counting, and transfer ledger with real-PostgreSQL concurrency tests.
 - Gate D: refactor online order creation/checkout and cancellation into an idempotent atomic stock-reservation lifecycle; prove payment and retry compatibility.
 - Gate E: add location-aware POS sales with original-location offline sync semantics.
-- Gate F: guarded backend activation endpoint and immutable activation audit are implemented in PR #692. Remaining: operator UI, pending offline-sale safeguards, open legacy-order review, controlled cohort rollout, and post-activation monitoring.
+- Gate F: guarded backend activation endpoint, immutable activation audit, operator UI, and legacy order/return blockers are implemented in PR #692. Remaining: pending offline-sale safeguards, controlled cohort rollout, final integrated validation, and post-activation monitoring.
 
 ## Explicit non-goals for this PR
 
 - No production migration or deployment.
 - No backfill or splitting of existing `Product.stock`.
-- No changes to marketplace checkout, order/payment lifecycle, POS sale behavior, or inventory mutation paths.
+- No production changes to marketplace checkout, order/payment lifecycle, POS sale behavior, or inventory mutation paths.
 - No automatic outlet creation for legacy sellers.
+
+
+## Operator workflows and activation safety
+
+The POS stock drawer exposes a location overview plus separate location receiving, physical count, and transfer workflows. Location receiving, counting, and transfers require an active location-managed product; each operation sends a fresh UUID operation key. Receiving accepts an existing workspace supplier identity, counts require a reason, and transfers require distinct active source and destination locations. Legacy shared-stock receiving/counting remain available for products that have not been activated.
+
+Activation is blocked while an order for the product remains non-terminal without a location-managed stock allocation, because later cancellation could restore shared stock. It is also blocked while a return for the product is awaiting physical inspection without a location-managed allocation, because a later restock could mutate shared stock. A completed legacy order is not itself a blocker once its cancellation path is no longer available, but any pending return is independently checked. Real-PostgreSQL tests cover both blockers.
