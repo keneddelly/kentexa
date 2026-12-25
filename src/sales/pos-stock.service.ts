@@ -316,17 +316,21 @@ export class PosStockService {
     };
   }
 
-  async stock(sellerId: number) {
+  async stock(sellerId: number, scope?: SellerScope) {
+    const productParams: any[] = [sellerId];
+    const productWorkspace = this.ws(scope, 'p', productParams);
     const low: any[] = await this.db.query(`
       SELECT p.id, p.name, p.stock, p."minStockThreshold" AS min,
              COALESCE((SELECT SUM(i.quantity) FROM public.sale_item i JOIN public.sale s ON s.id = i."saleId"
                         WHERE i."productId" = p.id AND s.status = 'completed' AND s."createdAt" > now() - interval '7 days'), 0)::int AS "sold7"
         FROM public.product p
-       WHERE p."sellerId" = $1::int AND p."isActive" = true
+       WHERE p."sellerId" = $1::int AND p."isActive" = true${productWorkspace}
          AND p.stock <= GREATEST(COALESCE(p."minStockThreshold", 0), 3)
-       ORDER BY p.stock ASC, p.name ASC LIMIT 50`, [sellerId]);
+       ORDER BY p.stock ASC, p.name ASC LIMIT 50`, productParams);
+    const supplierParams: any[] = [sellerId];
+    const supplierWorkspace = this.ws(scope, 's', supplierParams);
     const suppliers = (await this.tablesReady())
-      ? await this.db.query(`SELECT id, name, phone FROM public.pos_supplier WHERE "sellerId" = $1::int ORDER BY name ASC LIMIT 200`, [sellerId])
+      ? await this.db.query(`SELECT s.id, s.name, s.phone FROM public.pos_supplier s WHERE s."sellerId" = $1::int${supplierWorkspace} ORDER BY s.name ASC LIMIT 200`, supplierParams)
       : [];
     return {
       ready: await this.tablesReady(),
