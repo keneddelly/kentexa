@@ -30,7 +30,7 @@ suite('POS Gate D online fulfilment stock deduction: real PostgreSQL', () => {
     await ds.query(`CREATE TABLE public.product (
       id serial PRIMARY KEY, "sellerId" integer NOT NULL REFERENCES public."user"(id),
       "workspaceId" integer REFERENCES public.operational_workspace(id),
-      stock integer NOT NULL DEFAULT 0, "isAvailable" boolean NOT NULL DEFAULT true,
+      name varchar(120) NOT NULL, stock integer NOT NULL DEFAULT 0, "isAvailable" boolean NOT NULL DEFAULT true,
       "updatedAt" timestamptz NOT NULL DEFAULT now()
     )`);
     await ds.query(`CREATE TABLE public.pos_outlet (
