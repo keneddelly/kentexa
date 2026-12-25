@@ -320,7 +320,7 @@ export class PosStockService {
     const items = rawItems.map((item: any) => ({
       productId: Number(item?.productId),
       quantity: Number(item?.qty),
-      unitCost: Number(item?.unitCost ?? 0),
+      unitCost: Math.round(Number(item?.unitCost ?? 0) * 100) / 100,
     })).sort((a: any, b: any) => a.productId - b.productId);
     if (items.some((item: any) => !Number.isSafeInteger(item.productId) || item.productId <= 0 ||
       !Number.isSafeInteger(item.quantity) || item.quantity <= 0 || item.quantity > 1_000_000 ||
@@ -342,7 +342,7 @@ export class PosStockService {
       throw new BadRequestException('Receipt total is outside the supported range.');
     }
     const payloadHash = createHash('sha256').update(JSON.stringify({
-      stockLocationId, supplierId, unpaid, note,
+      sellerId, stockLocationId, supplierId, unpaid, note,
       items: items.map((item: any) => ({
         productId: item.productId, quantity: item.quantity, unitCost: item.unitCost,
       })),
@@ -354,13 +354,13 @@ export class PosStockService {
         [workspaceId, operationKey],
       );
       const [replay] = queryRows(await manager.query(`
-        SELECT id,"payloadHash",total,unpaid
+        SELECT id,"sellerId","payloadHash",total,unpaid
           FROM public.pos_location_stock_receipt
          WHERE "workspaceId"=$1::int AND "operationKey"=$2::uuid
          FOR UPDATE
       `, [workspaceId, operationKey]));
       if (replay) {
-        if (String(replay.payloadHash).trim() !== payloadHash) {
+        if (Number(replay.sellerId) !== sellerId || String(replay.payloadHash).trim() !== payloadHash) {
           throw new ConflictException('operationKey was already used with a different location receipt payload.');
         }
         const priorItems = queryRows(await manager.query(`
@@ -429,7 +429,8 @@ export class PosStockService {
         if (!balance) throw new ConflictException('Product has no stock balance at the selected location.');
         const nextProductStock = Number(product.stock) + item.quantity;
         const nextLocationBalance = Number(balance.quantity) + item.quantity;
-        if (!Number.isSafeInteger(nextProductStock) || !Number.isSafeInteger(nextLocationBalance)) {
+        if (!Number.isSafeInteger(nextProductStock) || nextProductStock > 2_147_483_647 ||
+            !Number.isSafeInteger(nextLocationBalance) || nextLocationBalance > 2_147_483_647) {
           throw new ConflictException('Stock quantity would exceed the supported range.');
         }
         await manager.query(`
