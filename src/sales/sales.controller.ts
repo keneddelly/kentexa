@@ -240,6 +240,6 @@ export class SalesController {
   async collectCodBalance(@Request() req, @Param('id', ParseIntPipe) id: number, @Body('paymentMethod') paymentMethod: string, @CurrentRoleContext() ctx: RoleContext) {
     const sellerId = await this.sellerScope.resolve(req.user, 'canOperatePOS');
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, ctx);
-    return this.service.recordCodBalancePayment(sellerId, id, paymentMethod, scope);
+    return this.service.recordCodBalancePayment(sellerId, id, paymentMethod, scope, Number(req.user.id));
   }
 }
