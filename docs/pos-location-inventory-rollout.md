@@ -26,6 +26,32 @@ Therefore a location-aware online fulfilment deduction must NOT be added as a si
 
 These findings mean Gate D needs a durable order-to-stock reservation/deduction identity and an explicit compensation policy. A location-aware cancellation must reverse the original recorded location movement exactly once; it must not infer the location from a current default or merely add quantity to Product.stock. Any future durable idempotency mechanism must also account for the existing partial-checkout contract and payment lifecycle rather than converting the whole cart into an all-or-nothing transaction without compatibility review.
 
+## Checkout idempotency audit: exact current contract
+
+The checkout DTO exposes an optional `checkoutKey` (maximum 64 characters). `OrdersService.createCheckout()` scopes it in memory as `userId:checkoutKey`, stores the in-flight/result promise in a process-local `Map`, and expires it after 15 minutes. A failed promise removes the entry. `runCheckout()` destructures `checkoutKey` and does not persist it. It also does not calculate or compare a canonical request-payload hash.
+
+Consequences:
+- A retry handled by the same process while the map entry exists reuses the same promise.
+- A retry after process restart, on another application instance, or after the 15-minute expiry can create another set of orders.
+- Reusing a key with a different payload while the in-memory entry exists returns the first promise without detecting the payload conflict.
+- Because the key is optional, callers that omit it have no checkout replay protection.
+- The checkout method preflights the cart, then creates each line independently. Earlier successful orders remain if a later line fails; the seller notice path still runs for those successful orders before the failure is returned.
+
+The existing `Order.offlineRequestKey` and `offlineRequestPayloadHash` are specifically documented as walk-in/offline registration retry identity. They are not a safe substitute for marketplace checkout identity and must not be repurposed or overloaded.
+
+### Required durable checkout identity design (not implemented)
+
+Before changing marketplace order writes:
+1. Add a dedicated durable checkout-request record, uniquely scoped by authenticated buyer and checkout key. Store a canonical payload hash and lifecycle state; never trust a client-supplied hash.
+2. Canonicalize all order-affecting inputs, including ordered cart lines (product, quantity, resale offer/source), shared delivery/payment choices, place identifiers, and the payment-proof references that affect created orders. Exclude volatile transport metadata. A same-key/different-hash request must return a conflict, not the previous result.
+3. Persist one result per cart line (pending/created/failed with order reference and safe error classification) so a retry resumes or returns the exact partial outcome. Do not wrap the entire cart in one transaction or erase already-created lines: preserve the current item-by-item partial-completion contract.
+4. For each line, atomically commit its order row, stock decrement, inventory movement, and stock-allocation row using the same TypeORM transaction manager and Product row lock. Any failed line transaction must leave none of those four records committed.
+5. Dispatch invoices, payouts, notifications, seller notices, SMS, parcel/shipment activation, and other external effects only after the line transaction commits. Their retry/idempotency rules must be separately preserved; they must not be executed inside a transaction that can roll back.
+6. Cancellation must lock the order and allocation and atomically reverse the recorded deduction once. Preserve the existing buyer/admin payment and logistics guards. A cancellation replay must not restore stock twice.
+7. Keep the legacy shared-stock mode for products without explicit, verified workspace/location activation. Do not derive a stock location from the seller or an outlet default.
+
+Required integration tests include two application-level retries with the same key across service instances, same key with changed payload, key omitted, expiry/restart simulation, partial checkout resume after one line commits, concurrent final-unit requests, and concurrent cancellation replay. These tests must run against isolated PostgreSQL, not mocks alone.
+
 ## Durable stock-allocation schema now present; runtime contract remains gated
 
 PR #675 now adds `pos_stock_allocation` as a schema/entity foundation. It records order/product identity, stock mode, optional exact location, quantity, the required deduction movement, optional reversal movement, lifecycle status, reversal timestamp, and reversal error text. Database constraints enforce one allocation per order/product, unique deduction/reversal movement references, positive quantity, valid stock-mode/location pairing, and consistent reversed-state fields. Foreign keys protect the order, product, location, and movement history.
