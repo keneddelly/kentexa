@@ -121,8 +121,8 @@ export class OrdersController {
     return this.orderReturns.confirmSellerReceipt(returnId, sellerId, req.user.id, body?.evidenceRef);
   }
 
-  // Seller inspection never silently increases stock: only quarantine/missing
-  // dispositions are accepted until the location-aware restock ledger is wired.
+  // Seller inspection records a disposition; sellable items are restocked through
+  // the same transaction that writes their location-aware RETURN movement.
   @UseGuards(JwtAuthGuard, RoleContextGuard)
   @Patch('returns/:returnId/inspect')
   async inspectOrderReturn(
