@@ -254,7 +254,41 @@ export class SalesService {
       for (const item of saved.items) {
         // Keep lightweight legacy test doubles and older injected adapters compatible;
         // the production InventoryService exposes the transaction-aware helper.
-        if (typeof this.inventory.adjustStockWithMovement === 'function') {
+        // Gate E: active location-managed products must sell from an explicitly
+        // selected POS stock location. Prepared/unconfigured products retain the
+        // legacy shared-stock path; suspended configurations fail closed.
+        const productWorkspaceId = Number((item.product as any)?.workspaceId ?? (scope?.workspaceId ?? 0));
+        const [stockConfiguration] = await manager.query(
+          `SELECT status, "workspaceId" AS "workspaceId", "onlineFulfilmentLocationId"
+             FROM public.pos_product_stock_configuration
+            WHERE "productId" = $1::int
+            FOR UPDATE`,
+          [item.productId],
+        );
+        if (stockConfiguration?.status === 'active') {
+          const workspaceId = Number(stockConfiguration.workspaceId);
+          const stockLocationId = Number(stockConfiguration.onlineFulfilmentLocationId);
+          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0 ||
+              !Number.isSafeInteger(stockLocationId) || stockLocationId <= 0 ||
+              (scope?.workspaceId != null && Number(scope.workspaceId) !== workspaceId) ||
+              (productWorkspaceId > 0 && productWorkspaceId !== workspaceId)) {
+            throw new BadRequestException('Choose a valid active POS stock location for this product.');
+          }
+          if (typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
+            throw new BadRequestException('Location-aware POS stock is not available; sale was not recorded.');
+          }
+          const adjustment = await this.inventory.adjustStockAtLocationWithMovement(
+            item.productId!, -item.quantity, reason, stockLocationId, workspaceId, {
+              referenceType: 'sale',
+              referenceId: saved.id,
+              userId: cashierId,
+              manager,
+            } as any,
+          );
+          if (adjustment.soldOut) depletedProductIds.add(item.productId!);
+        } else if (stockConfiguration && stockConfiguration.status !== 'prepared') {
+          throw new BadRequestException('This product stock configuration is not active for POS sales.');
+        } else if (typeof this.inventory.adjustStockWithMovement === 'function') {
           const adjustment = await this.inventory.adjustStockWithMovement(item.productId!, -item.quantity, reason, {
             referenceType: 'sale',
             referenceId: saved.id,
