@@ -102,9 +102,9 @@ test('without internet: the sale is kept on this computer, then sent once the in
   await saveSaleLocationOptions('70:7:0:0:0', { locations: [], managedProductIds: [] });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
   expect(await screen.findByTestId('pos-network')).toHaveTextContent('Hakuna mtandao');
-  await screen.findByTestId('pos-offline-stock-ready');
   fireEvent.click(await screen.findByTestId('pos-product-1'));
   fireEvent.click(screen.getByTestId('pos-pay'));
+  await screen.findByTestId('pos-offline-stock-ready');
   fireEvent.click(screen.getByTestId('pos-confirm'));
   expect(await screen.findByText('Imehifadhiwa kwenye kompyuta hii')).toBeInTheDocument();
   expect(api.post).not.toHaveBeenCalled();
