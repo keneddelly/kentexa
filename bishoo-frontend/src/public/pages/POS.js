@@ -173,7 +173,8 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const saleLocationScopeKey = [
     activeContext?.userId ?? session?.userId ?? 'guest',
     activeContext?.accountRoleId ?? session?.accountRoleId ?? 0,
-    posTeam?.sellerId ?? 0,
+    activeContext?.workspaceId ?? 0,
+    posTeam?.sellerId ?? activeContext?.sellerId ?? 0,
     productProfileId ?? 0,
   ].join(':');
   useEffect(() => {
@@ -213,7 +214,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const [receipt, setReceipt] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [queue, setQueue] = useState({ waiting: 0, failed: [] });
+  const [queue, setQueue] = useState({ waiting: 0, failed: [], blocked: [] });
   const [parked, setParked] = useState([]);
   const [showParked, setShowParked] = useState(false);
   const [today, setToday] = useState(null);
@@ -280,13 +281,19 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
 
   const isSameTill = useCallback((entry) => !!activeContext
     && Number(entry.userId) === Number(activeContext.userId)
-    && Number(entry.accountRoleId) === Number(activeContext.accountRoleId), [activeContext]);
+    && Number(entry.accountRoleId) === Number(activeContext.accountRoleId)
+    && typeof entry.scopeKey === 'string'
+    && entry.scopeKey === saleLocationScopeKey, [activeContext, saleLocationScopeKey]);
 
   const refreshQueue = useCallback(async () => {
     const q = await listQueue().catch(() => []);
-    setQueue({ waiting: q.filter((e) => e.status !== 'failed').length, failed: q.filter((e) => e.status === 'failed') });
+    setQueue({
+      waiting: q.filter((e) => e.status !== 'failed' && isSameTill(e)).length,
+      failed: q.filter((e) => e.status === 'failed'),
+      blocked: q.filter((e) => e.status !== 'failed' && !isSameTill(e)),
+    });
     return q;
-  }, []);
+  }, [isSameTill]);
 
   const sendQueue = useCallback(async () => {
     if (syncing.current || !activeContext || offlineBoot) return;
@@ -490,6 +497,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
       const soldAt = new Date().toISOString();
       await enqueueSale({ clientSaleId: saleId, createdAt: soldAt, body: { ...body, soldAt },
         userId: activeContext?.userId ?? session?.userId, accountRoleId: activeContext?.accountRoleId ?? session?.accountRoleId,
+        scopeKey: saleLocationScopeKey,
         summary: { total, items: count, customer: customer.name || null } });
       await takeFromCatalog(cart).catch(() => {});
       const c = await loadCatalog().catch(() => null);
@@ -581,6 +589,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           </button>
         )}
         {queue.failed.length > 0 && <span style={{ fontSize: 13, color: RED, fontWeight: 700 }}>Mauzo {queue.failed.length} yamekataliwa (angalia chini)</span>}
+        {queue.blocked.length > 0 && <span data-testid="pos-queue-blocked" style={{ fontSize: 13, color: AMBER, fontWeight: 700 }}>Mauzo {queue.blocked.length} yanasubiri kwenye akaunti au duka jingine. Rudi kwenye muktadha uliotengeneza mauzo ili kuyatuma.</span>}
         <span style={{ flex: 1 }} />
         <button type="button" data-testid="pos-on-duty" style={pill} onClick={openSwitch}>
           Mhudumu: {cashier || 'chagua'} · Badilisha
