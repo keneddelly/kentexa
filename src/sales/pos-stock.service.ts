@@ -536,7 +536,7 @@ export class PosStockService {
               WHERE a."orderId"=o.id AND a."productId"=$1::int
                 AND a."stockMode"='location_managed' AND a."stockLocationId" IS NOT NULL
            )
-         ORDER BY o.id ASC LIMIT 1 FOR UPDATE
+         ORDER BY o.id ASC LIMIT 1
       `, [productId]));
       if (pendingLegacyOrder) {
         throw new ConflictException(`Resolve legacy order #${Number(pendingLegacyOrder.id)} before activating location-managed stock.`);
@@ -551,7 +551,7 @@ export class PosStockService {
              WHERE a."orderId"=o.id AND a."productId"=$1::int
                AND a."stockMode"='location_managed' AND a."stockLocationId" IS NOT NULL
           )
-        ORDER BY r.id ASC LIMIT 1 FOR UPDATE OF r
+        ORDER BY r.id ASC LIMIT 1
       `, [productId]));
       if (pendingLegacyReturn) {
         throw new ConflictException(`Resolve legacy return #${Number(pendingLegacyReturn.id)} before activating location-managed stock.`);
