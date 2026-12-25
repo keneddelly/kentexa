@@ -13,7 +13,7 @@ import { Order } from './order.entity';
 
 /**
  * Durable identity for a marketplace cart submission.
- * Schema foundation only: OrdersService does not write this table yet.
+ * Written by OrdersService for keyed marketplace checkout retries and recovery.
  */
 export enum CheckoutRequestStatus {
   PROCESSING = 'processing',
