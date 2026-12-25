@@ -157,6 +157,7 @@ describe('SalesService — Cash on Delivery', () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
       dataSource.query.mockResolvedValueOnce([{ id: 77, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]);
       managerQuery.mockImplementation(async (sql: string) => (/SELECT source/.test(sql) ? [{ source: 'seller_shipment' }]
+        : /SELECT "amountPaid", "balanceDue", payments/.test(sql) ? [{ amountPaid: 20_000, balanceDue: 30_000, payments: null }]
         : /FOR UPDATE/.test(sql) ? [{ id: 77, source: 'seller_shipment', status: 'preparing', paymentStatus: 'paid', paymentMethod: 'cod', codBalanceCollected: true }]
         : []));
       await service.recordCodBalancePayment(1, 5);
