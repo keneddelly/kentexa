@@ -257,6 +257,9 @@ export class DisputesService {
       throw new ForbiddenException('Not authorised to resolve this dispute');
 
     // Apply resolution to order.
+    // A dispute refund/cancellation is not itself a stock return. Orders may
+    // already have crossed delivery/custody boundaries; inventory is restored
+    // only after a separately verified physical return is received and inspected.
     // I2G: ONLY a seller-favour resolution is a release of seller proceeds and it goes through the
     // ONE canonical release operation (guard -> routing -> release state, atomically). Refund
     // outcomes (buyer favour / refunded COD refusal) are accounting-state changes that also cancel
