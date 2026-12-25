@@ -32,6 +32,7 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
     await ds.query(`CREATE TABLE public.product (
       id serial PRIMARY KEY, "sellerId" integer NOT NULL REFERENCES public."user"(id),
       "workspaceId" integer REFERENCES public.operational_workspace(id),
+      name varchar(120) NOT NULL DEFAULT 'Sample product',
       "isActive" boolean NOT NULL DEFAULT true,
       stock integer NOT NULL DEFAULT 0
     )`);
@@ -92,7 +93,7 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
       id: locationId, name: 'Main store', outletName: 'Main outlet', status: 'active',
     })]);
     expect(result.configurations).toEqual([expect.objectContaining({
-      productId, productName: undefined, status: 'prepared', productStock: 6,
+      productId, productName: 'Sample product', status: 'prepared', productStock: 6,
       onlineFulfilmentLocationId: null,
       balances: [{ stockLocationId: locationId, quantity: 6 }],
     })]);
