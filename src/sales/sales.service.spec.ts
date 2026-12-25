@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { SalesService } from './sales.service';
+import { SalesService, normalizePayments } from './sales.service';
 import { SaleChannel, SalePaymentMethod } from './entities/sale.entity';
 import { InventoryMovementReason } from '../inventory/entities/inventory-movement.entity';
 
@@ -423,5 +423,42 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
       expect.objectContaining({ referenceType: 'sale', referenceId: 77, userId: 5 }),
     );
     expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('POS split payment normalization', () => {
+  it('rounds each tender to cents and retains the exact normalized breakdown', () => {
+    expect(normalizePayments([
+      { method: 'cash', amount: 0.1 + 0.2, reference: '  CASH-1  ' },
+      { method: 'mpesa', amount: 1.005 },
+    ])).toEqual([
+      { method: 'cash', amount: 0.3, reference: 'CASH-1' },
+      { method: 'mpesa', amount: 1, reference: null },
+    ]);
+  });
+
+  it('rejects a split whose combined value exceeds the sale column precision', () => {
+    expect(() => normalizePayments([
+      { method: 'cash', amount: 6_000_000_000 },
+      { method: 'mpesa', amount: 4_000_000_000 },
+    ])).toThrow(BadRequestException);
+  });
+
+  it('rejects an individual tender above the sale column precision', () => {
+    expect(() => normalizePayments([
+      { method: 'cash', amount: 10_000_000_000 },
+    ])).toThrow(BadRequestException);
+  });
+
+  it('rejects zero, negative, unknown-method and excessive split entries', () => {
+    for (const payments of [
+      [{ method: 'cash', amount: 0 }],
+      [{ method: 'cash', amount: -1 }],
+      [{ method: 'crypto', amount: 10 }],
+      Array.from({ length: 7 }, () => ({ method: 'cash', amount: 1 })),
+    ]) {
+      expect(() => normalizePayments(payments)).toThrow(BadRequestException);
+    }
   });
 });
