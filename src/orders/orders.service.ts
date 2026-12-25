@@ -3864,7 +3864,7 @@ export class OrdersService {
       if (!updatedBalance) throw new Error(`Location stock restoration failed for order #${orderId}`);
 
       const [updatedProduct] = await manager.query(
-        `UPDATE public.product SET stock = stock + $2
+        `UPDATE public.product SET stock = stock + $2, "updatedAt" = now()
           WHERE id = $1 RETURNING stock`,
         [productId, quantity],
       );
