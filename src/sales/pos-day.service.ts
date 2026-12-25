@@ -75,13 +75,22 @@ export class PosDayService {
     let top: Array<{ name: string; qty: number }> = [];
     if (ids.length) {
       const [p] = await this.db.query(`
-        SELECT
-          COUNT(*)::int AS "itemCount",
-          COUNT(*) FILTER (WHERE i."costPriceSnapshot" IS NOT NULL)::int AS "knownCostCount",
-          COALESCE(SUM(i."lineTotal" - i."costPriceSnapshot" * i.quantity)
-            FILTER (WHERE i."costPriceSnapshot" IS NOT NULL), 0) AS profit
-        FROM public.sale_item i
-        WHERE i."saleId" = ANY($1::int[])`, [ids]);
+        WITH item_cost AS (
+          SELECT i."saleId",
+                 COUNT(*)::int AS "itemCount",
+                 COUNT(*) FILTER (WHERE i."costPriceSnapshot" IS NOT NULL)::int AS "knownCostCount",
+                 COALESCE(SUM(i."lineTotal" - i."costPriceSnapshot" * i.quantity)
+                   FILTER (WHERE i."costPriceSnapshot" IS NOT NULL), 0) AS item_profit,
+                 COALESCE(SUM(i."lineDiscount"), 0) AS "lineDiscount"
+            FROM public.sale_item i
+           WHERE i."saleId" = ANY($1::int[])
+           GROUP BY i."saleId"
+        )
+        SELECT SUM(ic."itemCount")::int AS "itemCount",
+               SUM(ic."knownCostCount")::int AS "knownCostCount",
+               COALESCE(SUM(ic.item_profit - GREATEST(s."discountAmount" - ic."lineDiscount", 0)), 0) AS profit
+          FROM item_cost ic
+          JOIN public.sale s ON s.id = ic."saleId"`, [ids]);
       // Never present a partial or reconstructed margin as the day's profit.
       // Older rows deliberately remain NULL until a genuine historical cost exists.
       profit = Number(p?.itemCount) > 0 && Number(p.itemCount) === Number(p.knownCostCount)
