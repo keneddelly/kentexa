@@ -83,7 +83,7 @@ export class AddOrderReturnLifecycle1800005000000 implements MigrationInterface 
         "actorRoleType" varchar(32) NOT NULL,
         "hubId" integer NULL REFERENCES public.super_agent(id) ON DELETE RESTRICT,
         "transportAssignmentId" integer NULL REFERENCES public.transport_assignment(id) ON DELETE RESTRICT,
-        "evidenceRef" varchar(128) NULL,
+        "evidenceRef" varchar(2048) NULL,
         note text NULL,
         "recordedAt" timestamptz NOT NULL DEFAULT now()
       )
