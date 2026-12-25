@@ -182,6 +182,23 @@ describe('SalesService — Cash on Delivery', () => {
       expect(saleRepo.save).not.toHaveBeenCalled();
     });
 
+    it('checks pickup claims across every parcel linked to the sale', async () => {
+      saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
+      managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+        : /FROM public.parcel p JOIN public."order"/.test(sql)
+          ? [
+            { id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false },
+            { id: 77, parcelId: 89, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false },
+          ]
+          : /FROM public.parcel_pickup_task/.test(sql)
+            ? [{ id: 99, parcelId: 88, status: 'claimed', servicePath: 'direct_delivery' }]
+            : []));
+      await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(BadRequestException);
+      const taskLock = managerQuery.mock.calls.find((c) => /FROM public.parcel_pickup_task/.test(String(c[0])));
+      expect(taskLock?.[1]).toEqual([[88, 89]]);
+    });
+
     it('a shipped COD sale assigned to an office cannot be collected at the seller till', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
       managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
