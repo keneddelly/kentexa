@@ -160,7 +160,7 @@ describe('SalesService — Cash on Delivery', () => {
         : /SELECT "amountPaid", "balanceDue", payments/.test(sql) ? [{ amountPaid: 20_000, balanceDue: 30_000, payments: null }]
         : /FOR UPDATE/.test(sql) ? [{ id: 77, source: 'seller_shipment', status: 'preparing', paymentStatus: 'paid', paymentMethod: 'cod', codBalanceCollected: true }]
         : []));
-      await service.recordCodBalancePayment(1, 5);
+      await service.recordCodBalancePayment(1, 5, 'cash');
       const sqls = managerQuery.mock.calls.map((c) => String(c[0]));
       expect(sqls.some((q) => /"codBalanceCollected" = true/.test(q))).toBe(true);
       expect(sqls.some((q) => /status = 'completed'/.test(q))).toBe(true);
@@ -170,18 +170,18 @@ describe('SalesService — Cash on Delivery', () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
       dataSource.query.mockResolvedValueOnce([{ id: 77, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]);
       managerQuery.mockResolvedValueOnce([{ 1: 1 }]); // agentHoldsDelivery
-      await expect(service.recordCodBalancePayment(1, 5)).rejects.toThrow(BadRequestException);
+      await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(BadRequestException);
       expect(saleRepo.save).not.toHaveBeenCalled();
     });
 
     it('rejects collecting a balance on a non-COD sale', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: false, balanceDue: 0 });
-      await expect(service.recordCodBalancePayment(1, 5)).rejects.toThrow(BadRequestException);
+      await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(BadRequestException);
     });
 
     it('rejects collecting a balance that is already zero', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, balanceDue: 0 });
-      await expect(service.recordCodBalancePayment(1, 5)).rejects.toThrow(BadRequestException);
+      await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(BadRequestException);
     });
 
     it('rejects a sale that does not belong to this seller', async () => {
