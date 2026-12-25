@@ -37,10 +37,12 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
     )`);
     await ds.query(`CREATE TABLE public.pos_outlet (
       id serial PRIMARY KEY, "workspaceId" integer NOT NULL REFERENCES public.operational_workspace(id),
-      status varchar(16) NOT NULL
+      name varchar(120) NOT NULL DEFAULT 'Main outlet', status varchar(16) NOT NULL
     )`);
     await ds.query(`CREATE TABLE public.pos_stock_location (
       id serial PRIMARY KEY, "outletId" integer NOT NULL REFERENCES public.pos_outlet(id),
+      name varchar(120) NOT NULL DEFAULT 'Main store', code varchar(32) NOT NULL DEFAULT 'MAIN',
+      type varchar(24) NOT NULL DEFAULT 'selling_floor', "isDefault" boolean NOT NULL DEFAULT true,
       status varchar(16) NOT NULL
     )`);
     await ds.query(`CREATE TABLE public.pos_stock_balance (
@@ -80,6 +82,23 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
       VALUES ($1,'active') RETURNING id`, [outlet.id]);
     return { productId: Number(product.id), locationId: Number(location.id) };
   }
+
+  it('returns only this workspace seller location configuration and balances', async () => {
+    const { productId, locationId } = await fixture(6);
+    await service.bootstrapLocation(1, 2, { productId, stockLocationId: locationId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174025' }, scope);
+    const result = await service.locationStockOverview(1, scope);
+    expect(result.locations).toEqual([expect.objectContaining({
+      id: locationId, name: 'Main store', outletName: 'Main outlet', status: 'active',
+    })]);
+    expect(result.configurations).toEqual([expect.objectContaining({
+      productId, productName: undefined, status: 'prepared', productStock: 6,
+      onlineFulfilmentLocationId: null,
+      balances: [{ stockLocationId: locationId, quantity: 6 }],
+    })]);
+    expect((await service.locationStockOverview(1, { workspaceId: 11, delegated: false } as any)))
+      .toMatchObject({ locations: [], configurations: [] });
+  });
 
   it('bootstraps an explicit workspace product once and returns the same result on retry', async () => {
     const { productId, locationId } = await fixture(6);
