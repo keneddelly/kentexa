@@ -367,6 +367,22 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
     expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
   });
 
+  it('aggregates duplicate product lines and validates all original movements before restoring stock', async () => {
+    const h = harness(
+      [
+        { id: 301, delta: -2, stockLocationId: 12 },
+        { id: 302, delta: -3, stockLocationId: 12 },
+      ],
+      [{ productId: 10, quantity: 2 }, { productId: 10, quantity: 3 }],
+    );
+    await h.service.voidSale(1, 77, 'duplicate product lines', 5);
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenCalledTimes(1);
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenCalledWith(
+      10, 5, InventoryMovementReason.ADJUSTMENT, 12, 9,
+      expect.objectContaining({ referenceType: 'sale', referenceId: 77 }),
+    );
+  });
+
   it('refuses to void a location-managed sale when its original location movement is missing', async () => {
     const h = harness(null);
     await expect(h.service.voidSale(1, 77, 'wrong sale', 5))

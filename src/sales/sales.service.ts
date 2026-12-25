@@ -545,7 +545,7 @@ export class SalesService {
               !Number.isSafeInteger(Number(originalLocationId)) ||
               Number(originalLocationId) <= 0) {
             throw new BadRequestException(
-              'Cannot void this location-managed sale safely: its original stock-location movements are missing or inconsistent.',
+              'Cannot void this location-managed sale safely: its original stock-location movement is missing or inconsistent.',
             );
           }
           if (typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
