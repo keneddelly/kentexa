@@ -257,6 +257,17 @@ export class OrderReturnsService {
           `SELECT id,stock FROM public.product WHERE id=$1 FOR UPDATE`, [Number(item.productId)],
         );
         if (!product) throw new NotFoundException('Product not found during return inspection');
+        if (!allocation) {
+          const [configuration] = await manager.query(
+            `SELECT status FROM public.pos_product_stock_configuration
+              WHERE "productId"=$1 FOR UPDATE`, [Number(item.productId)],
+          );
+          if (configuration?.status === 'active') {
+            throw new ConflictException(
+              'This legacy order has no original location allocation. Assign and reconcile its return location before restocking.',
+            );
+          }
+        }
         if (locationId != null) {
           const [balance] = await manager.query(
             `SELECT id,quantity FROM public.pos_stock_balance
