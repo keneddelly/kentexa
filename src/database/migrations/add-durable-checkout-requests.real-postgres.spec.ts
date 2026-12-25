@@ -71,10 +71,14 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
       VALUES (1,'checkout-a',repeat('b',64))
     `)).rejects.toThrow();
     // Another buyer may legitimately use the same client key.
-    await expect(ds.query(`
+    await ds.query(`
       INSERT INTO public.checkout_request ("buyerId","checkoutKey","payloadHash")
       VALUES (2,'checkout-a',repeat('b',64))
-    `)).resolves.toHaveLength(1);
+    `);
+    expect((await ds.query(`
+      SELECT count(*)::int AS n FROM public.checkout_request
+      WHERE "buyerId"=2 AND "checkoutKey"='checkout-a'
+    `))[0].n).toBe(1);
     expect(request[0].id).toBeTruthy();
   });
 
@@ -123,7 +127,7 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
     `, [request.id])).rejects.toThrow();
     await expect(ds.query(`
       INSERT INTO public.checkout_request_line ("checkoutRequestId","lineIndex","lineHash",status,"claimToken")
-      VALUES ($1,0,repeat('b',64),'processing',repeat('c',32))
+      VALUES ($1,0,repeat('b',64),'processing',repeat('c',32)) RETURNING id
     `, [request.id])).resolves.toHaveLength(1);
     await expect(ds.query(`
       UPDATE public.checkout_request_line SET status='pending', "claimToken"=NULL WHERE "checkoutRequestId"=$1 RETURNING id
