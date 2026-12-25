@@ -21,6 +21,7 @@ export class AddOrderReturnLifecycle1800005000000 implements MigrationInterface 
         status varchar(24) NOT NULL DEFAULT 'requested',
         "reviewedByUserId" integer NULL REFERENCES public."user"(id) ON DELETE RESTRICT,
         "reviewedAt" timestamptz NULL,
+        "reviewNote" text NULL,
         "receivedByUserId" integer NULL REFERENCES public."user"(id) ON DELETE RESTRICT,
         "receivedAt" timestamptz NULL,
         "inspectedByUserId" integer NULL REFERENCES public."user"(id) ON DELETE RESTRICT,
