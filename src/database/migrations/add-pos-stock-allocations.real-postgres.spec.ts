@@ -41,7 +41,9 @@ suite('POS stock allocation migration: real PostgreSQL', () => {
   });
 
   beforeEach(async () => {
-    if (ds?.isInitialized) await ds.query('TRUNCATE TABLE public.pos_stock_allocation');
+    if (!ds?.isInitialized) return;
+    const [table] = await ds.query("SELECT to_regclass('public.pos_stock_allocation') AS name");
+    if (table?.name) await ds.query('TRUNCATE TABLE public.pos_stock_allocation');
   });
 
   afterAll(async () => { if (ds) await ds.destroy(); });
