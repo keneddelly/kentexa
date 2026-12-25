@@ -4383,10 +4383,10 @@ export class OrdersService {
     if (why.length < 3) throw new BadRequestException('Andika sababu ya kufuta oda (angalau herufi 3).');
 
     const result = await this.repo.manager.transaction(async (m) => {
-      const [o] = await m.query(
+      const [o] = queryRows(await m.query(
         `SELECT id, status::text AS status, "paymentMethod"::text AS "paymentMethod", "paymentStatus"::text AS "paymentStatus",
                 "productId", quantity, "sellerId", "buyerId"
-           FROM public."order" WHERE id = $1 FOR UPDATE`, [orderId]);
+           FROM public."order" WHERE id = $1 FOR UPDATE`, [orderId]));
       if (!o) throw new NotFoundException('Order not found');
       if (o.status === OrderStatus.CANCELLED) {
         // A cancelled order may have been closed by dispute resolution, where
@@ -4401,8 +4401,8 @@ export class OrdersService {
       if (o.paymentMethod === OrderPaymentMethod.ONLINE && ['paid', 'upfront_paid'].includes(o.paymentStatus)) {
         throw new BadRequestException('Mnunuzi alilipa mtandaoni. Mrudishie pesa kwanza, kisha ufute oda.');
       }
-      const parcels: any[] = await m.query(
-        `SELECT id, status::text AS status, "shipmentId" FROM public.parcel WHERE "orderId" = $1 FOR UPDATE`, [orderId]);
+      const parcels: any[] = queryRows(await m.query(
+        `SELECT id, status::text AS status, "shipmentId" FROM public.parcel WHERE "orderId" = $1 FOR UPDATE`, [orderId]));
       if (parcels.some((p) => !['pending', 'collection_requested'].includes(p.status))) {
         throw new BadRequestException('Mzigo wa oda hii umeshapokelewa ofisini au uko njiani. Urudishe kwa muuzaji kwanza, kisha ufute oda.');
       }
