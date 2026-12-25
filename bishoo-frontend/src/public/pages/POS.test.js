@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import api from '../../api/api';
 import POS, { payTotals, receiptText, stockStop } from './POS';
-import { listQueue, enqueueSale, __resetPosOfflineForTests, saveCatalog, saveSession } from '../../utils/posOffline';
+import { listQueue, enqueueSale, __resetPosOfflineForTests, saveCatalog, saveSession, saveSaleLocationOptions } from '../../utils/posOffline';
 
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('../components/BackBar', () => ({ title }) => <div>{title}</div>);
@@ -130,6 +130,26 @@ test('opened offline as the installed till: the saved products and the shop name
   render(<POS onNavigate={jest.fn()} offlineBoot />);
   expect(await screen.findByTestId('pos-product-1')).toHaveTextContent('Sukari 1kg');
   expect(screen.getByText('BIS Store')).toBeInTheDocument();
+  expect(api.get).not.toHaveBeenCalled();
+});
+
+test('offline installed till restores only its own cached stock locations for a managed POS sale', async () => {
+  saveSession({ userId: 70, accountRoleId: 7, shopName: 'BIS Store', cashier: 'Asha' });
+  await saveCatalog([{ id: 1, name: 'Sukari 1kg', price: 3200, stock: 48 }]);
+  await saveSaleLocationOptions('70:7:0:0', {
+    locations: [{ id: 17, label: 'Mahali #17' }],
+    managedProductIds: [1],
+  });
+  render(<POS onNavigate={jest.fn()} offlineBoot />);
+  fireEvent.click(await screen.findByTestId('pos-product-1'));
+  fireEvent.click(screen.getByTestId('pos-pay'));
+  expect(await screen.findByTestId('pos-stock-location')).toBeInTheDocument();
+  fireEvent.change(screen.getByTestId('pos-stock-location'), { target: { value: '17' } });
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  expect(await screen.findByText('Imehifadhiwa kwenye kompyuta hii')).toBeInTheDocument();
+  const q = await listQueue();
+  expect(q).toHaveLength(1);
+  expect(q[0].body).toMatchObject({ stockLocationId: 17, clientSaleId: expect.any(String) });
   expect(api.get).not.toHaveBeenCalled();
 });
 
