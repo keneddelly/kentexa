@@ -125,7 +125,7 @@ test('a rejected offline sale can be explicitly retried after the cashier resolv
   await enqueueSale({
     clientSaleId, createdAt: new Date().toISOString(),
     body: { clientSaleId, channel: 'local_pos', amountPaid: 3200 },
-    userId: CTX.userId, accountRoleId: CTX.accountRoleId,
+    userId: CTX.userId, accountRoleId: CTX.accountRoleId, scopeKey: '70:7:0:0',
     summary: { total: 3200 },
   });
   api.post
@@ -143,11 +143,29 @@ test('a rejected offline sale can be explicitly retried after the cashier resolv
 });
 
 test('a waiting sale of another account or role is never sent from this session', async () => {
-  await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1 }, userId: 99, accountRoleId: 1, summary: { total: 1 } });
+  await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1 }, userId: 99, accountRoleId: 1, scopeKey: '99:1:0:0', summary: { total: 1 } });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
   await screen.findByTestId('pos-product-1');
   await new Promise((r) => setTimeout(r, 20));
   expect(api.post).not.toHaveBeenCalled();
+});
+
+
+test('offline sales from another business are not synced by the same user and role', async () => {
+  await enqueueSale({
+    clientSaleId: '4f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f',
+    createdAt: new Date().toISOString(),
+    body: { amountPaid: 3200 },
+    userId: CTX.userId,
+    accountRoleId: CTX.accountRoleId,
+    scopeKey: '70:7:8:3',
+    summary: { total: 3200 },
+  });
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }}
+    posTeam={{ sellerId: 9, commerceProfileId: 3, businessName: 'BiS' }} />);
+  expect(await screen.findByTestId('pos-queue-blocked')).toHaveTextContent('akaunti au duka jingine');
+  expect(api.post).not.toHaveBeenCalled();
+  expect(await listQueue()).toHaveLength(1);
 });
 
 test('opened offline as the installed till: the saved products and the shop name, nothing sent', async () => {
