@@ -39,6 +39,12 @@ const CLIENT_SALE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]
  * paymentMethod is the largest part; amountPaid is the sum. Null when none was sent.
  */
 const MAX_SALE_AMOUNT = 9_999_999_999.99;
+// Convert decimal currency to integer cents without losing half-cent ties to
+// binary floating-point representation (for example, 10.005 * 100).
+const toCents = (amount: number): number => {
+  const scaled = amount * 100;
+  return Math.round(scaled + Number.EPSILON * Math.abs(scaled));
+};
 
 export function normalizePayments(raw: unknown): { method: string; amount: number; reference: string | null }[] | null {
   if (raw == null) return null;
@@ -181,8 +187,8 @@ export class SalesService {
             !Number.isFinite(line.quantity) || line.quantity < 1) {
           throw new BadRequestException('Invalid sale price, quantity or discount.');
         }
-        const unitPriceCents = Math.round(rawUnitPrice * 100);
-        const lineDiscountCents = Math.round(rawLineDiscount * 100);
+        const unitPriceCents = toCents(rawUnitPrice);
+        const lineDiscountCents = toCents(rawLineDiscount);
         const grossLineCents = Math.round(unitPriceCents * line.quantity);
         if (!Number.isSafeInteger(grossLineCents) || grossLineCents > MAX_SALE_AMOUNT * 100 ||
             lineDiscountCents > grossLineCents) {
@@ -214,8 +220,8 @@ export class SalesService {
       if (!Number.isFinite(orderDiscount) || orderDiscount < 0 || orderDiscount > MAX_SALE_AMOUNT) {
         throw new BadRequestException('Invalid sale discount.');
       }
-      const lineDiscountCents = items.reduce((sum, item) => sum + Math.round(Number(item.lineDiscount || 0) * 100), 0);
-      const discountCents = Math.round(orderDiscount * 100) + lineDiscountCents;
+      const lineDiscountCents = items.reduce((sum, item) => sum + toCents(Number(item.lineDiscount || 0)), 0);
+      const discountCents = toCents(orderDiscount) + lineDiscountCents;
       const totalCents = subtotalCents - discountCents;
       if (!Number.isSafeInteger(discountCents) || discountCents < 0 || totalCents < 0 ||
           totalCents > MAX_SALE_AMOUNT * 100) {
@@ -227,7 +233,7 @@ export class SalesService {
       if (!Number.isFinite(dto.amountPaid) || dto.amountPaid < 0 || dto.amountPaid > MAX_SALE_AMOUNT) {
         throw new BadRequestException('Invalid amount paid.');
       }
-      dto.amountPaid = Math.round(dto.amountPaid * 100) / 100;
+      dto.amountPaid = toCents(dto.amountPaid) / 100;
 
       // Cash on Delivery is the ONE explicit escape hatch from "paid in
       // full at creation" — everything else still enforces amountPaid >=
