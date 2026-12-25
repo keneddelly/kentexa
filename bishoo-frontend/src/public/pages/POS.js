@@ -216,6 +216,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const [saleId, setSaleId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
+  const [balanceMethod, setBalanceMethod] = useState('cash');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [queue, setQueue] = useState({ waiting: 0, failed: [], blocked: [] });
@@ -535,7 +536,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const collectBalance = async () => {
     if (!receipt?.server?.id) return;
     try {
-      const r = await api.post(`/sales/${receipt.server.id}/collect-cod-balance`);
+      const r = await api.post(`/sales/${receipt.server.id}/collect-cod-balance`, { paymentMethod: balanceMethod });
       setReceipt((x) => ({ ...x, server: r.data, balanceDue: 0 }));
     } catch (err) { setError(err?.response?.data?.message || 'Imeshindikana kupokea salio.'); }
   };
@@ -812,7 +813,14 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
             </span>
           </div>
           {receipt.server && Number(receipt.balanceDue) > 0 && (
-            <button type="button" className="pos-no-print" style={pill} onClick={collectBalance}>Amelipa salio {tzs(receipt.balanceDue)}</button>
+            <div className="pos-no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label htmlFor="pos-balance-method" style={{ fontSize: 13, fontWeight: 700 }}>Njia ya kupokea salio</label>
+              <select id="pos-balance-method" data-testid="pos-balance-method" aria-label="Njia ya kupokea salio"
+                value={balanceMethod} onChange={(e) => setBalanceMethod(e.target.value)} style={{ ...input, flex: 1, minWidth: 140, background: '#fff' }}>
+                {POS_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+              <button type="button" style={pill} onClick={collectBalance}>Amelipa salio {tzs(receipt.balanceDue)}</button>
+            </div>
           )}
           {receipt.server && <button type="button" className="pos-no-print" style={pill} onClick={shipIt}>Tuma mzigo kwa mteja</button>}
           <button type="button" data-testid="pos-new-sale" className="pos-no-print" onClick={resetSale}
