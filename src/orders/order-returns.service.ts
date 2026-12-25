@@ -158,6 +158,127 @@ export class OrderReturnsService {
     });
   }
 
+  async assignReverseCarrier(returnId: number, providerId: number, actorId: number, role: RoleContext, hubId?: number, note?: string) {
+    this.assertAdmin(role);
+    if (!Number.isSafeInteger(providerId) || providerId < 1) throw new BadRequestException('A valid transport provider is required.');
+    return this.dataSource.transaction(async (manager) => {
+      const [ret] = await manager.query(`SELECT id,status FROM public.order_return WHERE id=$1 FOR UPDATE`, [returnId]);
+      if (!ret) throw new NotFoundException('Return not found');
+      if (ret.status !== OrderReturnStatus.APPROVED) throw new ConflictException('Only an approved return can be assigned to a carrier.');
+      const [provider] = await manager.query(
+        `SELECT id,status::text AS status FROM public.transport_provider WHERE id=$1 FOR SHARE`, [providerId],
+      );
+      if (!provider) throw new NotFoundException('Transport provider not found.');
+      if (!['verified','active'].includes(provider.status)) throw new ConflictException('Transport provider is not verified and active.');
+      if (hubId !== undefined && (!Number.isSafeInteger(hubId) || hubId < 1)) throw new BadRequestException('Invalid hub.');
+      if (hubId !== undefined) {
+        const [hub] = await manager.query(`SELECT id FROM public.super_agent WHERE id=$1`, [hubId]);
+        if (!hub) throw new NotFoundException('Super Agent hub not found.');
+      }
+      const [existing] = await manager.query(
+        `SELECT id,status FROM public.order_return_transport_assignment
+          WHERE "returnId"=$1 AND status IN ('offered','accepted','collected','in_transit') FOR UPDATE`, [returnId],
+      );
+      if (existing) throw new ConflictException('This return already has an active reverse-carrier assignment.');
+      const [assignment] = queryRows(await manager.query(
+        `INSERT INTO public.order_return_transport_assignment
+          ("returnId","providerId","hubId","assignedByUserId",status,note)
+         VALUES ($1,$2,$3,$4,'offered',$5) RETURNING id`,
+        [returnId, providerId, hubId ?? null, actorId, note?.trim() || null],
+      ));
+      await this.recordEvent(manager, returnId, 'reverse_carrier_offered', `reverse-offer:${assignment.id}`,
+        actorId, role.roleType, 'buyer', 'transport', note?.trim() || null);
+      return this.getReturn(manager, returnId);
+    });
+  }
+
+  async respondReverseCarrierAssignment(assignmentId: number, actorId: number, role: RoleContext, accept: boolean, note?: string) {
+    if (role?.roleType !== AccountRoleType.TRANSPORT_PROVIDER) throw new ForbiddenException('Active transport-provider role required.');
+    return this.dataSource.transaction(async (manager) => {
+      const [assignment] = await manager.query(
+        `SELECT a.id,a."returnId",a.status,a."providerId",p."userId"
+           FROM public.order_return_transport_assignment a
+           JOIN public.transport_provider p ON p.id=a."providerId"
+          WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
+      );
+      if (!assignment) throw new NotFoundException('Reverse assignment not found.');
+      if (Number(assignment.userId) !== actorId) throw new ForbiddenException('This assignment belongs to another transport provider.');
+      if (assignment.status === (accept ? 'accepted' : 'declined')) return this.getReturn(manager, Number(assignment.returnId));
+      if (assignment.status !== 'offered') throw new ConflictException('This assignment is no longer awaiting a response.');
+      await manager.query(
+        `UPDATE public.order_return_transport_assignment SET status=$2,
+          "acceptedAt"=CASE WHEN $3 THEN now() ELSE "acceptedAt" END,
+          note=COALESCE($4,note),"updatedAt"=now() WHERE id=$1`,
+        [assignmentId, accept ? 'accepted' : 'declined', accept, note?.trim() || null],
+      );
+      await this.recordEvent(manager, Number(assignment.returnId), accept ? 'reverse_carrier_accepted' : 'reverse_carrier_declined',
+        `reverse-response:${assignmentId}`, actorId, role.roleType, 'buyer', 'transport', note?.trim() || null);
+      return this.getReturn(manager, Number(assignment.returnId));
+    });
+  }
+
+  async collectReverseReturn(assignmentId: number, actorId: number, role: RoleContext, evidenceRef: string) {
+    if (role?.roleType !== AccountRoleType.TRANSPORT_PROVIDER) throw new ForbiddenException('Active transport-provider role required.');
+    this.assertEvidence(evidenceRef);
+    return this.dataSource.transaction(async (manager) => {
+      const [assignment] = await manager.query(
+        `SELECT a.id,a."returnId",a.status,a."providerId",p."userId"
+           FROM public.order_return_transport_assignment a
+           JOIN public.transport_provider p ON p.id=a."providerId"
+          WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
+      );
+      if (!assignment) throw new NotFoundException('Reverse assignment not found.');
+      if (Number(assignment.userId) !== actorId) throw new ForbiddenException('Only the assigned carrier can collect this return.');
+      const [ret] = await manager.query(`SELECT id,status,"buyerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)]);
+      if (!ret) throw new NotFoundException('Return not found.');
+      if (assignment.status === 'collected' || assignment.status === 'in_transit') return this.getReturn(manager, Number(ret.id));
+      if (assignment.status !== 'accepted' || ret.status !== OrderReturnStatus.APPROVED) {
+        throw new ConflictException('Carrier must accept an approved return before collection.');
+      }
+      await manager.query(
+        `UPDATE public.order_return_transport_assignment SET status='collected',
+          "collectionEvidenceRef"=$2,"collectedAt"=now(),"updatedAt"=now() WHERE id=$1`,
+        [assignmentId, evidenceRef.trim()],
+      );
+      await manager.query(`UPDATE public.order_return SET status='in_transit',"updatedAt"=now() WHERE id=$1`, [Number(ret.id)]);
+      await this.recordEvent(manager, Number(ret.id), 'reverse_carrier_collected', `reverse-collect:${assignmentId}`,
+        actorId, role.roleType, 'buyer', 'transport', 'Carrier physically collected return.', evidenceRef.trim(),
+        null, assignmentId, Number(assignment.providerId));
+      return this.getReturn(manager, Number(ret.id));
+    });
+  }
+
+  async deliverReverseReturn(assignmentId: number, actorId: number, role: RoleContext, evidenceRef: string) {
+    if (role?.roleType !== AccountRoleType.TRANSPORT_PROVIDER) throw new ForbiddenException('Active transport-provider role required.');
+    this.assertEvidence(evidenceRef);
+    return this.dataSource.transaction(async (manager) => {
+      const [assignment] = await manager.query(
+        `SELECT a.id,a."returnId",a.status,a."providerId",p."userId"
+           FROM public.order_return_transport_assignment a
+           JOIN public.transport_provider p ON p.id=a."providerId"
+          WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
+      );
+      if (!assignment) throw new NotFoundException('Reverse assignment not found.');
+      if (Number(assignment.userId) !== actorId) throw new ForbiddenException('Only the assigned carrier can deliver this return.');
+      const [ret] = await manager.query(`SELECT id,status,"sellerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)]);
+      if (!ret) throw new NotFoundException('Return not found.');
+      if (assignment.status === 'delivered') return this.getReturn(manager, Number(ret.id));
+      if (assignment.status !== 'collected' && assignment.status !== 'in_transit') {
+        throw new ConflictException('Carrier must collect the return before delivery.');
+      }
+      if (ret.status !== OrderReturnStatus.IN_TRANSIT) throw new ConflictException('Return is not in transit.');
+      await manager.query(
+        `UPDATE public.order_return_transport_assignment SET status='delivered',
+          "deliveryEvidenceRef"=$2,"deliveredAt"=now(),"updatedAt"=now() WHERE id=$1`,
+        [assignmentId, evidenceRef.trim()],
+      );
+      await this.recordEvent(manager, Number(ret.id), 'reverse_carrier_delivered_to_seller', `reverse-deliver:${assignmentId}`,
+        actorId, role.roleType, 'transport', 'seller', 'Carrier reports delivery; seller confirmation is still required.',
+        evidenceRef.trim(), Number(assignment.hubId) || null, assignmentId, Number(assignment.providerId));
+      return this.getReturn(manager, Number(ret.id));
+    });
+  }
+
   async markInTransit(_returnId: number, _actorId: number, _role: RoleContext, _evidenceRef?: string) {
     // Do not claim a physical dispatch based on a platform role or a caller-
     // supplied evidence string. This transition stays closed until a dedicated
@@ -180,12 +301,19 @@ export class OrderReturnsService {
       if (item.status !== OrderReturnStatus.IN_TRANSIT) {
         throw new ConflictException('Return must be in transit before seller receipt can be confirmed.');
       }
+      const [assignment] = await manager.query(
+        `SELECT id,"providerId","hubId" FROM public.order_return_transport_assignment
+          WHERE "returnId"=$1 AND status='delivered' ORDER BY "deliveredAt" DESC LIMIT 1 FOR UPDATE`,
+        [returnId],
+      );
+      if (!assignment) throw new ConflictException('The assigned carrier must record delivery before seller receipt.');
+
       await manager.query(
         `UPDATE public.order_return SET status='received',"receivedByUserId"=$2,"receivedAt"=now(),"updatedAt"=now() WHERE id=$1`,
         [returnId, actorId],
       );
       await this.recordEvent(manager, returnId, 'seller_physically_received', `seller-receipt:${returnId}`,
-        actorId, 'seller', 'transport', 'seller', null, evidenceRef || null);
+        actorId, 'seller', 'transport', 'seller', null, evidenceRef || null, Number(assignment.hubId) || null, Number(assignment.id), Number(assignment.providerId));
       return this.getReturn(manager, returnId);
     });
   }
@@ -372,12 +500,12 @@ export class OrderReturnsService {
   }
 
   private async recordEvent(manager: any, returnId: number, event: string, key: string,
-    actorId: number, role: string, fromType: string | null, toType: string | null, note: string | null, evidenceRef: string | null = null) {
+    actorId: number, role: string, fromType: string | null, toType: string | null, note: string | null, evidenceRef: string | null = null, hubId: number | null = null, returnAssignmentId: number | null = null, providerId: number | null = null) {
     await manager.query(
       `INSERT INTO public.order_return_custody_event
-       ("returnId","eventKind","operationKey","fromCustodianType","toCustodianType","actorUserId","actorRoleType",note,"evidenceRef")
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT ("returnId","operationKey") DO NOTHING`,
-      [returnId, event, key, fromType, toType, actorId, role, note, evidenceRef],
+       ("returnId","eventKind","operationKey","fromCustodianType","toCustodianType","actorUserId","actorRoleType",note,"evidenceRef","hubId","returnTransportAssignmentId","fromCustodianId","toCustodianId")
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT ("returnId","operationKey") DO NOTHING`,
+      [returnId, event, key, fromType, toType, actorId, role, note, evidenceRef, hubId, returnAssignmentId, fromType === 'transport' ? providerId : null, toType === 'transport' ? providerId : null],
     );
   }
 
