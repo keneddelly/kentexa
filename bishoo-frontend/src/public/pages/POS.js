@@ -170,6 +170,12 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   // (owner 2026-11-03: "the invited user do not see products"); a till saved on this phone is refreshed.
   const [team, setTeam] = useState(posTeam);
   const productProfileId = posTeam ? team?.commerceProfileId : activeProfileId;
+  const saleLocationScopeKey = [
+    activeContext?.userId ?? session?.userId ?? 'guest',
+    activeContext?.accountRoleId ?? session?.accountRoleId ?? 0,
+    posTeam?.sellerId ?? 0,
+    productProfileId ?? 0,
+  ].join(':');
   useEffect(() => {
     if (!posTeam?.sellerId || offlineBoot) return undefined;
     let live = true;
@@ -228,7 +234,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   useEffect(() => {
     let live = true;
     if (!online || offlineBoot) {
-      loadSaleLocationOptions().then((cached) => {
+      loadSaleLocationOptions(saleLocationScopeKey).then((cached) => {
         if (!live) return;
         setSaleLocationOptions(cached);
         setStockLocationId((current) => cached.locations.some((l) => Number(l.id) === Number(current)) ? current : '');
@@ -242,13 +248,13 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           locations: Array.isArray(r?.data?.locations) ? r.data.locations : [],
           managedProductIds: Array.isArray(r?.data?.managedProductIds) ? r.data.managedProductIds.map(Number) : [],
         };
-        await saveSaleLocationOptions(next);
+        await saveSaleLocationOptions(saleLocationScopeKey, next);
         if (!live) return;
         setSaleLocationOptions(next);
         setStockLocationId((current) => next.locations.some((l) => Number(l.id) === Number(current)) ? current : '');
       })
       .catch(async () => {
-        const cached = await loadSaleLocationOptions().catch(() => ({ locations: [], managedProductIds: [] }));
+        const cached = await loadSaleLocationOptions(saleLocationScopeKey).catch(() => ({ locations: [], managedProductIds: [] }));
         if (live) setSaleLocationOptions(cached);
       });
     return () => { live = false; };
