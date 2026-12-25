@@ -43,6 +43,7 @@ export class AddDurableCheckoutRequests1800004000000 implements MigrationInterfa
         "lineIndex" integer NOT NULL,
         "lineHash" varchar(64) NOT NULL,
         status varchar(24) NOT NULL DEFAULT 'pending',
+        "claimToken" varchar(32) NULL,
         "orderId" integer NULL,
         "errorCode" varchar(64) NULL,
         "createdAt" timestamptz NOT NULL DEFAULT now(),
@@ -56,9 +57,10 @@ export class AddDurableCheckoutRequests1800004000000 implements MigrationInterfa
           CHECK ("lineHash" ~ '^[0-9a-f]{64}$'),
         CONSTRAINT "CK_checkout_request_line_status"
           CHECK (
-            (status IN ('pending', 'processing') AND "orderId" IS NULL AND "errorCode" IS NULL)
-            OR (status = 'created' AND "orderId" IS NOT NULL AND "errorCode" IS NULL)
-            OR (status = 'failed' AND "orderId" IS NULL AND "errorCode" IS NOT NULL)
+            (status = 'pending' AND "claimToken" IS NULL AND "orderId" IS NULL AND "errorCode" IS NULL)
+            OR (status = 'processing' AND "claimToken" IS NOT NULL AND "orderId" IS NULL AND "errorCode" IS NULL)
+            OR (status = 'created' AND "claimToken" IS NULL AND "orderId" IS NOT NULL AND "errorCode" IS NULL)
+            OR (status = 'failed' AND "claimToken" IS NULL AND "orderId" IS NULL AND "errorCode" IS NOT NULL)
           )
       )
     `);
