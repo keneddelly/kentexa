@@ -21,6 +21,8 @@ export class AddOrderReturnTransportAssignments1800006000000 implements Migratio
         "acceptedAt" timestamptz NULL,
         "collectedAt" timestamptz NULL,
         "deliveredAt" timestamptz NULL,
+        "cancelledByUserId" integer NULL REFERENCES public."user"(id) ON DELETE RESTRICT,
+        "cancelledAt" timestamptz NULL,
         note text NULL,
         "createdAt" timestamptz NOT NULL DEFAULT now(),
         "updatedAt" timestamptz NOT NULL DEFAULT now(),
