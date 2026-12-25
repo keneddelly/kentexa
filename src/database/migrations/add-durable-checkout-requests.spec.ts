@@ -17,7 +17,7 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(ddl).toContain('"claimToken" varchar(32) NULL');
     expect(ddl).toContain("status = 'processing' AND \"claimToken\" IS NOT NULL");
     expect(ddl).toContain("status = 'created' AND \"claimToken\" IS NULL AND \"orderId\" IS NOT NULL");
-    expect(ddl).toContain("status = 'failed' AND \"orderId\" IS NULL AND \"errorCode\" IS NOT NULL");
+    expect(ddl).toContain("status = 'failed' AND \"claimToken\" IS NULL AND \"orderId\" IS NULL AND \"errorCode\" IS NOT NULL");
   });
 
   it('does not mutate or backfill existing orders', async () => {
