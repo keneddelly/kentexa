@@ -33,7 +33,7 @@ export class InventoryService {
     delta: number,
     reason: InventoryMovementReason,
     opts: {
-      referenceType?: 'order' | 'sale' | null;
+      referenceType?: 'order' | 'sale' | 'order_return' | null;
       referenceId?: number | null;
       note?: string | null;
       userId?: number | null;
@@ -62,7 +62,7 @@ export class InventoryService {
     delta: number,
     reason: InventoryMovementReason,
     opts: {
-      referenceType?: 'order' | 'sale' | null;
+      referenceType?: 'order' | 'sale' | 'order_return' | null;
       referenceId?: number | null;
       note?: string | null;
       userId?: number | null;
