@@ -156,4 +156,45 @@ suite('POS Gate D online fulfilment stock deduction: real PostgreSQL', () => {
     expect((await ds.query('SELECT stock,"isAvailable" FROM public.product WHERE id=$1', [productId]))[0])
       .toMatchObject({ stock: 0, isAvailable: false });
   });
+  it('deducts a POS sale from the cashier-selected active location, even when it is not the online fulfilment location', async () => {
+    const { productId, otherLocationId } = await fixture(10, [6,4]);
+    const result = await ds.transaction((manager) => inventory.adjustStockAtLocationWithMovement(
+      productId, -2, InventoryMovementReason.LOCAL_POS, otherLocationId, 10,
+      { referenceType: 'sale', referenceId: 9101, userId: 2, manager, allowAnyActiveLocation: true },
+    ));
+    expect(result.movement).toMatchObject({
+      delta: -2, referenceType: 'sale', referenceId: 9101,
+      stockLocationId: otherLocationId, locationBalanceAfter: 2, balanceAfter: 8,
+    });
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(8);
+    const balances = await ds.query('SELECT "stockLocationId",quantity FROM public.pos_stock_balance WHERE "productId"=$1 ORDER BY "stockLocationId"', [productId]);
+    expect(balances.map((x: any) => Number(x.quantity))).toEqual([6,2]);
+    expect((await ds.query(`SELECT count(*)::int AS n FROM public.inventory_movement
+      WHERE "referenceType"='sale' AND "referenceId"=9101 AND "stockLocationId"=$1`, [otherLocationId]))[0].n).toBe(1);
+  });
+
+  it('rejects a POS sale when the cashier-selected location does not have enough stock', async () => {
+    const { productId, otherLocationId } = await fixture(10, [6,4]);
+    await expect(ds.transaction((manager) => inventory.adjustStockAtLocationWithMovement(
+      productId, -5, InventoryMovementReason.LOCAL_POS, otherLocationId, 10,
+      { referenceType: 'sale', referenceId: 9102, userId: 2, manager, allowAnyActiveLocation: true },
+    ))).rejects.toThrow(/Insufficient stock at the online fulfilment location/);
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(10);
+    expect((await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 AND "stockLocationId"=$2', [productId, otherLocationId]))[0].quantity).toBe(4);
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(0);
+  });
+
+  it('rolls back a POS sale location deduction and movement when a later sale item fails', async () => {
+    const { productId, locationId } = await fixture(10, [6,4]);
+    await expect(ds.transaction(async (manager) => {
+      await inventory.adjustStockAtLocationWithMovement(
+        productId, -2, InventoryMovementReason.LOCAL_POS, locationId, 10,
+        { referenceType: 'sale', referenceId: 9103, userId: 2, manager, allowAnyActiveLocation: true },
+      );
+      throw new Error('simulate later POS basket item failure');
+    })).rejects.toThrow('simulate later POS basket item failure');
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(10);
+    expect((await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 AND "stockLocationId"=$2', [productId, locationId]))[0].quantity).toBe(6);
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(0);
+  });
 });
