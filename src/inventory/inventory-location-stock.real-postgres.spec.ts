@@ -178,7 +178,7 @@ suite('POS Gate D online fulfilment stock deduction: real PostgreSQL', () => {
     await expect(ds.transaction((manager) => inventory.adjustStockAtLocationWithMovement(
       productId, -5, InventoryMovementReason.LOCAL_POS, otherLocationId, 10,
       { referenceType: 'sale', referenceId: 9102, userId: 2, manager, allowAnyActiveLocation: true },
-    ))).rejects.toThrow(/Insufficient stock at the online fulfilment location/);
+    ))).rejects.toThrow(/Insufficient stock at the selected POS stock location/);
     expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(10);
     expect((await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 AND "stockLocationId"=$2', [productId, otherLocationId]))[0].quantity).toBe(4);
     expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(0);
