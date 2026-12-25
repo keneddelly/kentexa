@@ -4297,6 +4297,16 @@ export class OrdersService {
     if (product.stock < dto.quantity)
       throw new BadRequestException('Insufficient stock');
 
+    // Seller-created manual orders do not yet carry an explicit stock-location selector.
+    // Fail closed for activated/suspended location products until Gate E wires this path.
+    const [locationConfig] = queryRows(await this.repo.manager.query(
+      `SELECT status FROM public.pos_product_stock_configuration WHERE "productId"=$1::int`,
+      [product.id],
+    ));
+    if (locationConfig && locationConfig.status !== 'prepared') {
+      throw new ConflictException('This product uses location-managed stock. Record the seller-created sale through the location-aware POS flow.');
+    }
+
     // I2G: actor identity is the RoleContext's (scope), never the client's commerceProfileId.
     const actorProfileId = scope?.commerceProfileId ?? null;
     let senderDisplayName = (seller as any).storeName || seller.name;
