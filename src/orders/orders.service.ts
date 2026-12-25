@@ -979,6 +979,7 @@ export class OrdersService {
     const lipa = marketplacePaymentMode() === 'cod_lipa' && dto.paymentMethod === CheckoutPaymentMethod.LIPA_NAMBA;
     const proofs = lipa ? this.checkLipaProofs(lines, lipaProofs) : new Map<number, { url: string; reference: string | null }>();
     const orders: any[] = [];
+    const newlyCreatedOrders: any[] = [];
     let failure: unknown = null;
     for (let index = 0; index < lines.length; index++) {
       const { item, product } = lines[index];
@@ -1003,7 +1004,7 @@ export class OrdersService {
         }
       }
       try {
-        orders.push(await this.create(
+        const createdOrder = await this.create(
           { ...shared, productId: item.productId, quantity: item.quantity, resaleOfferId: item.resaleOfferId ?? undefined, resaleSource: item.resaleSource ?? undefined } as CreateOrderDto,
           user,
           {
@@ -1012,7 +1013,9 @@ export class OrdersService {
             place,
             checkoutRequestLineId: durableLine?.id,
           },
-        ));
+        );
+        orders.push(createdOrder);
+        newlyCreatedOrders.push(createdOrder);
       } catch (err) {
         failure = err;
         if (durableLine) {
@@ -1035,19 +1038,19 @@ export class OrdersService {
         status: failure || hasUnfinished > 0 ? CheckoutRequestStatus.PARTIAL : CheckoutRequestStatus.COMPLETED,
       });
     }
-    const sellerNotices = await this.notifySellersOfDirectCheckout(orders, {
+    const sellerNotices = await this.notifySellersOfDirectCheckout(newlyCreatedOrders, {
       place,
       buyerName: user?.name ?? null,
       buyerPhone: dto.phone?.trim() || null,
       buyerId: user?.id ?? null,
       lipaReferences: new Map([...proofs].map(([sellerId, proof]) => [sellerId, proof.reference])),
     });
-    if (lipa && orders.length > 0 && dto.phone) {
-      const total = orders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+    if (lipa && newlyCreatedOrders.length > 0 && dto.phone) {
+      const total = newlyCreatedOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
       this.smsService
         .sendSms(
           dto.phone,
-          `KenteXa: Umethibitisha malipo ya TZS ${Math.round(total).toLocaleString('en-US')} kwa Lipa Namba, oda ${orders.map((o) => `#${o.id}`).join(', ')}. Muuzaji ataangalia malipo na kuwasiliana nawe.` +
+          `KenteXa: Umethibitisha malipo ya TZS ${Math.round(total).toLocaleString('en-US')} kwa Lipa Namba, oda ${newlyCreatedOrders.map((o) => `#${o.id}`).join(', ')}. Muuzaji ataangalia malipo na kuwasiliana nawe.` +
             (shared.deliveryAddress ? ` Mahali: ${shared.deliveryAddress}` : ''),
         )
         .catch((e) => console.error('Lipa confirmation SMS failed (non-critical):', e?.message));
