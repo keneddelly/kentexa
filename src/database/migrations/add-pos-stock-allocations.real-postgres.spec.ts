@@ -12,6 +12,7 @@ suite('POS stock allocation migration: real PostgreSQL', () => {
   jest.setTimeout(120000);
   let ds: DataSource;
   const migration = new AddPosStockAllocations1799270000000();
+  const rowsOf = (result: any) => Array.isArray(result?.[0]) ? result[0] : result;
 
   const up = async () => {
     const runner = ds.createQueryRunner();
@@ -182,22 +183,22 @@ suite('POS stock allocation migration: real PostgreSQL', () => {
     // Mirrors the production transaction contract: lock the allocation,
     // create one reversal movement, and mark the allocation reversed atomically.
     const reverse = () => ds.transaction(async (manager) => {
-      const [allocation] = (await manager.query(`
+      const [allocation] = rowsOf(await manager.query(`
         SELECT id, quantity, status FROM public.pos_stock_allocation
         WHERE "orderId"=1 FOR UPDATE
-      `);
+      `));
       if (!allocation || allocation.status === 'reversed') return false;
-      const [movement] = (await manager.query(`
+      const [movement] = rowsOf(await manager.query(`
         INSERT INTO public.inventory_movement
           ("productId",delta,"referenceType","referenceId")
         VALUES (10,$1,'order',1) RETURNING id
-      `, [allocation.quantity]);
+      `, [allocation.quantity]));
       const updated = await manager.query(`
         UPDATE public.pos_stock_allocation
         SET status='reversed', "reversalMovementId"=$2, "reversedAt"=now()
         WHERE id=$1 AND status='active' RETURNING id
       `, [allocation.id, movement.id]);
-      expect(Array.isArray(updated?.[0]) ? updated[0] : updated).toHaveLength(1);
+      expect(rowsOf(updated)).toHaveLength(1);
       return true;
     });
 
