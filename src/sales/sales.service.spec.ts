@@ -237,6 +237,33 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     expect(online.adjustStock).toHaveBeenCalledWith(10, -2, expect.anything(), expect.objectContaining({ floorAtZero: false }));
   });
 
+  it('deducts an activated product from the explicit POS location', async () => {
+    const h = harness();
+    (product as any).workspaceId = 10;
+    h.managerQuery.mockImplementation(async (sql: string) =>
+      sql.includes('pos_product_stock_configuration') ? [{ status: 'active' }] : []);
+    const locationAdjust = jest.fn(async () => ({ movement: { id: 77 }, soldOut: false, appliedDelta: -2 }));
+    (h.service as any).inventory = { adjustStockAtLocationWithMovement: locationAdjust };
+    await h.service.createSale(1, 9, { ...base, amountPaid: 10000, stockLocationId: 33 } as any, { workspaceId: 10 } as any);
+    expect(locationAdjust).toHaveBeenCalledWith(
+      10, -2, expect.anything(), 33, 10,
+      expect.objectContaining({ referenceType: 'sale', locationPurpose: 'pos_sale', floorAtZero: false }),
+    );
+    expect(h.adjustStock).not.toHaveBeenCalled();
+  });
+
+  it('requires a location when a product is activated for location-managed stock', async () => {
+    const h = harness();
+    (product as any).workspaceId = 10;
+    h.managerQuery.mockImplementation(async (sql: string) =>
+      sql.includes('pos_product_stock_configuration') ? [{ status: 'active' }] : []);
+    const locationAdjust = jest.fn();
+    (h.service as any).inventory = { adjustStockAtLocationWithMovement: locationAdjust };
+    await expect(h.service.createSale(1, 9, { ...base, amountPaid: 10000 } as any, { workspaceId: 10 } as any))
+      .rejects.toThrow(/Chagua eneo la stoo/);
+    expect(locationAdjust).not.toHaveBeenCalled();
+  });
+
   it('Deni: needs the customer, leaves the balance owed, and is not "paid in full"', async () => {
     const h = harness();
     await expect(h.service.createSale(1, 9, { ...base, amountPaid: 4000, credit: true } as any)).rejects.toThrow('jina na simu');
