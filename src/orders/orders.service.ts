@@ -4292,6 +4292,7 @@ export class OrdersService {
       shippingMethod?: string;
       notes?: string;
       paymentMethod?: string;
+      stockLocationId?: number;
       paymentRef?: string;
       busCompany?: string;
       busTicketNumber?: string;
@@ -4312,16 +4313,6 @@ export class OrdersService {
       throw new BadRequestException('Product not available');
     if (product.stock < dto.quantity)
       throw new BadRequestException('Insufficient stock');
-
-    // Seller-created manual orders do not yet carry an explicit stock-location selector.
-    // Fail closed for activated/suspended location products until Gate E wires this path.
-    const [locationConfig] = queryRows(await this.repo.manager.query(
-      `SELECT status FROM public.pos_product_stock_configuration WHERE "productId"=$1::int`,
-      [product.id],
-    ));
-    if (locationConfig && locationConfig.status !== 'prepared') {
-      throw new ConflictException('This product uses location-managed stock. Record the seller-created sale through the location-aware POS flow.');
-    }
 
     // I2G: actor identity is the RoleContext's (scope), never the client's commerceProfileId.
     const actorProfileId = scope?.commerceProfileId ?? null;
@@ -4396,19 +4387,38 @@ export class OrdersService {
       workspaceId: orderWorkspaceId,
     } as any);
 
-    const saved = await this.repo.save(order as any);
-
-    // Reduce stock
-    await this.productsService.decreaseStock(
-      product.id,
-      dto.quantity,
-      InventoryMovementReason.MANUAL,
-      { referenceType: 'order', referenceId: saved.id, userId: seller.id },
-    );
-
-    // Generate tracking number
-    const trackingNumber = `KTX-ORD-${saved.id}`;
-    await this.repo.update(saved.id, { trackingNumber });
+    const { saved, stockDepleted } = await this.repo.manager.transaction(async (manager) => {
+      const created = await manager.getRepository(Order).save(order as any) as unknown as Order;
+      const deduction = await this.deductOrderStockWithinTransaction(
+        manager, product.id, dto.quantity, created.id, seller.id,
+        {
+          reason: InventoryMovementReason.MANUAL,
+          stockLocationId: dto.stockLocationId ?? null,
+          requireExplicitLocation: true,
+        },
+      );
+      await manager.getRepository(PosStockAllocation).save(
+        manager.getRepository(PosStockAllocation).create({
+          orderId: created.id,
+          productId: product.id,
+          stockMode: deduction.stockMode,
+          stockLocationId: deduction.stockLocationId,
+          quantity: dto.quantity,
+          deductionMovementId: deduction.movementId,
+          reversalMovementId: null,
+          status: PosStockAllocationStatus.ACTIVE,
+          reversedAt: null,
+          reversalError: null,
+        }),
+      );
+      const trackingNumber = `KTX-ORD-${created.id}`;
+      await manager.getRepository(Order).update(created.id, { trackingNumber });
+      created.trackingNumber = trackingNumber;
+      return { saved: created, stockDepleted: deduction.soldOut };
+    });
+    if (stockDepleted) {
+      await this.productsService.notifyStockDepleted(product.id, product.name, product.sellerId);
+    }
 
     // ── Manual-order payment confirmation ───────────────────────────────
     // Same treatment as createSellerShipment()'s manual-payment flow:
