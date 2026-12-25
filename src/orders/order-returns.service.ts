@@ -276,7 +276,7 @@ export class OrderReturnsService {
 
   async collectReverseReturn(assignmentId: number, actorId: number, role: RoleContext, evidenceRef: string) {
     if (role?.roleType !== AccountRoleType.TRANSPORT_PROVIDER) throw new ForbiddenException('Active transport-provider role required.');
-    this.assertEvidence(evidenceRef);
+    if (evidenceRef != null && String(evidenceRef).trim()) this.assertEvidence(evidenceRef);
     return this.dataSource.transaction(async (manager) => {
       const [assignment] = await manager.query(
         `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",
