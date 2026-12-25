@@ -339,7 +339,7 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
     };
     const managerQuery = jest.fn()
       .mockResolvedValueOnce([{ status: 'active', workspaceId: 9 }])
-      .mockResolvedValueOnce(movement ? [movement] : []);
+      .mockResolvedValueOnce(Array.isArray(movement) ? movement : movement ? [movement] : []);
     const manager: any = {
       query: managerQuery,
       getRepository: () => saleRepo,
