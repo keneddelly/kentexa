@@ -525,6 +525,37 @@ export class PosStockService {
       const [location] = queryRows(await manager.query(`SELECT l.id FROM public.pos_stock_location l JOIN public.pos_outlet o ON o.id=l."outletId" WHERE l.id=$1::int AND l.status='active' AND o.status='active' AND o."workspaceId"=$2::int FOR UPDATE OF l,o`, [fulfilmentId, workspaceId]));
       if (!location) throw new ConflictException('The configured online fulfilment location is no longer active in this workspace.');
       await this.assertLocationStockConsistent(manager, productId, workspaceId, Number(product.stock));
+      // A legacy order can still be cancelled and restore Product.stock through
+      // the shared-stock path. A pending legacy return can likewise restock
+      // without a location allocation. Neither may cross the activation boundary.
+      const [pendingLegacyOrder] = queryRows(await manager.query(`
+        SELECT o.id FROM public."order" o
+         WHERE o."productId"=$1::int AND o.status NOT IN ('cancelled','completed')
+           AND NOT EXISTS (
+             SELECT 1 FROM public.pos_stock_allocation a
+              WHERE a."orderId"=o.id AND a."productId"=$1::int
+                AND a."stockMode"='location_managed' AND a."stockLocationId" IS NOT NULL
+           )
+         ORDER BY o.id ASC LIMIT 1 FOR UPDATE
+      `, [productId]));
+      if (pendingLegacyOrder) {
+        throw new ConflictException(`Resolve legacy order #${Number(pendingLegacyOrder.id)} before activating location-managed stock.`);
+      }
+      const [pendingLegacyReturn] = queryRows(await manager.query(`
+        SELECT r.id FROM public.order_return r
+        JOIN public.order_return_item i ON i."returnId"=r.id
+        JOIN public."order" o ON o.id=r."orderId"
+        WHERE i."productId"=$1::int AND r.status IN ('requested','approved','in_transit','received')
+          AND NOT EXISTS (
+            SELECT 1 FROM public.pos_stock_allocation a
+             WHERE a."orderId"=o.id AND a."productId"=$1::int
+               AND a."stockMode"='location_managed' AND a."stockLocationId" IS NOT NULL
+          )
+        ORDER BY r.id ASC LIMIT 1 FOR UPDATE OF r
+      `, [productId]));
+      if (pendingLegacyReturn) {
+        throw new ConflictException(`Resolve legacy return #${Number(pendingLegacyReturn.id)} before activating location-managed stock.`);
+      }
       const [reconciliation] = queryRows(await manager.query(`
         SELECT "productStock","locationTotal","invalidLocationCount",outcome
           FROM public.pos_stock_reconciliation_event
