@@ -74,6 +74,7 @@ describe('AddOrderReturnLifecycle1800005000000', () => {
     const ddl = executed.join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return');
     expect(ddl).toContain('REFERENCES public."order"(id) ON DELETE RESTRICT');
+    expect(ddl).toContain('"reviewApproved" boolean NOT NULL DEFAULT false');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return_item');
     expect(ddl).toContain("disposition IN ('pending','restock','quarantine','missing')");
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return_custody_event');
