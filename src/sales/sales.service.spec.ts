@@ -29,7 +29,7 @@ describe('SalesService — Cash on Delivery', () => {
         return {};
       },
     };
-    managerQuery = jest.fn(async () => []);
+    managerQuery = jest.fn(async (sql: string) => (/SELECT \"amountPaid\", \"balanceDue\", payments/.test(sql) ? [{ amountPaid: 20_000, balanceDue: 30_000, payments: null }] : []));
     (mockManager as any).query = managerQuery;
     dataSource = { transaction: jest.fn((cb) => cb(mockManager)), query: jest.fn(async () => []), manager: mockManager };
     saleRepo = {
@@ -136,10 +136,20 @@ describe('SalesService — Cash on Delivery', () => {
         receiptNumber: 'KNT-RCP-2026-ABCDE',
       });
 
-      const result = await service.recordCodBalancePayment(1, 5);
+      const result = await service.recordCodBalancePayment(1, 5, 'cash');
 
       expect(result.amountPaid).toBe(50_000);
       expect(result.balanceDue).toBe(0);
+      expect(result.payments).toEqual([
+        { method: SalePaymentMethod.CASH, amount: 20_000, reference: null },
+        { method: 'cash', amount: 30_000, reference: null, kind: 'balance_collection' },
+      ]);
+      expect(managerQuery).toHaveBeenCalledWith(expect.stringContaining('payments = $2::jsonb'), [
+        5, JSON.stringify([
+          { method: SalePaymentMethod.CASH, amount: 20_000, reference: null },
+          { method: 'cash', amount: 30_000, reference: null, kind: 'balance_collection' },
+        ]),
+      ]);
       expect(smsService.sendSms).toHaveBeenCalled();
     });
 
@@ -175,7 +185,7 @@ describe('SalesService — Cash on Delivery', () => {
 
     it('rejects a sale that does not belong to this seller', async () => {
       saleRepo.findOne.mockResolvedValue(null); // findOne is scoped by {id, sellerId} in the real query
-      await expect(service.recordCodBalancePayment(999, 5)).rejects.toThrow(NotFoundException);
+      await expect(service.recordCodBalancePayment(999, 5, 'cash')).rejects.toThrow(NotFoundException);
     });
   });
 });
