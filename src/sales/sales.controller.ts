@@ -66,8 +66,8 @@ export class SalesController {
   // ── POS part 3 (owner approved 2026-11-03): Stoo and Madeni. ──
   @Get('pos/stock')
   async posStockView(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
-    const { sellerId } = await this.till(req, ctx);
-    return this.posStock.stock(sellerId);
+    const { sellerId, scope } = await this.till(req, ctx);
+    return this.posStock.stock(sellerId, scope);
   }
 
   // Gate E: checkout may select any active stock location in the authenticated workspace.
