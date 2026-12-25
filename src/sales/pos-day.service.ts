@@ -154,7 +154,16 @@ export class PosDayService {
     const col = await this.cashierCol();
     const sales = await this.salesOf(sellerId, scope,
       `AND ${col} = $2::int AND COALESCE(s."soldAt", s."createdAt") >= $3::timestamptz`, [userId, sh.openedAt]);
-    const cashSales = Math.round(sales.reduce((sum, s) => sum + saleCash(s), 0) * 100) / 100;
+    // Balance collections are separately ledgered in pos_debt_payment so
+    // they are counted even when the original sale predates this shift. Avoid
+    // counting the same balance_collection tender twice for sales created
+    // during the current shift.
+    const cashSales = Math.round(sales.reduce((sum, s) => {
+      const payments = Array.isArray(s.payments)
+        ? s.payments.filter((payment: any) => payment?.kind !== 'balance_collection')
+        : s.payments;
+      return sum + saleCash({ ...s, payments });
+    }, 0) * 100) / 100;
     const [ex] = await this.db.query(`SELECT COALESCE(SUM(amount), 0) AS cash FROM public.pos_expense
       WHERE "shiftId" = $1::int AND "paidFrom" = 'cash'`, [sh.id]);
     // POS part 3: customer debts paid in cash come in; cash paid to suppliers goes out.
