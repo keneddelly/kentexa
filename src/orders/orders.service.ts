@@ -535,7 +535,7 @@ export class OrdersService {
         );
         if (opts.checkoutRequestLineId) {
           await manager.getRepository(CheckoutRequestLine).update(
-            { id: opts.checkoutRequestLineId, status: CheckoutRequestLineStatus.PENDING },
+            { id: opts.checkoutRequestLineId, status: CheckoutRequestLineStatus.PROCESSING },
             { status: CheckoutRequestLineStatus.CREATED, orderId: created.id, errorCode: null },
           );
         }
@@ -935,6 +935,12 @@ export class OrdersService {
           [row.id, i, lineHash, CheckoutRequestLineStatus.PENDING],
         );
       }
+      await manager.query(
+        `UPDATE checkout_request_line SET status = $2, "updatedAt" = NOW()
+         WHERE "checkoutRequestId" = $1 AND status = $3
+           AND "updatedAt" < NOW() - INTERVAL '10 minutes'`,
+        [Number(row.id), CheckoutRequestLineStatus.PENDING, CheckoutRequestLineStatus.PROCESSING],
+      );
       const lineRows = await lineRepo.find({
         where: { checkoutRequestId: Number(row.id) },
         order: { lineIndex: 'ASC' },
@@ -956,7 +962,20 @@ export class OrdersService {
     const { items, districtId, wardId, checkoutKey, lipaProofs, ...shared } = dto;
     const place = await this.resolveCheckoutPlace(dto.regionId ?? null, districtId ?? null, wardId ?? null);
     if (place) shared.deliveryAddress = place.label;
-    const lines = await this.checkCheckoutItems(items);
+    let lines: { item: CreateCheckoutDto['items'][number]; product: any }[];
+    if (durable) {
+      const pendingItems = items.filter((_, index) => durable.lines[index]?.status !== CheckoutRequestLineStatus.CREATED);
+      const pendingLines = await this.checkCheckoutItems(pendingItems);
+      let pendingCursor = 0;
+      lines = await Promise.all(items.map(async (item, index) => {
+        if (durable.lines[index]?.status === CheckoutRequestLineStatus.CREATED) {
+          return { item, product: await this.productsService.findOne(item.productId) };
+        }
+        return pendingLines[pendingCursor++];
+      }));
+    } else {
+      lines = await this.checkCheckoutItems(items);
+    }
     const lipa = marketplacePaymentMode() === 'cod_lipa' && dto.paymentMethod === CheckoutPaymentMethod.LIPA_NAMBA;
     const proofs = lipa ? this.checkLipaProofs(lines, lipaProofs) : new Map<number, { url: string; reference: string | null }>();
     const orders: any[] = [];
@@ -973,6 +992,16 @@ export class OrdersService {
         orders.push({ ...existing, invoiceNumber: null, batchInfo: null });
         continue;
       }
+      if (durableLine) {
+        const claim = await this.repo.manager.getRepository(CheckoutRequestLine).update(
+          { id: durableLine.id, status: In([CheckoutRequestLineStatus.PENDING, CheckoutRequestLineStatus.FAILED]) },
+          { status: CheckoutRequestLineStatus.PROCESSING, orderId: null, errorCode: null },
+        );
+        if (!claim.affected) {
+          failure = new ConflictException('This checkout line is already being processed. Retry shortly.');
+          break;
+        }
+      }
       try {
         orders.push(await this.create(
           { ...shared, productId: item.productId, quantity: item.quantity, resaleOfferId: item.resaleOfferId ?? undefined, resaleSource: item.resaleSource ?? undefined } as CreateOrderDto,
@@ -988,7 +1017,7 @@ export class OrdersService {
         failure = err;
         if (durableLine) {
           await this.repo.manager.getRepository(CheckoutRequestLine).update(
-            { id: durableLine.id, status: CheckoutRequestLineStatus.PENDING },
+            { id: durableLine.id, status: CheckoutRequestLineStatus.PROCESSING },
             { status: CheckoutRequestLineStatus.FAILED, orderId: null, errorCode: this.checkoutFailureCode(err) },
           );
         }
@@ -998,7 +1027,7 @@ export class OrdersService {
     if (durable) {
       const hasUnfinished = await this.repo.manager.getRepository(CheckoutRequestLine).count({
         where: [
-          { checkoutRequestId: durable.id, status: CheckoutRequestLineStatus.PENDING },
+          { checkoutRequestId: durable.id, status: In([CheckoutRequestLineStatus.PENDING, CheckoutRequestLineStatus.PROCESSING]) },
           { checkoutRequestId: durable.id, status: CheckoutRequestLineStatus.FAILED },
         ],
       });
