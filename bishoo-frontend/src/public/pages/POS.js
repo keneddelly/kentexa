@@ -248,10 +248,10 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           locations: Array.isArray(r?.data?.locations) ? r.data.locations : [],
           managedProductIds: Array.isArray(r?.data?.managedProductIds) ? r.data.managedProductIds.map(Number) : [],
         };
-        await saveSaleLocationOptions(saleLocationScopeKey, next);
-        if (!live) return;
         setSaleLocationOptions(next);
         setStockLocationId((current) => next.locations.some((l) => Number(l.id) === Number(current)) ? current : '');
+        // IndexedDB is a resilience cache, not a prerequisite for an online checkout.
+        await saveSaleLocationOptions(saleLocationScopeKey, next).catch(() => {});
       })
       .catch(async () => {
         const cached = await loadSaleLocationOptions(saleLocationScopeKey).catch(() => ({ locations: [], managedProductIds: [] }));
