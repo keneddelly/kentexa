@@ -83,6 +83,16 @@ Both operations require a UUID `operationKey` and are idempotent for the same pr
 
 The migration is additive and preserves non-reversible audit history. Its startup bound is raised to `1800006000000` in the code branch; the live Render variable is not changed here and must be reviewed separately before any rollout.
 
+## Gate C1 implementation: transactional location receiving
+
+The Gate C1 branch adds `POST /sales/pos/stock/location/receive`, separate from the legacy global-stock receipt endpoint. It requires an inventory-management permission, the authenticated workspace, a selected active location, a UUID operation key, and products already explicitly activated as location-managed. Prepared products are rejected and continue using the legacy stock flow.
+
+For each receipt, the service locks an idempotency key and then locks the product rows in ascending product-ID order. It verifies seller/workspace ownership, active outlet/location membership, supplier ownership, and an existing location balance. In one PostgreSQL transaction it writes the receipt header and line items, increases both the compatibility `Product.stock` total and the selected location balance, updates cost price, and inserts the corresponding purchase inventory movements. Any failed line rolls back the entire multi-product receipt.
+
+A canonical SHA-256 payload hash prevents reuse of the same operation key with changed receipt details. Concurrent retries serialize through a transaction-scoped advisory lock and return the original receipt without applying stock twice. Location receipt amounts are included in the existing supplier-debt calculation.
+
+The feature is intentionally gated on `pos_product_stock_configuration.status = 'active'`. Gate B only prepares configuration; it does not activate products. No existing global receiving, counting, marketplace checkout, or POS sale behaviour is changed by this gate. Activation is deferred until location-aware sale and online order flows are complete.
+
 ## Durable stock-allocation schema now present; runtime contract remains gated
 
 PR #675 now adds `pos_stock_allocation` as a schema/entity foundation. It records order/product identity, stock mode, optional exact location, quantity, the required deduction movement, optional reversal movement, lifecycle status, reversal timestamp, and reversal error text. Database constraints enforce one allocation per order/product, unique deduction/reversal movement references, positive quantity, valid stock-mode/location pairing, and consistent reversed-state fields. Foreign keys protect the order, product, location, and movement history.
