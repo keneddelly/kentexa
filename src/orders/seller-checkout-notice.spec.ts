@@ -212,6 +212,10 @@ function setup(opts: { sellerPhone?: string | null; storeWhatsApp?: string | nul
         return [];
       }
       if (/SELECT id, "payloadHash", status FROM checkout_request/.test(sql)) return requestRow ? [{ ...requestRow }] : [];
+      if (/SELECT id FROM checkout_request_line/.test(sql)) {
+        const line = durableLines.find((x) => x.id === params[0] && x.status === params[1] && x.claimToken === params[2]);
+        return line ? [{ id: line.id }] : [];
+      }
       if (/INSERT INTO checkout_request_line/.test(sql)) {
         if (!durableLines.some((line) => line.checkoutRequestId === params[0] && line.lineIndex === params[1])) {
           durableLines.push({ id: durableLines.length + 1, checkoutRequestId: params[0], lineIndex: params[1], lineHash: params[2], status: params[3], claimToken: null, orderId: null, errorCode: null });
