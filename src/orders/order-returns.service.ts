@@ -140,7 +140,7 @@ export class OrderReturnsService {
         throw new ConflictException('Return is no longer awaiting review.');
       }
       await manager.query(
-        `UPDATE public.order_return SET status=$2,"approvedByUserId"=$3,"approvedAt"=now(),
+        `UPDATE public.order_return SET status=$2,"reviewedByUserId"=$3,"reviewedAt"=now(),
           "inspectionNote"=$4,"updatedAt"=now() WHERE id=$1`,
         [returnId, approve ? OrderReturnStatus.APPROVED : OrderReturnStatus.REJECTED, actorId, note?.trim() || null],
       );
