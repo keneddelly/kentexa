@@ -160,6 +160,22 @@ export class OrderReturnsService {
     });
   }
 
+  async getMyReverseCarrierAssignments(role: RoleContext, status?: string) {
+    if (role?.roleType !== AccountRoleType.TRANSPORT_PROVIDER) throw new ForbiddenException('Active transport-provider role required.');
+    const allowed = ['offered', 'accepted', 'declined', 'collected', 'in_transit', 'delivered', 'cancelled'];
+    const filter = status?.trim();
+    if (filter && !allowed.includes(filter)) throw new BadRequestException('Unknown reverse assignment status.');
+    return this.dataSource.query(
+      `SELECT a.*, r.status AS "returnStatus", r.reason, r."buyerId", r."sellerId",
+              r."orderId", r."parcelId"
+         FROM public.order_return_transport_assignment a
+         JOIN public.order_return r ON r.id=a."returnId"
+        WHERE a."providerId"=$1 AND ($2::varchar IS NULL OR a.status=$2)
+        ORDER BY a."createdAt" DESC, a.id DESC`,
+      [Number(role.profileId), filter || null],
+    );
+  }
+
   async assignReverseCarrier(returnId: number, providerId: number, actorId: number, role: RoleContext, hubId?: number, note?: string) {
     this.assertAdmin(role);
     if (!Number.isSafeInteger(providerId) || providerId < 1) throw new BadRequestException('A valid transport provider is required.');
