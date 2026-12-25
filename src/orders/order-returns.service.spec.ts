@@ -25,6 +25,26 @@ describe('OrderReturnsService safety gates', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
+  it('rejects free-text custody evidence instead of accepting an arbitrary reference', async () => {
+    await expect(service.markInTransit(
+      1, 99, { roleType: AccountRoleType.ADMIN } as any, 'evidence-ref-123',
+    )).rejects.toBeInstanceOf(BadRequestException);
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects non-HTTPS or non-Cloudinary evidence URLs', async () => {
+    for (const value of [
+      'http://res.cloudinary.com/kentexa/image/upload/returns/proof.jpg',
+      'https://example.com/returns/proof.jpg',
+      'https://res.cloudinary.com.evil.example/kentexa/image/upload/returns/proof.jpg',
+    ]) {
+      await expect(service.markInTransit(
+        1, 99, { roleType: AccountRoleType.ADMIN } as any, value,
+      )).rejects.toBeInstanceOf(BadRequestException);
+    }
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
   it('blocks dispatch for agents until a verified reverse assignment exists', async () => {
     await expect(service.markInTransit(1, 2, { roleType: AccountRoleType.AGENT } as any, 'evidence-ref-123'))
       .rejects.toBeInstanceOf(ConflictException);
@@ -103,14 +123,14 @@ describe('OrderReturnsService safety gates', () => {
     };
     dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
     await service.collectReverseReturn(
-      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any, 'https://cdn.kentexa.com/return-proof/8.jpg',
+      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any, 'https://res.cloudinary.com/kentexa/image/upload/returns/8.jpg',
     );
     expect(String(manager.query.mock.calls[2][0])).toContain("status='collected'");
     expect(String(manager.query.mock.calls[3][0])).toContain("status='in_transit'");
     expect(manager.query.mock.calls[4][1]).toEqual([
       7, 'reverse_carrier_collected', 'reverse-collect:8', 'buyer', 'transport', 501,
       AccountRoleType.TRANSPORT_PROVIDER, 'Carrier physically collected return.',
-      'https://cdn.kentexa.com/return-proof/8.jpg', null, 8, 21, 44,
+      'https://res.cloudinary.com/kentexa/image/upload/returns/8.jpg', null, 8, 21, 44,
     ]);
   });
 
@@ -125,13 +145,13 @@ describe('OrderReturnsService safety gates', () => {
     };
     dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
     await service.deliverReverseReturn(
-      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any, 'https://cdn.kentexa.com/return-proof/8-delivered.jpg',
+      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any, 'https://res.cloudinary.com/kentexa/image/upload/returns/8-delivered.jpg',
     );
     expect(String(manager.query.mock.calls[2][0])).toContain("status='delivered'");
     expect(manager.query.mock.calls[3][1]).toEqual([
       7, 'reverse_carrier_delivered_to_seller', 'reverse-deliver:8', 'transport', 'seller', 501,
       AccountRoleType.TRANSPORT_PROVIDER, 'Carrier reports delivery; seller confirmation is still required.',
-      'https://cdn.kentexa.com/return-proof/8-delivered.jpg', 3, 8, 44, 44, 30,
+      'https://res.cloudinary.com/kentexa/image/upload/returns/8-delivered.jpg', 3, 8, 44, 44, 30,
     ]);
   });
 
@@ -164,7 +184,7 @@ describe('OrderReturnsService safety gates', () => {
     };
     dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
     await expect(service.confirmSellerReceipt(
-      7, 30, 30, 'https://cdn.kentexa.com/return-proof/seller-receipt.jpg',
+      7, 30, 30, 'https://res.cloudinary.com/kentexa/image/upload/returns/seller-receipt.jpg',
     )).rejects.toBeInstanceOf(ConflictException);
     expect(manager.query).toHaveBeenCalledTimes(2);
   });
@@ -175,7 +195,7 @@ describe('OrderReturnsService safety gates', () => {
     };
     dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
     await expect(service.confirmSellerReceipt(
-      7, 31, 31, 'https://cdn.kentexa.com/return-proof/seller-receipt.jpg',
+      7, 31, 31, 'https://res.cloudinary.com/kentexa/image/upload/returns/seller-receipt.jpg',
     )).rejects.toBeInstanceOf(ForbiddenException);
     expect(manager.query).toHaveBeenCalledTimes(1);
   });
