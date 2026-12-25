@@ -47,3 +47,37 @@ test('Maeneo loads the authenticated workspace stock-location overview', async (
   expect(screen.getByText('Hali ya bidhaa: Imeandaliwa')).toBeInTheDocument();
   expect(screen.getByText('Rafu kuu: 4')).toBeInTheDocument();
 });
+
+
+test('location stock receipt sends the selected location and active product', async () => {
+  const overview = { locations: [{ id: 9, name: 'Rafu kuu', code: 'MAIN', status: 'active', outletName: 'Duka' }],
+    configurations: [{ productId: 1, productName: 'Mafuta ya kupikia 1L', status: 'active', productStock: 4,
+      balances: [{ stockLocationId: 9, quantity: 4 }] }] };
+  api.get.mockImplementation((url) => Promise.resolve({ data: url === '/sales/pos/stock/location/overview' ? overview : { ready: true, low: [], suppliers: [] } }));
+  api.post.mockResolvedValue({ data: { id: 22 } });
+  await act(async () => { render(<PosStock products={products} onClose={jest.fn()} />); });
+  fireEvent.click(screen.getByRole('tab', { name: 'Pokea eneo' }));
+  await act(async () => {});
+  fireEvent.change(screen.getByLabelText('Eneo la kupokea mzigo'), { target: { value: '9' } });
+  fireEvent.change(screen.getByLabelText('Bidhaa ya kupokea eneo'), { target: { value: '1' } });
+  fireEvent.change(screen.getByLabelText('Idadi ya kupokea eneo'), { target: { value: '5' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Hifadhi mapokezi ya eneo' })); });
+  expect(api.post).toHaveBeenCalledWith('/sales/pos/stock/location/receive', expect.objectContaining({
+    stockLocationId: 9, items: [{ productId: 1, qty: 5, unitCost: 0 }],
+  }));
+});
+
+test('location transfer rejects identical source and destination through the UI', async () => {
+  const overview = { locations: [
+    { id: 9, name: 'Rafu kuu', code: 'MAIN', status: 'active', outletName: 'Duka' },
+    { id: 10, name: 'Ghala', code: 'WH', status: 'active', outletName: 'Duka' },
+  ], configurations: [{ productId: 1, productName: 'Mafuta ya kupikia 1L', status: 'active', productStock: 4, balances: [] }] };
+  api.get.mockImplementation((url) => Promise.resolve({ data: url === '/sales/pos/stock/location/overview' ? overview : { ready: true, low: [], suppliers: [] } }));
+  await act(async () => { render(<PosStock products={products} onClose={jest.fn()} />); });
+  fireEvent.click(screen.getByRole('tab', { name: 'Hamisha' }));
+  await act(async () => {});
+  fireEvent.change(screen.getByLabelText('Bidhaa ya kuhamisha'), { target: { value: '1' } });
+  fireEvent.change(screen.getByLabelText('Eneo chanzo'), { target: { value: '9' } });
+  expect(screen.getByLabelText('Eneo lengwa')).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Thibitisha uhamisho' })).toBeDisabled();
+});
