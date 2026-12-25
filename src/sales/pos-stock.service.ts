@@ -525,6 +525,18 @@ export class PosStockService {
       const [location] = queryRows(await manager.query(`SELECT l.id FROM public.pos_stock_location l JOIN public.pos_outlet o ON o.id=l."outletId" WHERE l.id=$1::int AND l.status='active' AND o.status='active' AND o."workspaceId"=$2::int FOR UPDATE OF l,o`, [fulfilmentId, workspaceId]));
       if (!location) throw new ConflictException('The configured online fulfilment location is no longer active in this workspace.');
       await this.assertLocationStockConsistent(manager, productId, workspaceId, Number(product.stock));
+      const [reconciliation] = queryRows(await manager.query(`
+        SELECT "productStock","locationTotal","invalidLocationCount",outcome
+          FROM public.pos_stock_reconciliation_event
+         WHERE "productId"=$1::int AND "workspaceId"=$2::int AND "eventType"='reconcile'
+         ORDER BY "createdAt" DESC,id DESC LIMIT 1 FOR UPDATE
+      `, [productId, workspaceId]));
+      if (!reconciliation || reconciliation.outcome !== 'balanced' ||
+          Number(reconciliation.productStock) !== Number(product.stock) ||
+          Number(reconciliation.locationTotal) !== Number(product.stock) ||
+          Number(reconciliation.invalidLocationCount) !== 0) {
+        throw new ConflictException('Run a successful stock reconciliation after the latest stock changes before activation.');
+      }
       const [event] = queryRows(await manager.query(`INSERT INTO public.pos_product_stock_activation_event ("productId","workspaceId","operationKey","stockSnapshot","onlineFulfilmentLocationId","actorUserId") VALUES ($1::int,$2::int,$3::uuid,$4::int,$5::int,$6::int) RETURNING id`, [productId, workspaceId, operationKey, Number(product.stock), fulfilmentId, userId]));
       await manager.query(`UPDATE public.pos_product_stock_configuration SET status='active',"updatedAt"=now() WHERE "productId"=$1::int AND "workspaceId"=$2::int AND status='prepared'`, [productId, workspaceId]);
       return { idempotentReplay: false, activated: true, productId, onlineFulfilmentLocationId: fulfilmentId, quantity: Number(product.stock), auditEventId: Number(event.id) };
