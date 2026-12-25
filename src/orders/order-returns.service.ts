@@ -523,8 +523,22 @@ export class OrderReturnsService {
 
   private assertEvidence(evidenceRef?: string) {
     const value = String(evidenceRef || '').trim();
-    if (value.length < 8 || value.length > 128) {
-      throw new BadRequestException('A valid custody evidence reference is required.');
+    if (value.length > 2048) {
+      throw new BadRequestException('Custody evidence must be an uploaded Kentexa image URL.');
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(value);
+    } catch {
+      throw new BadRequestException('Custody evidence must be an uploaded Kentexa image URL.');
+    }
+    // /upload/images returns Cloudinary secure_url values. Do not accept free
+    // text, arbitrary external URLs, private payment-proof IDs, or caller paths.
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'res.cloudinary.com' ||
+        parsed.username || parsed.password || parsed.port ||
+        !/^\\/[a-zA-Z0-9_-]+\\/image\\/upload\\/.test(parsed.pathname) ||
+        !/\\.(?:jpe?g|png|webp|heic|heif)$/i.test(parsed.pathname)) {
+      throw new BadRequestException('Custody evidence must be an uploaded Kentexa image URL.');
     }
   }
 
