@@ -1,4 +1,6 @@
 import { AddEsterDiscoveryMetadata1799900000000 } from './migrations/1799900000000-AddEsterDiscoveryMetadata';
+import { AddPosStockAllocations1799270000000 } from './migrations/1799270000000-AddPosStockAllocations';
+import { AddDurableCheckoutRequests1800004000000 } from './migrations/1800004000000-AddDurableCheckoutRequests';
 import {
   parseUpperBound,
   migrationTimestamp,
@@ -66,6 +68,25 @@ describe('run-migrations-direct — bounded selection', () => {
     ])('rejects a malformed bound: %s ("%s")', (_label, raw) => {
       expect(() => parseUpperBound(raw)).toThrow(/malformed/);
     });
+  });
+
+  it('keeps the production startup migration bound aligned with the newest POS schema migration', () => {
+    const packageJson = require('../../package.json');
+    const startProd = String(packageJson.scripts['start:prod']);
+    const match = startProd.match(/MIGRATION_RUN_UPTO=\\$\\{MIGRATION_RUN_UPTO:-(\\d+)\\}/);
+    expect(match?.[1]).toBe('1800004000000');
+
+    const migrations = [
+      new AddPosStockAllocations1799270000000(),
+      new AddDurableCheckoutRequests1800004000000(),
+    ].map((instance: any) => ({
+      instance,
+      name: instance.name,
+      timestamp: migrationTimestamp(instance),
+    }));
+    const selected = selectMigrations(migrations, Number(match![1]));
+    expect(selected.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000]);
+    expect(selected.excluded).toHaveLength(0);
   });
 
   describe('selectMigrations()', () => {
