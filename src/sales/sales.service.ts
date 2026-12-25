@@ -691,17 +691,17 @@ export class SalesService {
       byChannel[s.channel] = (byChannel[s.channel] || 0) + Number(s.total);
       const tenderRows = Array.isArray(s.payments) ? s.payments : null;
       if (tenderRows?.length) {
+        let cashTender = 0;
         for (const tender of tenderRows) {
           const method = String(tender?.method || '');
           const amount = Number(tender?.amount);
-          if (PAY_METHODS.includes(method) && Number.isFinite(amount) && amount > 0) {
-            // Change is returned to the customer, so it must not inflate the cash tender total.
-            const netAmount = method === SalePaymentMethod.CASH
-              ? Math.max(0, amount - Math.min(amount, Number(s.changeDue || 0)))
-              : amount;
-            byPaymentMethod[method] = (byPaymentMethod[method] || 0) + netAmount;
-          }
+          if (!PAY_METHODS.includes(method) || !Number.isFinite(amount) || amount <= 0) continue;
+          if (method === SalePaymentMethod.CASH) cashTender += amount;
+          else byPaymentMethod[method] = (byPaymentMethod[method] || 0) + amount;
         }
+        // Change is returned to the customer; subtract it once from aggregate cash, not each cash part.
+        const netCash = Math.max(0, cashTender - Number(s.changeDue || 0));
+        if (netCash > 0) byPaymentMethod[SalePaymentMethod.CASH] = (byPaymentMethod[SalePaymentMethod.CASH] || 0) + netCash;
       } else if (Number(s.amountPaid) > 0) {
         // Legacy sale without split-tender history: report only money actually received.
         const netPaid = Math.max(0, Number(s.amountPaid) - Number(s.changeDue || 0));
