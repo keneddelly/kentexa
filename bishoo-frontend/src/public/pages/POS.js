@@ -783,6 +783,9 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
             <span>Chenji {tzs(totals.change)}</span>
           </div>
           {!online || offlineBoot ? <span style={{ fontSize: 13, color: AMBER }}>Hakuna mtandao: mauzo yatahifadhiwa hapa na kutumwa mtandao ukirudi.</span> : null}
+          {(!online || offlineBoot) && saleLocationOptionsKnownFor === saleLocationScopeKey
+            ? <span data-testid="pos-offline-stock-ready" style={{ fontSize: 12, color: MUTED }}>Taarifa za stoo zimehakikiwa kwa akaunti hii.</span>
+            : null}
           <button type="button" data-testid="pos-confirm" onClick={confirm} disabled={submitting}
             style={{ height: 58, borderRadius: 29, border: 'none', background: BLUE, color: '#fff', fontSize: 18, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
             {submitting ? 'Inahifadhi' : 'Kamilisha mauzo'}
