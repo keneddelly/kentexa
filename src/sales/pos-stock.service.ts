@@ -449,6 +449,39 @@ export class PosStockService {
     });
   }
 
+  /** Activate location stock only after explicit preparation, fulfilment selection and a locked reconciliation. */
+  async activateLocationProduct(sellerId: number, userId: number, body: any, scope?: SellerScope) {
+    await this.assertLocationTablesReady();
+    const workspaceId = Number(scope?.workspaceId);
+    const productId = Number(body?.productId);
+    const operationKey = this.locationOperationKey(body?.operationKey);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0 || !Number.isSafeInteger(productId) || productId <= 0) {
+      throw new BadRequestException('Choose a valid workspace and product for activation.');
+    }
+    return this.db.transaction(async (manager) => {
+      const [product] = queryRows(await manager.query(`SELECT id,stock,"sellerId","workspaceId", "isActive" FROM public.product WHERE id=$1::int FOR UPDATE`, [productId]));
+      if (!product) throw new NotFoundException('Product not found.');
+      if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+        throw new ForbiddenException('Product does not belong to this seller workspace.');
+      }
+      if (product.isActive === false) throw new ConflictException('An inactive product cannot be activated for location stock.');
+      const [configuration] = queryRows(await manager.query(`SELECT status,"onlineFulfilmentLocationId" FROM public.pos_product_stock_configuration WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE`, [productId, workspaceId]));
+      if (!configuration) throw new ConflictException('Prepare this product for location stock before activation.');
+      const [prior] = queryRows(await manager.query(`SELECT id FROM public.pos_product_stock_activation_event WHERE "productId"=$1::int AND "operationKey"=$2::uuid FOR UPDATE`, [productId, operationKey]));
+      if (prior && configuration.status === 'active') return { idempotentReplay: true, activated: true, productId, auditEventId: Number(prior.id) };
+      if (configuration.status === 'active') throw new ConflictException('Product is already active under location stock authority.');
+      if (configuration.status !== 'prepared') throw new ConflictException('Only a prepared product can be activated.');
+      const fulfilmentId = Number(configuration.onlineFulfilmentLocationId);
+      if (!Number.isSafeInteger(fulfilmentId) || fulfilmentId <= 0) throw new ConflictException('Select an online fulfilment location before activation.');
+      const [location] = queryRows(await manager.query(`SELECT l.id FROM public.pos_stock_location l JOIN public.pos_outlet o ON o.id=l."outletId" WHERE l.id=$1::int AND l.status='active' AND o.status='active' AND o."workspaceId"=$2::int FOR UPDATE OF l,o`, [fulfilmentId, workspaceId]));
+      if (!location) throw new ConflictException('The configured online fulfilment location is no longer active in this workspace.');
+      await this.assertLocationStockConsistent(manager, productId, workspaceId, Number(product.stock));
+      const [event] = queryRows(await manager.query(`INSERT INTO public.pos_product_stock_activation_event ("productId","workspaceId","operationKey","stockSnapshot","onlineFulfilmentLocationId","actorUserId") VALUES ($1::int,$2::int,$3::uuid,$4::int,$5::int,$6::int) RETURNING id`, [productId, workspaceId, operationKey, Number(product.stock), fulfilmentId, userId]));
+      await manager.query(`UPDATE public.pos_product_stock_configuration SET status='active',"updatedAt"=now() WHERE "productId"=$1::int AND "workspaceId"=$2::int AND status='prepared'`, [productId, workspaceId]);
+      return { idempotentReplay: false, activated: true, productId, onlineFulfilmentLocationId: fulfilmentId, quantity: Number(product.stock), auditEventId: Number(event.id) };
+    });
+  }
+
   async receiveAtLocation(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.assertLocationReceivingTablesReady();
     const workspaceId = Number(scope?.workspaceId);
