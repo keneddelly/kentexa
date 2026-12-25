@@ -46,8 +46,32 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
   const [counts, setCounts] = useState({});
   const [reason, setReason] = useState('');
   const [cq, setCq] = useState('');
+  const [locationOverview, setLocationOverview] = useState({ locations: [], configurations: [] });
+  const [locationProductId, setLocationProductId] = useState('');
+  const [locationId, setLocationId] = useState('');
 
   const load = () => Promise.resolve(api.get('/sales/pos/stock')).then((r) => setInfo(r?.data || null)).catch(() => setInfo(null));
+  const loadLocations = () => Promise.resolve(api.get('/sales/pos/stock/location/overview'))
+    .then((r) => setLocationOverview(r?.data || { locations: [], configurations: [] }))
+    .catch((e) => { setError(e?.response?.data?.message || 'Imeshindikana kupakia maeneo ya stoo.'); });
+  const operationKey = () => {
+    if (!globalThis.crypto?.randomUUID) throw new Error('Simu hii haiwezi kutengeneza kitambulisho salama cha operesheni.');
+    return globalThis.crypto.randomUUID();
+  };
+  const selectedLocationProduct = products.find((p) => String(p.id) === String(locationProductId));
+  const selectedLocationConfig = locationOverview.configurations.find((x) => String(x.productId) === String(locationProductId));
+  const activeLocations = locationOverview.locations.filter((x) => x.status === 'active');
+  const runLocationAction = async (url, body, success) => {
+    setBusy(true); setError(''); setDone('');
+    try {
+      await api.post(url, body);
+      setDone(success);
+      await loadLocations();
+      await load();
+      onStockChanged?.([]);
+    } catch (e) { setError(e?.response?.data?.message || e?.message || 'Imeshindikana. Jaribu tena.'); }
+    finally { setBusy(false); }
+  };
   useEffect(() => { load(); }, []);
 
   const hits = useMemo(() => findProducts(products, q), [products, q]);
@@ -95,10 +119,10 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
         </div>
         {info && !info.ready && <p style={{ margin: 0, color: MUTED }}>Stoo bado haijawashwa.</p>}
         <nav role="tablist" style={{ display: 'flex', borderBottom: `1px solid ${LINE}` }}>
-          {[['receive', 'Pokea mzigo'], ['count', 'Hesabu stoo'], ['low', `Zinakaribia kuisha${info?.low?.length ? ` ${info.low.length}` : ''}`]].map(([k, l]) => {
+          {[['receive', 'Pokea mzigo'], ['count', 'Hesabu stoo'], ['locations', 'Maeneo'], ['low', `Zinakaribia kuisha${info?.low?.length ? ` ${info.low.length}` : ''}`]].map(([k, l]) => {
             const on = tab === k;
             return (
-              <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { setTab(k); setError(''); setDone(''); }}
+              <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { setTab(k); setError(''); setDone(''); if (k === 'locations') loadLocations(); }}
                 style={{ flex: 1, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: '10px 0 0', display: 'flex', flexDirection: 'column',
                   alignItems: 'center', fontSize: 14, fontWeight: on ? 800 : 600, color: on ? INK : MUTED }}>
                 {l}<span style={{ marginTop: 10, height: 4, width: 40, borderRadius: 2, background: on ? BLUE : 'transparent' }} />
@@ -164,6 +188,69 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
               <>
                 <input aria-label="Sababu ya tofauti" placeholder="Sababu ya tofauti (mf. zimeharibika, hesabu ya mwezi)" value={reason} onChange={(e) => setReason(e.target.value)} style={input} />
                 <button type="button" data-testid="stock-count-save" onClick={saveCount} disabled={busy} style={pill(true, busy)}>Hifadhi hesabu ({changed.length})</button>
+              </>
+            )}
+          </section>
+        )}
+
+        {tab === 'locations' && (
+          <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <p style={{ margin: 0, color: MUTED, fontSize: 14 }}>
+              Andaa bidhaa kwa ufuatiliaji wa stoo kwa kila eneo. Bidhaa haitahamia kwenye mfumo mpya wa stoo mpaka uhakiki na uwashe mwenyewe.
+            </p>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 700 }}>
+              Bidhaa
+              <select aria-label="Bidhaa ya eneo la stoo" value={locationProductId} onChange={(e) => setLocationProductId(e.target.value)} style={input}>
+                <option value="">Chagua bidhaa</option>
+                {products.map((p) => <option key={p.id} value={p.id}>{p.name} · Ipo {p.stock}</option>)}
+              </select>
+            </label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 700 }}>
+              Eneo la stoo
+              <select aria-label="Eneo la stoo" value={locationId} onChange={(e) => setLocationId(e.target.value)} style={input}>
+                <option value="">Chagua eneo</option>
+                {activeLocations.map((l) => <option key={l.id} value={l.id}>{l.outletName} · {l.name} ({l.code})</option>)}
+              </select>
+            </label>
+            {selectedLocationConfig && (
+              <div style={{ border: `1px solid ${EDGE}`, borderRadius: 10, padding: 12, display: 'grid', gap: 6 }}>
+                <b>Hali ya bidhaa: {selectedLocationConfig.status === 'active' ? 'Imewezeshwa' : 'Imeandaliwa'}</b>
+                <span style={{ color: MUTED, fontSize: 14 }}>Jumla ya bidhaa: {selectedLocationConfig.productStock}</span>
+                {(selectedLocationConfig.balances || []).map((b) => {
+                  const loc = locationOverview.locations.find((x) => x.id === b.stockLocationId);
+                  return <span key={b.stockLocationId} style={{ fontSize: 14 }}>{loc?.name || `Eneo #${b.stockLocationId}`}: {b.quantity}</span>;
+                })}
+                {selectedLocationConfig.onlineFulfilmentLocationId && <span style={{ fontSize: 14 }}>Eneo la oda za mtandaoni: #{selectedLocationConfig.onlineFulfilmentLocationId}</span>}
+              </div>
+            )}
+            {!locationOverview.locations.length && <p style={{ margin: 0, color: MUTED }}>Hakuna eneo la stoo lililowekwa kwenye biashara hii. Tengeneza eneo kwanza kwenye mipangilio ya biashara.</p>}
+            {selectedLocationProduct && !selectedLocationConfig && (
+              <button type="button" disabled={busy || !locationId} onClick={() => {
+                try { runLocationAction('/sales/pos/stock/location/bootstrap', {
+                  productId: Number(locationProductId), stockLocationId: Number(locationId), operationKey: operationKey(),
+                }, 'Bidhaa imeandaliwa kwa ufuatiliaji wa maeneo.'); }
+                catch (e) { setError(e.message); }
+              }} style={pill(true, busy || !locationId)}>Andaa bidhaa</button>
+            )}
+            {selectedLocationConfig?.status === 'prepared' && (
+              <>
+                <button type="button" disabled={busy} onClick={() => {
+                  try { runLocationAction('/sales/pos/stock/location/reconcile', {
+                    productId: Number(locationProductId), operationKey: operationKey(),
+                  }, 'Uhakiki wa stoo umerekodiwa.'); }
+                  catch (e) { setError(e.message); }
+                }} style={pill(false, busy)}>Hakikisha uwiano wa stoo</button>
+                <button type="button" disabled={busy || !locationId} onClick={() => runLocationAction(
+                  '/sales/pos/stock/location/online-fulfilment',
+                  { productId: Number(locationProductId), stockLocationId: Number(locationId) },
+                  'Eneo la kutimiza oda za mtandaoni limehifadhiwa.',
+                )} style={pill(false, busy || !locationId)}>Weka eneo la oda za mtandaoni</button>
+                <button type="button" disabled={busy || !selectedLocationConfig.onlineFulfilmentLocationId} onClick={() => {
+                  try { runLocationAction('/sales/pos/stock/location/activate', {
+                    productId: Number(locationProductId), operationKey: operationKey(),
+                  }, 'Bidhaa imewashwa kwenye ufuatiliaji wa stoo kwa maeneo.'); }
+                  catch (e) { setError(e.message); }
+                }} style={pill(true, busy || !selectedLocationConfig.onlineFulfilmentLocationId)}>Washa ufuatiliaji wa maeneo</button>
               </>
             )}
           </section>
