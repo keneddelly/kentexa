@@ -778,9 +778,11 @@ export class SalesService {
     for (const o of onlineOrdersToday) {
       byChannel.kentexa_online += Number(o.totalAmount || 0);
       itemsSoldToday += o.quantity;
-      // Online Order has no immutable sale-time cost snapshot yet. Do not mix
-      // today's mutable Product.costPrice into a historical dashboard margin.
-      costOfGoodsComplete = false;
+      if (o.costPriceSnapshot == null) {
+        costOfGoodsComplete = false;
+      } else {
+        costOfGoodsToday += Number(o.costPriceSnapshot) * Number(o.quantity || 0);
+      }
     }
 
     const grossSales = byChannel.local_pos + byChannel.manual + byChannel.kentexa_online;
