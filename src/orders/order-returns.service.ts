@@ -17,11 +17,16 @@ export class OrderReturnsService {
 
   async getReturnForActor(returnId: number, actorId: number, role?: RoleContext) {
     const [access] = await this.dataSource.query(
-      `SELECT "buyerId","sellerId" FROM public.order_return WHERE id=$1`, [returnId],
+      `SELECT r."buyerId",r."sellerId",
+              EXISTS (SELECT 1 FROM public.order_return_transport_assignment a
+                       WHERE a."returnId"=r.id AND a."providerId"=$2) AS "isAssignedCarrier"
+         FROM public.order_return r WHERE r.id=$1`, [returnId, Number(role?.profileId) || 0],
     );
     if (!access) throw new NotFoundException('Return not found');
     const isPlatformOperator = role?.roleType === AccountRoleType.ADMIN || role?.roleType === AccountRoleType.MANAGER;
-    if (!isPlatformOperator && Number(access.buyerId) !== actorId && Number(access.sellerId) !== actorId) {
+    const isAssignedCarrier = role?.roleType === AccountRoleType.TRANSPORT_PROVIDER && access.isAssignedCarrier === true;
+    if (!isPlatformOperator && !isAssignedCarrier &&
+        Number(access.buyerId) !== actorId && Number(access.sellerId) !== actorId) {
       throw new ForbiddenException('Access denied.');
     }
     const [result] = await this.dataSource.query(
