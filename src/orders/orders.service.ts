@@ -1020,8 +1020,8 @@ export class OrdersService {
         orders.push({ ...existing, invoiceNumber: null, batchInfo: null });
         continue;
       }
+      const claimToken = durableLine ? randomBytes(16).toString('hex') : undefined;
       if (durableLine) {
-        const claimToken = randomBytes(16).toString('hex');
         const claim = await this.repo.manager.getRepository(CheckoutRequestLine).update(
           { id: durableLine.id, status: In([CheckoutRequestLineStatus.PENDING, CheckoutRequestLineStatus.FAILED]) },
           { status: CheckoutRequestLineStatus.PROCESSING, claimToken, orderId: null, errorCode: null },
@@ -1040,7 +1040,7 @@ export class OrdersService {
             lipaProof: proofs.get(product.seller?.id) ?? null,
             place,
             checkoutRequestLineId: durableLine?.id,
-            checkoutRequestClaimToken: durableLine ? claimToken : undefined,
+            checkoutRequestClaimToken: claimToken,
           },
         );
         orders.push(createdOrder);
