@@ -5,6 +5,8 @@ import { AddPosLocationReceiving1800007000000 } from './1800007000000-AddPosLoca
 import { AddPosLocationCountsAndTransfers1800008000000 } from './1800008000000-AddPosLocationCountsAndTransfers';
 import { ConfigurePosOnlineFulfilmentLocation1800009000000 } from './1800009000000-ConfigurePosOnlineFulfilmentLocation';
 import { AddPosStockAllocations1799270000000 } from './1799270000000-AddPosStockAllocations';
+import { AddSaleItemCostPriceSnapshot1800011000000 } from './1800011000000-AddSaleItemCostPriceSnapshot';
+import { AddOrderCostPriceSnapshot1800012000000 } from './1800012000000-AddOrderCostPriceSnapshot';
 import { migrationTimestamp, selectMigrations } from '../run-migrations-direct';
 
 describe('AddDurableCheckoutRequests1800004000000', () => {
@@ -39,7 +41,7 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     const packageJson = require('../../../package.json');
     const startProd = String(packageJson.scripts['start:prod']);
     const bound = startProd.match(/MIGRATION_RUN_UPTO:-(\d+)/)?.[1];
-    expect(bound).toBe('1800009000000');
+    expect(bound).toBe('1800012000000');
 
     const migrations = [
       new AddPosStockAllocations1799270000000(),
@@ -49,13 +51,15 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
       new AddPosLocationReceiving1800007000000(),
       new AddPosLocationCountsAndTransfers1800008000000(),
       new ConfigurePosOnlineFulfilmentLocation1800009000000(),
+      new AddSaleItemCostPriceSnapshot1800011000000(),
+      new AddOrderCostPriceSnapshot1800012000000(),
     ].map((instance: any) => ({
       instance,
       name: instance.name,
       timestamp: migrationTimestamp(instance),
     }));
     const selection = selectMigrations(migrations, Number(bound));
-    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000, 1800005000000, 1800006000000, 1800007000000, 1800008000000, 1800009000000]);
+    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000, 1800005000000, 1800006000000, 1800007000000, 1800008000000, 1800009000000, 1800011000000, 1800012000000]);
     expect(selection.excluded).toHaveLength(0);
   });
 
@@ -69,7 +73,9 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(() => guard.assertMinimumMigrationBound('1800006000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(() => guard.assertMinimumMigrationBound('1800007000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(() => guard.assertMinimumMigrationBound('1800008000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800009000000')).toBe(1800009000000);
+    expect(() => guard.assertMinimumMigrationBound('1800009000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(() => guard.assertMinimumMigrationBound('1800011000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(guard.assertMinimumMigrationBound('1800012000000')).toBe(1800012000000);
   });
 
   it('blocks destructive rollback of checkout history', async () => {
