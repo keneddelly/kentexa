@@ -4,6 +4,7 @@ import { OrdersService } from './orders.service';
 import { LipaReviewService } from './lipa-review.service';
 import { OrdersController } from './orders.controller';
 import { Order } from './entities/order.entity';
+import { CheckoutRequest, CheckoutRequestLine } from './entities/checkout-request.entity';
 import { Payout } from '../payouts/entities/payout.entity';
 import { Parcel, ParcelTracking } from '../super-agents/entities/parcel.entity';
 import { ParcelCustodyEvent } from '../super-agents/entities/parcel-custody-event.entity';
@@ -38,6 +39,8 @@ import { TransportModule } from '../transport/transport.module';
   imports: [
     TypeOrmModule.forFeature([
       Order,
+      CheckoutRequest,
+      CheckoutRequestLine,
       Payout,
       Parcel,
       ParcelTracking,

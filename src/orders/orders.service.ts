@@ -1,4 +1,4 @@
-import { randomBytes } from 'crypto';
+import { randomBytes, createHash } from 'crypto';
 import { withSale } from '../pricing/sale-price';
 import { FEE_LOCKED_TEXT, lockedAccounts } from '../kentexa-fee/paid-up-gate';
 import { agentHoldsDelivery, completeSettledSellerShipments, recordSellerCodReceived } from './order-delivery-sync';
@@ -47,6 +47,7 @@ import {
 } from './direct-payment';
 import { ProductsService } from '../products/products.service';
 import { InventoryMovementReason } from '../inventory/entities/inventory-movement.entity';
+import { PosStockAllocation, PosStockAllocationMode, PosStockAllocationStatus } from '../inventory/entities/pos-stock-allocation.entity';
 import { User, UserRole } from '../users/entities/user.entity';
 import { AccountRoleType } from '../role-context/entities/account-role.entity';
 import { RoleContext } from '../role-context/role-context.types';
@@ -74,6 +75,8 @@ import { ClassifiedInvoiceRequest } from '../classifieds/entities/classified-inv
 import { Classified, ClassifiedStatus } from '../classifieds/entities/classified.entity';
 import { CodCalculationService } from '../cod/cod-calculation.service';
 import { Brand } from '../brands/entities/brand.entity';
+import { CheckoutRequest, CheckoutRequestLine, CheckoutRequestLineStatus, CheckoutRequestStatus } from './entities/checkout-request.entity';
+import { hashCheckoutPayload } from './checkout-idempotency';
 
 import { ParcelCollectionsService } from '../parcel-collections/parcel-collections.service';
 import { SmsService } from '../sms/sms.service';
@@ -115,6 +118,12 @@ const calcCommission = (baseAmount: number, _category: string) => {
 };
 
 /** create() options used by createCheckout() / quoteCheckout() only. */
+// TypeORM's transaction query path can return either raw rows or [rows, rowCount].
+// Normalize both so row locks and RETURNING checks never mistake an empty rows array for a row.
+function queryRows<T = any>(result: any): T[] {
+  return Array.isArray(result?.[0]) ? result[0] : result;
+}
+
 interface CreateOrderOptions {
   /** Part of POST /orders/checkout: the seller gets ONE notice for the checkout, not one per order. */
   checkout?: boolean;
@@ -124,6 +133,9 @@ interface CreateOrderOptions {
   quote?: boolean;
   /** The place the buyer picked at checkout: the engine prices from it (owner 2026-11-09). */
   place?: CheckoutPlace | null;
+  /** Durable checkout line, completed atomically with order and stock allocation. */
+  checkoutRequestLineId?: number;
+  checkoutRequestClaimToken?: string;
 }
 
 /** What the checkout asks the engine with (owner 2026-11-09: one engine, the exact office price). */
@@ -150,10 +162,6 @@ interface CheckoutPlace {
   label: string;
 }
 
-// A repeated POST /orders/checkout with the same checkoutKey (double tap, retry
-// after a lost response) returns the first result instead of creating orders twice.
-const CHECKOUT_REPLAY_MS = 15 * 60 * 1000;
-const checkoutRuns = new Map<string, { expires: number; result: Promise<any> }>();
 
 @Injectable()
 export class OrdersService {
@@ -492,11 +500,83 @@ export class OrdersService {
       } : {}),
     } as any);
 
-    const saved = (await this.repo.save(order)) as unknown as Order;
-    // Set permanent tracking number immediately — KTX-ORD-{id} is the single source of truth
-    await this.repo.update(saved.id, {
-      trackingNumber: `KTX-ORD-${saved.id}`,
-    });
+    let saved: Order;
+    let checkoutStockDepleted = false;
+    if (opts.checkout) {
+      // A checkout line is one durable unit: order, tracking number, shared-stock
+      // deduction, exact movement allocation. The Product row lock in
+      // InventoryService remains the serialization point for competing buyers.
+      saved = await this.repo.manager.transaction(async (manager) => {
+        if (opts.checkoutRequestLineId) {
+          const claimed = queryRows(await manager.query(
+            `SELECT id FROM checkout_request_line
+             WHERE id = $1 AND status = $2 AND "claimToken" = $3
+             FOR UPDATE`,
+            [opts.checkoutRequestLineId, CheckoutRequestLineStatus.PROCESSING, opts.checkoutRequestClaimToken],
+          ));
+          if (!claimed.length) throw new ConflictException('Checkout line claim expired. Retry this checkout.');
+        }
+        const orderRepo = manager.getRepository(Order);
+        const created = await orderRepo.save(order) as unknown as Order;
+        const trackingNumber = `KTX-ORD-${created.id}`;
+        await orderRepo.update(created.id, { trackingNumber });
+
+        const deduction = await this.productsService.decreaseStockWithMovement(
+          product.id,
+          dto.quantity,
+          InventoryMovementReason.KENTEXA_ONLINE,
+          {
+            referenceType: 'order',
+            referenceId: created.id,
+            userId: user.id,
+            manager,
+          },
+        );
+        if (!deduction.movement) {
+          throw new Error(`Checkout stock deduction did not create an inventory movement for order #${created.id}`);
+        }
+        checkoutStockDepleted = deduction.soldOut;
+
+        await manager.getRepository(PosStockAllocation).save(
+          manager.getRepository(PosStockAllocation).create({
+            orderId: created.id,
+            productId: product.id,
+            stockMode: PosStockAllocationMode.LEGACY_SHARED,
+            stockLocationId: null,
+            quantity: dto.quantity,
+            deductionMovementId: deduction.movement.id,
+            reversalMovementId: null,
+            status: PosStockAllocationStatus.ACTIVE,
+            reversedAt: null,
+            reversalError: null,
+          }),
+        );
+        if (opts.checkoutRequestLineId) {
+          await manager.getRepository(CheckoutRequestLine).update(
+            { id: opts.checkoutRequestLineId, status: CheckoutRequestLineStatus.PROCESSING, claimToken: opts.checkoutRequestClaimToken },
+            { status: CheckoutRequestLineStatus.CREATED, claimToken: null, orderId: created.id, errorCode: null },
+          );
+        }
+        created.trackingNumber = trackingNumber;
+        return created;
+      });
+    } else {
+      saved = (await this.repo.save(order)) as unknown as Order;
+      // Set permanent tracking number immediately — KTX-ORD-{id} is the single source of truth
+      await this.repo.update(saved.id, {
+        trackingNumber: `KTX-ORD-${saved.id}`,
+      });
+      await this.productsService.decreaseStock(
+        product.id,
+        dto.quantity,
+        InventoryMovementReason.KENTEXA_ONLINE,
+        { referenceType: 'order', referenceId: saved.id, userId: user.id },
+      );
+    }
+    if (checkoutStockDepleted) {
+      await this.productsService.notifyStockDepleted(product.id);
+    }
+
     // Resolve the seller's CommerceProfile so this event is aggregatable by
     // business identity (Phase 2 of the intelligence architecture) — Order
     // has no direct CommerceProfile link, only a seller User relation.
@@ -516,13 +596,6 @@ export class OrdersService {
       targetId: saved.id,
       metadata: { productId: product.id, quantity: dto.quantity, totalAmount },
     });
-    await this.productsService.decreaseStock(
-      product.id,
-      dto.quantity,
-      InventoryMovementReason.KENTEXA_ONLINE,
-      { referenceType: 'order', referenceId: saved.id, userId: user.id },
-    );
-
     let invoiceNumber: string | null = null;
     // Release F: a direct-payment order is never paid to KenteXa, so it gets no KenteXa invoice
     // ("pay this to KenteXa") and no seller payout row (KenteXa owes the seller nothing).
@@ -844,58 +917,188 @@ export class OrdersService {
   // can drop it. Lipa Namba: the orders are created only here, once, with the
   // buyer's payment proof attached (one screenshot per seller).
   async createCheckout(dto: CreateCheckoutDto, user: User) {
-    const key = dto.checkoutKey ? `${user?.id}:${dto.checkoutKey}` : null;
-    const now = Date.now();
-    for (const [k, v] of checkoutRuns) if (v.expires <= now) checkoutRuns.delete(k);
-    if (key && checkoutRuns.has(key)) return checkoutRuns.get(key)!.result;
-    const result = this.runCheckout(dto, user);
-    if (key) {
-      checkoutRuns.set(key, { expires: now + CHECKOUT_REPLAY_MS, result });
-      result.catch(() => checkoutRuns.delete(key));
-    }
-    return result;
+    // Requests without a client key retain the established one-shot behaviour.
+    if (!dto.checkoutKey) return this.runCheckout(dto, user);
+
+    const payloadHash = hashCheckoutPayload(dto);
+    const request = await this.repo.manager.transaction(async (manager) => {
+      // The unique buyer/key index arbitrates simultaneous first submissions.
+      await manager.query(
+        `INSERT INTO checkout_request ("buyerId", "checkoutKey", "payloadHash", "status", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, NOW(), NOW())
+         ON CONFLICT ("buyerId", "checkoutKey") DO NOTHING`,
+        [user.id, dto.checkoutKey, payloadHash, CheckoutRequestStatus.PROCESSING],
+      );
+      const rows = queryRows(await manager.query(
+        `SELECT id, "payloadHash", status FROM checkout_request
+         WHERE "buyerId" = $1 AND "checkoutKey" = $2 FOR UPDATE`,
+        [user.id, dto.checkoutKey],
+      ));
+      const row = rows[0];
+      if (!row) throw new ConflictException('Unable to acquire checkout request. Please retry.');
+      if (row.payloadHash !== payloadHash) {
+        throw new ConflictException('This checkout key was already used with different checkout details.');
+      }
+
+      const lineRepo = manager.getRepository(CheckoutRequestLine);
+      for (let i = 0; i < dto.items.length; i++) {
+        const item = dto.items[i];
+        const lineHash = createHash('sha256')
+          .update(JSON.stringify({
+            productId: item.productId,
+            quantity: item.quantity,
+            resaleOfferId: item.resaleOfferId ?? null,
+            resaleSource: item.resaleSource ?? null,
+          }), 'utf8').digest('hex');
+        await manager.query(
+          `INSERT INTO checkout_request_line ("checkoutRequestId", "lineIndex", "lineHash", "status", "createdAt", "updatedAt")
+           VALUES ($1, $2, $3, $4, NOW(), NOW())
+           ON CONFLICT ("checkoutRequestId", "lineIndex") DO NOTHING`,
+          [row.id, i, lineHash, CheckoutRequestLineStatus.PENDING],
+        );
+      }
+      await manager.query(
+        `UPDATE checkout_request_line SET status = $2, "claimToken" = NULL, "updatedAt" = NOW()
+         WHERE "checkoutRequestId" = $1 AND status = $3
+           AND "updatedAt" < NOW() - INTERVAL '10 minutes'`,
+        [Number(row.id), CheckoutRequestLineStatus.PENDING, CheckoutRequestLineStatus.PROCESSING],
+      );
+      const lineRows = await lineRepo.find({
+        where: { checkoutRequestId: Number(row.id) },
+        order: { lineIndex: 'ASC' },
+      });
+      if (lineRows.length !== dto.items.length || lineRows.some((line, i) => line.lineIndex !== i)) {
+        throw new ConflictException('Stored checkout lines do not match this request.');
+      }
+      return { id: Number(row.id), lines: lineRows };
+    });
+
+    return this.runCheckout(dto, user, request);
   }
 
-  private async runCheckout(dto: CreateCheckoutDto, user: User) {
+  private async runCheckout(
+    dto: CreateCheckoutDto,
+    user: User,
+    durable?: { id: number; lines: CheckoutRequestLine[] },
+  ) {
     const { items, districtId, wardId, checkoutKey, lipaProofs, ...shared } = dto;
     const place = await this.resolveCheckoutPlace(dto.regionId ?? null, districtId ?? null, wardId ?? null);
     if (place) shared.deliveryAddress = place.label;
-    const lines = await this.checkCheckoutItems(items);
-    const lipa = marketplacePaymentMode() === 'cod_lipa' && dto.paymentMethod === CheckoutPaymentMethod.LIPA_NAMBA;
-    const proofs = lipa ? this.checkLipaProofs(lines, lipaProofs) : new Map<number, { url: string; reference: string | null }>();
+    let lines: { item: CreateCheckoutDto['items'][number]; product: any }[];
+    let lipa: boolean;
+    let proofs: Map<number, { url: string; reference: string | null }>;
+    try {
+      if (durable) {
+        const pendingItems = items.filter((_, index) => durable.lines[index]?.status !== CheckoutRequestLineStatus.CREATED);
+        const pendingLines = await this.checkCheckoutItems(pendingItems);
+        let pendingCursor = 0;
+        lines = await Promise.all(items.map(async (item, index) => {
+          if (durable.lines[index]?.status === CheckoutRequestLineStatus.CREATED) {
+            return { item, product: await this.productsService.findOne(item.productId) };
+          }
+          return pendingLines[pendingCursor++];
+        }));
+      } else {
+        lines = await this.checkCheckoutItems(items);
+      }
+      lipa = marketplacePaymentMode() === 'cod_lipa' && dto.paymentMethod === CheckoutPaymentMethod.LIPA_NAMBA;
+      proofs = lipa ? this.checkLipaProofs(lines, lipaProofs) : new Map<number, { url: string; reference: string | null }>();
+    } catch (error) {
+      if (durable) {
+        await this.repo.manager.getRepository(CheckoutRequest).update(durable.id, {
+          status: CheckoutRequestStatus.PARTIAL,
+        });
+      }
+      throw error;
+    }
     const orders: any[] = [];
+    const newlyCreatedOrders: any[] = [];
     let failure: unknown = null;
-    for (const { item, product } of lines) {
+    for (let index = 0; index < lines.length; index++) {
+      const { item, product } = lines[index];
+      const durableLine = durable?.lines[index];
+      if (durableLine?.status === CheckoutRequestLineStatus.CREATED && durableLine.orderId) {
+        const existing = await this.repo.findOne({
+          where: { id: durableLine.orderId },
+          relations: { buyer: true, seller: true, product: true },
+        });
+        if (!existing) throw new ConflictException('A completed checkout order is missing.');
+        orders.push({ ...existing, invoiceNumber: null, batchInfo: null });
+        continue;
+      }
+      const claimToken = durableLine ? randomBytes(16).toString('hex') : undefined;
+      if (durableLine) {
+        const claim = await this.repo.manager.getRepository(CheckoutRequestLine).update(
+          { id: durableLine.id, status: In([CheckoutRequestLineStatus.PENDING, CheckoutRequestLineStatus.FAILED]) },
+          { status: CheckoutRequestLineStatus.PROCESSING, claimToken, orderId: null, errorCode: null },
+        );
+        if (!claim.affected) {
+          failure = new ConflictException('This checkout line is already being processed. Retry shortly.');
+          break;
+        }
+      }
       try {
-        orders.push(await this.create(
+        const createdOrder = await this.create(
           { ...shared, productId: item.productId, quantity: item.quantity, resaleOfferId: item.resaleOfferId ?? undefined, resaleSource: item.resaleSource ?? undefined } as CreateOrderDto,
           user,
-          { checkout: true, lipaProof: proofs.get(product.seller?.id) ?? null, place },
-        ));
+          {
+            checkout: true,
+            lipaProof: proofs.get(product.seller?.id) ?? null,
+            place,
+            checkoutRequestLineId: durableLine?.id,
+            checkoutRequestClaimToken: claimToken,
+          },
+        );
+        orders.push(createdOrder);
+        newlyCreatedOrders.push(createdOrder);
       } catch (err) {
         failure = err;
+        if (durableLine) {
+          await this.repo.manager.getRepository(CheckoutRequestLine).update(
+            { id: durableLine.id, status: CheckoutRequestLineStatus.PROCESSING, claimToken },
+            { status: CheckoutRequestLineStatus.FAILED, claimToken: null, orderId: null, errorCode: this.checkoutFailureCode(err) },
+          );
+        }
         break;
       }
     }
-    const sellerNotices = await this.notifySellersOfDirectCheckout(orders, {
+    if (durable) {
+      const hasUnfinished = await this.repo.manager.getRepository(CheckoutRequestLine).count({
+        where: [
+          { checkoutRequestId: durable.id, status: In([CheckoutRequestLineStatus.PENDING, CheckoutRequestLineStatus.PROCESSING]) },
+          { checkoutRequestId: durable.id, status: CheckoutRequestLineStatus.FAILED },
+        ],
+      });
+      await this.repo.manager.getRepository(CheckoutRequest).update(durable.id, {
+        status: failure || hasUnfinished > 0 ? CheckoutRequestStatus.PARTIAL : CheckoutRequestStatus.COMPLETED,
+      });
+    }
+    const sellerNotices = await this.notifySellersOfDirectCheckout(newlyCreatedOrders, {
       place,
       buyerName: user?.name ?? null,
       buyerPhone: dto.phone?.trim() || null,
       buyerId: user?.id ?? null,
       lipaReferences: new Map([...proofs].map(([sellerId, proof]) => [sellerId, proof.reference])),
     });
-    if (lipa && orders.length > 0 && dto.phone) {
-      const total = orders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+    if (lipa && newlyCreatedOrders.length > 0 && dto.phone) {
+      const total = newlyCreatedOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
       this.smsService
         .sendSms(
           dto.phone,
-          `KenteXa: Umethibitisha malipo ya TZS ${Math.round(total).toLocaleString('en-US')} kwa Lipa Namba, oda ${orders.map((o) => `#${o.id}`).join(', ')}. Muuzaji ataangalia malipo na kuwasiliana nawe.` +
+          `KenteXa: Umethibitisha malipo ya TZS ${Math.round(total).toLocaleString('en-US')} kwa Lipa Namba, oda ${newlyCreatedOrders.map((o) => `#${o.id}`).join(', ')}. Muuzaji ataangalia malipo na kuwasiliana nawe.` +
             (shared.deliveryAddress ? ` Mahali: ${shared.deliveryAddress}` : ''),
         )
         .catch((e) => console.error('Lipa confirmation SMS failed (non-critical):', e?.message));
     }
     if (failure) throw failure;
     return { orders, sellerNotices, place: place?.label ?? null };
+  }
+
+  private checkoutFailureCode(error: unknown): string {
+    if (error instanceof BadRequestException) return 'checkout_validation_failed';
+    if (error instanceof ConflictException) return 'checkout_conflict';
+    if (error instanceof NotFoundException) return 'checkout_resource_missing';
+    return 'checkout_line_failed';
   }
 
   // ── POST /orders/checkout/quote: what the buyer will pay, per seller ─────────
@@ -3163,6 +3366,9 @@ export class OrdersService {
       // Buyer favour is a REFUND, not seller proceeds: state change only (no gateway refund and no
       // wallet movement exists today). It also cancels any not-yet-routed seller-proceeds entry so
       // a refunded order can never later credit the seller.
+      // Do not restore inventory here: this order reached the dispute/delivery
+      // boundary, and a refund alone is not proof that sellable goods returned
+      // to the seller. A verified physical return needs its own stock receipt.
       await this.repo.update(orderId, {
         status: OrderStatus.CANCELLED,
         payoutStatus: 'refunded',
@@ -3560,43 +3766,206 @@ export class OrdersService {
     return this.repo.save(order);
   }
 
+  /**
+   * Reverse the exact stock movement linked to a checkout order.
+   * Allocation row lock + stock movement + reversed marker share one transaction,
+   * so retries cannot restore the same units twice.
+   *
+   * Location-managed allocations are deliberately rejected until their location
+   * balance reversal service is available; never silently restore them to global stock.
+   */
+  private async reverseOrderStockAllocation(
+    manager: EntityManager,
+    orderId: number,
+    userId: number | null,
+  ): Promise<boolean> {
+    const [allocation] = queryRows(await manager.query(
+      `SELECT id, "productId", "stockMode", "stockLocationId", quantity,
+              "deductionMovementId", status
+         FROM public.pos_stock_allocation
+        WHERE "orderId" = $1
+        FOR UPDATE`,
+      [orderId],
+    ));
+    if (!allocation) return false;
+    if (allocation.status === PosStockAllocationStatus.REVERSED) return true;
+
+    const productId = Number(allocation.productId);
+    const quantity = Number(allocation.quantity);
+    if (!Number.isInteger(productId) || productId <= 0 || !Number.isInteger(quantity) || quantity <= 0) {
+      throw new Error(`Invalid stock allocation for order #${orderId}`);
+    }
+
+    // Verify the immutable source movement before applying any compensation.
+    // This prevents a malformed allocation from restoring a different product,
+    // quantity, order, or location than the deduction it claims to reverse.
+    const [deduction] = queryRows(await manager.query(
+      `SELECT "productId", delta, "referenceType", "referenceId", "stockLocationId"
+         FROM public.inventory_movement
+        WHERE id = $1
+        FOR UPDATE`,
+      [allocation.deductionMovementId],
+    ));
+    if (
+      !deduction ||
+      Number(deduction.productId) !== productId ||
+      Number(deduction.delta) !== -quantity ||
+      deduction.referenceType !== 'order' ||
+      Number(deduction.referenceId) !== orderId
+    ) {
+      throw new Error(`Original stock deduction does not match allocation for order #${orderId}`);
+    }
+
+    let reversalMovementId: number;
+    if (allocation.stockMode === PosStockAllocationMode.LEGACY_SHARED && allocation.stockLocationId == null) {
+      if (deduction.stockLocationId != null) {
+        throw new Error(`Legacy stock allocation points to a location movement for order #${orderId}`);
+      }
+      const reversal = await this.productsService.decreaseStockWithMovement(
+        productId,
+        -quantity,
+        InventoryMovementReason.ORDER_CANCELLED,
+        { referenceType: 'order', referenceId: orderId, userId: userId ?? undefined, manager },
+      );
+      if (!reversal.movement?.id) {
+        throw new Error(`Stock reversal for order #${orderId} did not create an inventory movement`);
+      }
+      reversalMovementId = Number(reversal.movement.id);
+    } else if (
+      allocation.stockMode === PosStockAllocationMode.LOCATION_MANAGED &&
+      allocation.stockLocationId != null
+    ) {
+      const locationId = Number(allocation.stockLocationId);
+      if (Number(deduction.stockLocationId) !== locationId) {
+        throw new Error(`Original stock location does not match allocation for order #${orderId}`);
+      }
+
+      // Preserve the exact source location recorded at deduction time. Never
+      // consult the outlet's current default: outlet configuration may change.
+      const [product] = queryRows(await manager.query(
+        `SELECT id, stock FROM public.product WHERE id = $1 FOR UPDATE`,
+        [productId],
+      ));
+      if (!product) throw new NotFoundException('Product not found during stock reversal');
+
+      const [balance] = queryRows(await manager.query(
+        `SELECT id, quantity FROM public.pos_stock_balance
+          WHERE "productId" = $1 AND "stockLocationId" = $2
+          FOR UPDATE`,
+        [productId, locationId],
+      ));
+      if (!balance) {
+        throw new Error(
+          `Original stock balance is missing for product #${productId} at location #${locationId}; reversal was not applied`,
+        );
+      }
+
+      const [updatedBalance] = queryRows(await manager.query(
+        `UPDATE public.pos_stock_balance
+            SET quantity = quantity + $3, "updatedAt" = now()
+          WHERE id = $1 AND "productId" = $2
+          RETURNING quantity`,
+        [balance.id, productId, quantity],
+      ));
+      if (!updatedBalance) throw new Error(`Location stock restoration failed for order #${orderId}`);
+
+      const [updatedProduct] = queryRows(await manager.query(
+        `UPDATE public.product SET stock = stock + $2, "updatedAt" = now()
+          WHERE id = $1 RETURNING stock`,
+        [productId, quantity],
+      ));
+      if (!updatedProduct) throw new Error(`Compatibility stock restoration failed for order #${orderId}`);
+
+      const [movement] = queryRows(await manager.query(
+        `INSERT INTO public.inventory_movement
+          ("productId", delta, reason, "referenceType", "referenceId",
+           "stockLocationId", "locationBalanceAfter", "balanceAfter", note, "createdByUserId")
+         VALUES ($1, $2, $3, 'order', $4, $5, $6, $7, $8, $9)
+         RETURNING id`,
+        [
+          productId,
+          quantity,
+          InventoryMovementReason.ORDER_CANCELLED,
+          orderId,
+          locationId,
+          Number(updatedBalance.quantity),
+          Number(updatedProduct.stock),
+          `Order #${orderId} stock restored to original location`,
+          userId,
+        ],
+      ));
+      if (!movement?.id) throw new Error(`Location stock reversal movement missing for order #${orderId}`);
+      reversalMovementId = Number(movement.id);
+    } else {
+      throw new BadRequestException('Stock allocation mode/location is invalid; stock was not restored.');
+    }
+
+    const markedReversed = await manager.getRepository(PosStockAllocation).update(
+      { id: Number(allocation.id), status: allocation.status },
+      {
+        status: PosStockAllocationStatus.REVERSED,
+        reversalMovementId,
+        reversedAt: new Date(),
+        reversalError: null,
+      },
+    );
+    if (markedReversed.affected !== 1) {
+      throw new Error(`Stock allocation state changed while reversing order #${orderId}; transaction rolled back`);
+    }
+    return true;
+  }
+
   // ── Cancel Order ──────────────────────────────────────────────────────────
   async cancel(id: number, user: User, roleContext?: RoleContext) {
-    const order = await this.repo.findOne({ where: { id } });
-    if (!order) throw new NotFoundException('Order not found');
-    const isActiveAdmin = roleContext?.roleType === AccountRoleType.ADMIN;
-    if (!order.buyer || (order.buyer.id !== user.id && !isActiveAdmin))
-      throw new ForbiddenException('Access denied');
-    if (order.status !== OrderStatus.PENDING_PAYMENT)
-      throw new BadRequestException('Only pending orders can be cancelled');
-    order.status = OrderStatus.CANCELLED;
-    await this.repo.save(order);
-    const cancelledSellerProfile = order.seller
+    const result = await this.repo.manager.transaction(async (manager) => {
+      const [order] = queryRows(await manager.query(
+        `SELECT id, status::text AS status, "buyerId", "productId", quantity, "sellerId"
+           FROM public."order" WHERE id = $1 FOR UPDATE`,
+        [id],
+      ));
+      if (!order) throw new NotFoundException('Order not found');
+      const isActiveAdmin = roleContext?.roleType === AccountRoleType.ADMIN;
+      if (Number(order.buyerId) !== Number(user.id) && !isActiveAdmin) {
+        throw new ForbiddenException('Access denied');
+      }
+      if (order.status !== OrderStatus.PENDING_PAYMENT) {
+        throw new BadRequestException('Only pending orders can be cancelled');
+      }
+      const hadAllocation = await this.reverseOrderStockAllocation(manager, id, user.id);
+      // Legacy orders have no allocation row. Restore their shared stock before
+      // committing cancellation, using this same transaction so a failed
+      // inventory write cannot leave a cancelled order with missing stock.
+      if (!hadAllocation && order.productId) {
+        await this.productsService.decreaseStock(
+          Number(order.productId),
+          -Number(order.quantity || 1),
+          InventoryMovementReason.ORDER_CANCELLED,
+          { referenceType: 'order', referenceId: id, userId: user.id, manager },
+        );
+      }
+      await manager.query(
+        `UPDATE public."order" SET status = 'cancelled', "updatedAt" = now() WHERE id = $1`,
+        [id],
+      );
+      return { order, hadAllocation, isActiveAdmin };
+    });
+
+    const cancelledSellerProfile = result.order.sellerId
       ? await this.commerceProfiles
-          .findForUserByType(order.seller.id, CommerceProfileType.BUSINESS)
+          .findForUserByType(Number(result.order.sellerId), CommerceProfileType.BUSINESS)
           .catch(() => null)
       : null;
     this.activityEvents.record({
       eventType: 'ORDER_CANCELLED',
       category: ActivityCategory.COMMERCE,
       actorId: user.id,
-      actorType: isActiveAdmin ? 'admin' : 'buyer',
+      actorType: result.isActiveAdmin ? 'admin' : 'buyer',
       businessId: cancelledSellerProfile?.id ?? null,
-      relatedUserId: order.seller?.id ?? null,
+      relatedUserId: result.order.sellerId ?? null,
       targetType: 'order',
-      targetId: order.id,
+      targetId: id,
     });
-    try {
-      if (order.product)
-        await this.productsService.decreaseStock(
-          order.product.id,
-          -order.quantity,
-          InventoryMovementReason.ORDER_CANCELLED,
-          { referenceType: 'order', referenceId: order.id, userId: user.id },
-        );
-    } catch (e) {
-      console.error('Stock restoration on cancel failed:', e.message);
-    }
+
     return { message: 'Order cancelled successfully' };
   }
 
@@ -4014,22 +4383,39 @@ export class OrdersService {
     if (why.length < 3) throw new BadRequestException('Andika sababu ya kufuta oda (angalau herufi 3).');
 
     const result = await this.repo.manager.transaction(async (m) => {
-      const [o] = await m.query(
+      const [o] = queryRows(await m.query(
         `SELECT id, status::text AS status, "paymentMethod"::text AS "paymentMethod", "paymentStatus"::text AS "paymentStatus",
                 "productId", quantity, "sellerId", "buyerId"
-           FROM public."order" WHERE id = $1 FOR UPDATE`, [orderId]);
+           FROM public."order" WHERE id = $1 FOR UPDATE`, [orderId]));
       if (!o) throw new NotFoundException('Order not found');
-      if (o.status === OrderStatus.CANCELLED) return { o, replay: true, parcels: 0 };
+      if (o.status === OrderStatus.CANCELLED) {
+        // A cancelled order may have been closed by dispute resolution, where
+        // a refund does not prove that goods physically returned. Cancellation
+        // itself is atomic with reversal in this workflow, so a replay must be
+        // a no-op rather than an opportunity to restore an unverified return.
+        return { o, replay: true, parcels: 0, hadAllocation: false };
+      }
       if ([OrderStatus.DELIVERED, OrderStatus.COMPLETED].includes(o.status)) {
         throw new BadRequestException('Oda hii imeshafikishwa kwa mnunuzi; haiwezi kufutwa.');
       }
       if (o.paymentMethod === OrderPaymentMethod.ONLINE && ['paid', 'upfront_paid'].includes(o.paymentStatus)) {
         throw new BadRequestException('Mnunuzi alilipa mtandaoni. Mrudishie pesa kwanza, kisha ufute oda.');
       }
-      const parcels: any[] = await m.query(
-        `SELECT id, status::text AS status, "shipmentId" FROM public.parcel WHERE "orderId" = $1 FOR UPDATE`, [orderId]);
+      const parcels: any[] = queryRows(await m.query(
+        `SELECT id, status::text AS status, "shipmentId" FROM public.parcel WHERE "orderId" = $1 FOR UPDATE`, [orderId]));
       if (parcels.some((p) => !['pending', 'collection_requested'].includes(p.status))) {
         throw new BadRequestException('Mzigo wa oda hii umeshapokelewa ofisini au uko njiani. Urudishe kwa muuzaji kwanza, kisha ufute oda.');
+      }
+      const hadAllocation = await this.reverseOrderStockAllocation(m, orderId, admin?.id ?? null);
+      // Legacy orders have no allocation row. Restore shared stock inside the
+      // cancellation transaction; do not swallow failures after cancellation.
+      if (!hadAllocation && o.productId) {
+        await this.productsService.decreaseStock(
+          Number(o.productId),
+          -Number(o.quantity || 1),
+          InventoryMovementReason.ORDER_CANCELLED,
+          { referenceType: 'order', referenceId: orderId, userId: admin?.id, manager: m },
+        );
       }
       await m.query(`UPDATE public."order" SET status = 'cancelled', "updatedAt" = now() WHERE id = $1`, [orderId]);
       for (const p of parcels) {
@@ -4042,16 +4428,10 @@ export class OrdersService {
         await m.query(`UPDATE public.parcel_collection SET status = 'cancelled' WHERE "parcelId" = $1 AND status::text IN ('requested', 'claimed')`,
           [p.id]).catch(() => undefined);
       }
-      return { o, replay: false, parcels: parcels.length };
+      return { o, replay: false, parcels: parcels.length, hadAllocation };
     });
 
     if (!result.replay) {
-      if (result.o.productId) {
-        await this.productsService.decreaseStock(
-          Number(result.o.productId), -Number(result.o.quantity || 1), InventoryMovementReason.ORDER_CANCELLED,
-          { referenceType: 'order', referenceId: orderId, userId: admin?.id },
-        ).catch((e: any) => console.error(`Stock restoration for admin-cancelled order #${orderId} failed:`, e?.message));
-      }
       this.activityEvents.record({
         eventType: 'ORDER_CANCELLED', category: ActivityCategory.COMMERCE,
         actorId: admin?.id ?? null, actorType: 'admin',
@@ -4075,6 +4455,16 @@ export class OrdersService {
     }
     const order = await this.repo.findOne({ where: { id: orderId } });
     if (!order) throw new NotFoundException('Order not found');
+
+    // Cancellation has inventory, payment and logistics side effects. It must
+    // use cancel()/adminCancel(), never the generic status override, otherwise
+    // stock allocations can remain deducted while the order appears cancelled.
+    if (String(status).trim().toLowerCase() === OrderStatus.CANCELLED) {
+      throw new BadRequestException(
+        'Use the dedicated order cancellation workflow; direct status cancellation is not allowed.',
+      );
+    }
+
     await this.repo.update(orderId, { status: status as any });
 
     // If confirming — flag for payout (admin releases via Payouts page)
