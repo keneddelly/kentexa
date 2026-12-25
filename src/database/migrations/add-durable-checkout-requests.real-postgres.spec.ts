@@ -143,6 +143,58 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
     `))[0].n).toBe(1);
   });
 
+  it('keeps the original payload identity when a key is retried with changed details', async () => {
+    await up();
+    await ds.query(`
+      INSERT INTO public.checkout_request ("buyerId","checkoutKey","payloadHash")
+      VALUES (1,'checkout-immutable',repeat('a',64))
+    `);
+    await ds.query(`
+      INSERT INTO public.checkout_request ("buyerId","checkoutKey","payloadHash")
+      VALUES (1,'checkout-immutable',repeat('b',64))
+      ON CONFLICT ("buyerId","checkoutKey") DO NOTHING
+    `);
+    const [stored] = await ds.query(`
+      SELECT "payloadHash" FROM public.checkout_request
+      WHERE "buyerId"=1 AND "checkoutKey"='checkout-immutable'
+    `);
+    expect(stored.payloadHash).toBe('a'.repeat(64));
+    expect(stored.payloadHash).not.toBe('b'.repeat(64));
+  });
+
+  it('keeps successful lines intact while failed lines are retried', async () => {
+    await up();
+    const [request] = await ds.query(`
+      INSERT INTO public.checkout_request ("buyerId","checkoutKey","payloadHash")
+      VALUES (1,'checkout-partial',repeat('a',64)) RETURNING id
+    `);
+    await ds.query(`
+      INSERT INTO public.checkout_request_line
+        ("checkoutRequestId","lineIndex","lineHash",status,"orderId")
+      VALUES ($1,0,repeat('b',64),'created',101)
+    `, [request.id]);
+    await ds.query(`
+      INSERT INTO public.checkout_request_line
+        ("checkoutRequestId","lineIndex","lineHash",status,"errorCode")
+      VALUES ($1,1,repeat('c',64),'failed','checkout_line_failed')
+    `, [request.id]);
+    const [retried] = await ds.query(`
+      UPDATE public.checkout_request_line
+      SET status='processing', "claimToken"=repeat('d',32), "errorCode"=NULL
+      WHERE "checkoutRequestId"=$1 AND "lineIndex"=1 AND status='failed'
+      RETURNING id
+    `, [request.id]);
+    expect(retried.id).toBeTruthy();
+    const lines = await ds.query(`
+      SELECT "lineIndex",status,"orderId" FROM public.checkout_request_line
+      WHERE "checkoutRequestId"=$1 ORDER BY "lineIndex"
+    `, [request.id]);
+    expect(lines).toEqual([
+      expect.objectContaining({ lineIndex: 0, status: 'created', orderId: 101 }),
+      expect.objectContaining({ lineIndex: 1, status: 'processing', orderId: null }),
+    ]);
+  });
+
   it('allows only one live worker to claim a line and fences a reclaimed worker', async () => {
     await up();
     const [request] = await ds.query(`
