@@ -4279,7 +4279,7 @@ export class OrdersService {
                 "productId", quantity, "sellerId", "buyerId"
            FROM public."order" WHERE id = $1 FOR UPDATE`, [orderId]);
       if (!o) throw new NotFoundException('Order not found');
-      if (o.status === OrderStatus.CANCELLED) return { o, replay: true, parcels: 0 };
+      if (o.status === OrderStatus.CANCELLED) return { o, replay: true, parcels: 0, hadAllocation: true };
       if ([OrderStatus.DELIVERED, OrderStatus.COMPLETED].includes(o.status)) {
         throw new BadRequestException('Oda hii imeshafikishwa kwa mnunuzi; haiwezi kufutwa.');
       }
@@ -4291,6 +4291,7 @@ export class OrdersService {
       if (parcels.some((p) => !['pending', 'collection_requested'].includes(p.status))) {
         throw new BadRequestException('Mzigo wa oda hii umeshapokelewa ofisini au uko njiani. Urudishe kwa muuzaji kwanza, kisha ufute oda.');
       }
+      const hadAllocation = await this.reverseOrderStockAllocation(m, orderId, admin?.id ?? null);
       await m.query(`UPDATE public."order" SET status = 'cancelled', "updatedAt" = now() WHERE id = $1`, [orderId]);
       for (const p of parcels) {
         // Out of every office and agent list: its shipment, pickup jobs and collection request close.
@@ -4302,11 +4303,13 @@ export class OrdersService {
         await m.query(`UPDATE public.parcel_collection SET status = 'cancelled' WHERE "parcelId" = $1 AND status::text IN ('requested', 'claimed')`,
           [p.id]).catch(() => undefined);
       }
-      return { o, replay: false, parcels: parcels.length };
+      return { o, replay: false, parcels: parcels.length, hadAllocation };
     });
 
     if (!result.replay) {
-      if (result.o.productId) {
+      // New checkout orders reverse their exact allocation in the same
+      // transaction as cancellation. Only pre-ledger orders use legacy restore.
+      if (!result.hadAllocation && result.o.productId) {
         await this.productsService.decreaseStock(
           Number(result.o.productId), -Number(result.o.quantity || 1), InventoryMovementReason.ORDER_CANCELLED,
           { referenceType: 'order', referenceId: orderId, userId: admin?.id },
