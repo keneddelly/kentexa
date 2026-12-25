@@ -91,3 +91,24 @@ describe('AddOrderReturnLifecycle1800005000000', () => {
       .rejects.toThrow('intentionally non-reversible');
   });
 });
+
+describe('AddPosLocationBootstrap1800006000000', () => {
+  it('creates a prepared-only configuration and immutable reconciliation audit', async () => {
+    const executed: string[] = [];
+    const runner: any = { query: jest.fn(async (sql: string) => { executed.push(sql); return []; }) };
+    await new AddPosLocationBootstrap1800006000000().up(runner);
+    const ddl = executed.join('\\n');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.pos_product_stock_configuration');
+    expect(ddl).toContain(`status varchar(16) NOT NULL DEFAULT 'prepared'`);
+    expect(ddl).toContain('REFERENCES public.operational_workspace(id) ON DELETE RESTRICT');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.pos_stock_reconciliation_event');
+    expect(ddl).toContain('UQ_pos_stock_reconciliation_operation');
+    expect(ddl).toContain('UQ_pos_stock_reconciliation_single_bootstrap');
+    expect(ddl).toContain(`outcome IN ('bootstrapped','balanced','mismatch')`);
+  });
+
+  it('preserves bootstrap and reconciliation audit history on rollback', async () => {
+    await expect(new AddPosLocationBootstrap1800006000000().down())
+      .rejects.toThrow('intentionally non-reversible');
+  });
+});
