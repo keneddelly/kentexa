@@ -118,6 +118,12 @@ const calcCommission = (baseAmount: number, _category: string) => {
 };
 
 /** create() options used by createCheckout() / quoteCheckout() only. */
+// TypeORM's transaction query path can return either raw rows or [rows, rowCount].
+// Normalize both so row locks and RETURNING checks never mistake an empty rows array for a row.
+function queryRows<T = any>(result: any): T[] {
+  return Array.isArray(result?.[0]) ? result[0] : result;
+}
+
 interface CreateOrderOptions {
   /** Part of POST /orders/checkout: the seller gets ONE notice for the checkout, not one per order. */
   checkout?: boolean;
@@ -502,12 +508,12 @@ export class OrdersService {
       // InventoryService remains the serialization point for competing buyers.
       saved = await this.repo.manager.transaction(async (manager) => {
         if (opts.checkoutRequestLineId) {
-          const claimed = await manager.query(
+          const claimed = queryRows(await manager.query(
             `SELECT id FROM checkout_request_line
              WHERE id = $1 AND status = $2 AND "claimToken" = $3
              FOR UPDATE`,
             [opts.checkoutRequestLineId, CheckoutRequestLineStatus.PROCESSING, opts.checkoutRequestClaimToken],
-          );
+          ));
           if (!claimed.length) throw new ConflictException('Checkout line claim expired. Retry this checkout.');
         }
         const orderRepo = manager.getRepository(Order);
@@ -3773,14 +3779,14 @@ export class OrdersService {
     orderId: number,
     userId: number | null,
   ): Promise<boolean> {
-    const [allocation] = await manager.query(
+    const [allocation] = queryRows(await manager.query(
       `SELECT id, "productId", "stockMode", "stockLocationId", quantity,
               "deductionMovementId", status
          FROM public.pos_stock_allocation
         WHERE "orderId" = $1
         FOR UPDATE`,
       [orderId],
-    );
+    ));
     if (!allocation) return false;
     if (allocation.status === PosStockAllocationStatus.REVERSED) return true;
 
@@ -3793,13 +3799,13 @@ export class OrdersService {
     // Verify the immutable source movement before applying any compensation.
     // This prevents a malformed allocation from restoring a different product,
     // quantity, order, or location than the deduction it claims to reverse.
-    const [deduction] = await manager.query(
+    const [deduction] = queryRows(await manager.query(
       `SELECT "productId", delta, "referenceType", "referenceId", "stockLocationId"
          FROM public.inventory_movement
         WHERE id = $1
         FOR UPDATE`,
       [allocation.deductionMovementId],
-    );
+    ));
     if (
       !deduction ||
       Number(deduction.productId) !== productId ||
@@ -3836,41 +3842,41 @@ export class OrdersService {
 
       // Preserve the exact source location recorded at deduction time. Never
       // consult the outlet's current default: outlet configuration may change.
-      const [product] = await manager.query(
+      const [product] = queryRows(await manager.query(
         `SELECT id, stock FROM public.product WHERE id = $1 FOR UPDATE`,
         [productId],
-      );
+      ));
       if (!product) throw new NotFoundException('Product not found during stock reversal');
 
-      const [balance] = await manager.query(
+      const [balance] = queryRows(await manager.query(
         `SELECT id, quantity FROM public.pos_stock_balance
           WHERE "productId" = $1 AND "stockLocationId" = $2
           FOR UPDATE`,
         [productId, locationId],
-      );
+      ));
       if (!balance) {
         throw new Error(
           `Original stock balance is missing for product #${productId} at location #${locationId}; reversal was not applied`,
         );
       }
 
-      const [updatedBalance] = await manager.query(
+      const [updatedBalance] = queryRows(await manager.query(
         `UPDATE public.pos_stock_balance
             SET quantity = quantity + $3, "updatedAt" = now()
           WHERE id = $1 AND "productId" = $2
           RETURNING quantity`,
         [balance.id, productId, quantity],
-      );
+      ));
       if (!updatedBalance) throw new Error(`Location stock restoration failed for order #${orderId}`);
 
-      const [updatedProduct] = await manager.query(
+      const [updatedProduct] = queryRows(await manager.query(
         `UPDATE public.product SET stock = stock + $2, "updatedAt" = now()
           WHERE id = $1 RETURNING stock`,
         [productId, quantity],
-      );
+      ));
       if (!updatedProduct) throw new Error(`Compatibility stock restoration failed for order #${orderId}`);
 
-      const [movement] = await manager.query(
+      const [movement] = queryRows(await manager.query(
         `INSERT INTO public.inventory_movement
           ("productId", delta, reason, "referenceType", "referenceId",
            "stockLocationId", "locationBalanceAfter", "balanceAfter", note, "createdByUserId")
@@ -3887,14 +3893,14 @@ export class OrdersService {
           `Order #${orderId} stock restored to original location`,
           userId,
         ],
-      );
+      ));
       if (!movement?.id) throw new Error(`Location stock reversal movement missing for order #${orderId}`);
       reversalMovementId = Number(movement.id);
     } else {
       throw new BadRequestException('Stock allocation mode/location is invalid; stock was not restored.');
     }
 
-    await manager.getRepository(PosStockAllocation).update(
+    const markedReversed = await manager.getRepository(PosStockAllocation).update(
       { id: Number(allocation.id), status: allocation.status },
       {
         status: PosStockAllocationStatus.REVERSED,
@@ -3903,17 +3909,20 @@ export class OrdersService {
         reversalError: null,
       },
     );
+    if (markedReversed.affected !== 1) {
+      throw new Error(`Stock allocation state changed while reversing order #${orderId}; transaction rolled back`);
+    }
     return true;
   }
 
   // ── Cancel Order ──────────────────────────────────────────────────────────
   async cancel(id: number, user: User, roleContext?: RoleContext) {
     const result = await this.repo.manager.transaction(async (manager) => {
-      const [order] = await manager.query(
+      const [order] = queryRows(await manager.query(
         `SELECT id, status::text AS status, "buyerId", "productId", quantity, "sellerId"
            FROM public."order" WHERE id = $1 FOR UPDATE`,
         [id],
-      );
+      ));
       if (!order) throw new NotFoundException('Order not found');
       const isActiveAdmin = roleContext?.roleType === AccountRoleType.ADMIN;
       if (Number(order.buyerId) !== Number(user.id) && !isActiveAdmin) {
