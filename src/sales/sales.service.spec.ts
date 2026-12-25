@@ -289,6 +289,20 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     expect(sale.items[0]).toMatchObject({ unitPrice: 5000, lineDiscount: 10.01, lineTotal: 9989.99 });
   });
 
+  it('snapshots product cost at the time the sale is created', async () => {
+    const h = harness();
+    product.costPrice = 3500;
+    try {
+      const sale: any = await h.service.createSale(1, 9, {
+        ...base,
+        amountPaid: 10000,
+      } as any);
+      expect(sale.items[0]).toMatchObject({ costPriceSnapshot: 3500, quantity: 2, lineTotal: 10000 });
+    } finally {
+      delete product.costPrice;
+    }
+  });
+
   it('rejects a line discount larger than that line value before saving a sale', async () => {
     const h = harness();
     await expect(h.service.createSale(1, 9, {
