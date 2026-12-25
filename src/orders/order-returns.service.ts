@@ -19,7 +19,8 @@ export class OrderReturnsService {
     const [access] = await this.dataSource.query(
       `SELECT r."buyerId",r."sellerId",
               EXISTS (SELECT 1 FROM public.order_return_transport_assignment a
-                       WHERE a."returnId"=r.id AND a."providerId"=$2) AS "isAssignedCarrier"
+                       WHERE a."returnId"=r.id AND a."providerId"=$2
+                         AND a.status NOT IN ('declined','cancelled')) AS "isAssignedCarrier"
          FROM public.order_return r WHERE r.id=$1`, [returnId, Number(role?.profileId) || 0],
     );
     if (!access) throw new NotFoundException('Return not found');
