@@ -1,5 +1,6 @@
 import { AddDurableCheckoutRequests1800004000000 } from './1800004000000-AddDurableCheckoutRequests';
 import { AddOrderReturnLifecycle1800005000000 } from './1800005000000-AddOrderReturnLifecycle';
+import { AddOrderReturnTransportAssignments1800006000000 } from './1800006000000-AddOrderReturnTransportAssignments';
 import { AddPosStockAllocations1799270000000 } from './1799270000000-AddPosStockAllocations';
 import { migrationTimestamp, selectMigrations } from '../run-migrations-direct';
 
@@ -35,19 +36,20 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     const packageJson = require('../../../package.json');
     const startProd = String(packageJson.scripts['start:prod']);
     const bound = startProd.match(/MIGRATION_RUN_UPTO:-(\d+)/)?.[1];
-    expect(bound).toBe('1800005000000');
+    expect(bound).toBe('1800006000000');
 
     const migrations = [
       new AddPosStockAllocations1799270000000(),
       new AddDurableCheckoutRequests1800004000000(),
       new AddOrderReturnLifecycle1800005000000(),
+      new AddOrderReturnTransportAssignments1800006000000(),
     ].map((instance: any) => ({
       instance,
       name: instance.name,
       timestamp: migrationTimestamp(instance),
     }));
     const selection = selectMigrations(migrations, Number(bound));
-    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000, 1800005000000]);
+    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000, 1800005000000, 1800006000000]);
     expect(selection.excluded).toHaveLength(0);
   });
 
@@ -57,7 +59,8 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(packageJson.scripts['start:prod']).toContain('scripts/assert-pos-migration-bound.js');
     expect(() => guard.assertMinimumMigrationBound('1800003900000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(() => guard.assertMinimumMigrationBound('1800004000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800005000000')).toBe(1800005000000);
+    expect(guard.assertMinimumMigrationBound('1800005000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(guard.assertMinimumMigrationBound('1800006000000')).toBe(1800006000000);
   });
 
   it('blocks destructive rollback of checkout history', async () => {
@@ -85,6 +88,26 @@ describe('AddOrderReturnLifecycle1800005000000', () => {
 
   it('does not destructively roll back return and custody history', async () => {
     await expect(new AddOrderReturnLifecycle1800005000000().down())
+      .rejects.toThrow('intentionally non-reversible');
+  });
+});
+
+
+describe('AddOrderReturnTransportAssignments1800006000000', () => {
+  it('creates dedicated reverse assignments and a single-active-assignment invariant', async () => {
+    const executed: string[] = [];
+    const runner: any = { query: jest.fn(async (sql: string) => { executed.push(sql); return []; }) };
+    await new AddOrderReturnTransportAssignments1800006000000().up(runner);
+    const ddl = executed.join('\\n');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return_transport_assignment');
+    expect(ddl).toContain('REFERENCES public.transport_provider(id) ON DELETE RESTRICT');
+    expect(ddl).toContain('UQ_order_return_transport_active');
+    expect(ddl).toContain('"returnTransportAssignmentId"');
+    expect(ddl).not.toContain('ALTER TABLE public.transport_assignment');
+  });
+
+  it('does not destructively roll back reverse custody history', async () => {
+    await expect(new AddOrderReturnTransportAssignments1800006000000().down())
       .rejects.toThrow('intentionally non-reversible');
   });
 });
