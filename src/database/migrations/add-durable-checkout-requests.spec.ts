@@ -56,7 +56,7 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     const guard = require('../../../scripts/assert-pos-migration-bound.js');
     expect(packageJson.scripts['start:prod']).toContain('scripts/assert-pos-migration-bound.js');
     expect(() => guard.assertMinimumMigrationBound('1800003900000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800004000000')).toBe(1800004000000);
+    expect(() => guard.assertMinimumMigrationBound('1800004000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(guard.assertMinimumMigrationBound('1800005000000')).toBe(1800005000000);
   });
 
@@ -73,7 +73,7 @@ describe('AddOrderReturnLifecycle1800005000000', () => {
     await new AddOrderReturnLifecycle1800005000000().up(runner);
     const ddl = executed.join('\\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return');
-    expect(ddl).toContain('FOREIGN KEY');
+    expect(ddl).toContain('REFERENCES public.\\"order\\"(id) ON DELETE RESTRICT');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return_item');
     expect(ddl).toContain("disposition IN ('pending','restock','quarantine','missing')");
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return_custody_event');
