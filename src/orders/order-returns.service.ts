@@ -93,7 +93,8 @@ export class OrderReturnsService {
         `SELECT COALESCE(SUM(i.quantity),0)::int AS quantity
            FROM public.order_return_item i
            JOIN public.order_return r ON r.id=i."returnId"
-          WHERE r."orderId"=$1 AND r.status NOT IN ('rejected')`,
+          WHERE r."orderId"=$1 AND r.status NOT IN ('rejected')
+            AND (r.status <> 'closed' OR r."reviewApproved" = true)`,
         [orderId],
       );
       if (Number(returned?.quantity || 0) + requestedQty > Number(order.quantity)) {
@@ -144,8 +145,8 @@ export class OrderReturnsService {
       }
       await manager.query(
         `UPDATE public.order_return SET status=$2,"reviewedByUserId"=$3,"reviewedAt"=now(),
-          "reviewNote"=$4,"updatedAt"=now() WHERE id=$1`,
-        [returnId, approve ? OrderReturnStatus.APPROVED : OrderReturnStatus.REJECTED, actorId, note?.trim() || null],
+          "reviewNote"=$4,"reviewApproved"=$5,"updatedAt"=now() WHERE id=$1`,
+        [returnId, approve ? OrderReturnStatus.APPROVED : OrderReturnStatus.REJECTED, actorId, note?.trim() || null, approve],
       );
       await this.recordEvent(manager, returnId, approve ? 'return_approved' : 'return_rejected',
         `review:${returnId}`, actorId, role.roleType, null, null, note || null);
