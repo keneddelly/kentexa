@@ -37,10 +37,10 @@ export class OrderReturnTransportAssignment {
   @Column({ type: 'varchar', length: 24, default: OrderReturnTransportStatus.OFFERED })
   status: OrderReturnTransportStatus;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: 2048, nullable: true })
   collectionEvidenceRef: string | null;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: 2048, nullable: true })
   deliveryEvidenceRef: string | null;
 
   @Column({ type: 'timestamptz', nullable: true })
