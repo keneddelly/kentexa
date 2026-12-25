@@ -3,6 +3,7 @@ import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import { getB5BTestConnectionConfig, resetB5BTestSchema } from '../business/b5b-closure-test-db';
 import { AddPosLocationBootstrap1800006000000 } from '../database/migrations/1800006000000-AddPosLocationBootstrap';
+import { ConfigurePosOnlineFulfilmentLocation1800009000000 } from '../database/migrations/1800009000000-ConfigurePosOnlineFulfilmentLocation';
 import { PosStockService } from './pos-stock.service';
 
 const config = getB5BTestConnectionConfig();
@@ -48,7 +49,10 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
       UNIQUE ("productId","stockLocationId")
     )`);
     const runner = ds.createQueryRunner();
-    try { await new AddPosLocationBootstrap1800006000000().up(runner); }
+    try {
+      await new AddPosLocationBootstrap1800006000000().up(runner);
+      await new ConfigurePosOnlineFulfilmentLocation1800009000000().up(runner);
+    }
     finally { await runner.release(); }
     service = new PosStockService(ds, {} as any);
   });
@@ -84,6 +88,19 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
     expect((await ds.query('SELECT status FROM public.pos_product_stock_configuration WHERE "productId"=$1', [productId]))[0].status).toBe('prepared');
     expect((await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1', [productId]))[0].quantity).toBe(6);
     expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_stock_reconciliation_event WHERE "productId"=$1', [productId]))[0].n).toBe(1);
+  });
+
+  it('selects an explicit online fulfilment location without activating the prepared product', async () => {
+    const { productId, locationId } = await fixture(6);
+    await service.bootstrapLocation(1, 2, {
+      productId, stockLocationId: locationId, operationKey: '123e4567-e89b-42d3-a456-426614174018',
+    }, scope);
+    const result = await service.setOnlineFulfilmentLocation(1, 2, {
+      productId, stockLocationId: locationId,
+    }, scope);
+    expect(result).toMatchObject({ productId, onlineFulfilmentLocationId: locationId, activated: false });
+    expect((await ds.query('SELECT status,"onlineFulfilmentLocationId" FROM public.pos_product_stock_configuration WHERE "productId"=$1',
+      [productId]))[0]).toMatchObject({ status: 'prepared', onlineFulfilmentLocationId: locationId });
   });
 
   it('rejects a product outside the authenticated workspace without creating configuration or balance', async () => {
