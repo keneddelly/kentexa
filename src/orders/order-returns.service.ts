@@ -242,10 +242,10 @@ export class OrderReturnsService {
     if (role?.roleType !== AccountRoleType.TRANSPORT_PROVIDER) throw new ForbiddenException('Active transport-provider role required.');
     return this.dataSource.transaction(async (manager) => {
       const [assignment] = await manager.query(
-        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",p.status::text AS "providerStatus"
+        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",a."collectionEvidenceRef",a."deliveryEvidenceRef",p.status::text AS "providerStatus"
            FROM public.order_return_transport_assignment a
            JOIN public.transport_provider p ON p.id=a."providerId"
-          WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
+          WHERE a.id=$1 FOR UPDATE OF a,p`, [assignmentId],
       );
       if (!assignment) throw new NotFoundException('Reverse assignment not found.');
       if (Number(assignment.providerId) !== Number(role.profileId)) throw new ForbiddenException('This assignment belongs to another transport provider.');
@@ -279,7 +279,12 @@ export class OrderReturnsService {
       if (!['verified', 'active'].includes(assignment.providerStatus)) throw new ForbiddenException('This transport provider is no longer active.');
       const [ret] = await manager.query(`SELECT id,status,"buyerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)]);
       if (!ret) throw new NotFoundException('Return not found.');
-      if (assignment.status === 'collected' || assignment.status === 'in_transit') return this.getReturn(manager, Number(ret.id));
+      if (assignment.status === 'collected' || assignment.status === 'in_transit') {
+        if (assignment.collectionEvidenceRef !== evidenceRef.trim()) {
+          throw new ConflictException('This collection was already recorded with different evidence.');
+        }
+        return this.getReturn(manager, Number(ret.id));
+      }
       if (assignment.status !== 'accepted' || ret.status !== OrderReturnStatus.APPROVED) {
         throw new ConflictException('Carrier must accept an approved return before collection.');
       }
@@ -311,7 +316,12 @@ export class OrderReturnsService {
       if (!['verified', 'active'].includes(assignment.providerStatus)) throw new ForbiddenException('This transport provider is no longer active.');
       const [ret] = await manager.query(`SELECT id,status,"sellerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)]);
       if (!ret) throw new NotFoundException('Return not found.');
-      if (assignment.status === 'delivered') return this.getReturn(manager, Number(ret.id));
+      if (assignment.status === 'delivered') {
+        if (assignment.deliveryEvidenceRef !== evidenceRef.trim()) {
+          throw new ConflictException('This delivery was already recorded with different evidence.');
+        }
+        return this.getReturn(manager, Number(ret.id));
+      }
       if (assignment.status !== 'collected' && assignment.status !== 'in_transit') {
         throw new ConflictException('Carrier must collect the return before delivery.');
       }
