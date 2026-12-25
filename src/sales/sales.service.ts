@@ -139,6 +139,7 @@ export class SalesService {
     const offline = !!(clientSaleId && soldAt);
 
     let saved: Sale;
+    const depletedProductIds = new Set<number>();
     try {
     saved = await this.dataSource.transaction(async (manager) => {
       const productRepo = manager.getRepository(Product);
@@ -251,13 +252,14 @@ export class SalesService {
           ? InventoryMovementReason.LOCAL_POS
           : InventoryMovementReason.MANUAL;
       for (const item of saved.items) {
-        await this.inventory.adjustStock(item.productId!, -item.quantity, reason, {
+        const adjustment = await this.inventory.adjustStockWithMovement(item.productId!, -item.quantity, reason, {
           referenceType: 'sale',
           referenceId: saved.id,
           userId: cashierId,
           manager,
           floorAtZero: offline,
         });
+        if (adjustment.soldOut) depletedProductIds.add(item.productId!);
       }
 
       return saved;
@@ -269,6 +271,11 @@ export class SalesService {
         if (existing) return existing;
       }
       throw err;
+    }
+
+    // Stock-depletion notices are sent only after the sale transaction commits.
+    for (const productId of depletedProductIds) {
+      await this.inventory.notifyStockDepleted(productId);
     }
 
     // Digital receipt SMS — outside the DB transaction (this is external
