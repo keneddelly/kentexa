@@ -252,14 +252,26 @@ export class SalesService {
           ? InventoryMovementReason.LOCAL_POS
           : InventoryMovementReason.MANUAL;
       for (const item of saved.items) {
-        const adjustment = await this.inventory.adjustStockWithMovement(item.productId!, -item.quantity, reason, {
-          referenceType: 'sale',
-          referenceId: saved.id,
-          userId: cashierId,
-          manager,
-          floorAtZero: offline,
-        });
-        if (adjustment.soldOut) depletedProductIds.add(item.productId!);
+        // Keep lightweight legacy test doubles and older injected adapters compatible;
+        // the production InventoryService exposes the transaction-aware helper.
+        if (typeof this.inventory.adjustStockWithMovement === 'function') {
+          const adjustment = await this.inventory.adjustStockWithMovement(item.productId!, -item.quantity, reason, {
+            referenceType: 'sale',
+            referenceId: saved.id,
+            userId: cashierId,
+            manager,
+            floorAtZero: offline,
+          });
+          if (adjustment.soldOut) depletedProductIds.add(item.productId!);
+        } else {
+          await this.inventory.adjustStock(item.productId!, -item.quantity, reason, {
+            referenceType: 'sale',
+            referenceId: saved.id,
+            userId: cashierId,
+            manager,
+            floorAtZero: offline,
+          });
+        }
       }
 
       return saved;
