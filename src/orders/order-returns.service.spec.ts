@@ -12,6 +12,26 @@ describe('OrderReturnsService safety gates', () => {
     service = new OrderReturnsService(dataSource);
   });
 
+  it('allows only the assigned carrier profile to read return details', async () => {
+    dataSource.query
+      .mockResolvedValueOnce([{ buyerId: 21, sellerId: 30, isAssignedCarrier: true }])
+      .mockResolvedValueOnce([{ id: 7, reverseAssignments: [] }]);
+    await expect(service.getReturnForActor(
+      7, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any,
+    )).resolves.toEqual({ id: 7, reverseAssignments: [] });
+    expect(dataSource.query.mock.calls[0][1]).toEqual([7, 44]);
+  });
+
+  it('denies return detail access to an unassigned transport provider', async () => {
+    dataSource.query.mockResolvedValueOnce([
+      { buyerId: 21, sellerId: 30, isAssignedCarrier: false },
+    ]);
+    await expect(service.getReturnForActor(
+      7, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 45 } as any,
+    )).rejects.toBeInstanceOf(ForbiddenException);
+    expect(dataSource.query).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects malformed idempotency keys before opening a transaction', async () => {
     await expect(service.requestReturn(10, 20, 'not-a-uuid', 'Damaged item'))
       .rejects.toBeInstanceOf(BadRequestException);
