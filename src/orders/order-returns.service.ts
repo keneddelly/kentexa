@@ -151,6 +151,7 @@ export class OrderReturnsService {
   }
 
   async markInTransit(returnId: number, actorId: number, role: RoleContext, evidenceRef?: string) {
+    this.assertEvidence(evidenceRef);
     // Until reverse-return assignments are linked to a verified provider/hub,
     // only platform operations may advance this transition. A role alone is
     // not proof that the caller has custody of this specific return.
@@ -162,6 +163,7 @@ export class OrderReturnsService {
   }
 
   async confirmSellerReceipt(returnId: number, sellerId: number, actorId: number, evidenceRef?: string) {
+    this.assertEvidence(evidenceRef);
     return this.dataSource.transaction(async (manager) => {
       const [item] = await manager.query(
         `SELECT id,status,"sellerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [returnId],
@@ -239,6 +241,13 @@ export class OrderReturnsService {
         actorId, role.roleType, null, null, note || null);
       return this.getReturn(manager, returnId);
     });
+  }
+
+  private assertEvidence(evidenceRef?: string) {
+    const value = String(evidenceRef || '').trim();
+    if (value.length < 8 || value.length > 128) {
+      throw new BadRequestException('A valid custody evidence reference is required.');
+    }
   }
 
   private assertAdmin(role: RoleContext) {
