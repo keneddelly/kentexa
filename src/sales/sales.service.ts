@@ -18,6 +18,7 @@ import { ownershipFlag } from '../ownership/ownership-feature-flags.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { InventoryMovementReason } from '../inventory/entities/inventory-movement.entity';
 import { InvoicesService } from '../invoices/invoices.service';
+import { lockPosCashierShift } from './pos-shift-lock';
 import { SmsService } from '../sms/sms.service';
 import { GrowthInviteService, InviteContext } from '../sms/growth-invite.service';
 import { COD_MESSAGES } from '../super-agents/cod-sms';
@@ -162,12 +163,7 @@ export class SalesService {
       // A sale that gets this lock first commits before closeShift calculates the
       // drawer; a close that gets it first commits before a later sale can proceed.
       if (dto.channel === SaleChannel.LOCAL_POS) {
-        await manager.query(
-          `SELECT pg_advisory_xact_lock(hashtextextended(
-             'kentexa:pos-shift:' || $1::text || ':' || $2::text, 0
-           ))`,
-          [sellerId, cashierId],
-        );
+        await lockPosCashierShift(manager, sellerId, cashierId);
       }
       const productRepo = manager.getRepository(Product);
       const saleRepo = manager.getRepository(Sale);
