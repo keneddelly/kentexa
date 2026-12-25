@@ -516,28 +516,34 @@ export class SalesService {
           [productId],
         );
         if (configuration?.status === 'active') {
-          const [originalMovement] = await manager.query(
-            `SELECT
-                COALESCE(SUM(delta), 0) AS delta,
-                MIN("stockLocationId") AS "stockLocationId",
-                COUNT(*)::int AS "movementCount",
-                COUNT("stockLocationId")::int AS "locatedMovementCount",
-                COUNT(DISTINCT "stockLocationId")::int AS "locationCount"
+          const originalMovements = await manager.query(
+            `SELECT delta, "stockLocationId"
                FROM public.inventory_movement
               WHERE "productId" = $1::int
                 AND "referenceType" = 'sale'
                 AND "referenceId" = $2::int
                 AND delta < 0
+              ORDER BY id ASC
               FOR UPDATE`,
             [productId, sale.id],
           );
-          if (!originalMovement ||
-              Number(originalMovement.delta) !== -totalQuantity ||
-              Number(originalMovement.movementCount) < 1 ||
-              Number(originalMovement.locatedMovementCount) !== Number(originalMovement.movementCount) ||
-              Number(originalMovement.locationCount) !== 1 ||
-              !Number.isSafeInteger(Number(originalMovement.stockLocationId)) ||
-              Number(originalMovement.stockLocationId) <= 0) {
+          const originalLocations = new Set(
+            originalMovements.map((movement: any) => Number(movement.stockLocationId)),
+          );
+          const originalDelta = originalMovements.reduce(
+            (sum: number, movement: any) => sum + Number(movement.delta),
+            0,
+          );
+          const originalLocationId = originalMovements[0]?.stockLocationId;
+          if (!originalMovements.length ||
+              originalDelta !== -totalQuantity ||
+              originalMovements.some((movement: any) =>
+                movement.stockLocationId == null ||
+                !Number.isSafeInteger(Number(movement.stockLocationId)) ||
+                Number(movement.stockLocationId) <= 0) ||
+              originalLocations.size !== 1 ||
+              !Number.isSafeInteger(Number(originalLocationId)) ||
+              Number(originalLocationId) <= 0) {
             throw new BadRequestException(
               'Cannot void this location-managed sale safely: its original stock-location movements are missing or inconsistent.',
             );
@@ -549,7 +555,7 @@ export class SalesService {
             productId,
             totalQuantity,
             InventoryMovementReason.ADJUSTMENT,
-            Number(originalMovement.stockLocationId),
+            Number(originalLocationId),
             Number(configuration.workspaceId),
             {
               referenceType: 'sale',
