@@ -3757,42 +3757,105 @@ export class OrdersService {
     return this.repo.save(order);
   }
 
+  /**
+   * Reverse the exact stock movement linked to a checkout order.
+   * Allocation row lock + stock movement + reversed marker share one transaction,
+   * so retries cannot restore the same units twice.
+   *
+   * Location-managed allocations are deliberately rejected until their location
+   * balance reversal service is available; never silently restore them to global stock.
+   */
+  private async reverseOrderStockAllocation(
+    manager: EntityManager,
+    orderId: number,
+    userId: number | null,
+  ): Promise<boolean> {
+    const [allocation] = await manager.query(
+      `SELECT id, "productId", "stockMode", "stockLocationId", quantity, status
+         FROM public.pos_stock_allocation
+        WHERE "orderId" = $1
+        FOR UPDATE`,
+      [orderId],
+    );
+    if (!allocation) return false;
+    if (allocation.status === PosStockAllocationStatus.REVERSED) return true;
+    if (allocation.stockMode !== PosStockAllocationMode.LEGACY_SHARED || allocation.stockLocationId != null) {
+      throw new BadRequestException(
+        'This order uses location-managed stock. Its original stock location must be restored through the location reversal workflow.',
+      );
+    }
+
+    const reversal = await this.productsService.decreaseStockWithMovement(
+      Number(allocation.productId),
+      -Number(allocation.quantity),
+      InventoryMovementReason.ORDER_CANCELLED,
+      { referenceType: 'order', referenceId: orderId, userId: userId ?? undefined, manager },
+    );
+    if (!reversal.movement?.id) {
+      throw new Error(`Stock reversal for order #${orderId} did not create an inventory movement`);
+    }
+
+    await manager.getRepository(PosStockAllocation).update(
+      { id: Number(allocation.id), status: allocation.status },
+      {
+        status: PosStockAllocationStatus.REVERSED,
+        reversalMovementId: reversal.movement.id,
+        reversedAt: new Date(),
+        reversalError: null,
+      },
+    );
+    return true;
+  }
+
   // ── Cancel Order ──────────────────────────────────────────────────────────
   async cancel(id: number, user: User, roleContext?: RoleContext) {
-    const order = await this.repo.findOne({ where: { id } });
-    if (!order) throw new NotFoundException('Order not found');
-    const isActiveAdmin = roleContext?.roleType === AccountRoleType.ADMIN;
-    if (!order.buyer || (order.buyer.id !== user.id && !isActiveAdmin))
-      throw new ForbiddenException('Access denied');
-    if (order.status !== OrderStatus.PENDING_PAYMENT)
-      throw new BadRequestException('Only pending orders can be cancelled');
-    order.status = OrderStatus.CANCELLED;
-    await this.repo.save(order);
-    const cancelledSellerProfile = order.seller
+    const result = await this.repo.manager.transaction(async (manager) => {
+      const [order] = await manager.query(
+        `SELECT id, status::text AS status, "buyerId", "productId", quantity, "sellerId"
+           FROM public."order" WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!order) throw new NotFoundException('Order not found');
+      const isActiveAdmin = roleContext?.roleType === AccountRoleType.ADMIN;
+      if (Number(order.buyerId) !== Number(user.id) && !isActiveAdmin) {
+        throw new ForbiddenException('Access denied');
+      }
+      if (order.status !== OrderStatus.PENDING_PAYMENT) {
+        throw new BadRequestException('Only pending orders can be cancelled');
+      }
+      const hadAllocation = await this.reverseOrderStockAllocation(manager, id, user.id);
+      await manager.query(
+        `UPDATE public."order" SET status = 'cancelled', "updatedAt" = now() WHERE id = $1`,
+        [id],
+      );
+      return { order, hadAllocation, isActiveAdmin };
+    });
+
+    const cancelledSellerProfile = result.order.sellerId
       ? await this.commerceProfiles
-          .findForUserByType(order.seller.id, CommerceProfileType.BUSINESS)
+          .findForUserByType(Number(result.order.sellerId), CommerceProfileType.BUSINESS)
           .catch(() => null)
       : null;
     this.activityEvents.record({
       eventType: 'ORDER_CANCELLED',
       category: ActivityCategory.COMMERCE,
       actorId: user.id,
-      actorType: isActiveAdmin ? 'admin' : 'buyer',
+      actorType: result.isActiveAdmin ? 'admin' : 'buyer',
       businessId: cancelledSellerProfile?.id ?? null,
-      relatedUserId: order.seller?.id ?? null,
+      relatedUserId: result.order.sellerId ?? null,
       targetType: 'order',
-      targetId: order.id,
+      targetId: id,
     });
-    try {
-      if (order.product)
-        await this.productsService.decreaseStock(
-          order.product.id,
-          -order.quantity,
-          InventoryMovementReason.ORDER_CANCELLED,
-          { referenceType: 'order', referenceId: order.id, userId: user.id },
-        );
-    } catch (e) {
-      console.error('Stock restoration on cancel failed:', e.message);
+
+    // Pre-ledger orders retain their historical restoration path. New checkout
+    // orders reverse atomically through their exact allocation above.
+    if (!result.hadAllocation && result.order.productId) {
+      await this.productsService.decreaseStock(
+        Number(result.order.productId),
+        -Number(result.order.quantity || 1),
+        InventoryMovementReason.ORDER_CANCELLED,
+        { referenceType: 'order', referenceId: id, userId: user.id },
+      );
     }
     return { message: 'Order cancelled successfully' };
   }
