@@ -6,6 +6,7 @@ import { LipaReviewService } from './lipa-review.service';
 import { OrdersController } from './orders.controller';
 import { Order } from './entities/order.entity';
 import { OrderReturn, OrderReturnItem, OrderReturnCustodyEvent } from './entities/order-return.entity';
+import { OrderReturnTransportAssignment } from './entities/order-return-transport-assignment.entity';
 import { CheckoutRequest, CheckoutRequestLine } from './entities/checkout-request.entity';
 import { Payout } from '../payouts/entities/payout.entity';
 import { Parcel, ParcelTracking } from '../super-agents/entities/parcel.entity';
@@ -44,6 +45,7 @@ import { TransportModule } from '../transport/transport.module';
       OrderReturn,
       OrderReturnItem,
       OrderReturnCustodyEvent,
+      OrderReturnTransportAssignment,
       CheckoutRequest,
       CheckoutRequestLine,
       Payout,
