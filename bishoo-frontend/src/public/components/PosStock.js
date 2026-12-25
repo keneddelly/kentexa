@@ -67,8 +67,14 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
     .then((r) => setLocationOverview(r?.data || { locations: [], configurations: [] }))
     .catch((e) => { setError(e?.response?.data?.message || 'Imeshindikana kupakia maeneo ya stoo.'); });
   const operationKey = () => {
-    if (!globalThis.crypto?.randomUUID) throw new Error('Simu hii haiwezi kutengeneza kitambulisho salama cha operesheni.');
-    return globalThis.crypto.randomUUID();
+    const cryptoApi = typeof window !== 'undefined' ? window.crypto : null;
+    if (cryptoApi?.randomUUID) return cryptoApi.randomUUID();
+    if (!cryptoApi?.getRandomValues) throw new Error('Simu hii haiwezi kutengeneza kitambulisho salama cha operesheni.');
+    const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
   };
   const selectedLocationProduct = products.find((p) => String(p.id) === String(locationProductId));
   const selectedLocationConfig = locationOverview.configurations.find((x) => String(x.productId) === String(locationProductId));
