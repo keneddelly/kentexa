@@ -155,21 +155,29 @@ describe('SalesService — Cash on Delivery', () => {
 
     it('a shipped COD sale: the order on its parcel is settled in the same step', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
-      dataSource.query.mockResolvedValueOnce([{ id: 77, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]);
-      managerQuery.mockImplementation(async (sql: string) => (/SELECT source/.test(sql) ? [{ source: 'seller_shipment' }]
-        : /SELECT "amountPaid", "balanceDue", payments/.test(sql) ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
-        : /FOR UPDATE/.test(sql) ? [{ id: 77, source: 'seller_shipment', status: 'preparing', paymentStatus: 'paid', paymentMethod: 'cod', codBalanceCollected: true }]
-        : []));
+      managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+        : /FROM public.parcel p JOIN public."order"/.test(sql)
+          ? [{ id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]
+          : /FROM public.parcel_pickup_task/.test(sql) ? []
+          : []));
       await service.recordCodBalancePayment(1, 5, 'cash');
       const sqls = managerQuery.mock.calls.map((c) => String(c[0]));
+      expect(sqls.some((q) => /FOR UPDATE OF o, p/.test(q))).toBe(true);
+      expect(sqls.some((q) => /FROM public.parcel_pickup_task/.test(q) && /FOR UPDATE/.test(q))).toBe(true);
       expect(sqls.some((q) => /"codBalanceCollected" = true/.test(q))).toBe(true);
       expect(sqls.some((q) => /status = 'completed'/.test(q))).toBe(true);
     });
 
     it('a shipped COD sale an Agent is carrying: the till refuses, the Agent collects', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
-      dataSource.query.mockResolvedValueOnce([{ id: 77, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]);
-      managerQuery.mockResolvedValueOnce([{ 1: 1 }]); // agentHoldsDelivery
+      managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+        : /FROM public.parcel p JOIN public."order"/.test(sql)
+          ? [{ id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]
+          : /FROM public.parcel_pickup_task/.test(sql)
+            ? [{ id: 99, status: 'claimed', servicePath: 'direct_delivery' }]
+            : []));
       await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(BadRequestException);
       expect(saleRepo.save).not.toHaveBeenCalled();
     });
