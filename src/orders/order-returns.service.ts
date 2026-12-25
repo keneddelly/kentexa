@@ -277,14 +277,22 @@ export class OrderReturnsService {
         );
         if (!updatedProduct) throw new ConflictException('Product compatibility stock update failed.');
 
+        const movementParams = [
+          Number(item.productId), Number(item.quantity), Number(returnId), locationId,
+          locationBalanceAfter, Number(updatedProduct.stock),
+          `Return #${returnId} inspected and restocked`, Number(actorId),
+        ];
+        if (![movementParams[0], movementParams[1], movementParams[2], movementParams[5], movementParams[7]]
+          .every(Number.isSafeInteger)) {
+          throw new ConflictException('Return restock ledger data is incomplete; no stock movement was posted.');
+        }
         const [movement] = await manager.query(
           `INSERT INTO public.inventory_movement
             ("productId",delta,reason,"referenceType","referenceId","stockLocationId",
              "locationBalanceAfter","balanceAfter",note,"createdByUserId")
            VALUES ($1,$2,'return','order_return',$3,$4,$5,$6,$7,$8)
            RETURNING id`,
-          [Number(item.productId), Number(item.quantity), returnId, locationId, locationBalanceAfter,
-            Number(updatedProduct.stock), `Return #${returnId} inspected and restocked`, actorId],
+          movementParams,
         );
         if (!movement?.id) throw new ConflictException('Return inventory movement was not recorded.');
         movementId = Number(movement.id);
