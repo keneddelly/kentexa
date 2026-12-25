@@ -259,3 +259,64 @@ describe('SalesService.getSalesToShip', () => {
     expect(find).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ sellerId: 9, status: 'completed' }) }));
   });
 });
+
+
+describe('SalesService — Gate E: explicit POS stock location', () => {
+  const product = { id: 10, seller: { id: 1 }, displayPrice: 5000, sku: 'SKU1', name: 'Sukari', availableInStore: true };
+  function harness(configuration: any) {
+    const managerQuery = jest.fn(async () => configuration ? [configuration] : []);
+    const saleRepo: any = {
+      create: jest.fn((x) => x),
+      save: jest.fn(async (x) => ({ ...x, id: 77, items: x.items })),
+      findOne: jest.fn(),
+    };
+    const manager: any = {
+      query: managerQuery,
+      getRepository: (entity: any) => entity.name === 'Product'
+        ? { findOne: jest.fn(async () => product) }
+        : entity.name === 'Sale' ? saleRepo : { create: jest.fn((x) => x) },
+    };
+    const dataSource: any = {
+      transaction: jest.fn((cb) => cb(manager)),
+      query: jest.fn(async () => []),
+    };
+    const adjustStockAtLocationWithMovement = jest.fn(async () => ({ soldOut: false }));
+    const inventory: any = {
+      adjustStock: jest.fn(async () => undefined),
+      adjustStockWithMovement: jest.fn(async () => ({ soldOut: false })),
+      adjustStockAtLocationWithMovement,
+    };
+    const service = new SalesService(saleRepo, {} as any, {} as any, {} as any, {} as any,
+      dataSource, inventory, { generateReceiptNumber: jest.fn(async () => 'R-77') } as any,
+      { sendSms: jest.fn(async () => true) } as any, { appendInvite: jest.fn(async (m: string) => m) } as any);
+    return { service, inventory, managerQuery, saleRepo };
+  }
+  const dto: any = {
+    channel: SaleChannel.LOCAL_POS,
+    items: [{ productId: 10, quantity: 2 }],
+    paymentMethod: SalePaymentMethod.CASH,
+    amountPaid: 10000,
+  };
+  it('deducts from the cashier-selected active location inside the sale transaction', async () => {
+    const h = harness({ status: 'active', workspaceId: 9, onlineFulfilmentLocationId: 4 });
+    await h.service.createSale(1, 3, { ...dto, stockLocationId: 12 } as any, { workspaceId: 9 } as any);
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenCalledWith(
+      10, -2, expect.anything(), 12, 9,
+      expect.objectContaining({ referenceType: 'sale', referenceId: 77, manager: expect.anything(), allowAnyActiveLocation: true }),
+    );
+    expect(h.inventory.adjustStockWithMovement).not.toHaveBeenCalled();
+  });
+  it('refuses an active location-managed sale when the cashier did not select a location', async () => {
+    const h = harness({ status: 'active', workspaceId: 9, onlineFulfilmentLocationId: 4 });
+    await expect(h.service.createSale(1, 3, dto as any, { workspaceId: 9 } as any)).rejects.toThrow(/Choose a valid active POS stock location/);
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+  it('fails closed for suspended product stock configuration', async () => {
+    const h = harness({ status: 'suspended', workspaceId: 9, onlineFulfilmentLocationId: 4 });
+    await expect(h.service.createSale(1, 3, { ...dto, stockLocationId: 12 } as any, { workspaceId: 9 } as any))
+      .rejects.toThrow(/configuration is not active/);
+    expect(h.saleRepo.save).toHaveBeenCalledTimes(1);
+    expect(h.inventory.adjustStockWithMovement).not.toHaveBeenCalled();
+    expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
+  });
+});
