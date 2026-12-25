@@ -53,6 +53,20 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
       "updatedAt" timestamptz NOT NULL DEFAULT now(),
       UNIQUE ("productId","stockLocationId")
     )`);
+    await ds.query(`CREATE TABLE public."order" (
+      id serial PRIMARY KEY, "productId" integer NOT NULL REFERENCES public.product(id),
+      status varchar(32) NOT NULL
+    )`);
+    await ds.query(`CREATE TABLE public.pos_stock_allocation (
+      id serial PRIMARY KEY, "orderId" integer NOT NULL, "productId" integer NOT NULL,
+      "stockMode" varchar(24) NOT NULL, "stockLocationId" integer NULL
+    )`);
+    await ds.query(`CREATE TABLE public.order_return (
+      id serial PRIMARY KEY, "orderId" integer NOT NULL, status varchar(24) NOT NULL
+    )`);
+    await ds.query(`CREATE TABLE public.order_return_item (
+      id serial PRIMARY KEY, "returnId" integer NOT NULL, "productId" integer NOT NULL
+    )`);
     const runner = ds.createQueryRunner();
     try {
       await new AddPosLocationBootstrap1800006000000().up(runner);
@@ -64,7 +78,8 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
   });
 
   beforeEach(async () => {
-    await ds.query(`TRUNCATE TABLE public.pos_product_stock_activation_event, public.pos_product_online_fulfilment_event, public.pos_stock_reconciliation_event,
+    await ds.query(`TRUNCATE TABLE public.order_return_item, public.order_return, public.pos_stock_allocation, public."order",
+      public.pos_product_stock_activation_event, public.pos_product_online_fulfilment_event, public.pos_stock_reconciliation_event,
       public.pos_product_stock_configuration, public.pos_stock_balance,
       public.pos_stock_location, public.pos_outlet, public.product,
       public.operational_workspace, public."user" RESTART IDENTITY CASCADE`);
@@ -148,6 +163,43 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
     expect(replay).toMatchObject({ idempotentReplay: true, activated: true, productId });
     expect((await ds.query('SELECT status FROM public.pos_product_stock_configuration WHERE "productId"=$1', [productId]))[0].status).toBe('active');
     expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_product_stock_activation_event WHERE "productId"=$1', [productId]))[0].n).toBe(1);
+  });
+
+  it('blocks activation while an unallocated legacy order is still open', async () => {
+    const { productId, locationId } = await fixture(6);
+    await service.bootstrapLocation(1, 2, { productId, stockLocationId: locationId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174028' }, scope);
+    await service.setOnlineFulfilmentLocation(1, 2, { productId, stockLocationId: locationId }, scope);
+    await service.reconcileLocation(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174029' }, scope);
+    const [order] = await ds.query(`INSERT INTO public."order" ("productId",status)
+      VALUES ($1,'preparing') RETURNING id`, [productId]);
+    await expect(service.activateLocationProduct(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174030' }, scope)).rejects.toThrow(/legacy order/i);
+    await ds.query(`UPDATE public."order" SET status='completed' WHERE id=$1`, [order.id]);
+    const result = await service.activateLocationProduct(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174031' }, scope);
+    expect(result).toMatchObject({ activated: true, productId });
+  });
+
+  it('blocks activation while an unallocated legacy return is awaiting physical inspection', async () => {
+    const { productId, locationId } = await fixture(6);
+    await service.bootstrapLocation(1, 2, { productId, stockLocationId: locationId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174032' }, scope);
+    await service.setOnlineFulfilmentLocation(1, 2, { productId, stockLocationId: locationId }, scope);
+    await service.reconcileLocation(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174033' }, scope);
+    const [order] = await ds.query(`INSERT INTO public."order" ("productId",status)
+      VALUES ($1,'completed') RETURNING id`, [productId]);
+    const [ret] = await ds.query(`INSERT INTO public.order_return ("orderId",status)
+      VALUES ($1,'received') RETURNING id`, [order.id]);
+    await ds.query(`INSERT INTO public.order_return_item ("returnId","productId") VALUES ($1,$2)`, [ret.id, productId]);
+    await expect(service.activateLocationProduct(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174034' }, scope)).rejects.toThrow(/legacy return/i);
+    await ds.query(`UPDATE public.order_return SET status='rejected' WHERE id=$1`, [ret.id]);
+    const result = await service.activateLocationProduct(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174035' }, scope);
+    expect(result).toMatchObject({ activated: true, productId });
   });
 
   it('refuses activation when Product.stock and location balances do not reconcile', async () => {
