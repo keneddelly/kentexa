@@ -1,4 +1,4 @@
-import { randomBytes } from 'crypto';
+import { randomBytes, createHash } from 'crypto';
 import { withSale } from '../pricing/sale-price';
 import { FEE_LOCKED_TEXT, lockedAccounts } from '../kentexa-fee/paid-up-gate';
 import { agentHoldsDelivery, completeSettledSellerShipments, recordSellerCodReceived } from './order-delivery-sync';
@@ -75,6 +75,8 @@ import { ClassifiedInvoiceRequest } from '../classifieds/entities/classified-inv
 import { Classified, ClassifiedStatus } from '../classifieds/entities/classified.entity';
 import { CodCalculationService } from '../cod/cod-calculation.service';
 import { Brand } from '../brands/entities/brand.entity';
+import { CheckoutRequest, CheckoutRequestLine, CheckoutRequestLineStatus, CheckoutRequestStatus } from './entities/checkout-request.entity';
+import { hashCheckoutPayload } from './checkout-idempotency';
 
 import { ParcelCollectionsService } from '../parcel-collections/parcel-collections.service';
 import { SmsService } from '../sms/sms.service';
@@ -125,6 +127,8 @@ interface CreateOrderOptions {
   quote?: boolean;
   /** The place the buyer picked at checkout: the engine prices from it (owner 2026-11-09). */
   place?: CheckoutPlace | null;
+  /** Durable checkout line, completed atomically with order and stock allocation. */
+  checkoutRequestLineId?: number;
 }
 
 /** What the checkout asks the engine with (owner 2026-11-09: one engine, the exact office price). */
@@ -151,10 +155,6 @@ interface CheckoutPlace {
   label: string;
 }
 
-// A repeated POST /orders/checkout with the same checkoutKey (double tap, retry
-// after a lost response) returns the first result instead of creating orders twice.
-const CHECKOUT_REPLAY_MS = 15 * 60 * 1000;
-const checkoutRuns = new Map<string, { expires: number; result: Promise<any> }>();
 
 @Injectable()
 export class OrdersService {
@@ -533,6 +533,12 @@ export class OrdersService {
             reversalError: null,
           }),
         );
+        if (opts.checkoutRequestLineId) {
+          await manager.getRepository(CheckoutRequestLine).update(
+            { id: opts.checkoutRequestLineId, status: CheckoutRequestLineStatus.PENDING },
+            { status: CheckoutRequestLineStatus.CREATED, orderId: created.id, errorCode: null },
+          );
+        }
         created.trackingNumber = trackingNumber;
         return created;
       });
@@ -889,19 +895,64 @@ export class OrdersService {
   // can drop it. Lipa Namba: the orders are created only here, once, with the
   // buyer's payment proof attached (one screenshot per seller).
   async createCheckout(dto: CreateCheckoutDto, user: User) {
-    const key = dto.checkoutKey ? `${user?.id}:${dto.checkoutKey}` : null;
-    const now = Date.now();
-    for (const [k, v] of checkoutRuns) if (v.expires <= now) checkoutRuns.delete(k);
-    if (key && checkoutRuns.has(key)) return checkoutRuns.get(key)!.result;
-    const result = this.runCheckout(dto, user);
-    if (key) {
-      checkoutRuns.set(key, { expires: now + CHECKOUT_REPLAY_MS, result });
-      result.catch(() => checkoutRuns.delete(key));
-    }
-    return result;
+    // Requests without a client key retain the established one-shot behaviour.
+    if (!dto.checkoutKey) return this.runCheckout(dto, user);
+
+    const payloadHash = hashCheckoutPayload(dto);
+    const request = await this.repo.manager.transaction(async (manager) => {
+      // The unique buyer/key index arbitrates simultaneous first submissions.
+      await manager.query(
+        `INSERT INTO checkout_request ("buyerId", "checkoutKey", "payloadHash", "status", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, NOW(), NOW())
+         ON CONFLICT ("buyerId", "checkoutKey") DO NOTHING`,
+        [user.id, dto.checkoutKey, payloadHash, CheckoutRequestStatus.PROCESSING],
+      );
+      const rows = await manager.query(
+        `SELECT id, "payloadHash", status FROM checkout_request
+         WHERE "buyerId" = $1 AND "checkoutKey" = $2 FOR UPDATE`,
+        [user.id, dto.checkoutKey],
+      );
+      const row = rows[0];
+      if (!row) throw new ConflictException('Unable to acquire checkout request. Please retry.');
+      if (row.payloadHash !== payloadHash) {
+        throw new ConflictException('This checkout key was already used with different checkout details.');
+      }
+
+      const lineRepo = manager.getRepository(CheckoutRequestLine);
+      for (let i = 0; i < dto.items.length; i++) {
+        const item = dto.items[i];
+        const lineHash = createHash('sha256')
+          .update(JSON.stringify({
+            productId: item.productId,
+            quantity: item.quantity,
+            resaleOfferId: item.resaleOfferId ?? null,
+            resaleSource: item.resaleSource ?? null,
+          }), 'utf8').digest('hex');
+        await manager.query(
+          `INSERT INTO checkout_request_line ("checkoutRequestId", "lineIndex", "lineHash", "status", "createdAt", "updatedAt")
+           VALUES ($1, $2, $3, $4, NOW(), NOW())
+           ON CONFLICT ("checkoutRequestId", "lineIndex") DO NOTHING`,
+          [row.id, i, lineHash, CheckoutRequestLineStatus.PENDING],
+        );
+      }
+      const lineRows = await lineRepo.find({
+        where: { checkoutRequestId: Number(row.id) },
+        order: { lineIndex: 'ASC' },
+      });
+      if (lineRows.length !== dto.items.length || lineRows.some((line, i) => line.lineIndex !== i)) {
+        throw new ConflictException('Stored checkout lines do not match this request.');
+      }
+      return { id: Number(row.id), lines: lineRows };
+    });
+
+    return this.runCheckout(dto, user, request);
   }
 
-  private async runCheckout(dto: CreateCheckoutDto, user: User) {
+  private async runCheckout(
+    dto: CreateCheckoutDto,
+    user: User,
+    durable?: { id: number; lines: CheckoutRequestLine[] },
+  ) {
     const { items, districtId, wardId, checkoutKey, lipaProofs, ...shared } = dto;
     const place = await this.resolveCheckoutPlace(dto.regionId ?? null, districtId ?? null, wardId ?? null);
     if (place) shared.deliveryAddress = place.label;
@@ -910,17 +961,50 @@ export class OrdersService {
     const proofs = lipa ? this.checkLipaProofs(lines, lipaProofs) : new Map<number, { url: string; reference: string | null }>();
     const orders: any[] = [];
     let failure: unknown = null;
-    for (const { item, product } of lines) {
+    for (let index = 0; index < lines.length; index++) {
+      const { item, product } = lines[index];
+      const durableLine = durable?.lines[index];
+      if (durableLine?.status === CheckoutRequestLineStatus.CREATED && durableLine.orderId) {
+        const existing = await this.repo.findOne({
+          where: { id: durableLine.orderId },
+          relations: { buyer: true, seller: true, product: true },
+        });
+        if (!existing) throw new ConflictException('A completed checkout order is missing.');
+        orders.push({ ...existing, invoiceNumber: null, batchInfo: null });
+        continue;
+      }
       try {
         orders.push(await this.create(
           { ...shared, productId: item.productId, quantity: item.quantity, resaleOfferId: item.resaleOfferId ?? undefined, resaleSource: item.resaleSource ?? undefined } as CreateOrderDto,
           user,
-          { checkout: true, lipaProof: proofs.get(product.seller?.id) ?? null, place },
+          {
+            checkout: true,
+            lipaProof: proofs.get(product.seller?.id) ?? null,
+            place,
+            checkoutRequestLineId: durableLine?.id,
+          },
         ));
       } catch (err) {
         failure = err;
+        if (durableLine) {
+          await this.repo.manager.getRepository(CheckoutRequestLine).update(
+            { id: durableLine.id, status: CheckoutRequestLineStatus.PENDING },
+            { status: CheckoutRequestLineStatus.FAILED, orderId: null, errorCode: this.checkoutFailureCode(err) },
+          );
+        }
         break;
       }
+    }
+    if (durable) {
+      const hasUnfinished = await this.repo.manager.getRepository(CheckoutRequestLine).count({
+        where: [
+          { checkoutRequestId: durable.id, status: CheckoutRequestLineStatus.PENDING },
+          { checkoutRequestId: durable.id, status: CheckoutRequestLineStatus.FAILED },
+        ],
+      });
+      await this.repo.manager.getRepository(CheckoutRequest).update(durable.id, {
+        status: failure || hasUnfinished > 0 ? CheckoutRequestStatus.PARTIAL : CheckoutRequestStatus.COMPLETED,
+      });
     }
     const sellerNotices = await this.notifySellersOfDirectCheckout(orders, {
       place,
@@ -941,6 +1025,13 @@ export class OrdersService {
     }
     if (failure) throw failure;
     return { orders, sellerNotices, place: place?.label ?? null };
+  }
+
+  private checkoutFailureCode(error: unknown): string {
+    if (error instanceof BadRequestException) return 'checkout_validation_failed';
+    if (error instanceof ConflictException) return 'checkout_conflict';
+    if (error instanceof NotFoundException) return 'checkout_resource_missing';
+    return 'checkout_line_failed';
   }
 
   // ── POST /orders/checkout/quote: what the buyer will pay, per seller ─────────
