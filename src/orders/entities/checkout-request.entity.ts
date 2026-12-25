@@ -88,6 +88,10 @@ export class CheckoutRequestLine {
   @Column({ type: 'varchar', length: 24, default: CheckoutRequestLineStatus.PENDING })
   status: CheckoutRequestLineStatus;
 
+  /** Per-attempt ownership token; prevents a stale worker completing a reclaimed line. */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  claimToken: string | null;
+
   @ManyToOne(() => Order, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'orderId' })
   order: Order | null;
