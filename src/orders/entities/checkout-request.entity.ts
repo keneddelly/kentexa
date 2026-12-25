@@ -59,6 +59,7 @@ export class CheckoutRequest {
  */
 export enum CheckoutRequestLineStatus {
   PENDING = 'pending',
+  PROCESSING = 'processing',
   CREATED = 'created',
   FAILED = 'failed',
 }
