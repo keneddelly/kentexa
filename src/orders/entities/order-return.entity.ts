@@ -167,7 +167,7 @@ export class OrderReturnCustodyEvent {
   @Column({ type: 'int', nullable: true })
   returnTransportAssignmentId: number | null;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  @Column({ type: 'varchar', length: 2048, nullable: true })
   evidenceRef: string | null;
 
   @Column({ type: 'text', nullable: true })
