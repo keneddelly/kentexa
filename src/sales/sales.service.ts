@@ -153,7 +153,7 @@ export class SalesService {
       const productRepo = manager.getRepository(Product);
       const saleRepo = manager.getRepository(Sale);
 
-      let subtotal = 0;
+      let subtotalCents = 0;
       const items: SaleItem[] = [];
       // A team member (cashier) sells for the owner's business: the sale belongs to the business
       // the products belong to, so the owner sees it in that business (owner 2026-11-03).
@@ -174,10 +174,28 @@ export class SalesService {
           throw new BadRequestException(`"${product.name}" is not available for local shop sale`);
         }
 
-        const unitPrice = line.unitPrice ?? Number(product.displayPrice);
-        const lineDiscount = line.lineDiscount || 0;
-        const lineTotal = unitPrice * line.quantity - lineDiscount;
-        subtotal += unitPrice * line.quantity;
+        const rawUnitPrice = line.unitPrice ?? Number(product.displayPrice);
+        const rawLineDiscount = line.lineDiscount ?? 0;
+        if (!Number.isFinite(rawUnitPrice) || rawUnitPrice < 0 || rawUnitPrice > MAX_SALE_AMOUNT ||
+            !Number.isFinite(rawLineDiscount) || rawLineDiscount < 0 || rawLineDiscount > MAX_SALE_AMOUNT ||
+            !Number.isFinite(line.quantity) || line.quantity < 1) {
+          throw new BadRequestException('Invalid sale price, quantity or discount.');
+        }
+        const unitPriceCents = Math.round(rawUnitPrice * 100);
+        const lineDiscountCents = Math.round(rawLineDiscount * 100);
+        const grossLineCents = Math.round(unitPriceCents * line.quantity);
+        if (!Number.isSafeInteger(grossLineCents) || grossLineCents > MAX_SALE_AMOUNT * 100 ||
+            lineDiscountCents > grossLineCents) {
+          throw new BadRequestException('Line discount cannot exceed the line value.');
+        }
+        const lineTotalCents = grossLineCents - lineDiscountCents;
+        subtotalCents += grossLineCents;
+        if (!Number.isSafeInteger(subtotalCents) || subtotalCents > MAX_SALE_AMOUNT * 100) {
+          throw new BadRequestException('Sale total exceeds the supported amount.');
+        }
+        const unitPrice = unitPriceCents / 100;
+        const lineDiscount = lineDiscountCents / 100;
+        const lineTotal = lineTotalCents / 100;
 
         const item = manager.getRepository(SaleItem).create({
           product,
@@ -192,10 +210,24 @@ export class SalesService {
         items.push(item);
       }
 
-      const discountAmount =
-        (dto.discountAmount || 0) + items.reduce((s, i) => s + Number(i.lineDiscount || 0), 0);
-      const total = subtotal - discountAmount;
-      if (total < 0) throw new BadRequestException('Discount exceeds sale total');
+      const orderDiscount = dto.discountAmount ?? 0;
+      if (!Number.isFinite(orderDiscount) || orderDiscount < 0 || orderDiscount > MAX_SALE_AMOUNT) {
+        throw new BadRequestException('Invalid sale discount.');
+      }
+      const lineDiscountCents = items.reduce((sum, item) => sum + Math.round(Number(item.lineDiscount || 0) * 100), 0);
+      const discountCents = Math.round(orderDiscount * 100) + lineDiscountCents;
+      const totalCents = subtotalCents - discountCents;
+      if (!Number.isSafeInteger(discountCents) || discountCents < 0 || totalCents < 0 ||
+          totalCents > MAX_SALE_AMOUNT * 100) {
+        throw new BadRequestException('Discount exceeds sale total or supported amount.');
+      }
+      const subtotal = subtotalCents / 100;
+      const discountAmount = discountCents / 100;
+      const total = totalCents / 100;
+      if (!Number.isFinite(dto.amountPaid) || dto.amountPaid < 0 || dto.amountPaid > MAX_SALE_AMOUNT) {
+        throw new BadRequestException('Invalid amount paid.');
+      }
+      dto.amountPaid = Math.round(dto.amountPaid * 100) / 100;
 
       // Cash on Delivery is the ONE explicit escape hatch from "paid in
       // full at creation" — everything else still enforces amountPaid >=
