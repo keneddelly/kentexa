@@ -158,16 +158,13 @@ export class OrderReturnsService {
     });
   }
 
-  async markInTransit(returnId: number, actorId: number, role: RoleContext, evidenceRef?: string) {
-    this.assertEvidence(evidenceRef);
-    // Until reverse-return assignments are linked to a verified provider/hub,
-    // only platform operations may advance this transition. A role alone is
-    // not proof that the caller has custody of this specific return.
-    if (role?.roleType !== AccountRoleType.ADMIN && role?.roleType !== AccountRoleType.MANAGER) {
-      throw new ForbiddenException('A verified return-custody assignment is required.');
-    }
-    return this.transition(returnId, actorId, role.roleType, OrderReturnStatus.APPROVED,
-      OrderReturnStatus.IN_TRANSIT, 'return_dispatched', evidenceRef);
+  async markInTransit(_returnId: number, _actorId: number, _role: RoleContext, _evidenceRef?: string) {
+    // Do not claim a physical dispatch based on a platform role or a caller-
+    // supplied evidence string. This transition stays closed until a dedicated
+    // reverse assignment can prove the assigned provider's collection event.
+    throw new ConflictException(
+      'Return dispatch is unavailable until a verified reverse-carrier assignment is recorded.',
+    );
   }
 
   async confirmSellerReceipt(returnId: number, sellerId: number, actorId: number, evidenceRef?: string) {
