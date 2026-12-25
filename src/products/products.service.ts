@@ -1014,7 +1014,14 @@ export class ProductsService {
     reason: InventoryMovementReason,
     stockLocationId: number,
     workspaceId: number,
-    opts: { referenceType: 'order'; referenceId: number; userId?: number | null; manager: EntityManager },
+    opts: {
+      referenceType: 'order' | 'sale';
+      locationPurpose?: 'online_order' | 'pos_sale';
+      floorAtZero?: boolean;
+      referenceId: number;
+      userId?: number | null;
+      manager: EntityManager;
+    },
   ) {
     return this.inventory.adjustStockAtLocationWithMovement(
       id, -quantity, reason, stockLocationId, workspaceId, opts,
