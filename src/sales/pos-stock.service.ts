@@ -63,7 +63,8 @@ export class PosStockService {
   private async assertLocationTablesReady(): Promise<void> {
     const [row] = await this.db.query(`
       SELECT to_regclass('public.pos_product_stock_configuration') IS NOT NULL
-        AND to_regclass('public.pos_stock_reconciliation_event') IS NOT NULL AS ok
+        AND to_regclass('public.pos_stock_reconciliation_event') IS NOT NULL
+        AND to_regclass('public.pos_location_stock_receipt') IS NOT NULL AS ok
     `);
     if (!row?.ok) throw new BadRequestException('POS location bootstrap is not installed yet.');
   }
@@ -315,7 +316,7 @@ export class PosStockService {
     })).sort((a: any, b: any) => a.productId - b.productId);
     if (items.some((item: any) => !Number.isSafeInteger(item.productId) || item.productId <= 0 ||
       !Number.isSafeInteger(item.quantity) || item.quantity <= 0 || item.quantity > 1_000_000 ||
-      !Number.isFinite(item.unitCost) || item.unitCost < 0 || item.unitCost > 1_000_000_000)) {
+      !Number.isFinite(item.unitCost) || item.unitCost < 0 || item.unitCost > 99_999_999.99)) {
       throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
     if (new Set(items.map((item: any) => item.productId)).size !== items.length) {
@@ -329,7 +330,7 @@ export class PosStockService {
     const note = typeof body?.note === 'string' && body.note.trim()
       ? body.note.trim().slice(0, 200) : null;
     const total = items.reduce((sum: number, item: any) => sum + item.quantity * item.unitCost, 0);
-    if (!Number.isFinite(total) || total > Number.MAX_SAFE_INTEGER) {
+    if (!Number.isFinite(total) || total > 999_999_999_999.99) {
       throw new BadRequestException('Receipt total is outside the supported range.');
     }
     const payloadHash = createHash('sha256').update(JSON.stringify({
@@ -522,6 +523,7 @@ export class PosStockService {
     const suppliers: any[] = await this.db.query(`
       SELECT sp.id, sp.name, sp.phone,
              COALESCE((SELECT SUM(total) FROM public.pos_stock_receipt r WHERE r."supplierId" = sp.id AND r.unpaid = true), 0)
+           + COALESCE((SELECT SUM(total) FROM public.pos_location_stock_receipt lr WHERE lr."supplierId" = sp.id AND lr.unpaid = true), 0)
            - COALESCE((SELECT SUM(amount) FROM public.pos_debt_payment p WHERE p."supplierId" = sp.id AND p.kind = 'supplier'), 0) AS owed
         FROM public.pos_supplier sp WHERE sp."sellerId" = $1::int`, [sellerId]);
     const owing = suppliers.map((s) => ({ id: Number(s.id), name: s.name, phone: s.phone, owed: Math.max(0, Math.round(Number(s.owed))) })).filter((s) => s.owed > 0)
