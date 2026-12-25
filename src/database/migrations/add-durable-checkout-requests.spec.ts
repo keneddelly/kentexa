@@ -1,6 +1,7 @@
 import { AddDurableCheckoutRequests1800004000000 } from './1800004000000-AddDurableCheckoutRequests';
 import { AddOrderReturnLifecycle1800005000000 } from './1800005000000-AddOrderReturnLifecycle';
 import { AddPosLocationBootstrap1800006000000 } from './1800006000000-AddPosLocationBootstrap';
+import { AddPosLocationReceiving1800007000000 } from './1800007000000-AddPosLocationReceiving';
 import { AddPosStockAllocations1799270000000 } from './1799270000000-AddPosStockAllocations';
 import { migrationTimestamp, selectMigrations } from '../run-migrations-direct';
 
@@ -36,20 +37,21 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     const packageJson = require('../../../package.json');
     const startProd = String(packageJson.scripts['start:prod']);
     const bound = startProd.match(/MIGRATION_RUN_UPTO:-(\d+)/)?.[1];
-    expect(bound).toBe('1800006000000');
+    expect(bound).toBe('1800007000000');
 
     const migrations = [
       new AddPosStockAllocations1799270000000(),
       new AddDurableCheckoutRequests1800004000000(),
       new AddOrderReturnLifecycle1800005000000(),
       new AddPosLocationBootstrap1800006000000(),
+      new AddPosLocationReceiving1800007000000(),
     ].map((instance: any) => ({
       instance,
       name: instance.name,
       timestamp: migrationTimestamp(instance),
     }));
     const selection = selectMigrations(migrations, Number(bound));
-    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000, 1800005000000, 1800006000000]);
+    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000, 1800005000000, 1800006000000, 1800007000000]);
     expect(selection.excluded).toHaveLength(0);
   });
 
@@ -60,7 +62,8 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(() => guard.assertMinimumMigrationBound('1800003900000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(() => guard.assertMinimumMigrationBound('1800004000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(() => guard.assertMinimumMigrationBound('1800005000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800006000000')).toBe(1800006000000);
+    expect(() => guard.assertMinimumMigrationBound('1800006000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(guard.assertMinimumMigrationBound('1800007000000')).toBe(1800007000000);
   });
 
   it('blocks destructive rollback of checkout history', async () => {
@@ -110,6 +113,26 @@ describe('AddPosLocationBootstrap1800006000000', () => {
 
   it('preserves bootstrap and reconciliation audit history on rollback', async () => {
     await expect(new AddPosLocationBootstrap1800006000000().down())
+      .rejects.toThrow('intentionally non-reversible');
+  });
+});
+
+
+describe('AddPosLocationReceiving1800007000000', () => {
+  it('creates idempotent location receipt and item-to-movement ledger constraints', async () => {
+    const executed: string[] = [];
+    const runner: any = { query: jest.fn(async (sql: string) => { executed.push(sql); return []; }) };
+    await new AddPosLocationReceiving1800007000000().up(runner);
+    const ddl = executed.join('\\n');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.pos_location_stock_receipt');
+    expect(ddl).toContain('UNIQUE ("workspaceId","operationKey")');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.pos_location_stock_receipt_item');
+    expect(ddl).toContain('UNIQUE ("receiptId","productId")');
+    expect(ddl).toContain('REFERENCES public.inventory_movement(id) ON DELETE RESTRICT');
+  });
+
+  it('preserves location receiving audit history on rollback', async () => {
+    await expect(new AddPosLocationReceiving1800007000000().down())
       .rejects.toThrow('intentionally non-reversible');
   });
 });
