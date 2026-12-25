@@ -713,7 +713,7 @@ export class SalesService {
       .where('seller.id = :sellerId', { sellerId })
       .andWhere('o.source = :source', { source: OrderSource.ONLINE })
       .andWhere('o.status NOT IN (:...excluded)', {
-        excluded: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED],
+        excluded: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED, OrderStatus.DISPUTED],
       })
       .andWhere('o.createdAt >= :start', { start: startOfDay })
       .andWhere(orderPart ? orderPart.clause : '1=1', orderPart?.params ?? {})
@@ -782,7 +782,7 @@ export class SalesService {
       .where('seller.id = :sellerId', { sellerId })
       .andWhere('o.source = :source', { source: OrderSource.ONLINE })
       .andWhere('o.status NOT IN (:...excluded)', {
-        excluded: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED],
+        excluded: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED, OrderStatus.DISPUTED],
       })
       .andWhere('o.createdAt >= :start', { start: since30 })
       .andWhere(orderPart ? orderPart.clause : '1=1', orderPart?.params ?? {})
