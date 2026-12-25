@@ -253,11 +253,10 @@ export class OrderReturnsService {
       const [assignment] = await manager.query(
         `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId"
            FROM public.order_return_transport_assignment a
-           JOIN public.transport_provider p ON p.id=a."providerId"
           WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
       );
       if (!assignment) throw new NotFoundException('Reverse assignment not found.');
-      if (Number(assignment.userId) !== actorId) throw new ForbiddenException('Only the assigned carrier can deliver this return.');
+      if (Number(assignment.providerId) !== Number(role.profileId)) throw new ForbiddenException('Only the assigned carrier can deliver this return.');
       const [ret] = await manager.query(`SELECT id,status,"sellerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)]);
       if (!ret) throw new NotFoundException('Return not found.');
       if (assignment.status === 'delivered') return this.getReturn(manager, Number(ret.id));
