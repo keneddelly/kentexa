@@ -102,6 +102,7 @@ describe('AddPosLocationBootstrap1800006000000', () => {
     expect(ddl).toContain(`status varchar(16) NOT NULL DEFAULT 'prepared'`);
     expect(ddl).toContain('REFERENCES public.operational_workspace(id) ON DELETE RESTRICT');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.pos_stock_reconciliation_event');
+    expect(ddl).toContain('"invalidLocationCount" integer NOT NULL DEFAULT 0');
     expect(ddl).toContain('UQ_pos_stock_reconciliation_operation');
     expect(ddl).toContain('UQ_pos_stock_reconciliation_single_bootstrap');
     expect(ddl).toContain(`outcome IN ('bootstrapped','balanced','mismatch')`);
