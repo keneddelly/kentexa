@@ -70,6 +70,13 @@ export class SalesController {
     return this.posStock.stock(sellerId, scope);
   }
 
+  // Inventory-manager overview for location bootstrap, reconciliation and activation.
+  @Get('pos/stock/location/overview')
+  async posLocationStockOverview(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.locationStockOverview(sellerId, scope);
+  }
+
   // Gate E: checkout may select any active stock location in the authenticated workspace.
   @Get('pos/stock/location/sale-options')
   async posSaleLocationOptions(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
