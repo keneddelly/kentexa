@@ -5,6 +5,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { InventoryMovementReason } from '../inventory/entities/inventory-movement.entity';
 import { ownershipFlag } from '../ownership/ownership-feature-flags.service';
 import type { SellerScope } from '../business/seller-scope.service';
+import { lockPosCashierShift } from './pos-shift-lock';
 
 /**
  * POS part 3 (owner approved 2026-11-03, design "KenteXa POS ya kisasa", boards "Stoo" and
@@ -931,12 +932,16 @@ export class PosStockService {
     const amount = Math.round(Number(body?.amount));
     const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
-    const sales = (await this.creditSales(sellerId, scope)).filter((s) => customerKey(s.customerPhone, s.customerName) === String(body?.customerKey ?? ''));
-    if (!sales.length) throw new BadRequestException(POS_STOCK_TEXT.noDebt);
-    const owed = sales.reduce((t, s) => t + s.balanceDue, 0);
-    if (amount > Math.round(owed)) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
-    let left = amount;
-    await this.db.transaction(async (em) => {
+    return this.db.transaction(async (em) => {
+      // Cash debt collections are part of the drawer snapshot. Serialize them
+      // with sale creation and shift closing so no payment falls across close.
+      await lockPosCashierShift(em, sellerId, userId);
+      const sales = (await this.creditSales(sellerId, scope))
+        .filter((s) => customerKey(s.customerPhone, s.customerName) === String(body?.customerKey ?? ''));
+      if (!sales.length) throw new BadRequestException(POS_STOCK_TEXT.noDebt);
+      const owed = sales.reduce((t, s) => t + s.balanceDue, 0);
+      if (amount > Math.round(owed)) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
+      let left = amount;
       for (const s of sales) {
         if (left <= 0) break;
         const [cur] = await em.query(`SELECT "balanceDue" FROM public.sale WHERE id = $1::int FOR UPDATE`, [s.id]);
@@ -948,8 +953,8 @@ export class PosStockService {
           VALUES ($1::int, $2::int, 'customer', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, s.id, take, method, userId]);
         left -= take;
       }
+      return { paid: amount, left: Math.max(0, Math.round(owed - amount)) };
     });
-    return { paid: amount, left: Math.max(0, Math.round(owed - amount)) };
   }
 
   async paySupplier(sellerId: number, userId: number, body: any, scope?: SellerScope) {
@@ -957,12 +962,17 @@ export class PosStockService {
     const amount = Math.round(Number(body?.amount));
     const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
-    const supplier = (await this.debts(sellerId, scope)).suppliers.find((s: any) => s.id === Number(body?.supplierId));
-    if (!supplier) throw new BadRequestException(POS_STOCK_TEXT.noSupplier);
-    if (amount > supplier.owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
-    await this.db.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "supplierId", amount, method, "createdByUserId")
-      VALUES ($1::int, $2::int, 'supplier', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, supplier.id, amount, method, userId]);
-    return { paid: amount, left: supplier.owed - amount };
+    return this.db.transaction(async (em) => {
+      // Supplier cash-outs also affect expected drawer cash and must be ordered
+      // before or after shift close as one atomic operation.
+      await lockPosCashierShift(em, sellerId, userId);
+      const supplier = (await this.debts(sellerId, scope)).suppliers.find((s: any) => s.id === Number(body?.supplierId));
+      if (!supplier) throw new BadRequestException(POS_STOCK_TEXT.noSupplier);
+      if (amount > supplier.owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
+      await em.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "supplierId", amount, method, "createdByUserId")
+        VALUES ($1::int, $2::int, 'supplier', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, supplier.id, amount, method, userId]);
+      return { paid: amount, left: supplier.owed - amount };
+    });
   }
 
   /** For the cashier's drawer: cash taken for customer debts and cash paid to suppliers since the shift opened. */
