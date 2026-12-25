@@ -3844,8 +3844,9 @@ export class OrdersService {
    * Allocation row lock + stock movement + reversed marker share one transaction,
    * so retries cannot restore the same units twice.
    *
-   * Location-managed allocations are deliberately rejected until their location
-   * balance reversal service is available; never silently restore them to global stock.
+   * Location-managed allocations are restored to the exact location recorded by
+   * the original deduction movement; the compensating movement and reversed marker
+   * are committed in the same transaction, never as a global-stock fallback.
    */
   private async reverseOrderStockAllocation(
     manager: EntityManager,
