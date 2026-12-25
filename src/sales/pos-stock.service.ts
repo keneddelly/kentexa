@@ -362,7 +362,7 @@ export class PosStockService {
       `, [stockLocationId, workspaceId]));
       if (!location) throw new ForbiddenException('Online fulfilment location is not active in the authenticated workspace.');
       const [configuration] = queryRows(await manager.query(`
-        SELECT status FROM public.pos_product_stock_configuration
+        SELECT status,"onlineFulfilmentLocationId" FROM public.pos_product_stock_configuration
          WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
       `, [productId, workspaceId]));
       if (!configuration) throw new ConflictException('Bootstrap this product before selecting its online fulfilment location.');
@@ -375,12 +375,22 @@ export class PosStockService {
          WHERE "productId"=$1::int AND "stockLocationId"=$2::int FOR UPDATE
       `, [productId, stockLocationId]));
       if (!balance) throw new ConflictException('The product has no stock balance at the selected fulfilment location.');
+      const previousLocationId = configuration.onlineFulfilmentLocationId == null
+        ? null : Number(configuration.onlineFulfilmentLocationId);
+      if (previousLocationId === stockLocationId) {
+        return { productId, onlineFulfilmentLocationId: stockLocationId, activated: false, unchanged: true };
+      }
       await manager.query(`
         UPDATE public.pos_product_stock_configuration
            SET "onlineFulfilmentLocationId"=$3::int,"updatedAt"=now()
          WHERE "productId"=$1::int AND "workspaceId"=$2::int AND status='prepared'
       `, [productId, workspaceId, stockLocationId]);
-      return { productId, onlineFulfilmentLocationId: stockLocationId, activated: false };
+      await manager.query(`
+        INSERT INTO public.pos_product_online_fulfilment_event
+          ("productId","workspaceId","previousLocationId","newLocationId","actorUserId")
+        VALUES ($1::int,$2::int,$3::int,$4::int,$5::int)
+      `, [productId, workspaceId, previousLocationId, stockLocationId, userId]);
+      return { productId, onlineFulfilmentLocationId: stockLocationId, activated: false, unchanged: false };
     });
   }
 
