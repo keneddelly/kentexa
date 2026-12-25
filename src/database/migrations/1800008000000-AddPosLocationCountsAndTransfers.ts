@@ -60,7 +60,10 @@ export class AddPosLocationCountsAndTransfers1800008000000 implements MigrationI
         CONSTRAINT "CK_pos_stock_transfer_locations" CHECK ("sourceLocationId" <> "destinationLocationId"),
         CONSTRAINT "UQ_pos_stock_transfer_operation" UNIQUE ("workspaceId","operationKey"),
         CONSTRAINT "UQ_pos_stock_transfer_source_movement" UNIQUE ("sourceMovementId"),
-        CONSTRAINT "UQ_pos_stock_transfer_destination_movement" UNIQUE ("destinationMovementId")
+        CONSTRAINT "UQ_pos_stock_transfer_destination_movement" UNIQUE ("destinationMovementId"),
+        CONSTRAINT "CK_pos_stock_transfer_movement_pair"
+          CHECK (("sourceMovementId" IS NULL AND "destinationMovementId" IS NULL)
+            OR ("sourceMovementId" IS NOT NULL AND "destinationMovementId" IS NOT NULL))
       )
     `);
     await q.query(`
