@@ -109,7 +109,7 @@ export class PosStockService {
       }
 
       const [location] = queryRows(await manager.query(`
-        SELECT l.id, l."outletId", o."workspaceId"
+        SELECT l.id
           FROM public.pos_stock_location l
           JOIN public.pos_outlet o ON o.id=l."outletId"
          WHERE l.id=$1::int AND l.status='active' AND o.status='active'
@@ -119,9 +119,9 @@ export class PosStockService {
       if (!location) throw new ForbiddenException('Stock location is not active in the authenticated workspace.');
 
       const [replay] = queryRows(await manager.query(`
-        SELECT id, "eventType", "stockLocationId", "productStock", "locationTotal", outcome
+        SELECT id, "eventType", "stockLocationId", "productStock"
           FROM public.pos_stock_reconciliation_event
-         WHERE "productId"=$1::int::int AND "operationKey"=$2::uuid
+         WHERE "productId"=$1::int AND "operationKey"=$2::uuid
          FOR UPDATE
       `, [productId, operationKey]));
       if (replay) {
@@ -136,11 +136,11 @@ export class PosStockService {
 
       const [configuration] = queryRows(await manager.query(`
         SELECT "productId" FROM public.pos_product_stock_configuration
-         WHERE "productId"=$1::int::int FOR UPDATE
+         WHERE "productId"=$1::int FOR UPDATE
       `, [productId]));
       if (configuration) throw new ConflictException('Product already has a POS stock-location configuration.');
       const [existingBalance] = queryRows(await manager.query(`
-        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1::int::int::int::int LIMIT 1 FOR UPDATE
+        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1::int LIMIT 1 FOR UPDATE
       `, [productId]));
       if (existingBalance) {
         throw new ConflictException('Unconfigured location balances already exist; reconcile them before bootstrap.');
@@ -158,8 +158,8 @@ export class PosStockService {
       const [event] = queryRows(await manager.query(`
         INSERT INTO public.pos_stock_reconciliation_event
           ("productId","workspaceId","operationKey","eventType","stockLocationId",
-           "productStock","locationTotal",delta,outcome,"actorUserId")
-        VALUES ($1::int,$2::int,$3::uuid,'bootstrap',$4::int,$5::int,$5::int,0,'bootstrapped',$6::int)
+           "productStock","locationTotal","invalidLocationCount",delta,outcome,"actorUserId")
+        VALUES ($1::int,$2::int,$3::uuid,'bootstrap',$4::int,$5::int,$5::int,0,0,'bootstrapped',$6::int)
         RETURNING id
       `, [productId, workspaceId, operationKey, stockLocationId, stock, userId]));
       return {
@@ -193,14 +193,14 @@ export class PosStockService {
       }
       const [configuration] = queryRows(await manager.query(`
         SELECT status FROM public.pos_product_stock_configuration
-         WHERE "productId"=$1::int::int AND "workspaceId"=$2::int FOR UPDATE
+         WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
       `, [productId, workspaceId]));
       if (!configuration) throw new ConflictException('Product has not been prepared for POS location tracking.');
 
       const [replay] = queryRows(await manager.query(`
-        SELECT id,"eventType","productStock","locationTotal",delta,outcome
+        SELECT id,"eventType","productStock","locationTotal","invalidLocationCount",delta,outcome
           FROM public.pos_stock_reconciliation_event
-         WHERE "productId"=$1::int::int AND "operationKey"=$2::uuid
+         WHERE "productId"=$1::int AND "operationKey"=$2::uuid
          FOR UPDATE
       `, [productId, operationKey]));
       if (replay) {
@@ -210,28 +210,35 @@ export class PosStockService {
         return {
           idempotentReplay: true, consistent: replay.outcome === 'balanced',
           productStock: Number(replay.productStock), locationTotal: Number(replay.locationTotal),
+          invalidLocationCount: Number(replay.invalidLocationCount),
           delta: Number(replay.delta), auditEventId: Number(replay.id),
         };
       }
 
       const [totals] = queryRows(await manager.query(`
-        SELECT COALESCE(SUM(quantity),0)::int AS "locationTotal"
-          FROM public.pos_stock_balance WHERE "productId"=$1::int
-      `, [productId]));
+        SELECT COALESCE(SUM(b.quantity),0)::int AS "locationTotal",
+               COUNT(*) FILTER (WHERE l.status <> 'active' OR o.status <> 'active'
+                 OR o."workspaceId" <> $2::int)::int AS "invalidLocationCount"
+          FROM public.pos_stock_balance b
+          JOIN public.pos_stock_location l ON l.id=b."stockLocationId"
+          JOIN public.pos_outlet o ON o.id=l."outletId"
+         WHERE b."productId"=$1::int
+      `, [productId, workspaceId]));
       const productStock = Number(product.stock);
       const locationTotal = Number(totals?.locationTotal ?? 0);
+      const invalidLocationCount = Number(totals?.invalidLocationCount ?? 0);
       const delta = productStock - locationTotal;
-      const outcome = delta === 0 ? 'balanced' : 'mismatch';
+      const outcome = delta === 0 && invalidLocationCount === 0 ? 'balanced' : 'mismatch';
       const [event] = queryRows(await manager.query(`
         INSERT INTO public.pos_stock_reconciliation_event
           ("productId","workspaceId","operationKey","eventType","productStock",
-           "locationTotal",delta,outcome,"actorUserId")
-        VALUES ($1::int,$2::int,$3::uuid,'reconcile',$4::int,$5::int,$6::int,$7::varchar,$8::int)
+           "locationTotal","invalidLocationCount",delta,outcome,"actorUserId")
+        VALUES ($1::int,$2::int,$3::uuid,'reconcile',$4::int,$5::int,$6::int,$7::int,$8::varchar,$9::int)
         RETURNING id
-      `, [productId, workspaceId, operationKey, productStock, locationTotal, delta, outcome, userId]));
+      `, [productId, workspaceId, operationKey, productStock, locationTotal, invalidLocationCount, delta, outcome, userId]));
       return {
-        idempotentReplay: false, consistent: delta === 0,
-        productStock, locationTotal, delta, auditEventId: Number(event.id),
+        idempotentReplay: false, consistent: outcome === 'balanced',
+        productStock, locationTotal, invalidLocationCount, delta, auditEventId: Number(event.id),
       };
     });
   }
