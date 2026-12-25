@@ -26,7 +26,7 @@ const build = <T>(props: Record<string, unknown>): T => {
   const productsService: any = props.productsService;
   if (repo && !repo.manager) {
     const query = jest.fn(async (sql: string) => {
-      if (/FROM public\\.product WHERE id=\\$1::int FOR UPDATE/.test(sql)) {
+      if (/FROM public\.product WHERE id=\$1::int FOR UPDATE/.test(sql)) {
         return [{ id: 10, stock: 5, "sellerId": 55, "workspaceId": null }];
       }
       return [];
