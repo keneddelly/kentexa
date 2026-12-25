@@ -140,7 +140,7 @@ export class PosStockService {
       `, [productId]));
       if (configuration) throw new ConflictException('Product already has a POS stock-location configuration.');
       const [existingBalance] = queryRows(await manager.query(`
-        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1::int::int LIMIT 1 FOR UPDATE
+        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1::int::int::int LIMIT 1 FOR UPDATE
       `, [productId]));
       if (existingBalance) {
         throw new ConflictException('Unconfigured location balances already exist; reconcile them before bootstrap.');
