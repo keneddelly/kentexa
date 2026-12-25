@@ -39,6 +39,24 @@ Consequences:
 
 The existing `Order.offlineRequestKey` and `offlineRequestPayloadHash` are specifically documented as walk-in/offline registration retry identity. They are not a safe substitute for marketplace checkout identity and must not be repurposed or overloaded.
 
+### Existing order identity and transaction boundary verified in source
+
+The `Order` entity already has `offlineRequestKey` (UUID), `offlineRequestPayloadHash`, and `offlineReceiptSnapshot`. Migration `1788282000000-AddWalkInRequestIdempotency` creates a partial unique index on `offlineRequestKey`. Its entity comments and migration purpose bind these fields to walk-in/offline registration. Marketplace checkout must use a separate identity table rather than sharing this namespace or broadening its semantics.
+
+The marketplace `CreateCheckoutDto` permits 1–20 lines and has an optional string `checkoutKey` (maximum 64 characters). Each line contains productId, quantity, and optional resaleOfferId/resaleSource. Shared order inputs are inherited from `CreateOrderDto`; the checkout DTO also carries districtId, wardId, and optional Lipa Namba proof records (sellerId, proofId, reference). This is the input surface the canonical hash must deliberately normalize and validate.
+
+The inspected `OrdersService.create()` currently:
+- Loads and validates Product availability/quantity before creating the order.
+- Resolves brand snapshot, resale pricing, delivery/payment pricing, and commission before order persistence.
+- Saves the Order and then updates its tracking number in a separate repository call.
+- Records the order-created activity event.
+- Calls `ProductsService.decreaseStock()` after the Order has already been persisted; that stock mutation is a separate inventory transaction.
+- Creates invoice/payout/notification/SMS and delivery-related follow-up work after the stock call, with several explicitly best-effort error handlers.
+
+This means a future per-line transaction must include order insertion, tracking number assignment (or a deterministic ID-derived value set before commit), inventory movement, Product stock decrement, and allocation row. It must not accidentally move external effects into the transaction. Activity event delivery also needs review: if it writes to the same database it should be dispatched after commit or through an outbox, not emitted before a transaction that might roll back.
+
+The line idempotency design must account for resale offer validation and price calculation being re-run on retry. A durable line already committed must return its persisted Order result and must not re-price or deduct stock again. An uncommitted/failed line can be retried only under the same request payload hash and an explicit, safe line-state transition.
+
 ### Required durable checkout identity design (not implemented)
 
 Before changing marketplace order writes:
