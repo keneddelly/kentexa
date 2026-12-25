@@ -140,7 +140,7 @@ export class InventoryService {
     stockLocationId: number,
     workspaceId: number,
     opts: {
-      referenceType: 'order';
+      referenceType: 'order' | 'sale';
       referenceId: number;
       note?: string | null;
       userId?: number | null;
