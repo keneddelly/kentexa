@@ -196,17 +196,20 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
   it('allows only one concurrent buyer to consume the final stock unit', async () => {
     await ds.query('CREATE TABLE public.checkout_test_stock (id integer PRIMARY KEY, stock integer NOT NULL CHECK (stock >= 0))');
     await ds.query('INSERT INTO public.checkout_test_stock VALUES (1,1)');
-    const consume = () => ds.transaction(async (manager) => {
-      const rows = await manager.query(`
-        UPDATE public.checkout_test_stock SET stock=stock-1
-        WHERE id=1 AND stock >= 1 RETURNING stock
-      `);
-      return rows.length;
-    });
-    const outcomes = await Promise.all([consume(), consume()]);
-    expect(outcomes.reduce((sum, n) => sum + n, 0)).toBe(1);
-    expect((await ds.query('SELECT stock FROM public.checkout_test_stock WHERE id=1'))[0].stock).toBe(0);
-    await ds.query('DROP TABLE public.checkout_test_stock');
+    try {
+      const consume = () => ds.transaction(async (manager) => {
+        const rows = await manager.query(`
+          UPDATE public.checkout_test_stock SET stock=stock-1
+          WHERE id=1 AND stock >= 1 RETURNING stock
+        `);
+        return rows.length;
+      });
+      const outcomes = await Promise.all([consume(), consume()]);
+      expect(outcomes.reduce((sum, n) => sum + n, 0)).toBe(1);
+      expect((await ds.query('SELECT stock FROM public.checkout_test_stock WHERE id=1'))[0].stock).toBe(0);
+    } finally {
+      await ds.query('DROP TABLE IF EXISTS public.checkout_test_stock');
+    }
   });
 
   it('protects referenced buyers and orders, validates hashes, and blocks destructive rollback', async () => {
