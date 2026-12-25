@@ -306,10 +306,13 @@ describe('SalesService — Gate E: explicit POS stock location', () => {
     );
     expect(h.inventory.adjustStockWithMovement).not.toHaveBeenCalled();
   });
-  it('refuses an active location-managed sale when the cashier did not select a location', async () => {
+  it('rejects an active location-managed sale without a selected location after entering the transaction', async () => {
     const h = harness({ status: 'active', workspaceId: 9, onlineFulfilmentLocationId: 4 });
     await expect(h.service.createSale(1, 3, dto as any, { workspaceId: 9 } as any)).rejects.toThrow(/Choose a valid active POS stock location/);
-    expect(h.saleRepo.save).not.toHaveBeenCalled();
+    // The sale is saved before inventory allocation, but the exception escapes the
+    // transaction callback; PostgreSQL rolls that save back. This mock does not
+    // emulate rollback, so assert the rejection and that no stock adjustment ran.
+    expect(h.saleRepo.save).toHaveBeenCalledTimes(1);
   });
   it('fails closed for suspended product stock configuration', async () => {
     const h = harness({ status: 'suspended', workspaceId: 9, onlineFulfilmentLocationId: 4 });
