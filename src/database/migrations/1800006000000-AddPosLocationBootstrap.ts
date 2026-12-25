@@ -42,6 +42,7 @@ export class AddPosLocationBootstrap1800006000000 implements MigrationInterface 
         "stockLocationId" integer NULL REFERENCES public.pos_stock_location(id) ON DELETE RESTRICT,
         "productStock" integer NOT NULL,
         "locationTotal" integer NOT NULL,
+        "invalidLocationCount" integer NOT NULL DEFAULT 0,
         delta integer NOT NULL,
         outcome varchar(16) NOT NULL,
         "actorUserId" integer NOT NULL REFERENCES public."user"(id) ON DELETE RESTRICT,
@@ -51,7 +52,7 @@ export class AddPosLocationBootstrap1800006000000 implements MigrationInterface 
         CONSTRAINT "CK_pos_stock_reconciliation_outcome"
           CHECK (outcome IN ('bootstrapped','balanced','mismatch')),
         CONSTRAINT "CK_pos_stock_reconciliation_quantities"
-          CHECK ("productStock" >= 0 AND "locationTotal" >= 0)
+          CHECK ("productStock" >= 0 AND "locationTotal" >= 0 AND "invalidLocationCount" >= 0)
       )
     `);
     await queryRunner.query(`
