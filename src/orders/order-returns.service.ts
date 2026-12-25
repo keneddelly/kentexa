@@ -196,7 +196,7 @@ export class OrderReturnsService {
     if (role?.roleType !== AccountRoleType.TRANSPORT_PROVIDER) throw new ForbiddenException('Active transport-provider role required.');
     return this.dataSource.transaction(async (manager) => {
       const [assignment] = await manager.query(
-        `SELECT a.id,a."returnId",a.status,a."providerId",p."userId"
+        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",p."userId"
            FROM public.order_return_transport_assignment a
            JOIN public.transport_provider p ON p.id=a."providerId"
           WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
@@ -243,7 +243,7 @@ export class OrderReturnsService {
       await manager.query(`UPDATE public.order_return SET status='in_transit',"updatedAt"=now() WHERE id=$1`, [Number(ret.id)]);
       await this.recordEvent(manager, Number(ret.id), 'reverse_carrier_collected', `reverse-collect:${assignmentId}`,
         actorId, role.roleType, 'buyer', 'transport', 'Carrier physically collected return.', evidenceRef.trim(),
-        null, assignmentId, Number(assignment.providerId));
+        null, assignmentId, Number(assignment.providerId), Number(ret.buyerId), Number(assignment.providerId));
       return this.getReturn(manager, Number(ret.id));
     });
   }
@@ -274,7 +274,7 @@ export class OrderReturnsService {
       );
       await this.recordEvent(manager, Number(ret.id), 'reverse_carrier_delivered_to_seller', `reverse-deliver:${assignmentId}`,
         actorId, role.roleType, 'transport', 'seller', 'Carrier reports delivery; seller confirmation is still required.',
-        evidenceRef.trim(), Number(assignment.hubId) || null, assignmentId, Number(assignment.providerId));
+        evidenceRef.trim(), Number(assignment.hubId) || null, assignmentId, Number(assignment.providerId), Number(assignment.providerId), Number(ret.sellerId));
       return this.getReturn(manager, Number(ret.id));
     });
   }
@@ -313,7 +313,7 @@ export class OrderReturnsService {
         [returnId, actorId],
       );
       await this.recordEvent(manager, returnId, 'seller_physically_received', `seller-receipt:${returnId}`,
-        actorId, 'seller', 'transport', 'seller', null, evidenceRef || null, Number(assignment.hubId) || null, Number(assignment.id), Number(assignment.providerId));
+        actorId, 'seller', 'transport', 'seller', null, evidenceRef || null, Number(assignment.hubId) || null, Number(assignment.id), Number(assignment.providerId), Number(assignment.providerId), Number(item.sellerId));
       return this.getReturn(manager, returnId);
     });
   }
@@ -500,12 +500,12 @@ export class OrderReturnsService {
   }
 
   private async recordEvent(manager: any, returnId: number, event: string, key: string,
-    actorId: number, role: string, fromType: string | null, toType: string | null, note: string | null, evidenceRef: string | null = null, hubId: number | null = null, returnAssignmentId: number | null = null, providerId: number | null = null) {
+    actorId: number, role: string, fromType: string | null, toType: string | null, note: string | null, evidenceRef: string | null = null, hubId: number | null = null, returnAssignmentId: number | null = null, providerId: number | null = null, fromId: number | null = null, toId: number | null = null) {
     await manager.query(
       `INSERT INTO public.order_return_custody_event
        ("returnId","eventKind","operationKey","fromCustodianType","toCustodianType","actorUserId","actorRoleType",note,"evidenceRef","hubId","returnTransportAssignmentId","fromCustodianId","toCustodianId")
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT ("returnId","operationKey") DO NOTHING`,
-      [returnId, event, key, fromType, toType, actorId, role, note, evidenceRef, hubId, returnAssignmentId, fromType === 'transport' ? providerId : null, toType === 'transport' ? providerId : null],
+      [returnId, event, key, fromType, toType, actorId, role, note, evidenceRef, hubId, returnAssignmentId, fromId, toId],
     );
   }
 
