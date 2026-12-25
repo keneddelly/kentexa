@@ -410,6 +410,75 @@ export class OrdersService {
   }
 
   // ── Create Order ──────────────────────────────────────────────────────────
+  /**
+   * One order line, one atomic stock deduction and one immutable allocation.
+   * Unconfigured/prepared products retain the legacy shared Product.stock path.
+   * Activated products must use their explicitly selected online fulfilment location.
+   */
+  private async deductOrderStockWithinTransaction(
+    manager: EntityManager,
+    productId: number,
+    quantity: number,
+    orderId: number,
+    userId: number,
+  ): Promise<{
+    movementId: number;
+    stockMode: PosStockAllocationMode;
+    stockLocationId: number | null;
+    soldOut: boolean;
+  }> {
+    const [product] = queryRows(await manager.query(
+      `SELECT id,stock,"sellerId","workspaceId" FROM public.product WHERE id=$1::int FOR UPDATE`,
+      [productId],
+    ));
+    if (!product) throw new NotFoundException('Product not found.');
+    const [configuration] = queryRows(await manager.query(
+      `SELECT status,"workspaceId","onlineFulfilmentLocationId"
+         FROM public.pos_product_stock_configuration WHERE "productId"=$1::int`,
+      [productId],
+    ));
+
+    if (!configuration || configuration.status === 'prepared') {
+      const deduction = await this.productsService.decreaseStockWithMovement(
+        productId, quantity, InventoryMovementReason.KENTEXA_ONLINE,
+        { referenceType: 'order', referenceId: orderId, userId, manager },
+      );
+      if (!deduction.movement?.id) {
+        throw new Error(`Checkout stock deduction did not create an inventory movement for order #${orderId}`);
+      }
+      return {
+        movementId: Number(deduction.movement.id),
+        stockMode: PosStockAllocationMode.LEGACY_SHARED,
+        stockLocationId: null,
+        soldOut: deduction.soldOut,
+      };
+    }
+
+    if (configuration.status !== 'active') {
+      throw new ConflictException('This product stock configuration is suspended; online checkout is blocked until it is reconciled.');
+    }
+    const workspaceId = Number(product.workspaceId);
+    const configuredWorkspaceId = Number(configuration.workspaceId);
+    const stockLocationId = Number(configuration.onlineFulfilmentLocationId);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0 ||
+      configuredWorkspaceId !== workspaceId || !Number.isSafeInteger(stockLocationId) || stockLocationId <= 0) {
+      throw new ConflictException('Activated product has no valid workspace-scoped online fulfilment location.');
+    }
+    const deduction = await this.productsService.decreaseStockAtLocationWithMovement(
+      productId, quantity, InventoryMovementReason.KENTEXA_ONLINE, stockLocationId, workspaceId,
+      { referenceType: 'order', referenceId: orderId, userId, manager },
+    );
+    if (!deduction.movement?.id) {
+      throw new Error(`Location stock deduction did not create an inventory movement for order #${orderId}`);
+    }
+    return {
+      movementId: Number(deduction.movement.id),
+      stockMode: PosStockAllocationMode.LOCATION_MANAGED,
+      stockLocationId,
+      soldOut: deduction.soldOut,
+    };
+  }
+
   async create(dto: CreateOrderDto, user: User, opts: CreateOrderOptions = {}) {
     const product = await this.productsService.findOne(dto.productId);
     if (!product.isAvailable || Number(product.stock) <= 0)
@@ -521,30 +590,19 @@ export class OrdersService {
         const trackingNumber = `KTX-ORD-${created.id}`;
         await orderRepo.update(created.id, { trackingNumber });
 
-        const deduction = await this.productsService.decreaseStockWithMovement(
-          product.id,
-          dto.quantity,
-          InventoryMovementReason.KENTEXA_ONLINE,
-          {
-            referenceType: 'order',
-            referenceId: created.id,
-            userId: user.id,
-            manager,
-          },
+        const deduction = await this.deductOrderStockWithinTransaction(
+          manager, product.id, dto.quantity, created.id, user.id,
         );
-        if (!deduction.movement) {
-          throw new Error(`Checkout stock deduction did not create an inventory movement for order #${created.id}`);
-        }
         checkoutStockDepleted = deduction.soldOut;
 
         await manager.getRepository(PosStockAllocation).save(
           manager.getRepository(PosStockAllocation).create({
             orderId: created.id,
             productId: product.id,
-            stockMode: PosStockAllocationMode.LEGACY_SHARED,
-            stockLocationId: null,
+            stockMode: deduction.stockMode,
+            stockLocationId: deduction.stockLocationId,
             quantity: dto.quantity,
-            deductionMovementId: deduction.movement.id,
+            deductionMovementId: deduction.movementId,
             reversalMovementId: null,
             status: PosStockAllocationStatus.ACTIVE,
             reversedAt: null,
@@ -561,17 +619,32 @@ export class OrdersService {
         return created;
       });
     } else {
-      saved = (await this.repo.save(order)) as unknown as Order;
-      // Set permanent tracking number immediately — KTX-ORD-{id} is the single source of truth
-      await this.repo.update(saved.id, {
-        trackingNumber: `KTX-ORD-${saved.id}`,
+      saved = await this.repo.manager.transaction(async (manager) => {
+        const orderRepo = manager.getRepository(Order);
+        const created = await orderRepo.save(order) as unknown as Order;
+        const trackingNumber = `KTX-ORD-${created.id}`;
+        await orderRepo.update(created.id, { trackingNumber });
+        const deduction = await this.deductOrderStockWithinTransaction(
+          manager, product.id, dto.quantity, created.id, user.id,
+        );
+        checkoutStockDepleted = deduction.soldOut;
+        await manager.getRepository(PosStockAllocation).save(
+          manager.getRepository(PosStockAllocation).create({
+            orderId: created.id,
+            productId: product.id,
+            stockMode: deduction.stockMode,
+            stockLocationId: deduction.stockLocationId,
+            quantity: dto.quantity,
+            deductionMovementId: deduction.movementId,
+            reversalMovementId: null,
+            status: PosStockAllocationStatus.ACTIVE,
+            reversedAt: null,
+            reversalError: null,
+          }),
+        );
+        created.trackingNumber = trackingNumber;
+        return created;
       });
-      await this.productsService.decreaseStock(
-        product.id,
-        dto.quantity,
-        InventoryMovementReason.KENTEXA_ONLINE,
-        { referenceType: 'order', referenceId: saved.id, userId: user.id },
-      );
     }
     if (checkoutStockDepleted) {
       await this.productsService.notifyStockDepleted(product.id);
