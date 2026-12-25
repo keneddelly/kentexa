@@ -152,6 +152,26 @@ test('a waiting sale of another account or role is never sent from this session'
 });
 
 
+test('a failed offline sale from another business does not expose its details or retry controls', async () => {
+  await enqueueSale({
+    clientSaleId: '5f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f',
+    createdAt: new Date().toISOString(),
+    body: { amountPaid: 3200 },
+    userId: CTX.userId,
+    accountRoleId: CTX.accountRoleId,
+    scopeKey: '70:7:0:8:3',
+    status: 'failed',
+    error: 'PRIVATE SHOP STOCK REJECTION',
+    summary: { total: 3200 },
+  });
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
+  expect(await screen.findByTestId('pos-queue-blocked')).toHaveTextContent('akaunti au duka jingine');
+  expect(screen.queryByText(/PRIVATE SHOP STOCK REJECTION/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Jaribu tena' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Ondoa' })).not.toBeInTheDocument();
+  expect(await listQueue()).toHaveLength(1);
+});
+
 test('offline sales from another business are not synced by the same user and role', async () => {
   await enqueueSale({
     clientSaleId: '4f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f',
