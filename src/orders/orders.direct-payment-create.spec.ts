@@ -28,9 +28,9 @@ function setup(opts: { codEnabled?: boolean; lipaNamba?: string | null } = {}) {
   };
   const seller = { regionId: 1, businessRegion: 'Dar es Salaam', lipaNamba: opts.lipaNamba === undefined ? '55771234' : opts.lipaNamba, lipaNambaName: 'Juma Shop' };
   const query = jest.fn(async (sql: string, params: any[] = []) => {
-    if (/FROM public\\.seller_profile/.test(sql)) return [seller];
-    if (/FROM public\\.tz_region/.test(sql)) return [params[0] === 1 ? DAR : params[0] === 3 ? ARUSHA : undefined].filter(Boolean);
-    if (/FROM public\\.product WHERE id=\\$1::int FOR UPDATE/.test(sql)) {
+    if (/FROM public\.seller_profile/.test(sql)) return [seller];
+    if (/FROM public\.tz_region/.test(sql)) return [params[0] === 1 ? DAR : params[0] === 3 ? ARUSHA : undefined].filter(Boolean);
+    if (/FROM public\.product WHERE id=\$1::int FOR UPDATE/.test(sql)) {
       return [{ id: 10, stock: 5, "sellerId": 55, "workspaceId": null }];
     }
     return [];
