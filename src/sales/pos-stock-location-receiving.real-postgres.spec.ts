@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import { getB5BTestConnectionConfig, resetB5BTestSchema } from '../business/b5b-closure-test-db';
+import { AddPosLocationBootstrap1800006000000 } from '../database/migrations/1800006000000-AddPosLocationBootstrap';
 import { AddPosLocationReceiving1800007000000 } from '../database/migrations/1800007000000-AddPosLocationReceiving';
 import { PosStockService } from './pos-stock.service';
 
@@ -46,11 +47,6 @@ suite('POS Gate C1 location receiving: real PostgreSQL', () => {
       quantity integer NOT NULL, "updatedAt" timestamptz NOT NULL DEFAULT now(),
       UNIQUE ("productId","stockLocationId")
     )`);
-    await ds.query(`CREATE TABLE public.pos_product_stock_configuration (
-      "productId" integer PRIMARY KEY REFERENCES public.product(id),
-      "workspaceId" integer NOT NULL REFERENCES public.operational_workspace(id),
-      status varchar(16) NOT NULL
-    )`);
     await ds.query(`CREATE TABLE public.pos_supplier (
       id serial PRIMARY KEY, "sellerId" integer NOT NULL,
       "workspaceId" integer NULL, name varchar(120) NOT NULL
@@ -67,8 +63,10 @@ suite('POS Gate C1 location receiving: real PostgreSQL', () => {
       "createdAt" timestamptz NOT NULL DEFAULT now()
     )`);
     const runner = ds.createQueryRunner();
-    try { await new AddPosLocationReceiving1800007000000().up(runner); }
-    finally { await runner.release(); }
+    try {
+      await new AddPosLocationBootstrap1800006000000().up(runner);
+      await new AddPosLocationReceiving1800007000000().up(runner);
+    } finally { await runner.release(); }
     service = new PosStockService(ds, {} as any);
   });
 
