@@ -135,6 +135,11 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
     await expect(service.activateLocationProduct(1, 2, { productId,
       operationKey: '123e4567-e89b-42d3-a456-426614174022' }, scope)).rejects.toThrow(/fulfilment location/i);
     await service.setOnlineFulfilmentLocation(1, 2, { productId, stockLocationId: locationId }, scope);
+    await expect(service.activateLocationProduct(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174026' }, scope)).rejects.toThrow(/successful stock reconciliation/i);
+    const reconciliation = await service.reconcileLocation(1, 2, { productId,
+      operationKey: '123e4567-e89b-42d3-a456-426614174027' }, scope);
+    expect(reconciliation).toMatchObject({ consistent: true, productStock: 6, locationTotal: 6 });
     const first = await service.activateLocationProduct(1, 2, { productId,
       operationKey: '123e4567-e89b-42d3-a456-426614174022' }, scope);
     const replay = await service.activateLocationProduct(1, 2, { productId,
