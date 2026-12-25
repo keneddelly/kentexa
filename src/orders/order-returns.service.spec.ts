@@ -31,6 +31,27 @@ describe('OrderReturnsService safety gates', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
+
+  it('rejects return requests from a user who does not own the order', async () => {
+    const manager = { query: jest.fn().mockResolvedValueOnce([{
+      id: 10, buyerId: 999, sellerId: 30, productId: 40, quantity: 1, status: 'delivered',
+    }]) };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await expect(service.requestReturn(
+      10, 20, '123e4567-e89b-42d3-a456-426614174000', 'Damaged item',
+    )).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects return requests before an order is delivered', async () => {
+    const manager = { query: jest.fn().mockResolvedValueOnce([{
+      id: 10, buyerId: 20, sellerId: 30, productId: 40, quantity: 1, status: 'in_transit',
+    }]) };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await expect(service.requestReturn(
+      10, 20, '123e4567-e89b-42d3-a456-426614174000', 'Damaged item',
+    )).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('requires an active admin or manager role for return approval', async () => {
     await expect(service.reviewReturn(
       1, 2, { roleType: AccountRoleType.SELLER } as any, true,
