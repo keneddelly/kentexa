@@ -82,7 +82,17 @@ export class OrdersController {
     @Request() req,
     @Body() body: { requestKey: string; reason: string; quantity?: number },
   ) {
-    return this.orderReturns.requestReturn(id, req.user.id, body.requestKey, body.reason, body.quantity);
+    return this.orderReturns.requestReturn(id, req.user.id, String(body?.requestKey || ''), String(body?.reason || ''), body?.quantity);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Get('returns/:returnId')
+  getOrderReturn(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.getReturnForActor(returnId, req.user.id, roleContext);
   }
 
   // Admin review is deliberately separate from order cancellation/refunds.
