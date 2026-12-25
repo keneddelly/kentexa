@@ -145,6 +145,7 @@ export class InventoryService {
       note?: string | null;
       userId?: number | null;
       manager: EntityManager;
+      allowAnyActiveLocation?: boolean;
     },
   ): Promise<{ product: Product; movement: InventoryMovement; soldOut: boolean }> {
     if (!opts?.manager) throw new BadRequestException('Location stock changes require an active transaction.');
@@ -174,7 +175,8 @@ export class InventoryService {
         FROM public.pos_product_stock_configuration
        WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
     `, [productId, workspaceId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
-    if (configuration?.status !== 'active' || Number(configuration.onlineFulfilmentLocationId) !== stockLocationId) {
+    if (configuration?.status !== 'active' ||
+      (!opts.allowAnyActiveLocation && Number(configuration.onlineFulfilmentLocationId) !== stockLocationId)) {
       throw new ConflictException('Product does not have this active online fulfilment location.');
     }
 
