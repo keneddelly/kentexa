@@ -23,7 +23,7 @@ const ARUSHA = { id: 3, name: 'Arusha' };
 
 function setup(opts: { codEnabled?: boolean; lipaNamba?: string | null } = {}) {
   const product = {
-    id: 10, isAvailable: true, stock: 5, basePrice: 20000, deliveryFee: 4000, bodaFee: 2500,
+    id: 10, isAvailable: true, stock: 5, basePrice: 20000, costPrice: 8500, deliveryFee: 4000, bodaFee: 2500,
     shippingMethod: 'agent', category: 'general', seller: { id: 55 }, codEnabled: opts.codEnabled ?? true,
   };
   const seller = { regionId: 1, businessRegion: 'Dar es Salaam', lipaNamba: opts.lipaNamba === undefined ? '55771234' : opts.lipaNamba, lipaNambaName: 'Juma Shop' };
@@ -75,7 +75,7 @@ describe('OrdersService.create() — MARKETPLACE_PAYMENT_MODE cod_lipa', () => {
     const { svc, repo, invoicesService, payoutRepo } = setup();
     await place(svc, 1, 'cod');
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({
-      paymentMethod: 'cod', paymentMode: 'cod_lipa', sameCity: true, status: 'preparing',
+      paymentMethod: 'cod', paymentMode: 'cod_lipa', sameCity: true, status: 'preparing', costPriceSnapshot: 8500,
       escrowStatus: null, payoutStatus: null, codUpfrontAmount: 0, codRemainingBalance: 24000,
     }));
     expect(invoicesService.createForOrder).not.toHaveBeenCalled();
