@@ -58,6 +58,49 @@ describe('OrderReturnsService safety gates', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
+  it('records buyer-to-carrier custody only for the assigned active provider after acceptance', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 8, returnId: 7, status: 'accepted', providerId: 44, hubId: null, providerStatus: 'verified' }])
+        .mockResolvedValueOnce([{ id: 7, status: 'approved', buyerId: 21 }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await service.collectReverseReturn(
+      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any, 'https://cdn.kentexa.com/return-proof/8.jpg',
+    );
+    expect(String(manager.query.mock.calls[2][0])).toContain("status='collected'");
+    expect(String(manager.query.mock.calls[3][0])).toContain("status='in_transit'");
+    expect(manager.query.mock.calls[4][1]).toEqual([
+      7, 'reverse_carrier_collected', 'reverse-collect:8', 'buyer', 'transport', 501,
+      AccountRoleType.TRANSPORT_PROVIDER, 'Carrier physically collected return.',
+      'https://cdn.kentexa.com/return-proof/8.jpg', null, 8, 21, 44,
+    ]);
+  });
+
+  it('requires an active assigned provider and an in-transit return before carrier delivery', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 8, returnId: 7, status: 'collected', providerId: 44, hubId: 3, providerStatus: 'verified' }])
+        .mockResolvedValueOnce([{ id: 7, status: 'in_transit', sellerId: 30 }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await service.deliverReverseReturn(
+      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any, 'https://cdn.kentexa.com/return-proof/8-delivered.jpg',
+    );
+    expect(String(manager.query.mock.calls[2][0])).toContain("status='delivered'");
+    expect(manager.query.mock.calls[3][1]).toEqual([
+      7, 'reverse_carrier_delivered_to_seller', 'reverse-deliver:8', 'transport', 'seller', 501,
+      AccountRoleType.TRANSPORT_PROVIDER, 'Carrier reports delivery; seller confirmation is still required.',
+      'https://cdn.kentexa.com/return-proof/8-delivered.jpg', 3, 8, 44, 44, 30,
+    ]);
+  });
+
   it('rejects return requests from a user who does not own the order', async () => {
     const manager = { query: jest.fn().mockResolvedValueOnce([{
       id: 10, buyerId: 999, sellerId: 30, productId: 40, quantity: 1, status: 'delivered',
