@@ -198,11 +198,10 @@ export class OrderReturnsService {
       const [assignment] = await manager.query(
         `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",p."userId"
            FROM public.order_return_transport_assignment a
-           JOIN public.transport_provider p ON p.id=a."providerId"
-          WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
+           WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
       );
       if (!assignment) throw new NotFoundException('Reverse assignment not found.');
-      if (Number(assignment.userId) !== actorId) throw new ForbiddenException('This assignment belongs to another transport provider.');
+      if (Number(assignment.providerId) !== Number(role.profileId)) throw new ForbiddenException('This assignment belongs to another transport provider.');
       if (assignment.status === (accept ? 'accepted' : 'declined')) return this.getReturn(manager, Number(assignment.returnId));
       if (assignment.status !== 'offered') throw new ConflictException('This assignment is no longer awaiting a response.');
       await manager.query(
@@ -222,7 +221,7 @@ export class OrderReturnsService {
     this.assertEvidence(evidenceRef);
     return this.dataSource.transaction(async (manager) => {
       const [assignment] = await manager.query(
-        `SELECT a.id,a."returnId",a.status,a."providerId",p."userId"
+        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId"
            FROM public.order_return_transport_assignment a
            JOIN public.transport_provider p ON p.id=a."providerId"
           WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
