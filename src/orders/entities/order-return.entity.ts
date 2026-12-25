@@ -53,6 +53,9 @@ export class OrderReturn {
   @Column({ type: 'timestamptz', nullable: true })
   reviewedAt: Date | null;
 
+  @Column({ type: 'text', nullable: true })
+  reviewNote: string | null;
+
   @Column({ type: 'int', nullable: true })
   receivedByUserId: number | null;
 
