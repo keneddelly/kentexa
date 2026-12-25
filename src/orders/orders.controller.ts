@@ -82,7 +82,7 @@ export class OrdersController {
     @Request() req,
     @Body() body: { requestKey: string; reason: string; quantity?: number },
   ) {
-    return this.orderReturns.requestReturn(id, req.user.id, body?.requestKey, body?.reason, body?.quantity);
+    return this.orderReturns.requestReturn(id, req.user.id, body.requestKey, body.reason, body.quantity);
   }
 
   // Admin review is deliberately separate from order cancellation/refunds.
@@ -122,7 +122,7 @@ export class OrdersController {
     @Body() body: { disposition: OrderReturnDisposition; note?: string },
   ) {
     const sellerId = await this.sellerScope.resolve(req.user, 'canCreateOrders');
-    return this.orderReturns.inspectReturn(returnId, sellerId, req.user.id, body?.disposition, body?.note);
+    return this.orderReturns.inspectReturn(returnId, sellerId, req.user.id, body.disposition, body.note);
   }
 
   @UseGuards(JwtAuthGuard, RoleContextGuard)
