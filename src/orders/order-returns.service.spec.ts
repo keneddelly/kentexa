@@ -98,6 +98,24 @@ describe('OrderReturnsService safety gates', () => {
       String(call[0]).includes('UPDATE public.product SET stock'))).toBe(false);
   });
 
+  it('persists a rejected review decision so closing a rejection does not consume returnable quantity', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 7, status: 'requested', orderId: 10 }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 7, status: 'rejected', reviewApproved: false }]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await service.reviewReturn(
+      7, 99, { roleType: AccountRoleType.ADMIN } as any, false, 'Not eligible',
+    );
+    const update = manager.query.mock.calls.find((call: any[]) =>
+      String(call[0]).includes('"reviewApproved"=$5'));
+    expect(update).toBeDefined();
+    expect(update[1]).toEqual([7, 'rejected', 99, 'Not eligible', false]);
+  });
+
   it('requires an active admin or manager role for return approval', async () => {
     await expect(service.reviewReturn(
       1, 2, { roleType: AccountRoleType.SELLER } as any, true,
