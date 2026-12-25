@@ -51,7 +51,7 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(selection.excluded).toHaveLength(0);
   });
 
-  it('fails production startup closed when Render keeps a migration bound below the checkout schema', () => {
+  it('fails production startup closed when Render keeps a migration bound below the return schema', () => {
     const packageJson = require('../../../package.json');
     const guard = require('../../../scripts/assert-pos-migration-bound.js');
     expect(packageJson.scripts['start:prod']).toContain('scripts/assert-pos-migration-bound.js');
@@ -71,15 +71,15 @@ describe('AddOrderReturnLifecycle1800005000000', () => {
     const executed: string[] = [];
     const runner: any = { query: jest.fn(async (sql: string) => { executed.push(sql); return []; }) };
     await new AddOrderReturnLifecycle1800005000000().up(runner);
-    const ddl = executed.join('\\n');
+    const ddl = executed.join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return');
-    expect(ddl).toContain('REFERENCES public.\\"order\\"(id) ON DELETE RESTRICT');
+    expect(ddl).toContain('REFERENCES public."order"(id) ON DELETE RESTRICT');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return_item');
     expect(ddl).toContain("disposition IN ('pending','restock','quarantine','missing')");
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.order_return_custody_event');
     expect(ddl).toContain('UQ_order_return_custody_operation');
     expect(ddl).toContain('UQ_order_return_request_key');
-    expect(ddl).not.toMatch(/UPDATE\\s+public\\.\\"order\\"/i);
+    expect(ddl).not.toMatch(/UPDATE\s+public\."order"/i);
   });
 
   it('does not destructively roll back return and custody history', async () => {
