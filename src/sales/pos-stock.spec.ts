@@ -49,6 +49,23 @@ describe('POS stock and debts', () => {
     );
   });
 
+  it('blocks customer debt collection after the cashier shift has closed', async () => {
+    const managerQuery = jest.fn(async (sql: string) => (
+      sql.includes("to_regclass('public.pos_shift')") ? [{ ok: true }]
+        : sql.includes('SELECT sh.status FROM public.pos_shift') ? [{ status: 'closed' }]
+          : []
+    ));
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.payCustomer(7, 19, {
+      amount: 100, customerKey: 'p:712345678', method: 'cash',
+    })).rejects.toThrow(/shift is closed/i);
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('FROM public.sale s'))).toBe(false);
+  });
+
   it('rechecks customer debt after locking the sale rows', async () => {
     const managerQuery = jest.fn(async (sql: string) => {
       if (sql.includes('FROM public.sale s')) {
