@@ -157,12 +157,12 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
           <button type="button" onClick={onClose} style={pill(false)}>Funga</button>
         </div>
         {info && !info.ready && <p style={{ margin: 0, color: MUTED }}>Stoo bado haijawashwa.</p>}
-        <nav role="tablist" style={{ display: 'flex', borderBottom: `1px solid ${LINE}` }}>
+        <nav role="tablist" aria-label="Aina za usimamizi wa stoo" style={{ display: 'flex', overflowX: 'auto', flexShrink: 0, borderBottom: `1px solid ${LINE}` }}>
           {[['receive', 'Pokea mzigo'], ['count', 'Hesabu stoo'], ['locations', 'Maeneo'], ['location-receive', 'Pokea eneo'], ['location-count', 'Hesabu eneo'], ['transfer', 'Hamisha'], ['low', `Zinakaribia kuisha${info?.low?.length ? ` ${info.low.length}` : ''}`]].map(([k, l]) => {
             const on = tab === k;
             return (
               <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { setTab(k); setError(''); setDone(''); if (['locations', 'location-receive', 'location-count', 'transfer'].includes(k)) loadLocations(); }}
-                style={{ flex: 1, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: '10px 0 0', display: 'flex', flexDirection: 'column',
+                style={{ flex: '0 0 auto', minWidth: 82, padding: '10px 8px 0', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column',
                   alignItems: 'center', fontSize: 14, fontWeight: on ? 800 : 600, color: on ? INK : MUTED }}>
                 {l}<span style={{ marginTop: 10, height: 4, width: 40, borderRadius: 2, background: on ? BLUE : 'transparent' }} />
               </button>
