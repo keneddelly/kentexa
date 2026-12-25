@@ -26,7 +26,7 @@ describe('OrderReturnsService safety gates', () => {
   });
 
   it('does not let an agent advance a return without a verified return-custody assignment', async () => {
-    await expect(service.markInTransit(1, 2, { roleType: AccountRoleType.AGENT } as any))
+    await expect(service.markInTransit(1, 2, { roleType: AccountRoleType.AGENT } as any, 'evidence-ref-123'))
       .rejects.toBeInstanceOf(ForbiddenException);
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
