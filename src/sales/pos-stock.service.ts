@@ -141,6 +141,19 @@ export class PosStockService {
         throw new ConflictException('Product stock is invalid; location bootstrap was not performed.');
       }
 
+      const lockedProducts = new Map<number, any>();
+      for (const item of items) {
+        const [product] = queryRows(await manager.query(`
+          SELECT id,name,stock,"sellerId","workspaceId"
+            FROM public.product WHERE id=$1::int FOR UPDATE
+        `, [item.productId]));
+        if (!product) throw new NotFoundException('Product not found.');
+        if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+          throw new ForbiddenException('Product does not belong to this seller workspace.');
+        }
+        lockedProducts.set(item.productId, product);
+      }
+
       const [location] = queryRows(await manager.query(`
         SELECT l.id
           FROM public.pos_stock_location l
@@ -487,14 +500,7 @@ export class PosStockService {
       const savedItems: any[] = [];
 
       for (const item of items) {
-        const [product] = queryRows(await manager.query(`
-          SELECT id,name,stock,"sellerId","workspaceId"
-            FROM public.product WHERE id=$1::int FOR UPDATE
-        `, [item.productId]));
-        if (!product) throw new NotFoundException('Product not found.');
-        if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
-          throw new ForbiddenException('Product does not belong to this seller workspace.');
-        }
+        const product = lockedProducts.get(item.productId);
         const [configuration] = queryRows(await manager.query(`
           SELECT status FROM public.pos_product_stock_configuration
            WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
