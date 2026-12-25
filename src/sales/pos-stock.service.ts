@@ -284,6 +284,38 @@ export class PosStockService {
   }
 
   // ── Stoo ──────────────────────────────────────────────────────────────
+  /** Read-only POS sale options: active stock locations and products requiring a location selection. */
+  async saleLocationOptions(sellerId: number, scope?: SellerScope) {
+    const workspaceId = Number(scope?.workspaceId);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) {
+      return { locations: [], managedProductIds: [] as number[] };
+    }
+    const [schema] = await this.db.query(`
+      SELECT to_regclass('public.pos_product_stock_configuration') IS NOT NULL
+        AND to_regclass('public.pos_stock_location') IS NOT NULL AS ok
+    `);
+    if (!schema?.ok) return { locations: [], managedProductIds: [] as number[] };
+    const locations = await this.db.query(`
+      SELECT l.id
+        FROM public.pos_stock_location l
+        JOIN public.pos_outlet o ON o.id=l."outletId"
+       WHERE l.status='active' AND o.status='active' AND o."workspaceId"=$1::int
+       ORDER BY l.id ASC
+    `, [workspaceId]);
+    const managed = await this.db.query(`
+      SELECT c."productId"
+        FROM public.pos_product_stock_configuration c
+        JOIN public.product p ON p.id=c."productId"
+       WHERE c."workspaceId"=$1::int AND c.status='active'
+         AND p."sellerId"=$2::int AND p."workspaceId"=$1::int
+       ORDER BY c."productId" ASC
+    `, [workspaceId, sellerId]);
+    return {
+      locations: locations.map((row: any) => ({ id: Number(row.id), label: `Mahali #${Number(row.id)}` })),
+      managedProductIds: managed.map((row: any) => Number(row.productId)),
+    };
+  }
+
   async stock(sellerId: number) {
     const low: any[] = await this.db.query(`
       SELECT p.id, p.name, p.stock, p."minStockThreshold" AS min,
