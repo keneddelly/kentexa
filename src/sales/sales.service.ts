@@ -506,6 +506,12 @@ export class SalesService {
   // returning goods after a completed one.
   async voidSale(sellerId: number, id: number, reason: string, actorId: number, scope?: SellerScope) {
     return this.dataSource.transaction(async (manager) => {
+      const [lockedSale] = queryRows(await manager.query(
+        `SELECT id,status::text AS status FROM public.sale
+          WHERE id=$1::int AND "sellerId"=$2::int FOR UPDATE`,
+        [id, sellerId],
+      ));
+      if (!lockedSale) throw new NotFoundException('Sale not found');
       const saleRepo = manager.getRepository(Sale);
       const sale = await saleRepo.findOne({ where: { id, sellerId, ...this.saleWs(scope) } });
       if (!sale) throw new NotFoundException('Sale not found');
@@ -514,12 +520,89 @@ export class SalesService {
       }
 
       for (const item of sale.items) {
-        await this.inventory.adjustStock(
-          item.productId!,
-          item.quantity,
-          InventoryMovementReason.ADJUSTMENT,
-          { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
-        );
+        if (item.stockMode === 'location_managed') {
+          // An offline sale can exceed the recorded count; in that case the
+          // deduction movement is null and there is no stock to restore.
+          if (item.deductionMovementId == null) continue;
+          if (item.reversalMovementId != null || item.stockReversedAt != null) {
+            throw new ConflictException('Sale item stock was already reversed.');
+          }
+          const [deduction] = queryRows(await manager.query(
+            `SELECT "productId",delta,"referenceType","referenceId","stockLocationId"
+               FROM public.inventory_movement WHERE id=$1::int FOR UPDATE`,
+            [item.deductionMovementId],
+          ));
+          if (!deduction || Number(deduction.productId) !== Number(item.productId) ||
+            Number(deduction.delta) >= 0 || deduction.referenceType !== 'sale' ||
+            Number(deduction.referenceId) !== Number(sale.id) ||
+            Number(deduction.stockLocationId) !== Number(item.stockLocationId)) {
+            throw new ConflictException('Original sale stock movement does not match its location allocation.');
+          }
+          const restoreQuantity = -Number(deduction.delta);
+          const [product] = queryRows(await manager.query(
+            `SELECT id,stock FROM public.product WHERE id=$1::int FOR UPDATE`,
+            [item.productId],
+          ));
+          if (!product) throw new NotFoundException('Product not found during sale void.');
+          const [balance] = queryRows(await manager.query(
+            `SELECT id,quantity FROM public.pos_stock_balance
+              WHERE "productId"=$1::int AND "stockLocationId"=$2::int FOR UPDATE`,
+            [item.productId, item.stockLocationId],
+          ));
+          if (!balance) throw new ConflictException('Original sale stock location balance is missing.');
+          const nextProductStock = Number(product.stock) + restoreQuantity;
+          const nextLocationBalance = Number(balance.quantity) + restoreQuantity;
+          if (!Number.isSafeInteger(nextProductStock) || nextProductStock > 2_147_483_647 ||
+            !Number.isSafeInteger(nextLocationBalance) || nextLocationBalance > 2_147_483_647) {
+            throw new ConflictException('Sale stock restoration exceeds the supported range.');
+          }
+          await manager.query(
+            `UPDATE public.product SET stock=$2::int,"updatedAt"=now() WHERE id=$1::int`,
+            [item.productId, nextProductStock],
+          );
+          await manager.query(
+            `UPDATE public.pos_stock_balance SET quantity=$2::int,"updatedAt"=now() WHERE id=$1::int`,
+            [Number(balance.id), nextLocationBalance],
+          );
+          const [reversal] = queryRows(await manager.query(
+            `INSERT INTO public.inventory_movement
+              ("productId",delta,reason,"referenceType","referenceId","stockLocationId",
+               "locationBalanceAfter","balanceAfter",note,"createdByUserId")
+             VALUES ($1::int,$2::int,'adjustment','sale',$3::int,$4::int,$5::int,$6::int,$7::varchar,$8::int)
+             RETURNING id`,
+            [item.productId, restoreQuantity, sale.id, item.stockLocationId,
+              nextLocationBalance, nextProductStock, `Voided POS sale #${sale.id}: ${reason || 'No reason supplied'}`, actorId],
+          ));
+          if (!reversal?.id) throw new Error('Sale location stock reversal movement was not recorded.');
+          await manager.getRepository(SaleItem).update(
+            { id: item.id },
+            { reversalMovementId: Number(reversal.id), stockReversedAt: new Date() },
+          );
+          continue;
+        }
+
+        if (item.reversalMovementId != null || item.stockReversedAt != null) {
+          throw new ConflictException('Sale item stock was already reversed.');
+        }
+        if (typeof this.inventory.adjustStockWithMovement === 'function') {
+          const reversal = await this.inventory.adjustStockWithMovement(
+            item.productId!,
+            item.quantity,
+            InventoryMovementReason.ADJUSTMENT,
+            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+          );
+          await manager.getRepository(SaleItem).update(
+            { id: item.id },
+            { reversalMovementId: reversal.movement?.id ?? null, stockReversedAt: reversal.movement?.id ? new Date() : null },
+          );
+        } else {
+          await this.inventory.adjustStock(
+            item.productId!,
+            item.quantity,
+            InventoryMovementReason.ADJUSTMENT,
+            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+          );
+        }
       }
 
       sale.status = SaleStatus.VOIDED;
