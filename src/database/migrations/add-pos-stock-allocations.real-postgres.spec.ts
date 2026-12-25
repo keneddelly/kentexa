@@ -33,11 +33,15 @@ suite('POS stock allocation migration: real PostgreSQL', () => {
     await ds.query('CREATE TABLE public."order" (id integer PRIMARY KEY)');
     await ds.query('CREATE TABLE public.product (id integer PRIMARY KEY)');
     await ds.query('CREATE TABLE public.pos_stock_location (id integer PRIMARY KEY)');
-    await ds.query('CREATE TABLE public.inventory_movement (id integer PRIMARY KEY)');
+    await ds.query(`CREATE TABLE public.inventory_movement (
+      id serial PRIMARY KEY, "productId" integer, delta integer,
+      "referenceType" varchar(32), "referenceId" integer, "stockLocationId" integer,
+      "balanceAfter" integer
+    )`);
     await ds.query('INSERT INTO public."order" VALUES (1),(2)');
     await ds.query('INSERT INTO public.product VALUES (10),(11)');
     await ds.query('INSERT INTO public.pos_stock_location VALUES (20)');
-    await ds.query('INSERT INTO public.inventory_movement VALUES (30),(31),(32)');
+    await ds.query('INSERT INTO public.inventory_movement (id) VALUES (30),(31),(32)');
   });
 
   beforeEach(async () => {
@@ -160,6 +164,99 @@ suite('POS stock allocation migration: real PostgreSQL', () => {
     await expect(ds.query('DELETE FROM public.product WHERE id=10')).rejects.toThrow();
     await expect(ds.query('DELETE FROM public.pos_stock_location WHERE id=20')).rejects.toThrow();
     await expect(ds.query('DELETE FROM public.inventory_movement WHERE id=30')).rejects.toThrow();
+  });
+
+  it('serializes concurrent cancellation reversals so stock is restored exactly once', async () => {
+    await up();
+    await ds.query(`
+      UPDATE public.inventory_movement
+      SET "productId"=10, delta=-2, "referenceType"='order', "referenceId"=1
+      WHERE id=30
+    `);
+    await ds.query(`
+      INSERT INTO public.pos_stock_allocation
+        ("orderId","productId","stockMode",quantity,"deductionMovementId")
+      VALUES (1,10,'legacy_shared',2,30)
+    `);
+
+    // Mirrors the production transaction contract: lock the allocation,
+    // create one reversal movement, and mark the allocation reversed atomically.
+    const reverse = () => ds.transaction(async (manager) => {
+      const [allocation] = await manager.query(`
+        SELECT id, quantity, status FROM public.pos_stock_allocation
+        WHERE "orderId"=1 FOR UPDATE
+      `);
+      if (!allocation || allocation.status === 'reversed') return false;
+      const [movement] = await manager.query(`
+        INSERT INTO public.inventory_movement
+          ("productId",delta,"referenceType","referenceId")
+        VALUES (10,$1,'order',1) RETURNING id
+      `, [allocation.quantity]);
+      const updated = await manager.query(`
+        UPDATE public.pos_stock_allocation
+        SET status='reversed', "reversalMovementId"=$2, "reversedAt"=now()
+        WHERE id=$1 AND status='active' RETURNING id
+      `, [allocation.id, movement.id]);
+      expect(updated).toHaveLength(1);
+      return true;
+    });
+
+    const outcomes = await Promise.all([reverse(), reverse()]);
+    expect(outcomes.filter(Boolean)).toHaveLength(1);
+    const [allocation] = await ds.query(`
+      SELECT status, "reversalMovementId" FROM public.pos_stock_allocation WHERE "orderId"=1
+    `);
+    expect(allocation.status).toBe('reversed');
+    const movements = await ds.query(`
+      SELECT id, delta FROM public.inventory_movement
+      WHERE "referenceType"='order' AND "referenceId"=1 AND delta > 0
+    `);
+    expect(movements).toHaveLength(1);
+    expect(movements[0].delta).toBe(2);
+    expect(Number(movements[0].id)).toBe(Number(allocation.reversalMovementId));
+  });
+
+  it('rolls back both reversal movement and allocation state when cancellation fails mid-transaction', async () => {
+    await up();
+    await ds.query(`
+      UPDATE public.inventory_movement
+      SET "productId"=10, delta=-2, "referenceType"='order', "referenceId"=1
+      WHERE id=30
+    `);
+    await ds.query(`
+      INSERT INTO public.pos_stock_allocation
+        ("orderId","productId","stockMode",quantity,"deductionMovementId")
+      VALUES (1,10,'legacy_shared',2,30)
+    `);
+
+    await expect(ds.transaction(async (manager) => {
+      const [allocation] = await manager.query(`
+        SELECT id, quantity FROM public.pos_stock_allocation
+        WHERE "orderId"=1 FOR UPDATE
+      `);
+      await manager.query(`
+        INSERT INTO public.inventory_movement
+          ("productId",delta,"referenceType","referenceId")
+        VALUES (10,$1,'order',1)
+      `, [allocation.quantity]);
+      await manager.query(`
+        UPDATE public.pos_stock_allocation
+        SET status='reversed', "reversalMovementId"=currval(pg_get_serial_sequence('public.inventory_movement','id')),
+            "reversedAt"=now()
+        WHERE id=$1
+      `, [allocation.id]);
+      throw new Error('simulated cancellation failure');
+    })).rejects.toThrow('simulated cancellation failure');
+
+    const [allocation] = await ds.query(`
+      SELECT status, "reversalMovementId" FROM public.pos_stock_allocation WHERE "orderId"=1
+    `);
+    expect(allocation.status).toBe('active');
+    expect(allocation.reversalMovementId).toBeNull();
+    expect((await ds.query(`
+      SELECT count(*)::int AS n FROM public.inventory_movement
+      WHERE "referenceType"='order' AND "referenceId"=1 AND delta > 0
+    `))[0].n).toBe(0);
   });
 
   it('does not backfill existing operational records and blocks destructive rollback', async () => {
