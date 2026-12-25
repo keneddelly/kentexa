@@ -47,4 +47,21 @@ export class SaleItem {
 
   @Column('decimal', { precision: 12, scale: 2 })
   lineTotal: number;
+
+  // Immutable stock source for this sale line. Null deduction movement is
+  // permitted only for a location-managed offline sale floored at zero.
+  @Column({ type: 'varchar', length: 24, default: 'legacy_shared' })
+  stockMode: 'legacy_shared' | 'location_managed';
+
+  @Column({ type: 'int', nullable: true })
+  stockLocationId: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  deductionMovementId: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  reversalMovementId: number | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  stockReversedAt: Date | null;
 }
