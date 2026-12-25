@@ -60,12 +60,23 @@ suite('POS order stock-allocation reversal: real PostgreSQL', () => {
       "createdAt" timestamptz NOT NULL DEFAULT now(),
       "updatedAt" timestamptz NOT NULL DEFAULT now()
     )`);
+    await ds.query(`CREATE TABLE public."order" (
+      id integer PRIMARY KEY, status varchar(32) NOT NULL, "buyerId" integer NOT NULL,
+      "productId" integer, quantity integer NOT NULL, "sellerId" integer,
+      "updatedAt" timestamptz NOT NULL DEFAULT now()
+    )`);
+    service.repo = { manager: ds.manager };
+    service.productsService = { decreaseStock: jest.fn() };
+    service.commerceProfiles = { findForUserByType: jest.fn() };
+    service.activityEvents = { record: jest.fn() };
   });
 
   beforeEach(async () => {
-    await ds.query(`TRUNCATE TABLE public.pos_stock_allocation, public.pos_stock_balance,
+    await ds.query(`TRUNCATE TABLE public."order", public.pos_stock_allocation, public.pos_stock_balance,
       public.inventory_movement, public.pos_stock_location, public.product RESTART IDENTITY CASCADE`);
     await ds.query('INSERT INTO public.product (id,stock) VALUES (4,8)');
+    await ds.query(`INSERT INTO public."order" (id,status,"buyerId","productId",quantity,"sellerId")
+      VALUES (9,'pending_payment',1,4,2,NULL)`);
     await ds.query('INSERT INTO public.pos_stock_location (id) VALUES (20)');
     await ds.query(`INSERT INTO public.pos_stock_balance ("productId","stockLocationId",quantity)
       VALUES (4,20,3)`);
@@ -117,4 +128,35 @@ suite('POS order stock-allocation reversal: real PostgreSQL', () => {
     expect((await ds.query('SELECT stock FROM public.product WHERE id=4'))[0].stock).toBe(8);
     expect((await ds.query('SELECT status FROM public.pos_stock_allocation WHERE "orderId"=9'))[0].status).toBe('active');
   });
+  it('cancels the order and reverses its stock in one transaction', async () => {
+    const result = await service.cancel(9, { id: 1 } as any);
+    expect(result).toEqual({ message: 'Order cancelled successfully' });
+    expect((await ds.query('SELECT status FROM public."order" WHERE id=9'))[0].status).toBe('cancelled');
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=4'))[0].stock).toBe(10);
+    expect((await ds.query(`SELECT quantity FROM public.pos_stock_balance
+      WHERE "productId"=4 AND "stockLocationId"=20`))[0].quantity).toBe(5);
+    expect((await ds.query(`SELECT count(*)::int AS n FROM public.inventory_movement
+      WHERE "referenceType"='order' AND "referenceId"=9 AND reason='order_cancelled'`))[0].n).toBe(1);
+  });
+
+  it('keeps the order pending when stock reversal fails', async () => {
+    await ds.query('DELETE FROM public.pos_stock_balance WHERE "productId"=4 AND "stockLocationId"=20');
+    await expect(service.cancel(9, { id: 1 } as any)).rejects.toThrow('Original stock balance is missing');
+    expect((await ds.query('SELECT status FROM public."order" WHERE id=9'))[0].status).toBe('pending_payment');
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=4'))[0].stock).toBe(8);
+    expect((await ds.query('SELECT status FROM public.pos_stock_allocation WHERE "orderId"=9'))[0].status).toBe('active');
+  });
+
+  it('allows only one of two concurrent cancellation attempts to commit', async () => {
+    const results = await Promise.allSettled([
+      service.cancel(9, { id: 1 } as any),
+      service.cancel(9, { id: 1 } as any),
+    ]);
+    expect(results.filter((r: any) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((r: any) => r.status === 'rejected')).toHaveLength(1);
+    expect((await ds.query('SELECT status FROM public."order" WHERE id=9'))[0].status).toBe('cancelled');
+    expect((await ds.query(`SELECT count(*)::int AS n FROM public.inventory_movement
+      WHERE "referenceType"='order' AND "referenceId"=9 AND reason='order_cancelled'`))[0].n).toBe(1);
+  });
+
 });
