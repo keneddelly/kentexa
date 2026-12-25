@@ -109,6 +109,7 @@ suite('POS order stock-allocation reversal: real PostgreSQL', () => {
   });
 
   it('rejects a deduction movement whose location differs from the allocation', async () => {
+    await ds.query('INSERT INTO public.pos_stock_location (id) VALUES (21)');
     await ds.query('UPDATE public.inventory_movement SET "stockLocationId"=21 WHERE id=1');
     await expect(ds.transaction(manager =>
       service.reverseOrderStockAllocation(manager, 9, 1)))
