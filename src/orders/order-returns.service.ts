@@ -210,6 +210,34 @@ export class OrderReturnsService {
     });
   }
 
+  async cancelReverseCarrierAssignment(assignmentId: number, actorId: number, role: RoleContext, note?: string) {
+    this.assertAdmin(role);
+    return this.dataSource.transaction(async (manager) => {
+      const [assignment] = await manager.query(
+        `SELECT id,"returnId",status FROM public.order_return_transport_assignment
+          WHERE id=$1 FOR UPDATE`, [assignmentId],
+      );
+      if (!assignment) throw new NotFoundException('Reverse assignment not found.');
+      const [ret] = await manager.query(
+        `SELECT id,status FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)],
+      );
+      if (!ret) throw new NotFoundException('Return not found.');
+      if (assignment.status === 'cancelled') return this.getReturn(manager, Number(ret.id));
+      if (!['offered', 'accepted'].includes(assignment.status) || ret.status !== OrderReturnStatus.APPROVED) {
+        throw new ConflictException('Only an offered or accepted assignment can be cancelled before collection.');
+      }
+      await manager.query(
+        `UPDATE public.order_return_transport_assignment SET status='cancelled',
+          "cancelledByUserId"=$2,"cancelledAt"=now(),note=COALESCE($3,note),"updatedAt"=now()
+          WHERE id=$1`,
+        [assignmentId, actorId, note?.trim() || null],
+      );
+      await this.recordEvent(manager, Number(ret.id), 'reverse_carrier_cancelled', `reverse-cancel:${assignmentId}`,
+        actorId, role.roleType, 'buyer', 'transport', note?.trim() || 'Assignment cancelled before collection.');
+      return this.getReturn(manager, Number(ret.id));
+    });
+  }
+
   async respondReverseCarrierAssignment(assignmentId: number, actorId: number, role: RoleContext, accept: boolean, note?: string) {
     if (role?.roleType !== AccountRoleType.TRANSPORT_PROVIDER) throw new ForbiddenException('Active transport-provider role required.');
     return this.dataSource.transaction(async (manager) => {
