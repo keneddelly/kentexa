@@ -369,7 +369,7 @@ export class OrderReturnsService {
       if (item.status !== from) throw new ConflictException('Invalid return lifecycle transition.');
       await manager.query(`UPDATE public.order_return SET status=$2,"updatedAt"=now() WHERE id=$1`, [returnId, to]);
       await this.recordEvent(manager, returnId, event, `${event}:${returnId}`, actorId, actorRole,
-        'seller', null, null, evidenceRef || null);
+        'seller', 'transport', null, evidenceRef || null);
       return this.getReturn(manager, returnId);
     });
   }
