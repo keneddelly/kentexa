@@ -172,6 +172,7 @@ describe('ConfigurePosOnlineFulfilmentLocation1800009000000', () => {
     await new ConfigurePosOnlineFulfilmentLocation1800009000000().up(runner);
     const ddl = executed.join('\\n');
     expect(ddl).toContain('ADD COLUMN IF NOT EXISTS "onlineFulfilmentLocationId" integer NULL');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.pos_product_online_fulfilment_event');
     expect(ddl).toContain('REFERENCES public.pos_stock_location(id) ON DELETE RESTRICT');
     expect(ddl).toContain("CHECK (status <> 'active' OR \"onlineFulfilmentLocationId\" IS NOT NULL)");
   });
