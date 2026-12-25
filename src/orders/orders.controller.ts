@@ -132,6 +132,18 @@ export class OrdersController {
   }
 
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.ADMIN, AccountRoleType.MANAGER)
+  @Patch('returns/reverse-assignments/:assignmentId/cancel')
+  cancelReverseCarrier(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Request() req,
+    @Body() body: { note?: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.cancelReverseCarrierAssignment(assignmentId, req.user.id, roleContext, body?.note);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
   @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
   @Patch('returns/reverse-assignments/:assignmentId/respond')
   respondReverseCarrier(
