@@ -495,6 +495,7 @@ export class OrdersService {
     } as any);
 
     let saved: Order;
+    let checkoutStockDepleted = false;
     if (opts.checkout) {
       // A checkout line is one durable unit: order, tracking number, shared-stock
       // deduction, exact movement allocation. The Product row lock in
@@ -528,6 +529,7 @@ export class OrdersService {
         if (!deduction.movement) {
           throw new Error(`Checkout stock deduction did not create an inventory movement for order #${created.id}`);
         }
+        checkoutStockDepleted = deduction.soldOut;
 
         await manager.getRepository(PosStockAllocation).save(
           manager.getRepository(PosStockAllocation).create({
@@ -565,6 +567,10 @@ export class OrdersService {
         { referenceType: 'order', referenceId: saved.id, userId: user.id },
       );
     }
+    if (checkoutStockDepleted) {
+      await this.productsService.notifyStockDepleted(product.id);
+    }
+
     // Resolve the seller's CommerceProfile so this event is aggregatable by
     // business identity (Phase 2 of the intelligence architecture) — Order
     // has no direct CommerceProfile link, only a seller User relation.
