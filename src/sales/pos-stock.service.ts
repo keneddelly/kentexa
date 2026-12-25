@@ -68,6 +68,15 @@ export class PosStockService {
     if (!row?.ok) throw new BadRequestException('POS location bootstrap is not installed yet.');
   }
 
+  private async assertLocationCountTransferTablesReady(): Promise<void> {
+    await this.assertLocationTablesReady();
+    const [row] = await this.db.query(`
+      SELECT to_regclass('public.pos_location_stock_count') IS NOT NULL
+        AND to_regclass('public.pos_stock_transfer') IS NOT NULL AS ok
+    `);
+    if (!row?.ok) throw new BadRequestException('POS location counts and transfers are not installed yet.');
+  }
+
   private async assertLocationReceivingTablesReady(): Promise<void> {
     await this.assertLocationTablesReady();
     const [row] = await this.db.query(
@@ -480,7 +489,7 @@ export class PosStockService {
   }
 
   async countAtLocation(sellerId: number, userId: number, body: any, scope?: SellerScope) {
-    await this.assertLocationTablesReady();
+    await this.assertLocationCountTransferTablesReady();
     const workspaceId = Number(scope?.workspaceId);
     const stockLocationId = Number(body?.stockLocationId);
     const operationKey = this.locationOperationKey(body?.operationKey);
@@ -599,7 +608,7 @@ export class PosStockService {
   }
 
   async transferAtLocation(sellerId: number, userId: number, body: any, scope?: SellerScope) {
-    await this.assertLocationTablesReady();
+    await this.assertLocationCountTransferTablesReady();
     const workspaceId = Number(scope?.workspaceId);
     const productId = Number(body?.productId);
     const sourceLocationId = Number(body?.sourceLocationId);
