@@ -273,6 +273,87 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
     }
   });
 
+  it('rolls back stock and order creation on a crashed checkout, then safely retries the claimed line', async () => {
+    await up();
+    const [request] = await ds.query(`
+      INSERT INTO public.checkout_request ("buyerId","checkoutKey","payloadHash")
+      VALUES (1,'checkout-crash-retry',repeat('a',64)) RETURNING id
+    `);
+    const [line] = await ds.query(`
+      INSERT INTO public.checkout_request_line
+        ("checkoutRequestId","lineIndex","lineHash",status,"claimToken")
+      VALUES ($1,0,repeat('b',64),'processing',repeat('c',32)) RETURNING id
+    `, [request.id]);
+    await ds.query('CREATE TABLE public.checkout_crash_stock (id integer PRIMARY KEY, stock integer NOT NULL CHECK (stock >= 0))');
+    await ds.query('INSERT INTO public.checkout_crash_stock VALUES (1,1)');
+
+    try {
+      await expect(ds.transaction(async (manager) => {
+        const [claimed] = await manager.query(`
+          SELECT id FROM public.checkout_request_line
+          WHERE id=$1 AND status='processing' AND "claimToken"=$2
+          FOR UPDATE
+        `, [line.id, 'c'.repeat(32)]);
+        expect(claimed).toBeTruthy();
+        const consumed = await manager.query(`
+          UPDATE public.checkout_crash_stock SET stock=stock-1
+          WHERE id=1 AND stock >= 1 RETURNING stock
+        `);
+        expect(consumed).toHaveLength(1);
+        await manager.query('INSERT INTO public."order" (id) VALUES (103)');
+        await manager.query(`
+          UPDATE public.checkout_request_line
+          SET status='created', "claimToken"=NULL, "orderId"=103
+          WHERE id=$1 AND status='processing' AND "claimToken"=$2
+        `, [line.id, 'c'.repeat(32)]);
+        throw new Error('simulated process crash before commit');
+      })).rejects.toThrow('simulated process crash before commit');
+
+      expect((await ds.query('SELECT stock FROM public.checkout_crash_stock WHERE id=1'))[0].stock).toBe(1);
+      expect((await ds.query('SELECT count(*)::int AS n FROM public."order" WHERE id=103'))[0].n).toBe(0);
+      const [stillClaimed] = await ds.query(`
+        SELECT status, "claimToken", "orderId" FROM public.checkout_request_line WHERE id=$1
+      `, [line.id]);
+      expect(stillClaimed).toMatchObject({
+        status: 'processing', claimToken: 'c'.repeat(32), orderId: null,
+      });
+
+      // The same live claim can retry after the failed transaction; all three
+      // writes commit together, so no duplicate order or second stock deduction.
+      await ds.transaction(async (manager) => {
+        const [claimed] = await manager.query(`
+          SELECT id FROM public.checkout_request_line
+          WHERE id=$1 AND status='processing' AND "claimToken"=$2
+          FOR UPDATE
+        `, [line.id, 'c'.repeat(32)]);
+        expect(claimed).toBeTruthy();
+        const consumed = await manager.query(`
+          UPDATE public.checkout_crash_stock SET stock=stock-1
+          WHERE id=1 AND stock >= 1 RETURNING stock
+        `);
+        expect(consumed).toHaveLength(1);
+        await manager.query('INSERT INTO public."order" (id) VALUES (103)');
+        const completed = await manager.query(`
+          UPDATE public.checkout_request_line
+          SET status='created', "claimToken"=NULL, "orderId"=103
+          WHERE id=$1 AND status='processing' AND "claimToken"=$2
+          RETURNING id
+        `, [line.id, 'c'.repeat(32)]);
+        expect(completed).toHaveLength(1);
+      });
+
+      expect((await ds.query('SELECT stock FROM public.checkout_crash_stock WHERE id=1'))[0].stock).toBe(0);
+      expect((await ds.query('SELECT count(*)::int AS n FROM public."order" WHERE id=103'))[0].n).toBe(1);
+      const [completed] = await ds.query(`
+        SELECT status, "claimToken", "orderId" FROM public.checkout_request_line WHERE id=$1
+      `, [line.id]);
+      expect(completed).toMatchObject({ status: 'created', claimToken: null, orderId: 103 });
+    } finally {
+      await ds.query('DROP TABLE IF EXISTS public.checkout_crash_stock');
+      await ds.query('DELETE FROM public."order" WHERE id=103');
+    }
+  });
+
   it('protects referenced buyers and orders, validates hashes, and blocks destructive rollback', async () => {
     await up();
     const [request] = await ds.query(`
