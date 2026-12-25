@@ -24,7 +24,7 @@ describe('SalesService — Cash on Delivery', () => {
       getRepository: (entity: any) => {
         if (entity.name === 'Product') return { findOne: jest.fn(async () => product) };
         if (entity.name === 'Sale') return saleRepo;
-        if (entity.name === 'SaleItem') return { create: jest.fn((x) => x) };
+        if (entity.name === 'SaleItem') return { create: jest.fn((x) => x), update: jest.fn(async () => ({ affected: 1 })) };
         return {};
       },
     };
