@@ -367,6 +367,13 @@ export class PosStockService {
       if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
         throw new ForbiddenException('Product does not belong to this seller workspace.');
       }
+      const [location] = queryRows(await manager.query(`
+        SELECT l.id FROM public.pos_stock_location l
+        JOIN public.pos_outlet o ON o.id=l."outletId"
+        WHERE l.id=$1::int AND l.status='active' AND o.status='active'
+          AND o."workspaceId"=$2::int FOR UPDATE OF l,o
+      `, [stockLocationId, workspaceId]));
+      if (!location) throw new ForbiddenException('Online fulfilment location is not active in the authenticated workspace.');
       const [configuration] = queryRows(await manager.query(`
         SELECT status FROM public.pos_product_stock_configuration
          WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
@@ -375,13 +382,6 @@ export class PosStockService {
       if (configuration.status !== 'prepared') {
         throw new ConflictException('Online fulfilment location can only be changed before product activation.');
       }
-      const [location] = queryRows(await manager.query(`
-        SELECT l.id FROM public.pos_stock_location l
-        JOIN public.pos_outlet o ON o.id=l."outletId"
-        WHERE l.id=$1::int AND l.status='active' AND o.status='active'
-          AND o."workspaceId"=$2::int FOR UPDATE OF l,o
-      `, [stockLocationId, workspaceId]));
-      if (!location) throw new ForbiddenException('Online fulfilment location is not active in the authenticated workspace.');
       await this.assertLocationStockConsistent(manager, productId, workspaceId, Number(product.stock));
       const [balance] = queryRows(await manager.query(`
         SELECT id FROM public.pos_stock_balance
