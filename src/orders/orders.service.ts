@@ -3771,7 +3771,8 @@ export class OrdersService {
     userId: number | null,
   ): Promise<boolean> {
     const [allocation] = await manager.query(
-      `SELECT id, "productId", "stockMode", "stockLocationId", quantity, status
+      `SELECT id, "productId", "stockMode", "stockLocationId", quantity,
+              "deductionMovementId", status
          FROM public.pos_stock_allocation
         WHERE "orderId" = $1
         FOR UPDATE`,
@@ -3779,27 +3780,119 @@ export class OrdersService {
     );
     if (!allocation) return false;
     if (allocation.status === PosStockAllocationStatus.REVERSED) return true;
-    if (allocation.stockMode !== PosStockAllocationMode.LEGACY_SHARED || allocation.stockLocationId != null) {
-      throw new BadRequestException(
-        'This order uses location-managed stock. Its original stock location must be restored through the location reversal workflow.',
-      );
+
+    const productId = Number(allocation.productId);
+    const quantity = Number(allocation.quantity);
+    if (!Number.isInteger(productId) || productId <= 0 || !Number.isInteger(quantity) || quantity <= 0) {
+      throw new Error(`Invalid stock allocation for order #${orderId}`);
     }
 
-    const reversal = await this.productsService.decreaseStockWithMovement(
-      Number(allocation.productId),
-      -Number(allocation.quantity),
-      InventoryMovementReason.ORDER_CANCELLED,
-      { referenceType: 'order', referenceId: orderId, userId: userId ?? undefined, manager },
+    // Verify the immutable source movement before applying any compensation.
+    // This prevents a malformed allocation from restoring a different product,
+    // quantity, order, or location than the deduction it claims to reverse.
+    const [deduction] = await manager.query(
+      `SELECT "productId", delta, "referenceType", "referenceId", "stockLocationId"
+         FROM public.inventory_movement
+        WHERE id = $1
+        FOR UPDATE`,
+      [allocation.deductionMovementId],
     );
-    if (!reversal.movement?.id) {
-      throw new Error(`Stock reversal for order #${orderId} did not create an inventory movement`);
+    if (
+      !deduction ||
+      Number(deduction.productId) !== productId ||
+      Number(deduction.delta) !== -quantity ||
+      deduction.referenceType !== 'order' ||
+      Number(deduction.referenceId) !== orderId
+    ) {
+      throw new Error(`Original stock deduction does not match allocation for order #${orderId}`);
+    }
+
+    let reversalMovementId: number;
+    if (allocation.stockMode === PosStockAllocationMode.LEGACY_SHARED && allocation.stockLocationId == null) {
+      const reversal = await this.productsService.decreaseStockWithMovement(
+        productId,
+        -quantity,
+        InventoryMovementReason.ORDER_CANCELLED,
+        { referenceType: 'order', referenceId: orderId, userId: userId ?? undefined, manager },
+      );
+      if (!reversal.movement?.id) {
+        throw new Error(`Stock reversal for order #${orderId} did not create an inventory movement`);
+      }
+      reversalMovementId = Number(reversal.movement.id);
+    } else if (
+      allocation.stockMode === PosStockAllocationMode.LOCATION_MANAGED &&
+      allocation.stockLocationId != null
+    ) {
+      const locationId = Number(allocation.stockLocationId);
+      if (Number(deduction.stockLocationId) !== locationId) {
+        throw new Error(`Original stock location does not match allocation for order #${orderId}`);
+      }
+
+      // Preserve the exact source location recorded at deduction time. Never
+      // consult the outlet's current default: outlet configuration may change.
+      const [product] = await manager.query(
+        `SELECT id, stock FROM public.product WHERE id = $1 FOR UPDATE`,
+        [productId],
+      );
+      if (!product) throw new NotFoundException('Product not found during stock reversal');
+
+      const [balance] = await manager.query(
+        `SELECT id, quantity FROM public.pos_stock_balance
+          WHERE "productId" = $1 AND "stockLocationId" = $2
+          FOR UPDATE`,
+        [productId, locationId],
+      );
+      if (!balance) {
+        throw new Error(
+          `Original stock balance is missing for product #${productId} at location #${locationId}; reversal was not applied`,
+        );
+      }
+
+      const [updatedBalance] = await manager.query(
+        `UPDATE public.pos_stock_balance
+            SET quantity = quantity + $3, "updatedAt" = now()
+          WHERE id = $1 AND "productId" = $2
+          RETURNING quantity`,
+        [balance.id, productId, quantity],
+      );
+      if (!updatedBalance) throw new Error(`Location stock restoration failed for order #${orderId}`);
+
+      const [updatedProduct] = await manager.query(
+        `UPDATE public.product SET stock = stock + $2
+          WHERE id = $1 RETURNING stock`,
+        [productId, quantity],
+      );
+      if (!updatedProduct) throw new Error(`Compatibility stock restoration failed for order #${orderId}`);
+
+      const [movement] = await manager.query(
+        `INSERT INTO public.inventory_movement
+          ("productId", delta, reason, "referenceType", "referenceId",
+           "stockLocationId", "locationBalanceAfter", "balanceAfter", note, "createdByUserId")
+         VALUES ($1, $2, $3, 'order', $4, $5, $6, $7, $8, $9)
+         RETURNING id`,
+        [
+          productId,
+          quantity,
+          InventoryMovementReason.ORDER_CANCELLED,
+          orderId,
+          locationId,
+          Number(updatedBalance.quantity),
+          Number(updatedProduct.stock),
+          `Order #${orderId} stock restored to original location`,
+          userId,
+        ],
+      );
+      if (!movement?.id) throw new Error(`Location stock reversal movement missing for order #${orderId}`);
+      reversalMovementId = Number(movement.id);
+    } else {
+      throw new BadRequestException('Stock allocation mode/location is invalid; stock was not restored.');
     }
 
     await manager.getRepository(PosStockAllocation).update(
       { id: Number(allocation.id), status: allocation.status },
       {
         status: PosStockAllocationStatus.REVERSED,
-        reversalMovementId: reversal.movement.id,
+        reversalMovementId,
         reversedAt: new Date(),
         reversalError: null,
       },
