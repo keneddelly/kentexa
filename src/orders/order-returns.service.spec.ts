@@ -156,6 +156,30 @@ describe('OrderReturnsService safety gates', () => {
   });
 
 
+  it('requires a delivered reverse assignment before seller receipt', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 7, status: 'in_transit', sellerId: 30 }])
+        .mockResolvedValueOnce([]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await expect(service.confirmSellerReceipt(
+      7, 30, 30, 'https://cdn.kentexa.com/return-proof/seller-receipt.jpg',
+    )).rejects.toBeInstanceOf(ConflictException);
+    expect(manager.query).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not let a different seller confirm reverse return receipt', async () => {
+    const manager = {
+      query: jest.fn().mockResolvedValueOnce([{ id: 7, status: 'in_transit', sellerId: 30 }]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await expect(service.confirmSellerReceipt(
+      7, 31, 31, 'https://cdn.kentexa.com/return-proof/seller-receipt.jpg',
+    )).rejects.toBeInstanceOf(ForbiddenException);
+    expect(manager.query).toHaveBeenCalledTimes(1);
+  });
+
   it('posts a returned sellable item to its original POS location and records a RETURN movement atomically', async () => {
     const manager = {
       query: jest.fn()
