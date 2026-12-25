@@ -1,0 +1,139 @@
+import 'reflect-metadata';
+import { Client } from 'pg';
+import { DataSource } from 'typeorm';
+import { getB5BTestConnectionConfig, resetB5BTestSchema } from '../business/b5b-closure-test-db';
+import { AddPosLocationBootstrap1800006000000 } from '../database/migrations/1800006000000-AddPosLocationBootstrap';
+import { PosStockService } from './pos-stock.service';
+
+const config = getB5BTestConnectionConfig();
+const suite = config ? describe : describe.skip;
+
+suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () => {
+  jest.setTimeout(120000);
+  let ds: DataSource;
+  let service: PosStockService;
+  const scope = { workspaceId: 10, delegated: false } as any;
+
+  beforeAll(async () => {
+    const client = new Client(config!);
+    await client.connect();
+    try { await resetB5BTestSchema(client); } finally { await client.end(); }
+    ds = new DataSource({
+      type: 'postgres', host: config!.host, port: config!.port,
+      username: config!.user, password: config!.password, database: config!.database,
+      synchronize: false, entities: [],
+    });
+    await ds.initialize();
+
+    await ds.query('CREATE TABLE public."user" (id integer PRIMARY KEY)');
+    await ds.query('CREATE TABLE public.operational_workspace (id integer PRIMARY KEY)');
+    await ds.query(`CREATE TABLE public.product (
+      id serial PRIMARY KEY, "sellerId" integer NOT NULL REFERENCES public."user"(id),
+      "workspaceId" integer REFERENCES public.operational_workspace(id),
+      stock integer NOT NULL DEFAULT 0
+    )`);
+    await ds.query(`CREATE TABLE public.pos_outlet (
+      id serial PRIMARY KEY, "workspaceId" integer NOT NULL REFERENCES public.operational_workspace(id),
+      status varchar(16) NOT NULL
+    )`);
+    await ds.query(`CREATE TABLE public.pos_stock_location (
+      id serial PRIMARY KEY, "outletId" integer NOT NULL REFERENCES public.pos_outlet(id),
+      status varchar(16) NOT NULL
+    )`);
+    await ds.query(`CREATE TABLE public.pos_stock_balance (
+      id serial PRIMARY KEY, "productId" integer NOT NULL REFERENCES public.product(id),
+      "stockLocationId" integer NOT NULL REFERENCES public.pos_stock_location(id),
+      quantity integer NOT NULL, "createdAt" timestamptz NOT NULL DEFAULT now(),
+      "updatedAt" timestamptz NOT NULL DEFAULT now(),
+      UNIQUE ("productId","stockLocationId")
+    )`);
+    const runner = ds.createQueryRunner();
+    try { await new AddPosLocationBootstrap1800006000000().up(runner); }
+    finally { await runner.release(); }
+    service = new PosStockService(ds, {} as any);
+  });
+
+  beforeEach(async () => {
+    await ds.query(`TRUNCATE TABLE public.pos_stock_reconciliation_event,
+      public.pos_product_stock_configuration, public.pos_stock_balance,
+      public.pos_stock_location, public.pos_outlet, public.product,
+      public.operational_workspace, public."user" RESTART IDENTITY CASCADE`);
+    await ds.query('INSERT INTO public."user" (id) VALUES (1),(2),(3)');
+    await ds.query('INSERT INTO public.operational_workspace (id) VALUES (10),(11)');
+  });
+
+  afterAll(async () => { if (ds) await ds.destroy(); });
+
+  async function fixture(stock = 6) {
+    const [product] = await ds.query(`INSERT INTO public.product ("sellerId","workspaceId",stock)
+      VALUES (1,10,$1) RETURNING id`, [stock]);
+    const [outlet] = await ds.query(`INSERT INTO public.pos_outlet ("workspaceId",status)
+      VALUES (10,'active') RETURNING id`);
+    const [location] = await ds.query(`INSERT INTO public.pos_stock_location ("outletId",status)
+      VALUES ($1,'active') RETURNING id`, [outlet.id]);
+    return { productId: Number(product.id), locationId: Number(location.id) };
+  }
+
+  it('bootstraps an explicit workspace product once and returns the same result on retry', async () => {
+    const { productId, locationId } = await fixture(6);
+    const body = { productId, stockLocationId: locationId, operationKey: '123e4567-e89b-42d3-a456-426614174010' };
+    const first = await service.bootstrapLocation(1, 2, body, scope);
+    const replay = await service.bootstrapLocation(1, 2, body, scope);
+    expect(first).toMatchObject({ idempotentReplay: false, configurationStatus: 'prepared', quantity: 6 });
+    expect(replay).toMatchObject({ idempotentReplay: true, configurationStatus: 'prepared', quantity: 6 });
+    expect((await ds.query('SELECT status FROM public.pos_product_stock_configuration WHERE "productId"=$1', [productId]))[0].status).toBe('prepared');
+    expect((await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1', [productId]))[0].quantity).toBe(6);
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_stock_reconciliation_event WHERE "productId"=$1', [productId]))[0].n).toBe(1);
+  });
+
+  it('rejects a product outside the authenticated workspace without creating configuration or balance', async () => {
+    const { productId, locationId } = await fixture(6);
+    await expect(service.bootstrapLocation(1, 2, {
+      productId, stockLocationId: locationId, operationKey: '123e4567-e89b-42d3-a456-426614174011',
+    }, { workspaceId: 11, delegated: false } as any)).rejects.toThrow();
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_product_stock_configuration'))[0].n).toBe(0);
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_stock_balance'))[0].n).toBe(0);
+  });
+
+  it('rejects a location whose outlet belongs to another workspace', async () => {
+    const { productId } = await fixture(6);
+    const [outlet] = await ds.query(`INSERT INTO public.pos_outlet ("workspaceId",status)
+      VALUES (11,'active') RETURNING id`);
+    const [location] = await ds.query(`INSERT INTO public.pos_stock_location ("outletId",status)
+      VALUES ($1,'active') RETURNING id`, [outlet.id]);
+    await expect(service.bootstrapLocation(1, 2, {
+      productId, stockLocationId: Number(location.id), operationKey: '123e4567-e89b-42d3-a456-426614174012',
+    }, scope)).rejects.toThrow();
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_product_stock_configuration'))[0].n).toBe(0);
+  });
+
+  it('records a mismatch without silently changing Product.stock or location balances', async () => {
+    const { productId, locationId } = await fixture(6);
+    await service.bootstrapLocation(1, 2, {
+      productId, stockLocationId: locationId, operationKey: '123e4567-e89b-42d3-a456-426614174013',
+    }, scope);
+    await ds.query('UPDATE public.product SET stock=7 WHERE id=$1', [productId]);
+    const result = await service.reconcileLocation(1, 2, {
+      productId, operationKey: '123e4567-e89b-42d3-a456-426614174014',
+    }, scope);
+    expect(result).toMatchObject({ consistent: false, productStock: 7, locationTotal: 6, delta: 1 });
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(7);
+    expect((await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1', [productId]))[0].quantity).toBe(6);
+    expect((await ds.query(`SELECT outcome FROM public.pos_stock_reconciliation_event
+      WHERE "productId"=$1 AND "eventType"='reconcile'`, [productId]))[0].outcome).toBe('mismatch');
+  });
+
+  it('does not bootstrap a legacy product without an explicit workspace', async () => {
+    const [product] = await ds.query(`INSERT INTO public.product ("sellerId","workspaceId",stock)
+      VALUES (1,NULL,4) RETURNING id`);
+    const [outlet] = await ds.query(`INSERT INTO public.pos_outlet ("workspaceId",status)
+      VALUES (10,'active') RETURNING id`);
+    const [location] = await ds.query(`INSERT INTO public.pos_stock_location ("outletId",status)
+      VALUES ($1,'active') RETURNING id`, [outlet.id]);
+    await expect(service.bootstrapLocation(1, 2, {
+      productId: Number(product.id), stockLocationId: Number(location.id),
+      operationKey: '123e4567-e89b-42d3-a456-426614174015',
+    }, scope)).rejects.toThrow();
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.pos_product_stock_configuration'))[0].n).toBe(0);
+  });
+});
