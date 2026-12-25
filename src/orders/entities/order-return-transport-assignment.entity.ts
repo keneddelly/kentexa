@@ -52,6 +52,12 @@ export class OrderReturnTransportAssignment {
   @Column({ type: 'timestamptz', nullable: true })
   deliveredAt: Date | null;
 
+  @Column({ type: 'int', nullable: true })
+  cancelledByUserId: number | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  cancelledAt: Date | null;
+
   @Column({ type: 'text', nullable: true })
   note: string | null;
 
