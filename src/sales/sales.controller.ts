@@ -82,6 +82,21 @@ export class SalesController {
     return this.posStock.count(sellerId, req.user.id, body || {});
   }
 
+  // Gate B: prepare/reconcile an explicitly selected product and location.
+  // This uses inventory-management authority and never activates location
+  // balances as the live stock source.
+  @Post('pos/stock/location/bootstrap')
+  async posStockLocationBootstrap(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.bootstrapLocation(sellerId, req.user.id, body || {}, scope);
+  }
+
+  @Post('pos/stock/location/reconcile')
+  async posStockLocationReconcile(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.reconcileLocation(sellerId, req.user.id, body || {}, scope);
+  }
+
   @Get('pos/debts')
   async posDebts(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx);
