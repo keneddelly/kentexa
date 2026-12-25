@@ -1,0 +1,239 @@
+import {
+  BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException,
+} from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { OrderReturnDisposition, OrderReturnStatus } from './entities/order-return.entity';
+import { OrderStatus } from './entities/order.entity';
+import { AccountRoleType } from '../role-context/entities/account-role.entity';
+import type { RoleContext } from '../role-context/role-context.types';
+
+@Injectable()
+export class OrderReturnsService {
+  constructor(private readonly dataSource: DataSource) {}
+
+  async requestReturn(
+    orderId: number,
+    buyerId: number,
+    requestKey: string,
+    reason: string,
+    quantity?: number,
+  ) {
+    const key = String(requestKey || '').trim();
+    const why = String(reason || '').trim().slice(0, 500);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+      throw new BadRequestException('A valid UUID requestKey is required.');
+    }
+    if (why.length < 3) throw new BadRequestException('Return reason must be at least 3 characters.');
+
+    return this.dataSource.transaction(async (manager) => {
+      const [order] = await manager.query(
+        `SELECT id, "buyerId", "sellerId", "productId", quantity, status::text AS status,
+                "paymentStatus"::text AS "paymentStatus", "paymentMethod"::text AS "paymentMethod"
+           FROM public."order" WHERE id = $1 FOR UPDATE`,
+        [orderId],
+      );
+      if (!order) throw new NotFoundException('Order not found');
+      if (Number(order.buyerId) !== buyerId) throw new ForbiddenException('Only the order buyer can request a return.');
+      if (!order.sellerId || !order.productId) {
+        throw new BadRequestException('This order is not eligible for a product return.');
+      }
+      if (![OrderStatus.DELIVERED, OrderStatus.COMPLETED].includes(order.status)) {
+        throw new BadRequestException('A return can only be requested for a delivered order.');
+      }
+      const requestedQty = quantity === undefined ? Number(order.quantity) : Number(quantity);
+      if (!Number.isInteger(requestedQty) || requestedQty < 1 || requestedQty > Number(order.quantity)) {
+        throw new BadRequestException('Return quantity is outside the purchased quantity.');
+      }
+
+      const existingByKey = await manager.query(
+        `SELECT id, "orderId", status FROM public.order_return WHERE "buyerId" = $1 AND "requestKey" = $2`,
+        [buyerId, key],
+      );
+      if (existingByKey[0]) {
+        if (Number(existingByKey[0].orderId) !== orderId) {
+          throw new ConflictException('This requestKey was already used for another order.');
+        }
+        return this.getReturn(manager, Number(existingByKey[0].id));
+      }
+      const active = await manager.query(
+        `SELECT id FROM public.order_return
+          WHERE "orderId" = $1 AND status NOT IN ('rejected','closed') FOR UPDATE`,
+        [orderId],
+      );
+      if (active[0]) throw new ConflictException('An active return already exists for this order.');
+
+      const inserted = await manager.query(
+        `INSERT INTO public.order_return ("orderId","buyerId","sellerId","requestKey",reason,status)
+         VALUES ($1,$2,$3,$4,$5,'requested') RETURNING id`,
+        [orderId, buyerId, Number(order.sellerId), key, why],
+      );
+      const returnId = Number(inserted[0].id);
+      const [allocation] = await manager.query(
+        `SELECT "stockLocationId" FROM public.pos_stock_allocation WHERE "orderId" = $1`,
+        [orderId],
+      );
+      await manager.query(
+        `INSERT INTO public.order_return_item
+          ("returnId","productId",quantity,"originalStockLocationId",disposition)
+         VALUES ($1,$2,$3,$4,'pending')`,
+        [returnId, Number(order.productId), requestedQty, allocation?.stockLocationId ?? null],
+      );
+      await this.recordEvent(manager, returnId, 'return_requested', `request:${key}`, buyerId, 'buyer', null, null, why);
+      return this.getReturn(manager, returnId);
+    });
+  }
+
+  async reviewReturn(returnId: number, actorId: number, role: RoleContext, approve: boolean, note?: string) {
+    this.assertAdmin(role);
+    return this.dataSource.transaction(async (manager) => {
+      const [item] = await manager.query(
+        `SELECT id,status,"orderId" FROM public.order_return WHERE id = $1 FOR UPDATE`, [returnId],
+      );
+      if (!item) throw new NotFoundException('Return not found');
+      if (item.status !== OrderReturnStatus.REQUESTED) {
+        if ((approve && item.status === OrderReturnStatus.APPROVED) || (!approve && item.status === OrderReturnStatus.REJECTED)) {
+          return this.getReturn(manager, returnId);
+        }
+        throw new ConflictException('Return is no longer awaiting review.');
+      }
+      await manager.query(
+        `UPDATE public.order_return SET status=$2,"approvedByUserId"=$3,"approvedAt"=now(),
+          "inspectionNote"=$4,"updatedAt"=now() WHERE id=$1`,
+        [returnId, approve ? OrderReturnStatus.APPROVED : OrderReturnStatus.REJECTED, actorId, note?.trim() || null],
+      );
+      await this.recordEvent(manager, returnId, approve ? 'return_approved' : 'return_rejected',
+        `review:${returnId}`, actorId, role.roleType, null, null, note || null);
+      return this.getReturn(manager, returnId);
+    });
+  }
+
+  async markInTransit(returnId: number, actorId: number, role: RoleContext, evidenceRef?: string) {
+    if (![AccountRoleType.ADMIN, AccountRoleType.MANAGER, AccountRoleType.AGENT,
+      AccountRoleType.SUPER_AGENT, AccountRoleType.TRANSPORT_PROVIDER].includes(role?.roleType as any)) {
+      throw new ForbiddenException('Authorized logistics role required.');
+    }
+    return this.transition(returnId, actorId, role.roleType, OrderReturnStatus.APPROVED,
+      OrderReturnStatus.IN_TRANSIT, 'return_dispatched', evidenceRef);
+  }
+
+  async confirmSellerReceipt(returnId: number, sellerId: number, actorId: number, evidenceRef?: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const [item] = await manager.query(
+        `SELECT id,status,"sellerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [returnId],
+      );
+      if (!item) throw new NotFoundException('Return not found');
+      if (Number(item.sellerId) !== sellerId) throw new ForbiddenException('Not your return.');
+      if (item.status === OrderReturnStatus.RECEIVED || item.status === OrderReturnStatus.INSPECTED ||
+          item.status === OrderReturnStatus.CLOSED) return this.getReturn(manager, returnId);
+      if (item.status !== OrderReturnStatus.IN_TRANSIT) {
+        throw new ConflictException('Return must be in transit before seller receipt can be confirmed.');
+      }
+      await manager.query(
+        `UPDATE public.order_return SET status='received',"receivedByUserId"=$2,"receivedAt"=now(),"updatedAt"=now() WHERE id=$1`,
+        [returnId, actorId],
+      );
+      await this.recordEvent(manager, returnId, 'seller_physically_received', `seller-receipt:${returnId}`,
+        actorId, 'seller', 'transport', null, evidenceRef || null);
+      return this.getReturn(manager, returnId);
+    });
+  }
+
+  async inspectReturn(returnId: number, sellerId: number, actorId: number,
+    disposition: OrderReturnDisposition, note?: string) {
+    if (![OrderReturnDisposition.QUARANTINE, OrderReturnDisposition.MISSING].includes(disposition)) {
+      throw new BadRequestException('Sellable restocking is not enabled until location-aware return inventory posting is implemented.');
+    }
+    return this.dataSource.transaction(async (manager) => {
+      const [item] = await manager.query(
+        `SELECT id,status,"sellerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [returnId],
+      );
+      if (!item) throw new NotFoundException('Return not found');
+      if (Number(item.sellerId) !== sellerId) throw new ForbiddenException('Not your return.');
+      if (item.status === OrderReturnStatus.INSPECTED || item.status === OrderReturnStatus.CLOSED) {
+        const [existing] = await manager.query(
+          `SELECT disposition FROM public.order_return_item WHERE "returnId"=$1`, [returnId],
+        );
+        if (existing?.disposition === disposition) return this.getReturn(manager, returnId);
+        throw new ConflictException('Return inspection has already been recorded.');
+      }
+      if (item.status !== OrderReturnStatus.RECEIVED) {
+        throw new ConflictException('Seller must confirm physical receipt before inspection.');
+      }
+      await manager.query(
+        `UPDATE public.order_return_item SET disposition=$2,"inspectionNote"=$3,"updatedAt"=now()
+          WHERE "returnId"=$1`,
+        [returnId, disposition, note?.trim() || null],
+      );
+      await manager.query(
+        `UPDATE public.order_return SET status='inspected',"inspectedByUserId"=$2,
+          "inspectedAt"=now(),"inspectionNote"=$3,"updatedAt"=now() WHERE id=$1`,
+        [returnId, actorId, note?.trim() || null],
+      );
+      await this.recordEvent(manager, returnId, 'return_inspected', `inspection:${returnId}`,
+        actorId, 'seller', 'seller', sellerId, note || disposition);
+      return this.getReturn(manager, returnId);
+    });
+  }
+
+  async closeReturn(returnId: number, actorId: number, role: RoleContext, note?: string) {
+    this.assertAdmin(role);
+    return this.dataSource.transaction(async (manager) => {
+      const [item] = await manager.query(
+        `SELECT id,status FROM public.order_return WHERE id=$1 FOR UPDATE`, [returnId],
+      );
+      if (!item) throw new NotFoundException('Return not found');
+      if (item.status === OrderReturnStatus.CLOSED) return this.getReturn(manager, returnId);
+      if (item.status !== OrderReturnStatus.INSPECTED && item.status !== OrderReturnStatus.REJECTED) {
+        throw new ConflictException('Only inspected or rejected returns can be closed.');
+      }
+      await manager.query(
+        `UPDATE public.order_return SET status='closed',"closedByUserId"=$2,"closedAt"=now(),
+          "updatedAt"=now() WHERE id=$1`, [returnId, actorId],
+      );
+      await this.recordEvent(manager, returnId, 'return_closed', `close:${returnId}`,
+        actorId, role.roleType, null, null, note || null);
+      return this.getReturn(manager, returnId);
+    });
+  }
+
+  private assertAdmin(role: RoleContext) {
+    if (role?.roleType !== AccountRoleType.ADMIN && role?.roleType !== AccountRoleType.MANAGER) {
+      throw new ForbiddenException('Admin or manager role required.');
+    }
+  }
+
+  private async transition(returnId: number, actorId: number, actorRole: string,
+    from: OrderReturnStatus, to: OrderReturnStatus, event: string, evidenceRef?: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const [item] = await manager.query(`SELECT id,status FROM public.order_return WHERE id=$1 FOR UPDATE`, [returnId]);
+      if (!item) throw new NotFoundException('Return not found');
+      if (item.status === to) return this.getReturn(manager, returnId);
+      if (item.status !== from) throw new ConflictException('Invalid return lifecycle transition.');
+      await manager.query(`UPDATE public.order_return SET status=$2,"updatedAt"=now() WHERE id=$1`, [returnId, to]);
+      await this.recordEvent(manager, returnId, event, `${event}:${returnId}`, actorId, actorRole,
+        'seller', null, evidenceRef || null);
+      return this.getReturn(manager, returnId);
+    });
+  }
+
+  private async recordEvent(manager: any, returnId: number, event: string, key: string,
+    actorId: number, role: string, fromType: string | null, toType: string | null, note: string | null) {
+    await manager.query(
+      `INSERT INTO public.order_return_custody_event
+       ("returnId","eventKind","operationKey","fromCustodianType","toCustodianType","actorUserId","actorRoleType",note)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT ("returnId","operationKey") DO NOTHING`,
+      [returnId, event, key, fromType, toType, actorId, role, note],
+    );
+  }
+
+  private async getReturn(manager: any, returnId: number) {
+    const [result] = await manager.query(
+      `SELECT r.*, COALESCE(json_agg(i.*) FILTER (WHERE i.id IS NOT NULL),'[]'::json) AS items,
+        COALESCE((SELECT json_agg(e.* ORDER BY e."recordedAt") FROM public.order_return_custody_event e
+          WHERE e."returnId"=r.id),'[]'::json) AS custody
+       FROM public.order_return r LEFT JOIN public.order_return_item i ON i."returnId"=r.id
+       WHERE r.id=$1 GROUP BY r.id`, [returnId],
+    );
+    return result;
+  }
+}
