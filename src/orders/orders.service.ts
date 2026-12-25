@@ -4380,8 +4380,11 @@ export class OrdersService {
            FROM public."order" WHERE id = $1 FOR UPDATE`, [orderId]);
       if (!o) throw new NotFoundException('Order not found');
       if (o.status === OrderStatus.CANCELLED) {
-        const hadAllocation = await this.reverseOrderStockAllocation(m, orderId, admin?.id ?? null);
-        return { o, replay: true, parcels: 0, hadAllocation };
+        // A cancelled order may have been closed by dispute resolution, where
+        // a refund does not prove that goods physically returned. Cancellation
+        // itself is atomic with reversal in this workflow, so a replay must be
+        // a no-op rather than an opportunity to restore an unverified return.
+        return { o, replay: true, parcels: 0, hadAllocation: false };
       }
       if ([OrderStatus.DELIVERED, OrderStatus.COMPLETED].includes(o.status)) {
         throw new BadRequestException('Oda hii imeshafikishwa kwa mnunuzi; haiwezi kufutwa.');
