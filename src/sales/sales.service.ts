@@ -164,6 +164,26 @@ export class SalesService {
       // drawer; a close that gets it first commits before a later sale can proceed.
       if (dto.channel === SaleChannel.LOCAL_POS) {
         await lockPosCashierShift(manager, sellerId, cashierId);
+        // A cashier may continue using POS without shifts in legacy shops,
+        // but once a shift has been opened and closed, later sales must wait
+        // for a new shift. Otherwise they would be absent from the closed
+        // drawer snapshot even though the sale itself was accepted.
+        const [shiftTable] = await manager.query(
+          `SELECT to_regclass('public.pos_shift') IS NOT NULL AS ok`,
+        );
+        if (shiftTable?.ok) {
+          const [latestShift] = await manager.query(
+            `SELECT id, status FROM public.pos_shift
+              WHERE "sellerId" = $1::int
+                AND "openedByUserId" = $2::int
+                AND "workspaceId" IS NOT DISTINCT FROM $3::int
+              ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+            [sellerId, cashierId, scope?.workspaceId ?? null],
+          );
+          if (latestShift?.status === 'closed') {
+            throw new BadRequestException('Cashier shift is closed. Open a new shift before recording another POS sale.');
+          }
+        }
       }
       const productRepo = manager.getRepository(Product);
       const saleRepo = manager.getRepository(Sale);
