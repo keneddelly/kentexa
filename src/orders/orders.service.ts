@@ -4341,6 +4341,16 @@ export class OrdersService {
     }
     const order = await this.repo.findOne({ where: { id: orderId } });
     if (!order) throw new NotFoundException('Order not found');
+
+    // Cancellation has inventory, payment and logistics side effects. It must
+    // use cancel()/adminCancel(), never the generic status override, otherwise
+    // stock allocations can remain deducted while the order appears cancelled.
+    if (String(status).trim().toLowerCase() === OrderStatus.CANCELLED) {
+      throw new BadRequestException(
+        'Use the dedicated order cancellation workflow; direct status cancellation is not allowed.',
+      );
+    }
+
     await this.repo.update(orderId, { status: status as any });
 
     // If confirming — flag for payout (admin releases via Payouts page)
