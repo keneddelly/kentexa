@@ -46,12 +46,18 @@ export class OrderReturnsService {
       }
 
       const existingByKey = await manager.query(
-        `SELECT id, "orderId", status FROM public.order_return WHERE "buyerId" = $1 AND "requestKey" = $2`,
+        `SELECT r.id, r."orderId", r.reason, i.quantity
+           FROM public.order_return r
+           LEFT JOIN public.order_return_item i ON i."returnId"=r.id
+          WHERE r."buyerId" = $1 AND r."requestKey" = $2`,
         [buyerId, key],
       );
       if (existingByKey[0]) {
         if (Number(existingByKey[0].orderId) !== orderId) {
           throw new ConflictException('This requestKey was already used for another order.');
+        }
+        if (existingByKey[0].reason !== why || Number(existingByKey[0].quantity) !== requestedQty) {
+          throw new ConflictException('This requestKey was already used with a different return payload.');
         }
         return this.getReturn(manager, Number(existingByKey[0].id));
       }
@@ -81,6 +87,14 @@ export class OrderReturnsService {
       const [allocation] = await manager.query(
         `SELECT "stockLocationId" FROM public.pos_stock_allocation WHERE "orderId" = $1`,
         [orderId],
+      );
+      const [parcel] = await manager.query(
+        `SELECT id FROM public.parcel WHERE "orderId"=$1 ORDER BY id LIMIT 1`,
+        [orderId],
+      );
+      await manager.query(
+        `UPDATE public.order_return SET "parcelId"=$2 WHERE id=$1`,
+        [returnId, parcel?.id ?? null],
       );
       await manager.query(
         `INSERT INTO public.order_return_item
