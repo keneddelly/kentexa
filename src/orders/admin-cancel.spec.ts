@@ -42,6 +42,52 @@ describe('OrdersService.adminCancel', () => {
     expect(t.raw.activityEvents.record).not.toHaveBeenCalled();
   });
 
+  it('reverses a legacy-shared allocation exactly once inside the cancellation transaction', async () => {
+    const allocation = {
+      id: 22, productId: 4, stockMode: 'legacy_shared',
+      stockLocationId: null, quantity: 2, status: 'active',
+    };
+    const update = jest.fn().mockResolvedValue({ affected: 1 });
+    const manager: any = {
+      query: jest.fn(async () => [allocation]),
+      getRepository: jest.fn(() => ({ update })),
+    };
+    const t = build(order());
+    t.raw.productsService.decreaseStockWithMovement = jest.fn(async (_id, quantity, _reason, opts) => ({
+      product: { id: 4 }, movement: { id: 81 }, soldOut: false,
+    }));
+    const reversed = await (t.raw as any).reverseOrderStockAllocation(manager, 9, 1);
+    expect(reversed).toBe(true);
+    expect(t.raw.productsService.decreaseStockWithMovement).toHaveBeenCalledWith(
+      4, -2, expect.anything(), expect.objectContaining({ referenceType: 'order', referenceId: 9, manager }),
+    );
+    expect(update).toHaveBeenCalledWith(
+      { id: 22, status: 'active' },
+      expect.objectContaining({ status: 'reversed', reversalMovementId: 81, reversedAt: expect.any(Date) }),
+    );
+  });
+
+  it('does not restore stock twice for an already reversed allocation', async () => {
+    const manager: any = {
+      query: jest.fn(async () => [{ id: 22, productId: 4, stockMode: 'legacy_shared', stockLocationId: null, quantity: 2, status: 'reversed' }]),
+      getRepository: jest.fn(),
+    };
+    const t = build(order());
+    t.raw.productsService.decreaseStockWithMovement = jest.fn();
+    await expect((t.raw as any).reverseOrderStockAllocation(manager, 9, 1)).resolves.toBe(true);
+    expect(t.raw.productsService.decreaseStockWithMovement).not.toHaveBeenCalled();
+  });
+
+  it('refuses to restore location-managed allocation into global shared stock', async () => {
+    const manager: any = {
+      query: jest.fn(async () => [{ id: 22, productId: 4, stockMode: 'location_managed', stockLocationId: 20, quantity: 2, status: 'active' }]),
+      getRepository: jest.fn(),
+    };
+    const t = build(order());
+    await expect((t.raw as any).reverseOrderStockAllocation(manager, 9, 1)).rejects.toThrow('location reversal workflow');
+    expect(t.raw.productsService.decreaseStockWithMovement).toBeUndefined();
+  });
+
   it('refused: delivered, parcel already at an office, paid online, no reason, not admin', async () => {
     await expect(build(order({ status: 'delivered' })).svc.adminCancel(9, {} as any, 'sababu', admin)).rejects.toThrow('imeshafikishwa');
     await expect(build(order(), [{ id: 70, status: 'received_at_hub' }]).svc.adminCancel(9, {} as any, 'sababu', admin))
