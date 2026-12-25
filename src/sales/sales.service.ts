@@ -280,7 +280,7 @@ export class SalesService {
         total,
         paymentMethod: dto.paymentMethod,
         amountPaid: dto.amountPaid,
-        changeDue: dto.isCod || credit ? 0 : dto.amountPaid - total,
+        changeDue: dto.isCod || credit ? 0 : toCents(dto.amountPaid - total) / 100,
         isCod: !!dto.isCod,
         balanceDue,
         status: SaleStatus.COMPLETED,
