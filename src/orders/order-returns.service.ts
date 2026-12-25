@@ -188,7 +188,7 @@ export class OrderReturnsService {
         [returnId, actorId],
       );
       await this.recordEvent(manager, returnId, 'seller_physically_received', `seller-receipt:${returnId}`,
-        actorId, 'seller', 'transport', null, null, evidenceRef || null);
+        actorId, 'seller', 'transport', 'seller', null, evidenceRef || null);
       return this.getReturn(manager, returnId);
     });
   }
