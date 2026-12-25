@@ -129,6 +129,7 @@ interface CreateOrderOptions {
   place?: CheckoutPlace | null;
   /** Durable checkout line, completed atomically with order and stock allocation. */
   checkoutRequestLineId?: number;
+  checkoutRequestClaimToken?: string;
 }
 
 /** What the checkout asks the engine with (owner 2026-11-09: one engine, the exact office price). */
@@ -499,6 +500,15 @@ export class OrdersService {
       // deduction, exact movement allocation. The Product row lock in
       // InventoryService remains the serialization point for competing buyers.
       saved = await this.repo.manager.transaction(async (manager) => {
+        if (opts.checkoutRequestLineId) {
+          const claimed = await manager.query(
+            `SELECT id FROM checkout_request_line
+             WHERE id = $1 AND status = $2 AND "claimToken" = $3
+             FOR UPDATE`,
+            [opts.checkoutRequestLineId, CheckoutRequestLineStatus.PROCESSING, opts.checkoutRequestClaimToken],
+          );
+          if (!claimed.length) throw new ConflictException('Checkout line claim expired. Retry this checkout.');
+        }
         const orderRepo = manager.getRepository(Order);
         const created = await orderRepo.save(order) as unknown as Order;
         const trackingNumber = `KTX-ORD-${created.id}`;
@@ -535,8 +545,8 @@ export class OrdersService {
         );
         if (opts.checkoutRequestLineId) {
           await manager.getRepository(CheckoutRequestLine).update(
-            { id: opts.checkoutRequestLineId, status: CheckoutRequestLineStatus.PROCESSING },
-            { status: CheckoutRequestLineStatus.CREATED, orderId: created.id, errorCode: null },
+            { id: opts.checkoutRequestLineId, status: CheckoutRequestLineStatus.PROCESSING, claimToken: opts.checkoutRequestClaimToken },
+            { status: CheckoutRequestLineStatus.CREATED, claimToken: null, orderId: created.id, errorCode: null },
           );
         }
         created.trackingNumber = trackingNumber;
@@ -936,7 +946,7 @@ export class OrdersService {
         );
       }
       await manager.query(
-        `UPDATE checkout_request_line SET status = $2, "updatedAt" = NOW()
+        `UPDATE checkout_request_line SET status = $2, "claimToken" = NULL, "updatedAt" = NOW()
          WHERE "checkoutRequestId" = $1 AND status = $3
            AND "updatedAt" < NOW() - INTERVAL '10 minutes'`,
         [Number(row.id), CheckoutRequestLineStatus.PENDING, CheckoutRequestLineStatus.PROCESSING],
@@ -1005,9 +1015,10 @@ export class OrdersService {
         continue;
       }
       if (durableLine) {
+        const claimToken = randomBytes(16).toString('hex');
         const claim = await this.repo.manager.getRepository(CheckoutRequestLine).update(
           { id: durableLine.id, status: In([CheckoutRequestLineStatus.PENDING, CheckoutRequestLineStatus.FAILED]) },
-          { status: CheckoutRequestLineStatus.PROCESSING, orderId: null, errorCode: null },
+          { status: CheckoutRequestLineStatus.PROCESSING, claimToken, orderId: null, errorCode: null },
         );
         if (!claim.affected) {
           failure = new ConflictException('This checkout line is already being processed. Retry shortly.');
@@ -1023,6 +1034,7 @@ export class OrdersService {
             lipaProof: proofs.get(product.seller?.id) ?? null,
             place,
             checkoutRequestLineId: durableLine?.id,
+            checkoutRequestClaimToken: durableLine ? claimToken : undefined,
           },
         );
         orders.push(createdOrder);
@@ -1031,8 +1043,8 @@ export class OrdersService {
         failure = err;
         if (durableLine) {
           await this.repo.manager.getRepository(CheckoutRequestLine).update(
-            { id: durableLine.id, status: CheckoutRequestLineStatus.PROCESSING },
-            { status: CheckoutRequestLineStatus.FAILED, orderId: null, errorCode: this.checkoutFailureCode(err) },
+            { id: durableLine.id, status: CheckoutRequestLineStatus.PROCESSING, claimToken },
+            { status: CheckoutRequestLineStatus.FAILED, claimToken: null, orderId: null, errorCode: this.checkoutFailureCode(err) },
           );
         }
         break;
