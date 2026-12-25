@@ -33,7 +33,7 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
   it('production startup bound includes both POS schema migrations', () => {
     const packageJson = require('../../../package.json');
     const startProd = String(packageJson.scripts['start:prod']);
-    const bound = startProd.match(/MIGRATION_RUN_UPTO:-(\\d+)/)?.[1];
+    const bound = startProd.match(/MIGRATION_RUN_UPTO:-(\d+)/)?.[1];
     expect(bound).toBe('1800004000000');
 
     const migrations = [
