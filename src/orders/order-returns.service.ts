@@ -64,6 +64,9 @@ export class OrderReturnsService {
         throw new BadRequestException('Return quantity is outside the purchased quantity.');
       }
 
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', [
+        String(buyerId), key,
+      ]);
       const existingByKey = await manager.query(
         `SELECT r.id, r."orderId", r.reason, i.quantity
            FROM public.order_return r
@@ -141,7 +144,7 @@ export class OrderReturnsService {
       }
       await manager.query(
         `UPDATE public.order_return SET status=$2,"reviewedByUserId"=$3,"reviewedAt"=now(),
-          "inspectionNote"=$4,"updatedAt"=now() WHERE id=$1`,
+          "reviewNote"=$4,"updatedAt"=now() WHERE id=$1`,
         [returnId, approve ? OrderReturnStatus.APPROVED : OrderReturnStatus.REJECTED, actorId, note?.trim() || null],
       );
       await this.recordEvent(manager, returnId, approve ? 'return_approved' : 'return_rejected',
