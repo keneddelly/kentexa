@@ -10,7 +10,7 @@ import { DataSource, Repository, Between, MoreThanOrEqual, IsNull } from 'typeor
 import { Sale, SaleChannel, SalePaymentMethod, SaleStatus } from './entities/sale.entity';
 import { SaleItem } from './entities/sale-item.entity';
 import { Product } from '../products/entities/products.entity';
-import { Order, OrderSource, OrderStatus } from '../orders/entities/order.entity';
+import { Order, OrderSource, OrderStatus, PaymentStatus } from '../orders/entities/order.entity';
 import { User } from '../users/entities/user.entity';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { SellerScope, assertResourceInBusinessScope, workspacePartition } from '../business/seller-scope.service';
@@ -756,6 +756,11 @@ export class SalesService {
       .leftJoin('o.seller', 'seller')
       .where('seller.id = :sellerId', { sellerId })
       .andWhere('o.source = :source', { source: OrderSource.ONLINE })
+      // Gross sales and margin include only fully settled orders. COD orders
+      // still awaiting collection and upfront-only balances are not revenue.
+      .andWhere('o.paymentStatus IN (:...settledPaymentStatuses)', {
+        settledPaymentStatuses: [PaymentStatus.PAID, PaymentStatus.RELEASED],
+      })
       .andWhere('o.status NOT IN (:...excluded)', {
         excluded: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED, OrderStatus.DISPUTED],
       })
@@ -800,6 +805,8 @@ export class SalesService {
     }
     for (const o of onlineOrdersToday) {
       byChannel.kentexa_online += Number(o.totalAmount || 0);
+      const orderPaymentMethod = String(o.paymentMethod || 'online');
+      byPaymentMethod[orderPaymentMethod] = (byPaymentMethod[orderPaymentMethod] || 0) + Number(o.totalAmount || 0);
       itemsSoldToday += o.quantity;
       if (o.costPriceSnapshot == null) {
         costOfGoodsComplete = false;
@@ -831,6 +838,11 @@ export class SalesService {
       .leftJoin('o.seller', 'seller')
       .where('seller.id = :sellerId', { sellerId })
       .andWhere('o.source = :source', { source: OrderSource.ONLINE })
+      // Gross sales and margin include only fully settled orders. COD orders
+      // still awaiting collection and upfront-only balances are not revenue.
+      .andWhere('o.paymentStatus IN (:...settledPaymentStatuses)', {
+        settledPaymentStatuses: [PaymentStatus.PAID, PaymentStatus.RELEASED],
+      })
       .andWhere('o.status NOT IN (:...excluded)', {
         excluded: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED, OrderStatus.DISPUTED],
       })
