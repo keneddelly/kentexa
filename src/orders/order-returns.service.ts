@@ -214,12 +214,12 @@ export class OrderReturnsService {
     this.assertAdmin(role);
     return this.dataSource.transaction(async (manager) => {
       const [assignment] = await manager.query(
-        `SELECT id,"returnId",status FROM public.order_return_transport_assignment
+        `SELECT id,"returnId",status,"providerId","hubId" FROM public.order_return_transport_assignment
           WHERE id=$1 FOR UPDATE`, [assignmentId],
       );
       if (!assignment) throw new NotFoundException('Reverse assignment not found.');
       const [ret] = await manager.query(
-        `SELECT id,status FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)],
+        `SELECT id,status,"buyerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [Number(assignment.returnId)],
       );
       if (!ret) throw new NotFoundException('Return not found.');
       if (assignment.status === 'cancelled') return this.getReturn(manager, Number(ret.id));
@@ -233,7 +233,9 @@ export class OrderReturnsService {
         [assignmentId, actorId, note?.trim() || null],
       );
       await this.recordEvent(manager, Number(ret.id), 'reverse_carrier_cancelled', `reverse-cancel:${assignmentId}`,
-        actorId, role.roleType, 'buyer', 'transport', note?.trim() || 'Assignment cancelled before collection.');
+        actorId, role.roleType, 'buyer', 'transport', note?.trim() || 'Assignment cancelled before collection.',
+        null, Number(assignment.hubId) || null, Number(assignment.id), Number(assignment.providerId),
+        Number(ret.buyerId), Number(assignment.providerId));
       return this.getReturn(manager, Number(ret.id));
     });
   }
