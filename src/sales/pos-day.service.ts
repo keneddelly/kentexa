@@ -122,7 +122,9 @@ export class PosDayService {
 
   /** The cashier's open shift with the drawer so far (null when none is open). */
   private async openShiftView(sellerId: number, userId: number, scope?: SellerScope) {
-    const [sh] = await this.db.query(`SELECT * FROM public.pos_shift WHERE "sellerId" = $1::int AND "openedByUserId" = $2::int AND status = 'open'`, [sellerId, userId]);
+    const params: any[] = [sellerId, userId];
+    const w = this.ws(scope, 'sh', params);
+    const [sh] = await this.db.query(`SELECT * FROM public.pos_shift sh WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int AND sh.status = 'open'${w}`, params);
     if (!sh) return null;
     const parts = await this.shiftParts(sellerId, userId, sh, scope);
     return {
@@ -163,7 +165,9 @@ export class PosDayService {
     const reason = String(body?.reason ?? '').trim().slice(0, 120);
     if (reason.length < 3) throw new BadRequestException(POS_DAY_TEXT.badReason);
     const paidFrom = body?.paidFrom === 'mobile' ? 'mobile' : 'cash';
-    const [sh] = await this.db.query(`SELECT id FROM public.pos_shift WHERE "sellerId" = $1::int AND "openedByUserId" = $2::int AND status = 'open'`, [sellerId, userId]);
+    const params: any[] = [sellerId, userId];
+    const w = this.ws(scope, 'sh', params);
+    const [sh] = await this.db.query(`SELECT sh.id FROM public.pos_shift sh WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int AND sh.status = 'open'${w}`, params);
     const [row] = await this.db.query(`
       INSERT INTO public.pos_expense ("sellerId", "workspaceId", "shiftId", amount, reason, "paidFrom", "createdByUserId")
       VALUES ($1::int, $2::int, $3::int, $4::numeric, $5::varchar, $6::varchar, $7::int) RETURNING id, amount, reason, "paidFrom", "createdAt"`,
@@ -175,7 +179,9 @@ export class PosDayService {
     if (!(await this.tablesReady())) throw new BadRequestException(POS_DAY_TEXT.notReady);
     const counted = Math.round(Number(body?.countedCash));
     if (!Number.isFinite(counted) || counted < 0 || counted > 1_000_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
-    const [sh] = await this.db.query(`SELECT * FROM public.pos_shift WHERE "sellerId" = $1::int AND "openedByUserId" = $2::int AND status = 'open'`, [sellerId, userId]);
+    const params: any[] = [sellerId, userId];
+    const w = this.ws(scope, 'sh', params);
+    const [sh] = await this.db.query(`SELECT sh.* FROM public.pos_shift sh WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int AND sh.status = 'open'${w}`, params);
     if (!sh) throw new BadRequestException(POS_DAY_TEXT.noShift);
     const parts = await this.shiftParts(sellerId, userId, sh, scope);
     const d = drawer(Number(sh.openingFloat), parts.cashSales, parts.cashDebtPayments, parts.cashExpenses, counted);
