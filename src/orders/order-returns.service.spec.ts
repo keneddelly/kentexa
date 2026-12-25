@@ -132,6 +132,42 @@ describe('OrderReturnsService safety gates', () => {
     ]);
   });
 
+  it('rejects a collection retry that supplies different custody evidence', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{
+          id: 8, returnId: 7, status: 'collected', providerId: 44, hubId: null,
+          providerStatus: 'verified',
+          collectionEvidenceRef: 'https://res.cloudinary.com/kentexa/image/upload/returns/original.jpg',
+        }])
+        .mockResolvedValueOnce([{ id: 7, status: 'in_transit', buyerId: 21 }]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await expect(service.collectReverseReturn(
+      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any,
+      'https://res.cloudinary.com/kentexa/image/upload/returns/different.jpg',
+    )).rejects.toBeInstanceOf(ConflictException);
+    expect(manager.query).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects a delivery retry that supplies different custody evidence', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{
+          id: 8, returnId: 7, status: 'delivered', providerId: 44, hubId: null,
+          providerStatus: 'verified',
+          deliveryEvidenceRef: 'https://res.cloudinary.com/kentexa/image/upload/returns/original.jpg',
+        }])
+        .mockResolvedValueOnce([{ id: 7, status: 'in_transit', sellerId: 30 }]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await expect(service.deliverReverseReturn(
+      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any,
+      'https://res.cloudinary.com/kentexa/image/upload/returns/different.jpg',
+    )).rejects.toBeInstanceOf(ConflictException);
+    expect(manager.query).toHaveBeenCalledTimes(2);
+  });
+
   it('requires an active assigned provider and an in-transit return before carrier delivery', async () => {
     const manager = {
       query: jest.fn()
