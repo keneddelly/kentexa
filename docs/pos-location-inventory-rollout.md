@@ -15,6 +15,17 @@ In `OrdersService.create()`, the order is saved before `ProductsService.decrease
 
 Therefore a location-aware online fulfilment deduction must NOT be added as a simple extra call to the current order path. Doing so could leave an order without a corresponding location deduction (or vice versa) when one operation fails. The online order lifecycle must first be refactored or wrapped in a safe, idempotent reservation/commit design that preserves the existing payment, checkout, cancellation, and retry semantics.
 
+## Further audit: cancellation and retry boundaries
+
+- Buyer cancellation is currently limited to `PENDING_PAYMENT` orders. It saves the cancelled order first, then attempts to restore stock in a separate call. Restoration errors are logged and do not roll the cancellation back.
+- Admin cancellation updates the order and related logistics records in its transaction, then restores Product stock afterwards, outside that transaction. The stock restoration is best-effort.
+- Both inspected cancellation paths restore through `ProductsService.decreaseStock(productId, -quantity, ...)`. Neither path currently records or selects a physical stock location.
+- The checkout replay guard uses a process-local in-memory map with a 15-minute expiry. It protects retries handled by the same running process, but it is not a durable database idempotency record and cannot alone protect across process restarts or multiple application instances.
+- The single-order creation path saves the order before stock deduction. The manual seller order path also saves its order before calling the shared stock mutation service. These are existing global-stock behaviours and must not be changed incidentally by the outlet foundation.
+- The checkout preflight checks the requested cart quantities before creating orders, but this check is not itself a durable reservation. Concurrent checkouts can change stock after preflight; the inventory mutation path remains the final stock authority.
+
+These findings mean Gate D needs a durable order-to-stock reservation/deduction identity and an explicit compensation policy. A location-aware cancellation must reverse the original recorded location movement exactly once; it must not infer the location from a current default or merely add quantity to Product.stock. Any future durable idempotency mechanism must also account for the existing partial-checkout contract and payment lifecycle rather than converting the whole cart into an all-or-nothing transaction without compatibility review.
+
 ## Required stock policy before activation
 
 1. Keep `Product.stock` as the compatibility total and marketplace availability value during phased rollout.
