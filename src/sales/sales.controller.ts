@@ -129,6 +129,12 @@ export class SalesController {
     return this.posStock.setOnlineFulfilmentLocation(sellerId, req.user.id, body || {}, scope);
   }
 
+  @Post('pos/stock/location/activate')
+  async posActivateLocationProduct(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.activateLocationProduct(sellerId, req.user.id, body || {}, scope);
+  }
+
   @Get('pos/debts')
   async posDebts(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx);
