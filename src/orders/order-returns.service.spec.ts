@@ -63,6 +63,13 @@ describe('OrderReturnsService safety gates', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
+  it('requires uploaded evidence before a carrier can record collection', async () => {
+    await expect(service.collectReverseReturn(
+      8, 501, { roleType: AccountRoleType.TRANSPORT_PROVIDER, profileId: 44 } as any, '',
+    )).rejects.toBeInstanceOf(BadRequestException);
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
   it('blocks dispatch for agents until a verified reverse assignment exists', async () => {
     await expect(service.markInTransit(1, 2, { roleType: AccountRoleType.AGENT } as any, 'https://res.cloudinary.com/kentexa/image/upload/returns/proof-1.jpg'))
       .rejects.toBeInstanceOf(ConflictException);
