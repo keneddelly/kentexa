@@ -154,11 +154,12 @@ suite('POS Gate E sale void restores location allocation: real PostgreSQL', () =
 
   it('restores only the recorded deducted quantity to the original location once', async () => {
     const { productId, saleId, locationId, saleItemId } = await fixture();
-    const results = await Promise.all([
+    const results = await Promise.allSettled([
       service.voidSale(1, saleId, 'Customer refund', 2),
       service.voidSale(1, saleId, 'Customer refund', 2),
     ]);
-    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
     expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(9);
     expect((await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 AND "stockLocationId"=$2',
       [productId, locationId]))[0].quantity).toBe(5);
