@@ -141,19 +141,6 @@ export class PosStockService {
         throw new ConflictException('Product stock is invalid; location bootstrap was not performed.');
       }
 
-      const lockedProducts = new Map<number, any>();
-      for (const item of items) {
-        const [product] = queryRows(await manager.query(`
-          SELECT id,name,stock,"sellerId","workspaceId"
-            FROM public.product WHERE id=$1::int FOR UPDATE
-        `, [item.productId]));
-        if (!product) throw new NotFoundException('Product not found.');
-        if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
-          throw new ForbiddenException('Product does not belong to this seller workspace.');
-        }
-        lockedProducts.set(item.productId, product);
-      }
-
       const [location] = queryRows(await manager.query(`
         SELECT l.id
           FROM public.pos_stock_location l
@@ -466,6 +453,19 @@ export class PosStockService {
             productId: Number(item.productId), qty: Number(item.quantity), unitCost: Number(item.unitCost),
           })),
         };
+      }
+
+      const lockedProducts = new Map<number, any>();
+      for (const item of items) {
+        const [product] = queryRows(await manager.query(`
+          SELECT id,name,stock,"sellerId","workspaceId"
+            FROM public.product WHERE id=$1::int FOR UPDATE
+        `, [item.productId]));
+        if (!product) throw new NotFoundException('Product not found.');
+        if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+          throw new ForbiddenException('Product does not belong to this seller workspace.');
+        }
+        lockedProducts.set(item.productId, product);
       }
 
       const [location] = queryRows(await manager.query(`
