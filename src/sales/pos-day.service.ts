@@ -6,6 +6,7 @@ import type { SellerScope } from '../business/seller-scope.service';
 import { POS_DAY_TEXT, SaleRow, drawer, saleCash, sumByMethod } from './pos-day';
 import { PosStockService } from './pos-stock.service';
 import { PosCashierService } from './pos-cashier.service';
+import { lockPosCashierShift } from './pos-shift-lock';
 
 /**
  * POS part 2 (owner approved 2026-11-03, design "KenteXa POS ya kisasa", board "Zamu"):
@@ -191,12 +192,7 @@ export class PosDayService {
       // Use the same transaction-scoped advisory lock as createSale(). This
       // creates a strict boundary: earlier local POS sales commit before the
       // drawer snapshot; later sales start only after the shift is closed.
-      await manager.query(
-        `SELECT pg_advisory_xact_lock(hashtextextended(
-           'kentexa:pos-shift:' || $1::text || ':' || $2::text, 0
-         ))`,
-        [sellerId, userId],
-      );
+      await lockPosCashierShift(manager, sellerId, userId);
       const params: any[] = [sellerId, userId];
       const w = this.ws(scope, 'sh', params);
       // Hold the shift row until the drawer snapshot and close status commit.
