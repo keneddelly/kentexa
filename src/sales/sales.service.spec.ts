@@ -182,6 +182,17 @@ describe('SalesService — Cash on Delivery', () => {
       expect(saleRepo.save).not.toHaveBeenCalled();
     });
 
+    it('a shipped COD sale assigned to an office cannot be collected at the seller till', async () => {
+      saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
+      managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+        : /FROM public.parcel p JOIN public."order"/.test(sql)
+          ? [{ id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: true }]
+          : /FROM public.parcel_pickup_task/.test(sql) ? [] : []));
+      await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(BadRequestException);
+      expect(managerQuery.mock.calls.some((c) => /UPDATE public.sale SET/.test(String(c[0])))).toBe(false);
+    });
+
     it('rejects collecting a balance on a non-COD sale', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: false, balanceDue: 0 });
       await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(BadRequestException);
