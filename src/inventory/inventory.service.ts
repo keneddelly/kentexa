@@ -215,23 +215,28 @@ export class InventoryService {
     await manager.query(`
       UPDATE public.pos_stock_balance SET quantity=$2::int,"updatedAt"=now() WHERE id=$1::int
     `, [Number(balance.id), nextLocationBalance]);
-    const movement = await manager.getRepository(InventoryMovement).save(
-      manager.getRepository(InventoryMovement).create({
-        productId,
-        delta,
-        reason,
-        referenceType: opts.referenceType,
-        referenceId: opts.referenceId,
-        stockLocationId,
-        locationBalanceAfter: nextLocationBalance,
-        balanceAfter: nextProductStock,
-        note: opts.note ?? null,
-        createdByUserId: opts.userId ?? null,
-      }),
-    );
-    const updatedProduct = await manager.getRepository(Product).findOneOrFail({ where: { id: productId } });
+    const [movement] = await manager.query(`
+      INSERT INTO public.inventory_movement
+        ("productId",delta,reason,"referenceType","referenceId","stockLocationId",
+         "locationBalanceAfter","balanceAfter",note,"createdByUserId")
+      VALUES ($1::int,$2::int,$3,$4::varchar,$5::int,$6::int,$7::int,$8::int,$9::varchar,$10::int)
+      RETURNING id
+    `, [productId, delta, reason, opts.referenceType, opts.referenceId, stockLocationId,
+      nextLocationBalance, nextProductStock, opts.note ?? null, opts.userId ?? null]);
+    const updatedProduct = {
+      ...product,
+      stock: nextProductStock,
+      isAvailable: nextProductStock <= 0 ? false : product.isAvailable,
+    } as Product;
+    const savedMovement = {
+      id: Number(movement.id), productId, delta, reason,
+      referenceType: opts.referenceType, referenceId: opts.referenceId,
+      stockLocationId, locationBalanceAfter: nextLocationBalance,
+      balanceAfter: nextProductStock, note: opts.note ?? null,
+      createdByUserId: opts.userId ?? null,
+    } as InventoryMovement;
     const soldOut = currentStock > 0 && nextProductStock <= 0;
-    return { product: updatedProduct, movement, soldOut };
+    return { product: updatedProduct, movement: savedMovement, soldOut };
   }
 
   /** Notify only after the transaction that depleted stock has committed. */
