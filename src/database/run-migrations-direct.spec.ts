@@ -73,7 +73,7 @@ describe('run-migrations-direct — bounded selection', () => {
   it('keeps the production startup migration bound aligned with the newest POS schema migration', () => {
     const packageJson = require('../../package.json');
     const startProd = String(packageJson.scripts['start:prod']);
-    const match = startProd.match(/MIGRATION_RUN_UPTO=\\$\\{MIGRATION_RUN_UPTO:-(\\d+)\\}/);
+    const match = startProd.match(/MIGRATION_RUN_UPTO=\$\{MIGRATION_RUN_UPTO:-(\d+)\}/);
     expect(match?.[1]).toBe('1800004000000');
 
     const migrations = [
