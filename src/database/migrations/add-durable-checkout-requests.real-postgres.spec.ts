@@ -36,6 +36,9 @@ suite('Durable checkout request migration: real PostgreSQL', () => {
 
   beforeEach(async () => {
     if (ds?.isInitialized) {
+      // The test suite starts from an empty isolated schema; ensure the
+      // idempotent migration has created the ledger before truncating it.
+      await up();
       await ds.query('TRUNCATE TABLE public.checkout_request_line, public.checkout_request RESTART IDENTITY CASCADE');
     }
   });
