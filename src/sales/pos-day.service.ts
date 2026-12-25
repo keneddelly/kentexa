@@ -187,13 +187,24 @@ export class PosDayService {
     if (reason.length < 3) throw new BadRequestException(POS_DAY_TEXT.badReason);
     const paidFrom = body?.paidFrom === 'mobile' ? 'mobile' : 'cash';
     return this.db.transaction(async (manager) => {
+      // Expenses affect expected drawer cash, so they share the same
+      // transaction-scoped cashier lock as sales, debt payments and shift close.
+      await lockPosCashierShift(manager, sellerId, userId);
       const params: any[] = [sellerId, userId];
       const w = this.ws(scope, 'sh', params);
-      // Serialize expense attachment against shift close: whichever locks first
-      // determines whether this expense belongs to the closing drawer.
       const [sh] = await manager.query(`SELECT sh.id FROM public.pos_shift sh
         WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int AND sh.status = 'open'${w}
         FOR UPDATE`, params);
+      if (!sh) {
+        const latestParams: any[] = [sellerId, userId];
+        const latestScope = this.ws(scope, 'sh', latestParams);
+        const [latest] = await manager.query(`SELECT sh.status FROM public.pos_shift sh
+          WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int${latestScope}
+          ORDER BY sh.id DESC LIMIT 1`, latestParams);
+        if (latest?.status === 'closed') {
+          throw new BadRequestException('Cashier shift is closed. Open a new shift before recording another POS expense.');
+        }
+      }
       const [row] = await manager.query(`
         INSERT INTO public.pos_expense ("sellerId", "workspaceId", "shiftId", amount, reason, "paidFrom", "createdByUserId")
         VALUES ($1::int, $2::int, $3::int, $4::numeric, $5::varchar, $6::varchar, $7::int)
