@@ -492,12 +492,66 @@ export class SalesService {
       }
 
       for (const item of sale.items) {
-        await this.inventory.adjustStock(
-          item.productId!,
-          item.quantity,
-          InventoryMovementReason.ADJUSTMENT,
-          { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+        // Gate E: a location-managed POS sale must be voided back into the
+        // exact location from which its original sale movement deducted stock.
+        const [configuration] = await manager.query(
+          `SELECT status, "workspaceId" AS "workspaceId"
+             FROM public.pos_product_stock_configuration
+            WHERE "productId" = $1::int
+            FOR UPDATE`,
+          [item.productId],
         );
+        if (configuration?.status === 'active') {
+          const [originalMovement] = await manager.query(
+            `SELECT id, delta, "stockLocationId"
+               FROM public.inventory_movement
+              WHERE "productId" = $1::int
+                AND "referenceType" = 'sale'
+                AND "referenceId" = $2::int
+                AND delta < 0
+                AND "stockLocationId" IS NOT NULL
+              ORDER BY id ASC
+              LIMIT 1
+              FOR UPDATE`,
+            [item.productId, sale.id],
+          );
+          if (!originalMovement ||
+              Number(originalMovement.delta) !== -Number(item.quantity) ||
+              !Number.isSafeInteger(Number(originalMovement.stockLocationId)) ||
+              Number(originalMovement.stockLocationId) <= 0) {
+            throw new BadRequestException(
+              'Cannot void this location-managed sale safely: its original stock-location movement is missing or inconsistent.',
+            );
+          }
+          if (typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
+            throw new BadRequestException('Location-aware stock reversal is unavailable; sale was not voided.');
+          }
+          await this.inventory.adjustStockAtLocationWithMovement(
+            item.productId!,
+            item.quantity,
+            InventoryMovementReason.ADJUSTMENT,
+            Number(originalMovement.stockLocationId),
+            Number(configuration.workspaceId),
+            {
+              referenceType: 'sale',
+              referenceId: sale.id,
+              userId: actorId,
+              manager,
+              allowAnyActiveLocation: true,
+            },
+          );
+        } else if (configuration && configuration.status !== 'prepared') {
+          throw new BadRequestException(
+            'Cannot void this sale while its location-managed stock configuration is suspended.',
+          );
+        } else {
+          await this.inventory.adjustStock(
+            item.productId!,
+            item.quantity,
+            InventoryMovementReason.ADJUSTMENT,
+            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+          );
+        }
       }
 
       sale.status = SaleStatus.VOIDED;
