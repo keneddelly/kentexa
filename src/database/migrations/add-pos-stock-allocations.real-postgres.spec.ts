@@ -40,6 +40,10 @@ suite('POS stock allocation migration: real PostgreSQL', () => {
     await ds.query('INSERT INTO public.inventory_movement VALUES (30),(31),(32)');
   });
 
+  beforeEach(async () => {
+    if (ds?.isInitialized) await ds.query('TRUNCATE TABLE public.pos_stock_allocation');
+  });
+
   afterAll(async () => { if (ds) await ds.destroy(); });
 
   it('creates the allocation ledger, its FKs and unique indexes; rerunning is safe', async () => {
