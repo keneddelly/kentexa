@@ -27,3 +27,23 @@ test('Pokea mzigo: items with cost, supplier unpaid, stock goes up (owner approv
   expect(api.post).toHaveBeenCalledWith('/sales/pos/stock/receive', { supplierName: 'Bakhresa', supplierPhone: undefined, items: [{ productId: 1, qty: 12, unitCost: 4500 }], unpaid: true });
   expect(changed).toHaveBeenCalledWith([{ productId: 1, delta: 12 }]);
 });
+
+
+test('Maeneo loads the authenticated workspace stock-location overview', async () => {
+  api.get.mockImplementation((url) => {
+    if (url === '/sales/pos/stock') return Promise.resolve({ data: { ready: true, low: [], suppliers: [] } });
+    if (url === '/sales/pos/stock/location/overview') return Promise.resolve({ data: {
+      locations: [{ id: 9, name: 'Rafu kuu', code: 'MAIN', type: 'selling_floor', status: 'active', outletName: 'Duka la Kariakoo' }],
+      configurations: [{ productId: 1, productName: 'Mafuta ya kupikia 1L', status: 'prepared', productStock: 4,
+        onlineFulfilmentLocationId: 9, balances: [{ stockLocationId: 9, quantity: 4 }] }],
+    } });
+    return Promise.resolve({ data: {} });
+  });
+  await act(async () => { render(<PosStock products={products} onClose={jest.fn()} />); });
+  fireEvent.click(screen.getByRole('tab', { name: 'Maeneo' }));
+  await act(async () => {});
+  expect(api.get).toHaveBeenCalledWith('/sales/pos/stock/location/overview');
+  fireEvent.change(screen.getByLabelText('Bidhaa ya eneo la stoo'), { target: { value: '1' } });
+  expect(screen.getByText('Hali ya bidhaa: Imeandaliwa')).toBeInTheDocument();
+  expect(screen.getByText('Rafu kuu: 4')).toBeInTheDocument();
+});
