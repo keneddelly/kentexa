@@ -171,6 +171,28 @@ describe('SalesService — Cash on Delivery', () => {
       expect(sqls.some((q) => /status = 'completed'/.test(q))).toBe(true);
     });
 
+    it('records COD balance cash against the active cashier shift', async () => {
+      saleRepo.findOne.mockResolvedValue({
+        id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000,
+        balanceDue: 30_000, customerPhone: '0700000000', receiptNumber: 'KNT-RCP-2026-ABCDE',
+      });
+      managerQuery.mockImplementation(async (sql: string) => (
+        /SELECT "amountPaid", "balanceDue", payments/.test(sql)
+          ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+          : /to_regclass\('public\.pos_shift'\)/.test(sql)
+            ? [{ ok: true }]
+            : /to_regclass\('public\.pos_debt_payment'\)/.test(sql)
+              ? [{ ok: true }]
+              : []
+      ));
+      await service.recordCodBalancePayment(1, 5, 'cash', undefined, 19);
+      expect(managerQuery).toHaveBeenCalledWith(expect.stringContaining('pg_advisory_xact_lock'), [1, 19]);
+      expect(managerQuery).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO public.pos_debt_payment'),
+        [1, null, 5, 30_000, 'cash', 19],
+      );
+    });
+
     it('a shipped COD sale an Agent is carrying: the till refuses, the Agent collects', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
       managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
