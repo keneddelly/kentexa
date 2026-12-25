@@ -32,7 +32,7 @@ import { isAppleMobile } from '../utils/isAppleMobile';
 import {
   newSaleId, saveSession, loadSession, saveCatalog, loadCatalog, takeFromCatalog,
   saveSaleLocationOptions, loadSaleLocationOptions,
-  enqueueSale, listQueue, syncQueue, dropFailed, parkSale, listParked, unpark,
+  enqueueSale, listQueue, syncQueue, dropFailed, retryFailed, parkSale, listParked, unpark,
 } from '../../utils/posOffline';
 
 const INK = '#0f1419';
@@ -608,6 +608,10 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           {queue.failed.map((f) => (
             <div key={f.clientSaleId} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
               <span style={{ flex: 1 }}>{tzs(f.summary?.total)} · {new Date(f.createdAt).toLocaleString('sw-TZ')} · {f.error}</span>
+              <button type="button" style={pill} disabled={!online || offlineBoot} onClick={async () => {
+                const reopened = await retryFailed(f.clientSaleId);
+                if (reopened) await sendQueue();
+              }}>Jaribu tena</button>
               <button type="button" style={pill} onClick={async () => { await dropFailed(f.clientSaleId); refreshQueue(); }}>Ondoa</button>
             </div>
           ))}
