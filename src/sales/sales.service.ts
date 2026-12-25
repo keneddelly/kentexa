@@ -496,44 +496,58 @@ export class SalesService {
         throw new BadRequestException('Only a completed sale can be voided');
       }
 
+      // Aggregate duplicate product lines before reversing stock. A basket may
+      // contain the same product on multiple lines; each line created its own
+      // negative movement, so selecting only the first movement is unsafe.
+      const quantitiesByProduct = new Map<number, number>();
       for (const item of sale.items) {
-        // Gate E: a location-managed POS sale must be voided back into the
-        // exact location from which its original sale movement deducted stock.
+        quantitiesByProduct.set(
+          item.productId!,
+          (quantitiesByProduct.get(item.productId!) || 0) + Number(item.quantity),
+        );
+      }
+
+      for (const [productId, totalQuantity] of quantitiesByProduct) {
         const [configuration] = await manager.query(
           `SELECT status, "workspaceId" AS "workspaceId"
              FROM public.pos_product_stock_configuration
             WHERE "productId" = $1::int
             FOR UPDATE`,
-          [item.productId],
+          [productId],
         );
         if (configuration?.status === 'active') {
           const [originalMovement] = await manager.query(
-            `SELECT id, delta, "stockLocationId"
+            `SELECT
+                COALESCE(SUM(delta), 0) AS delta,
+                MIN("stockLocationId") AS "stockLocationId",
+                COUNT(*)::int AS "movementCount",
+                COUNT("stockLocationId")::int AS "locatedMovementCount",
+                COUNT(DISTINCT "stockLocationId")::int AS "locationCount"
                FROM public.inventory_movement
               WHERE "productId" = $1::int
                 AND "referenceType" = 'sale'
                 AND "referenceId" = $2::int
                 AND delta < 0
-                AND "stockLocationId" IS NOT NULL
-              ORDER BY id ASC
-              LIMIT 1
               FOR UPDATE`,
-            [item.productId, sale.id],
+            [productId, sale.id],
           );
           if (!originalMovement ||
-              Number(originalMovement.delta) !== -Number(item.quantity) ||
+              Number(originalMovement.delta) !== -totalQuantity ||
+              Number(originalMovement.movementCount) < 1 ||
+              Number(originalMovement.locatedMovementCount) !== Number(originalMovement.movementCount) ||
+              Number(originalMovement.locationCount) !== 1 ||
               !Number.isSafeInteger(Number(originalMovement.stockLocationId)) ||
               Number(originalMovement.stockLocationId) <= 0) {
             throw new BadRequestException(
-              'Cannot void this location-managed sale safely: its original stock-location movement is missing or inconsistent.',
+              'Cannot void this location-managed sale safely: its original stock-location movements are missing or inconsistent.',
             );
           }
           if (typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
             throw new BadRequestException('Location-aware stock reversal is unavailable; sale was not voided.');
           }
           await this.inventory.adjustStockAtLocationWithMovement(
-            item.productId!,
-            item.quantity,
+            productId,
+            totalQuantity,
             InventoryMovementReason.ADJUSTMENT,
             Number(originalMovement.stockLocationId),
             Number(configuration.workspaceId),
@@ -551,8 +565,8 @@ export class SalesService {
           );
         } else {
           await this.inventory.adjustStock(
-            item.productId!,
-            item.quantity,
+            productId,
+            totalQuantity,
             InventoryMovementReason.ADJUSTMENT,
             { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
           );
