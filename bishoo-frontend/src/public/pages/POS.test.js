@@ -94,6 +94,29 @@ test('Deni needs the customer and leaves the rest owed', async () => {
   expect(await screen.findByTestId('pos-receipt')).toHaveTextContent('Deni');
 });
 
+test('balance collection records the actual tender selected by the cashier', async () => {
+  api.post.mockResolvedValueOnce({ data: {
+    id: 18, receiptNumber: 'R-18', balanceDue: 1200, total: 3200, amountPaid: 2000,
+    isCod: false, items: [{ productId: 1, productName: 'Sukari 1kg', quantity: 1, unitPrice: 3200 }],
+  } });
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
+  fireEvent.click(await screen.findByTestId('pos-product-1'));
+  fireEvent.click(screen.getByTestId('pos-pay'));
+  fireEvent.change(screen.getByTestId('pos-amount-0'), { target: { value: '2000' } });
+  fireEvent.click(screen.getByTestId('pos-credit'));
+  fireEvent.change(screen.getAllByLabelText('Jina la mteja')[0], { target: { value: 'Neema' } });
+  fireEvent.change(screen.getAllByLabelText('Simu ya mteja')[0], { target: { value: '0712345678' } });
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  await screen.findByTestId('pos-receipt');
+  fireEvent.change(screen.getByTestId('pos-balance-method'), { target: { value: 'mpesa' } });
+  api.post.mockResolvedValueOnce({ data: { id: 18, balanceDue: 0, amountPaid: 3200, payments: [
+    { method: 'cash', amount: 2000, reference: null },
+    { method: 'mpesa', amount: 1200, reference: null, kind: 'balance_collection' },
+  ] } });
+  fireEvent.click(screen.getByText('Amelipa salio TZS 1,200'));
+  await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/sales/18/collect-cod-balance', { paymentMethod: 'mpesa' }));
+});
+
 test('without internet: the sale is kept on this computer, then sent once the internet is back', async () => {
   Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false });
   await saveCatalog([{ id: 1, name: 'Sukari 1kg', price: 3200, stock: 48 }]);
