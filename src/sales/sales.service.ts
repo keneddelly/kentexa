@@ -156,6 +156,19 @@ export class SalesService {
     const depletedProductIds = new Set<number>();
     try {
     saved = await this.dataSource.transaction(async (manager) => {
+      // Serialize local POS sale commits with cashier shift closing. The lock key
+      // is intentionally seller + cashier (not workspace): one cashier's drawer
+      // must have a single ordered boundary even if they switch business scope.
+      // A sale that gets this lock first commits before closeShift calculates the
+      // drawer; a close that gets it first commits before a later sale can proceed.
+      if (dto.channel === SaleChannel.LOCAL_POS) {
+        await manager.query(
+          `SELECT pg_advisory_xact_lock(hashtextextended(
+             'kentexa:pos-shift:' || $1::text || ':' || $2::text, 0
+           ))`,
+          [sellerId, cashierId],
+        );
+      }
       const productRepo = manager.getRepository(Product);
       const saleRepo = manager.getRepository(Sale);
 
