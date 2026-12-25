@@ -187,29 +187,109 @@ export class OrderReturnsService {
 
   async inspectReturn(returnId: number, sellerId: number, actorId: number,
     disposition: OrderReturnDisposition, note?: string) {
-    if (![OrderReturnDisposition.QUARANTINE, OrderReturnDisposition.MISSING].includes(disposition)) {
-      throw new BadRequestException('Sellable restocking is not enabled until location-aware return inventory posting is implemented.');
+    if (!Object.values(OrderReturnDisposition).includes(disposition) ||
+        disposition === OrderReturnDisposition.PENDING) {
+      throw new BadRequestException('Choose restock, quarantine, or missing.');
     }
     return this.dataSource.transaction(async (manager) => {
-      const [item] = await manager.query(
-        `SELECT id,status,"sellerId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [returnId],
+      const [returnRow] = await manager.query(
+        `SELECT id,status,"sellerId","orderId" FROM public.order_return WHERE id=$1 FOR UPDATE`, [returnId],
       );
-      if (!item) throw new NotFoundException('Return not found');
-      if (Number(item.sellerId) !== sellerId) throw new ForbiddenException('Not your return.');
-      if (item.status === OrderReturnStatus.INSPECTED || item.status === OrderReturnStatus.CLOSED) {
-        const [existing] = await manager.query(
-          `SELECT disposition FROM public.order_return_item WHERE "returnId"=$1`, [returnId],
-        );
-        if (existing?.disposition === disposition) return this.getReturn(manager, returnId);
+      if (!returnRow) throw new NotFoundException('Return not found');
+      if (Number(returnRow.sellerId) !== sellerId) throw new ForbiddenException('Not your return.');
+      const [item] = await manager.query(
+        `SELECT id,"productId",quantity,"originalStockLocationId",disposition,"inventoryMovementId"
+           FROM public.order_return_item WHERE "returnId"=$1 FOR UPDATE`, [returnId],
+      );
+      if (!item) throw new NotFoundException('Return item not found');
+      if (returnRow.status === OrderReturnStatus.INSPECTED || returnRow.status === OrderReturnStatus.CLOSED) {
+        if (item.disposition === disposition) return this.getReturn(manager, returnId);
         throw new ConflictException('Return inspection has already been recorded.');
       }
-      if (item.status !== OrderReturnStatus.RECEIVED) {
+      if (returnRow.status !== OrderReturnStatus.RECEIVED) {
         throw new ConflictException('Seller must confirm physical receipt before inspection.');
       }
+
+      let movementId: number | null = null;
+      if (disposition === OrderReturnDisposition.RESTOCK) {
+        // A delivered return is a NEW inbound movement, never a reversal of
+        // the original sale allocation. Both location and compatibility stock
+        // totals are updated atomically with its RETURN ledger row.
+        const [allocation] = await manager.query(
+          `SELECT "productId","stockMode","stockLocationId",quantity
+             FROM public.pos_stock_allocation WHERE "orderId"=$1 FOR UPDATE`,
+          [Number(returnRow.orderId)],
+        );
+        if (allocation &&
+            (Number(allocation.productId) !== Number(item.productId) ||
+             Number(item.quantity) > Number(allocation.quantity))) {
+          throw new ConflictException('Return quantity or product does not match the original stock allocation.');
+        }
+
+        let locationId: number | null = null;
+        let locationBalanceAfter: number | null = null;
+        if (allocation) {
+          if (allocation.stockMode === 'location_managed' && allocation.stockLocationId != null) {
+            locationId = Number(allocation.stockLocationId);
+            if (Number(item.originalStockLocationId) !== locationId) {
+              throw new ConflictException('Original stock location does not match the order allocation.');
+            }
+          } else if (allocation.stockMode === 'legacy_shared' && allocation.stockLocationId == null) {
+            if (item.originalStockLocationId != null) {
+              throw new ConflictException('Legacy stock allocation unexpectedly has a stock location.');
+            }
+          } else {
+            throw new ConflictException('Original stock allocation mode or location is invalid.');
+          }
+        } else if (item.originalStockLocationId != null) {
+          throw new ConflictException('A location-managed return is missing its original stock allocation.');
+        }
+
+        const [product] = await manager.query(
+          `SELECT id,stock FROM public.product WHERE id=$1 FOR UPDATE`, [Number(item.productId)],
+        );
+        if (!product) throw new NotFoundException('Product not found during return inspection');
+        if (locationId != null) {
+          const [balance] = await manager.query(
+            `SELECT id,quantity FROM public.pos_stock_balance
+              WHERE "productId"=$1 AND "stockLocationId"=$2 FOR UPDATE`,
+            [Number(item.productId), locationId],
+          );
+          if (!balance) {
+            throw new ConflictException('Original stock-location balance is missing; restock was not posted.');
+          }
+          const [updatedBalance] = await manager.query(
+            `UPDATE public.pos_stock_balance SET quantity=quantity+$3,"updatedAt"=now()
+              WHERE id=$1 AND "productId"=$2 RETURNING quantity`,
+            [Number(balance.id), Number(item.productId), Number(item.quantity)],
+          );
+          if (!updatedBalance) throw new ConflictException('Location stock update failed.');
+          locationBalanceAfter = Number(updatedBalance.quantity);
+        }
+        const [updatedProduct] = await manager.query(
+          `UPDATE public.product SET stock=stock+$2,"updatedAt"=now()
+            WHERE id=$1 RETURNING stock`,
+          [Number(item.productId), Number(item.quantity)],
+        );
+        if (!updatedProduct) throw new ConflictException('Product compatibility stock update failed.');
+
+        const [movement] = await manager.query(
+          `INSERT INTO public.inventory_movement
+            ("productId",delta,reason,"referenceType","referenceId","stockLocationId",
+             "locationBalanceAfter","balanceAfter",note,"createdByUserId")
+           VALUES ($1,$2,'return','order_return',$3,$4,$5,$6,$7,$8)
+           RETURNING id`,
+          [Number(item.productId), Number(item.quantity), returnId, locationId, locationBalanceAfter,
+            Number(updatedProduct.stock), `Return #${returnId} inspected and restocked`, actorId],
+        );
+        if (!movement?.id) throw new ConflictException('Return inventory movement was not recorded.');
+        movementId = Number(movement.id);
+      }
+
       await manager.query(
-        `UPDATE public.order_return_item SET disposition=$2,"inspectionNote"=$3,"updatedAt"=now()
-          WHERE "returnId"=$1`,
-        [returnId, disposition, note?.trim() || null],
+        `UPDATE public.order_return_item SET disposition=$2,"inspectionNote"=$3,
+          "inventoryMovementId"=$4,"updatedAt"=now() WHERE id=$1`,
+        [Number(item.id), disposition, note?.trim() || null, movementId],
       );
       await manager.query(
         `UPDATE public.order_return SET status='inspected',"inspectedByUserId"=$2,
