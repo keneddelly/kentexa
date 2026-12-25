@@ -49,6 +49,43 @@ describe('POS stock and debts', () => {
     );
   });
 
+  it('rechecks customer debt after locking the sale rows', async () => {
+    const managerQuery = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.sale s')) {
+        return [{ id: 31, customerName: 'Neema', customerPhone: '0712345678', balanceDue: 100, total: 500 }];
+      }
+      return [];
+    });
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.payCustomer(7, 19, {
+      amount: 150, customerKey: 'p:712345678', method: 'cash',
+    })).rejects.toThrow('Kiasi kinazidi deni lake.');
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('FOR UPDATE'))).toBe(true);
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_debt_payment'))).toBe(false);
+  });
+
+  it('rechecks supplier balance while holding the supplier row lock', async () => {
+    const managerQuery = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.pos_supplier sp') && sql.includes('FOR UPDATE')) return [{ id: 8 }];
+      if (sql.includes('AS owed')) return [{ owed: 100 }];
+      return [];
+    });
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.paySupplier(7, 19, {
+      amount: 150, supplierId: 8, method: 'cash',
+    })).rejects.toThrow('Kiasi kinazidi deni lake.');
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('FOR UPDATE'))).toBe(true);
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_debt_payment'))).toBe(false);
+  });
+
   it('every query parameter carries its type', () => {
     for (const f of ['pos-stock.service.ts', 'pos-day.service.ts']) {
       const src = readFileSync(join(__dirname, f), 'utf8');
