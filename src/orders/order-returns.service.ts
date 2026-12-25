@@ -269,10 +269,11 @@ export class OrderReturnsService {
     this.assertEvidence(evidenceRef);
     return this.dataSource.transaction(async (manager) => {
       const [assignment] = await manager.query(
-        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",p.status::text AS "providerStatus"
+        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",
+                a."collectionEvidenceRef",a."deliveryEvidenceRef",p.status::text AS "providerStatus"
            FROM public.order_return_transport_assignment a
            JOIN public.transport_provider p ON p.id=a."providerId"
-          WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
+          WHERE a.id=$1 FOR UPDATE OF a,p`, [assignmentId],
       );
       if (!assignment) throw new NotFoundException('Reverse assignment not found.');
       if (Number(assignment.providerId) !== Number(role.profileId)) throw new ForbiddenException('Only the assigned carrier can collect this return.');
@@ -306,10 +307,11 @@ export class OrderReturnsService {
     this.assertEvidence(evidenceRef);
     return this.dataSource.transaction(async (manager) => {
       const [assignment] = await manager.query(
-        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",p.status::text AS "providerStatus"
+        `SELECT a.id,a."returnId",a.status,a."providerId",a."hubId",
+                a."collectionEvidenceRef",a."deliveryEvidenceRef",p.status::text AS "providerStatus"
            FROM public.order_return_transport_assignment a
            JOIN public.transport_provider p ON p.id=a."providerId"
-          WHERE a.id=$1 FOR UPDATE OF a`, [assignmentId],
+          WHERE a.id=$1 FOR UPDATE OF a,p`, [assignmentId],
       );
       if (!assignment) throw new NotFoundException('Reverse assignment not found.');
       if (Number(assignment.providerId) !== Number(role.profileId)) throw new ForbiddenException('Only the assigned carrier can deliver this return.');
