@@ -99,7 +99,7 @@ test('without internet: the sale is kept on this computer, then sent once the in
   await saveCatalog([{ id: 1, name: 'Sukari 1kg', price: 3200, stock: 48 }]);
   // This till previously synced the empty location-managed product list.
   // Without a snapshot, offline checkout must fail closed until it reconnects.
-  await saveSaleLocationOptions('70:7:0:0', { locations: [], managedProductIds: [] });
+  await saveSaleLocationOptions('70:7:0:0:0', { locations: [], managedProductIds: [] });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
   expect(await screen.findByTestId('pos-network')).toHaveTextContent('Hakuna mtandao');
   await screen.findByTestId('pos-offline-stock-ready');
@@ -126,7 +126,7 @@ test('a rejected offline sale can be explicitly retried after the cashier resolv
   await enqueueSale({
     clientSaleId, createdAt: new Date().toISOString(),
     body: { clientSaleId, channel: 'local_pos', amountPaid: 3200 },
-    userId: CTX.userId, accountRoleId: CTX.accountRoleId, scopeKey: '70:7:0:0',
+    userId: CTX.userId, accountRoleId: CTX.accountRoleId, scopeKey: '70:7:0:0:0',
     summary: { total: 3200 },
   });
   api.post
@@ -144,7 +144,7 @@ test('a rejected offline sale can be explicitly retried after the cashier resolv
 });
 
 test('a waiting sale of another account or role is never sent from this session', async () => {
-  await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1 }, userId: 99, accountRoleId: 1, scopeKey: '99:1:0:0', summary: { total: 1 } });
+  await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1 }, userId: 99, accountRoleId: 1, scopeKey: '99:1:0:0:0', summary: { total: 1 } });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
   await screen.findByTestId('pos-product-1');
   await new Promise((r) => setTimeout(r, 20));
@@ -159,7 +159,7 @@ test('offline sales from another business are not synced by the same user and ro
     body: { amountPaid: 3200 },
     userId: CTX.userId,
     accountRoleId: CTX.accountRoleId,
-    scopeKey: '70:7:8:3',
+    scopeKey: '70:7:0:8:3',
     summary: { total: 3200 },
   });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }}
@@ -181,7 +181,7 @@ test('opened offline as the installed till: the saved products and the shop name
 test('offline installed till restores only its own cached stock locations for a managed POS sale', async () => {
   saveSession({ userId: 70, accountRoleId: 7, shopName: 'BIS Store', cashier: 'Asha' });
   await saveCatalog([{ id: 1, name: 'Sukari 1kg', price: 3200, stock: 48 }]);
-  await saveSaleLocationOptions('70:7:0:0', {
+  await saveSaleLocationOptions('70:7:0:0:0', {
     locations: [{ id: 17, label: 'Mahali #17' }],
     managedProductIds: [1],
   });
