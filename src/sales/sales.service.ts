@@ -695,12 +695,17 @@ export class SalesService {
           const method = String(tender?.method || '');
           const amount = Number(tender?.amount);
           if (PAY_METHODS.includes(method) && Number.isFinite(amount) && amount > 0) {
-            byPaymentMethod[method] = (byPaymentMethod[method] || 0) + amount;
+            // Change is returned to the customer, so it must not inflate the cash tender total.
+            const netAmount = method === SalePaymentMethod.CASH
+              ? Math.max(0, amount - Math.min(amount, Number(s.changeDue || 0)))
+              : amount;
+            byPaymentMethod[method] = (byPaymentMethod[method] || 0) + netAmount;
           }
         }
       } else if (Number(s.amountPaid) > 0) {
         // Legacy sale without split-tender history: report only money actually received.
-        byPaymentMethod[s.paymentMethod] = (byPaymentMethod[s.paymentMethod] || 0) + Number(s.amountPaid);
+        const netPaid = Math.max(0, Number(s.amountPaid) - Number(s.changeDue || 0));
+        byPaymentMethod[s.paymentMethod] = (byPaymentMethod[s.paymentMethod] || 0) + netPaid;
       }
       for (const item of s.items) {
         itemsSoldToday += item.quantity;
