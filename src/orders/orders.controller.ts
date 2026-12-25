@@ -108,7 +108,57 @@ export class OrdersController {
     return this.orderReturns.reviewReturn(returnId, req.user.id, roleContext, body.approve, body.note);
   }
 
-  // A seller can confirm receipt only after the return is marked in transit.
+  // Reverse carrier assignment is a separate custody domain from outbound parcel assignments.
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.ADMIN, AccountRoleType.MANAGER)
+  @Post('returns/:returnId/reverse-carrier')
+  assignReverseCarrier(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @Body() body: { providerId: number; hubId?: number; note?: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.assignReverseCarrier(returnId, Number(body?.providerId), req.user.id, roleContext, body?.hubId, body?.note);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
+  @Patch('returns/reverse-assignments/:assignmentId/respond')
+  respondReverseCarrier(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Request() req,
+    @Body() body: { accept: boolean; note?: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    if (typeof body?.accept !== 'boolean') throw new BadRequestException('accept must be true or false.');
+    return this.orderReturns.respondReverseCarrierAssignment(assignmentId, req.user.id, roleContext, body.accept, body.note);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
+  @Patch('returns/reverse-assignments/:assignmentId/collect')
+  collectReverseReturn(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Request() req,
+    @Body() body: { evidenceRef: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.collectReverseReturn(assignmentId, req.user.id, roleContext, body?.evidenceRef);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
+  @Patch('returns/reverse-assignments/:assignmentId/deliver')
+  deliverReverseReturn(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Request() req,
+    @Body() body: { evidenceRef: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.deliverReverseReturn(assignmentId, req.user.id, roleContext, body?.evidenceRef);
+  }
+
+  // A seller can confirm receipt only after the assigned carrier records delivery.
   @UseGuards(JwtAuthGuard, RoleContextGuard)
   @Patch('returns/:returnId/seller-receipt')
   async sellerConfirmOrderReturnReceipt(
