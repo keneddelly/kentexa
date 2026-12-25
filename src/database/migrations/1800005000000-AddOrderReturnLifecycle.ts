@@ -19,6 +19,7 @@ export class AddOrderReturnLifecycle1800005000000 implements MigrationInterface 
         "requestKey" uuid NOT NULL,
         reason varchar(500) NOT NULL,
         status varchar(24) NOT NULL DEFAULT 'requested',
+        "reviewApproved" boolean NOT NULL DEFAULT false,
         "reviewedByUserId" integer NULL REFERENCES public."user"(id) ON DELETE RESTRICT,
         "reviewedAt" timestamptz NULL,
         "reviewNote" text NULL,
