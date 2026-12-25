@@ -21,12 +21,41 @@ const anyStub: any = new Proxy(function () {}, {
   get: (_t, p) => (p === 'then' || typeof p === 'symbol' ? undefined : anyStub),
   apply: () => Promise.resolve(undefined),
 });
-const build = <T>(props: Record<string, unknown>): T =>
-  // The delivery methods priced by the shipment engine (orders/engine-delivery-price.ts).
-  new Proxy(Object.assign(Object.create(OrdersService.prototype),
+const build = <T>(props: Record<string, unknown>): T => {
+  const repo: any = props.repo;
+  const productsService: any = props.productsService;
+  if (repo && !repo.manager) {
+    const query = jest.fn(async (sql: string) => {
+      if (/FROM public\\.product WHERE id=\\$1::int FOR UPDATE/.test(sql)) {
+        return [{ id: 10, stock: 5, "sellerId": 55, "workspaceId": null }];
+      }
+      return [];
+    });
+    const orderRepo = {
+      save: jest.fn(async (v) => ({ ...v, id: 900 })),
+      update: jest.fn().mockResolvedValue(undefined),
+    };
+    const genericRepo = {
+      create: jest.fn((v) => v),
+      save: jest.fn(async (v) => ({ ...v, id: 901 })),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const manager: any = {
+      query,
+      getRepository: jest.fn((entity: any) => entity?.name === 'Order' ? orderRepo : genericRepo),
+    };
+    repo.manager = { query, transaction: jest.fn(async (work: any) => work(manager)) };
+  }
+  if (productsService && !productsService.decreaseStockWithMovement) {
+    productsService.decreaseStockWithMovement = jest.fn().mockResolvedValue({
+      movement: { id: 902 }, soldOut: false,
+    });
+  }
+  return new Proxy(Object.assign(Object.create(OrdersService.prototype),
     { getDeliveryMethods: jest.fn(async () => ({ isSameCity: false, batchZone: null, methods: [{ key: 'agent', fee: 4000 }] })) }, props), {
     get: (t, p, r) => (p in t ? Reflect.get(t, p, r) : typeof p === 'symbol' ? undefined : anyStub),
   }) as T;
+};
 
 const buyer = { id: 1, name: 'Asha' };
 
