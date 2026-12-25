@@ -486,7 +486,7 @@ export class SalesService {
 
     const updated = await this.dataSource.transaction(async (em) => {
       const [current] = await em.query(
-        `SELECT "amountPaid", "balanceDue", payments FROM public.sale
+        `SELECT "amountPaid", "balanceDue", "paymentMethod"::text AS "paymentMethod", payments FROM public.sale
           WHERE id = $1 AND "sellerId" = $2 FOR UPDATE`, [sale.id, sellerId]);
       const balance = Number(current?.balanceDue ?? 0);
       if (!(balance > 0)) throw new BadRequestException('No balance is due on this sale');
@@ -495,7 +495,7 @@ export class SalesService {
         history = current.payments.filter((p: any) => p && PAY_METHODS.includes(String(p.method)) && Number.isFinite(Number(p.amount)) && Number(p.amount) > 0);
       } else if (Number(current?.amountPaid) > 0) {
         // Older single-tender sales predate the JSONB breakdown.
-        history.push({ method: sale.paymentMethod, amount: Number(current.amountPaid), reference: null });
+        history.push({ method: String(current.paymentMethod || sale.paymentMethod), amount: Number(current.amountPaid), reference: null });
       }
       history.push({ method: paymentMethod, amount: balance, reference: null, kind: 'balance_collection' });
       await em.query(
