@@ -97,6 +97,9 @@ test('Deni needs the customer and leaves the rest owed', async () => {
 test('without internet: the sale is kept on this computer, then sent once the internet is back', async () => {
   Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false });
   await saveCatalog([{ id: 1, name: 'Sukari 1kg', price: 3200, stock: 48 }]);
+  // This till previously synced the empty location-managed product list.
+  // Without a snapshot, offline checkout must fail closed until it reconnects.
+  await saveSaleLocationOptions('70:7:0:0', { locations: [], managedProductIds: [] });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
   expect(await screen.findByTestId('pos-network')).toHaveTextContent('Hakuna mtandao');
   fireEvent.click(await screen.findByTestId('pos-product-1'));

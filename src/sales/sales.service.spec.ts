@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { SalesService } from './sales.service';
 import { SaleChannel, SalePaymentMethod } from './entities/sale.entity';
+import { InventoryMovementReason } from '../inventory/entities/inventory-movement.entity';
 
 // Locks in the ONE explicit escape hatch Cash-on-Delivery gets from
 // createSale()'s otherwise-strict "paid in full at creation" rule — see
