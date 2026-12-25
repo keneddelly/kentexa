@@ -193,6 +193,21 @@ describe('SalesService — Cash on Delivery', () => {
       );
     });
 
+    it('refuses COD balance collection after the cashier shift is closed', async () => {
+      saleRepo.findOne.mockResolvedValue({
+        id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000,
+        balanceDue: 30_000, customerPhone: '0700000000',
+      });
+      managerQuery.mockImplementation(async (sql: string) => (
+        /to_regclass\('public\.pos_shift'\)/.test(sql) ? [{ ok: true }]
+          : /SELECT sh.status FROM public.pos_shift/.test(sql) ? [{ status: 'closed' }]
+            : []
+      ));
+      await expect(service.recordCodBalancePayment(1, 5, 'cash', undefined, 19))
+        .rejects.toThrow(/shift is closed/i);
+      expect(managerQuery.mock.calls.some(([sql]) => /UPDATE public\.sale SET/.test(String(sql)))).toBe(false);
+    });
+
     it('a shipped COD sale an Agent is carrying: the till refuses, the Agent collects', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
       managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
