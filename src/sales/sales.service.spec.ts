@@ -661,7 +661,7 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
       { id: 301, productId: 10, delta: -2, stockLocationId: 12 },
       { id: 302, productId: 10, delta: -1, stockLocationId: 12 },
     ], items);
-    h.managerQuery
+    h.managerQuery.mockReset()
       .mockResolvedValueOnce([{ id: 301, productId: 10, delta: -2, stockLocationId: 12 }])
       .mockResolvedValueOnce([{ status: 'active', workspaceId: 9 }])
       .mockResolvedValueOnce([{ id: 302, productId: 10, delta: -1, stockLocationId: 12 }])
