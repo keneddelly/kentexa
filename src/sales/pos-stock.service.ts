@@ -1028,7 +1028,6 @@ export class PosStockService {
     }
     const ids = items.map((i: any) => i.productId);
     await this.ownProducts(sellerId, ids, scope);
-    if (reason.length < 3) throw new BadRequestException(POS_STOCK_TEXT.reasonShort);
     // Lock all counted products and calculate deltas from the locked current
     // stock, not a stale pre-transaction read. All count adjustments are atomic.
     return this.db.transaction(async (manager) => {
@@ -1046,6 +1045,7 @@ export class PosStockService {
         productId: Number(product.id), name: product.name, before: Number(product.stock),
         after: Number(byId.get(Number(product.id))),
       })).filter((change: any) => change.after !== change.before);
+      if (changes.length && reason.length < 3) throw new BadRequestException(POS_STOCK_TEXT.reasonShort);
       for (const change of changes) {
         await this.inventory.adjustStock(change.productId, change.after - change.before,
           InventoryMovementReason.ADJUSTMENT, { userId, note: `Hesabu stoo: ${reason}`, manager });
