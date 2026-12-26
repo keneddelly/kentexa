@@ -543,9 +543,25 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const collectBalance = async () => {
     if (!receipt?.server?.id) return;
     try {
-      const r = await api.post(`/sales/${receipt.server.id}/collect-cod-balance`, { paymentMethod: balanceMethod });
+      const body = {
+        paymentMethod: balanceMethod,
+        ...(onDuty?.userId ? { cashierUserId: onDuty.userId, cashierPinProof: onDuty.pinProof } : {}),
+      };
+      const r = await api.post(`/sales/${receipt.server.id}/collect-cod-balance`, body);
       setReceipt((x) => ({ ...x, server: r.data, balanceDue: 0 }));
-    } catch (err) { setError(err?.response?.data?.message || 'Imeshindikana kupokea salio.'); }
+    } catch (err) {
+      // If the server committed the collection but the response was lost, recover
+      // the authoritative sale state rather than reporting a false failure.
+      try {
+        const latest = await api.get(`/sales/${receipt.server.id}`);
+        if (Number(latest?.data?.balanceDue) <= 0 && Number(latest?.data?.amountPaid) >= Number(latest?.data?.total)) {
+          setReceipt((x) => ({ ...x, server: latest.data, balanceDue: 0 }));
+          setError('');
+          return;
+        }
+      } catch { /* keep the original error when refresh is unavailable */ }
+      setError(err?.response?.data?.message || 'Imeshindikana kupokea salio.');
+    }
   };
   const shipIt = () => {
     const s = receipt?.server;

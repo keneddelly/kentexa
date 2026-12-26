@@ -128,6 +128,29 @@ test('balance collection records the actual tender selected by the cashier', asy
   await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/sales/18/collect-cod-balance', { paymentMethod: 'mpesa' }));
 });
 
+test('balance collection retry refreshes the sale after the server already committed it', async () => {
+  api.post.mockResolvedValueOnce({ data: {
+    id: 19, receiptNumber: 'R-19', balanceDue: 1200, total: 3200, amountPaid: 2000,
+    isCod: true, items: [{ productId: 1, productName: 'Sukari 1kg', quantity: 1, unitPrice: 3200 }],
+  } });
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
+  fireEvent.click(await screen.findByTestId('pos-product-1'));
+  fireEvent.click(screen.getByTestId('pos-pay'));
+  fireEvent.change(screen.getByTestId('pos-amount-0'), { target: { value: '2000' } });
+  fireEvent.click(screen.getByText('Atalipa akipokea mzigo'));
+  fireEvent.change(screen.getAllByLabelText('Simu ya mteja')[0], { target: { value: '0712345678' } });
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  await screen.findByTestId('pos-receipt');
+
+  api.post.mockRejectedValueOnce({ response: { data: { message: 'No balance is due on this sale' } } });
+  api.get.mockImplementation((url) => Promise.resolve(url === '/sales/19'
+    ? { data: { id: 19, total: 3200, amountPaid: 3200, balanceDue: 0, payments: [] } }
+    : { data: { today: { total: 0 } } }));
+  fireEvent.click(screen.getByText('Amelipa salio TZS 1,200'));
+  await waitFor(() => expect(screen.getByTestId('pos-receipt')).toBeInTheDocument());
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
 test('without internet: the sale is kept on this computer, then sent once the internet is back', async () => {
   Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false });
   await saveCatalog([{ id: 1, name: 'Sukari 1kg', price: 3200, stock: 48 }]);

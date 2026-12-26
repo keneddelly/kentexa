@@ -251,9 +251,10 @@ export class SalesController {
   // recording the sale itself (whoever can operate the POS/record a manual
   // sale is trusted to confirm they were paid the rest of it).
   @Post(':id/collect-cod-balance')
-  async collectCodBalance(@Request() req, @Param('id', ParseIntPipe) id: number, @Body('paymentMethod') paymentMethod: string, @CurrentRoleContext() ctx: RoleContext) {
+  async collectCodBalance(@Request() req, @Param('id', ParseIntPipe) id: number, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
     const sellerId = await this.sellerScope.resolve(req.user, 'canOperatePOS');
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, ctx);
-    return this.service.recordCodBalancePayment(sellerId, id, paymentMethod, scope, Number(req.user.id));
+    const cashierId = await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId, body?.cashierPinProof);
+    return this.service.recordCodBalancePayment(sellerId, id, body?.paymentMethod, scope, cashierId);
   }
 }
