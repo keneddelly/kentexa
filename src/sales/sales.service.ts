@@ -471,7 +471,7 @@ export class SalesService {
                 (p."superAgentId" IS NOT NULL OR p."destinationSuperAgentId" IS NOT NULL) AS "officeHandles"
            FROM public.parcel p JOIN public."order" o ON o.id = p."orderId"
           WHERE p."saleId" = $1 AND o.source::text = 'seller_shipment' AND o.status::text <> 'cancelled'
-          ORDER BY p.id DESC LIMIT 1`, [sale.id]));
+          ORDER BY p.id DESC LIMIT 1 FOR UPDATE OF o`, [sale.id]));
       const linkedOpen = linked && linked.paymentMethod === 'cod' && !linked.codBalanceCollected;
       if (linkedOpen && (linked.officeHandles || await agentHoldsDelivery(em, Number(linked.id)))) {
         throw new BadRequestException('Mzigo huu unapelekwa na KenteXa: wakala au ofisi atapokea pesa kwa mteja.');
