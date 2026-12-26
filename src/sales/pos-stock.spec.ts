@@ -387,6 +387,41 @@ describe('POS stock and debts', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it('does not round fractional legacy debt balances when checking overpayment', async () => {
+    const customerManager = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.sale s')) return [{
+        id: 31, customerName: 'Neema', customerPhone: '0712345678',
+        balanceDue: 100.5, total: 500, amountPaid: 399.5, paymentMethod: 'cash',
+        payments: [{ method: 'cash', amount: 399.5 }],
+      }];
+      return [];
+    });
+    const customerDb = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: customerManager })),
+    };
+    const customerService = new PosStockService(customerDb as any, {} as any);
+    await expect(customerService.payCustomer(7, 19, {
+      amount: 101, customerKey: 'p:712345678', method: 'cash',
+    })).rejects.toThrow('Kiasi kinazidi deni lake.');
+
+    const supplierManager = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.pos_supplier sp') && sql.includes('FOR UPDATE')) return [{ id: 8 }];
+      if (sql.includes('AS owed')) return [{ owed: 100.5 }];
+      return [];
+    });
+    const supplierDb = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: supplierManager })),
+    };
+    const supplierService = new PosStockService(supplierDb as any, {} as any);
+    await expect(supplierService.paySupplier(7, 19, {
+      amount: 101, supplierId: 8, method: 'cash',
+    })).rejects.toThrow('Kiasi kinazidi deni lake.');
+    expect(supplierManager.mock.calls.some(([sql]) =>
+      String(sql).includes('INSERT INTO public.pos_debt_payment'))).toBe(false);
+  });
+
   it('rejects fractional TZS supplier unit costs for location receipts before transaction', async () => {
     const transaction = jest.fn();
     const service = new PosStockService({
