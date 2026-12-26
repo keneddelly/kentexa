@@ -472,6 +472,24 @@ describe('SalesService — Gate E: explicit POS stock location', () => {
     );
     expect(h.inventory.adjustStockWithMovement).not.toHaveBeenCalled();
   });
+  it('allows an offline location-managed sale to floor stock at the selected location', async () => {
+    const h = harness({ status: 'active', workspaceId: 9, onlineFulfilmentLocationId: 4 });
+    await h.service.createSale(1, 3, {
+      ...dto, stockLocationId: 12, clientSaleId: 'offline-pos-101', soldAt: new Date().toISOString(),
+    } as any, { workspaceId: 9 } as any);
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenCalledWith(
+      10, -2, expect.anything(), 12, 9,
+      expect.objectContaining({ floorAtZero: true, allowAnyActiveLocation: true }),
+    );
+  });
+  it('keeps online location-managed sales strict when location stock is insufficient', async () => {
+    const h = harness({ status: 'active', workspaceId: 9, onlineFulfilmentLocationId: 4 });
+    await h.service.createSale(1, 3, { ...dto, stockLocationId: 12 } as any, { workspaceId: 9 } as any);
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenCalledWith(
+      10, -2, expect.anything(), 12, 9,
+      expect.objectContaining({ floorAtZero: false }),
+    );
+  });
   it('rejects an active location-managed sale without a selected location after entering the transaction', async () => {
     const h = harness({ status: 'active', workspaceId: 9, onlineFulfilmentLocationId: 4 });
     await expect(h.service.createSale(1, 3, dto as any, { workspaceId: 9 } as any)).rejects.toThrow(/Choose a valid active POS stock location/);
@@ -551,6 +569,32 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
       10, 5, InventoryMovementReason.ADJUSTMENT, 12, 9,
       expect.objectContaining({ referenceType: 'sale', referenceId: 77 }),
     );
+  });
+
+  it('restores only the actual location deduction for an offline oversold sale', async () => {
+    const h = harness({ id: 301, delta: -1, stockLocationId: 12 },
+      [{ productId: 10, quantity: 3 }]);
+    h.saleRepo.findOne.mockResolvedValue({
+      id: 77, sellerId: 1, status: 'completed', clientSaleId: 'offline-location-1',
+      soldAt: new Date(), items: [{ productId: 10, quantity: 3 }],
+    });
+    await h.service.voidSale(1, 77, 'offline oversell correction', 5);
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenCalledWith(
+      10, 1, InventoryMovementReason.ADJUSTMENT, 12, 9,
+      expect.objectContaining({ referenceType: 'sale', referenceId: 77 }),
+    );
+  });
+
+  it('voids an offline location sale with zero stock deduction without creating stock', async () => {
+    const h = harness(null, [{ productId: 10, quantity: 3 }]);
+    h.saleRepo.findOne.mockResolvedValue({
+      id: 77, sellerId: 1, status: 'completed', clientSaleId: 'offline-location-2',
+      soldAt: new Date(), items: [{ productId: 10, quantity: 3 }],
+    });
+    await h.service.voidSale(1, 77, 'offline no-stock correction', 5);
+    expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
+    expect(h.inventory.adjustStock).not.toHaveBeenCalled();
+    expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
   });
 
   it('refuses to void a location-managed sale when its original location movement is missing', async () => {
