@@ -19,7 +19,7 @@ describe('SalesController POS cashier attribution', () => {
     const context = { activeRole: 'seller' } as any;
 
     await expect(controller.create(request, dto, context)).resolves.toEqual({ id: 77 });
-    expect(service.isCashierReplay).toHaveBeenCalledWith(1, undefined, 9, { workspaceId: 42, delegated: false });
+    expect(service.isCashierReplay).not.toHaveBeenCalled(); // No clientSaleId: this is a new sale, not a replay.
     expect(cashiers.onDuty).toHaveBeenCalledWith(1, 2, 9, 'a'.repeat(64));
     expect(service.createSale).toHaveBeenCalledWith(1, 9, dto, { workspaceId: 42, delegated: false });
     expect(cashiers.stamp).toHaveBeenCalledWith(77, 9);
