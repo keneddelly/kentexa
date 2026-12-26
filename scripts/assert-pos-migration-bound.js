@@ -1,6 +1,6 @@
 'use strict';
 
-const REQUIRED_POS_MIGRATION_BOUND = 1800013000000;
+const REQUIRED_POS_MIGRATION_BOUND = 1800015000000;
 
 function assertMinimumMigrationBound(raw = process.env.MIGRATION_RUN_UPTO) {
   const value = raw === undefined ? REQUIRED_POS_MIGRATION_BOUND : Number(raw);
@@ -9,7 +9,7 @@ function assertMinimumMigrationBound(raw = process.env.MIGRATION_RUN_UPTO) {
   }
   if (!Number.isSafeInteger(value) || value < REQUIRED_POS_MIGRATION_BOUND) {
     throw new Error(
-      `Production startup requires MIGRATION_RUN_UPTO >= ${REQUIRED_POS_MIGRATION_BOUND} so the POS checkout, order-return, location-bootstrap, and location receiving, count, transfer, online-fulfilment, POS sale/order cost snapshot, and audited location activation schemas are installed. Current bound: ${raw === undefined ? '(unset; default applies)' : raw}.`,
+      `Production startup requires MIGRATION_RUN_UPTO >= ${REQUIRED_POS_MIGRATION_BOUND} so the POS checkout, order-return, location-bootstrap, and location receiving, count, transfer, online-fulfilment, POS sale/order cost snapshot, and audited location activation and immutable POS sale allocation schemas are installed. Current bound: ${raw === undefined ? '(unset; default applies)' : raw}.`,
     );
   }
   return value;
