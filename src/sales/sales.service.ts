@@ -559,8 +559,14 @@ export class SalesService {
         }
       }
       const [current] = await em.query(
-        `SELECT "amountPaid", "balanceDue", payments, "paymentMethod"::text AS "paymentMethod" FROM public.sale
+        `SELECT status::text AS status, "amountPaid", "balanceDue", payments, "paymentMethod"::text AS "paymentMethod" FROM public.sale
           WHERE id = $1 AND "sellerId" = $2 FOR UPDATE`, [sale.id, sellerId]);
+      // A sale can be voided after the pre-transaction read above. The locked
+      // row is authoritative: never collect a balance against a voided/refunded
+      // sale, even when its legacy balanceDue column is still non-zero.
+      if (current?.status !== SaleStatus.COMPLETED) {
+        throw new BadRequestException('Only a completed sale can receive a balance payment.');
+      }
       const balance = Number(current?.balanceDue ?? 0);
       if (!(Number.isFinite(balance) && balance > 0)) throw new BadRequestException('No balance is due on this sale');
       collectedAmount = balance;
