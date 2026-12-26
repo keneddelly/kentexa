@@ -29,6 +29,7 @@ on:
       - feature/pos-location-bootstrap-reconciliation
       - feature/pos-location-inventory-operations
       - feature/pos-location-online-fulfilment
+      - feature/pos-gate-e-rebased
   workflow_dispatch:
 
 permissions:
