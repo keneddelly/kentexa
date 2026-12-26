@@ -475,7 +475,7 @@ describe('SalesService — Gate E: explicit POS stock location', () => {
   it('allows an offline location-managed sale to floor stock at the selected location', async () => {
     const h = harness({ status: 'active', workspaceId: 9, onlineFulfilmentLocationId: 4 });
     await h.service.createSale(1, 3, {
-      ...dto, stockLocationId: 12, clientSaleId: 'offline-pos-101', soldAt: new Date().toISOString(),
+      ...dto, stockLocationId: 12, clientSaleId: '11111111-1111-4111-8111-111111111111', soldAt: new Date().toISOString(),
     } as any, { workspaceId: 9 } as any);
     expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenCalledWith(
       10, -2, expect.anything(), 12, 9,
@@ -575,7 +575,7 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
     const h = harness({ id: 301, delta: -1, stockLocationId: 12 },
       [{ productId: 10, quantity: 3 }]);
     h.saleRepo.findOne.mockResolvedValue({
-      id: 77, sellerId: 1, status: 'completed', clientSaleId: 'offline-location-1',
+      id: 77, sellerId: 1, status: 'completed', clientSaleId: '22222222-2222-4222-8222-222222222222',
       soldAt: new Date(), items: [{ productId: 10, quantity: 3 }],
     });
     await h.service.voidSale(1, 77, 'offline oversell correction', 5);
@@ -588,7 +588,7 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
   it('voids an offline location sale with zero stock deduction without creating stock', async () => {
     const h = harness(null, [{ productId: 10, quantity: 3 }]);
     h.saleRepo.findOne.mockResolvedValue({
-      id: 77, sellerId: 1, status: 'completed', clientSaleId: 'offline-location-2',
+      id: 77, sellerId: 1, status: 'completed', clientSaleId: '33333333-3333-4333-8333-333333333333',
       soldAt: new Date(), items: [{ productId: 10, quantity: 3 }],
     });
     await h.service.voidSale(1, 77, 'offline no-stock correction', 5);
