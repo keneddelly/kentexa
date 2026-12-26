@@ -2,9 +2,9 @@ import 'reflect-metadata';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import { getB5BTestConnectionConfig, resetB5BTestSchema } from '../business/b5b-closure-test-db';
-import { AddPosLocationBootstrap1800006000000 } from '../database/migrations/1800006000000-AddPosLocationBootstrap';
+import { AddPosLocationBootstrap1800006500000 } from '../database/migrations/1800006500000-AddPosLocationBootstrap';
 import { ConfigurePosOnlineFulfilmentLocation1800009000000 } from '../database/migrations/1800009000000-ConfigurePosOnlineFulfilmentLocation';
-import { AddSaleItemStockAllocation1800010000000 } from '../database/migrations/1800010000000-AddSaleItemStockAllocation';
+import { AddSaleItemStockAllocation1800014000000 } from '../database/migrations/1800014000000-AddSaleItemStockAllocation';
 import { SalesService } from './sales.service';
 import { Sale, SaleStatus } from './entities/sale.entity';
 import { SaleItem } from './entities/sale-item.entity';
@@ -71,9 +71,9 @@ suite('POS Gate E sale void restores location allocation: real PostgreSQL', () =
     )`);
     const runner = ds.createQueryRunner();
     try {
-      await new AddPosLocationBootstrap1800006000000().up(runner);
+      await new AddPosLocationBootstrap1800006500000().up(runner);
       await new ConfigurePosOnlineFulfilmentLocation1800009000000().up(runner);
-      await new AddSaleItemStockAllocation1800010000000().up(runner);
+      await new AddSaleItemStockAllocation1800014000000().up(runner);
     } finally { await runner.release(); }
 
     const dataSourceProxy: any = {
