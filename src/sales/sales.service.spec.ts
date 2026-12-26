@@ -140,6 +140,10 @@ describe('SalesService — Cash on Delivery', () => {
 
       expect(result.amountPaid).toBe(50_000);
       expect(result.balanceDue).toBe(0);
+      expect(managerQuery).toHaveBeenCalledWith(
+        expect.stringContaining('FOR UPDATE'),
+        [5, 1],
+      );
       expect(smsService.sendSms).toHaveBeenCalled();
     });
 
