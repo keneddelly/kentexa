@@ -54,7 +54,7 @@ export default function PosDebts({ onClose, shopName, cashierUserId }) {
     setBusy(true); setError(''); setDone('');
     try {
       const who = cashierUserId ? { cashierUserId } : {};
-      const key = operationKey || (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3) | 8).toString(16); }));
+      const key = operationKey || (window.crypto?.randomUUID ? window.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3) | 8).toString(16); }));
       if (!operationKey) setOperationKey(key);
       const body = kind === 'customer' ? { customerKey: target.key, amount: Number(digits(amount)), method, operationKey: key, ...who } : { supplierId: target.id, amount: Number(digits(amount)), method, operationKey: key, ...who };
       const r = await api.post(`/sales/pos/debts/${kind}`, body);
