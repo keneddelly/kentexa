@@ -34,10 +34,16 @@ export const saleCash = (s: SaleRow) => saleByMethod(s).cash || 0;
 
 /** Cash for a shift sale, excluding balance collections separately recorded in the debt ledger. */
 export const saleCashForShift = (s: SaleRow) => {
-  const payments = Array.isArray(s.payments)
-    ? s.payments.filter((payment: any) => payment?.kind !== 'balance_collection')
-    : s.payments;
-  return saleCash({ ...s, payments });
+  if (!Array.isArray(s.payments)) return saleCash(s);
+  // An empty filtered history is still authoritative: it means the sale has
+  // no original tender left in this list, not that legacy amountPaid is safe
+  // to fall back to. Otherwise a sale paid entirely through later collections
+  // would count those collections once here and again from the debt ledger.
+  const originalPayments = s.payments.filter((payment) => payment?.kind !== 'balance_collection');
+  const cash = originalPayments
+    .filter((payment) => payment.method === 'cash')
+    .reduce((total, payment) => total + n(payment.amount), 0);
+  return r2(Math.max(0, cash - n(s.changeDue)));
 };
 
 export function sumByMethod(sales: SaleRow[]): Record<string, number> {
