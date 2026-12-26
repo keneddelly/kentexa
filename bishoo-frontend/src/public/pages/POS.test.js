@@ -139,6 +139,7 @@ test('balance collection retry refreshes the sale after the server already commi
   fireEvent.click(screen.getByTestId('pos-pay'));
   fireEvent.change(screen.getByTestId('pos-amount-0'), { target: { value: '2000' } });
   fireEvent.click(screen.getByText('Atalipa akipokea mzigo'));
+  fireEvent.change(screen.getAllByLabelText('Jina la mteja')[0], { target: { value: 'Neema' } });
   fireEvent.change(screen.getAllByLabelText('Simu ya mteja')[0], { target: { value: '0712345678' } });
   fireEvent.click(screen.getByTestId('pos-confirm'));
   await screen.findByTestId('pos-receipt');
