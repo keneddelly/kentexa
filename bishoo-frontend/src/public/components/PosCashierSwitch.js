@@ -31,10 +31,10 @@ export default function PosCashierSwitch({ cashiers = [], current, online, openS
     if (setting) {
       setBusy(true);
       try {
-        await api.post(`/sales/pos/cashiers/${who.userId}/pin`, { pin: next });
-        const refreshed = await onPinSet?.();
+        const response = await api.post(`/sales/pos/cashiers/${who.userId}/pin`, { pin: next });
+        const refreshed = await onPinSet?.(response?.data);
         const saved = Array.isArray(refreshed) ? refreshed.find((c) => Number(c.userId) === Number(who.userId)) : null;
-        onPick({ userId: who.userId, name: who.name, pinProof: saved?.pinHash || null });
+        onPick({ userId: who.userId, name: who.name, pinProof: response?.data?.pinHash || saved?.pinHash || null });
       } catch (e) { setError(e?.response?.data?.message || 'PIN haikuwekwa. Jaribu tena.'); setPin(''); } finally { setBusy(false); }
       return;
     }

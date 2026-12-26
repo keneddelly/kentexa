@@ -103,7 +103,12 @@ export class PosCashierService {
       VALUES ($1::int, $2::int, $3::varchar, $4::varchar, $5::int, now())
       ON CONFLICT ("sellerId", "userId") DO UPDATE SET salt = EXCLUDED.salt, "pinHash" = EXCLUDED."pinHash", "setByUserId" = EXCLUDED."setByUserId", "updatedAt" = now()`,
       [sellerId, targetUserId, salt, hashPin(salt, p), actorId]);
-    return { userId: targetUserId, hasPin: true };
+    return {
+      userId: targetUserId,
+      hasPin: true,
+      // Only the cashier setting their own PIN receives this verifier.
+      ...(actorId === targetUserId ? { salt, pinHash: hashPin(salt, p) } : {}),
+    };
   }
 
   /** Records the cashier once. Idempotent retries must never replace the original cashier. */

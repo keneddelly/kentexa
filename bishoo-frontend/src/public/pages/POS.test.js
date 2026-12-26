@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import api from '../../api/api';
 import POS, { payTotals, receiptText, stockStop } from './POS';
-import { listQueue, enqueueSale, __resetPosOfflineForTests, saveCatalog, loadCatalog, takeFromCatalog, saveSession, saveSaleLocationOptions } from '../../utils/posOffline';
+import { listQueue, enqueueSale, __resetPosOfflineForTests, saveCatalog, loadCatalog, takeFromCatalog, saveSession, saveSaleLocationOptions, syncQueue, retryFailed } from '../../utils/posOffline';
 
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('../components/BackBar', () => ({ title }) => <div>{title}</div>);
@@ -324,4 +324,43 @@ test("a cashier's till reads the products of the profile the server names (owner
   await waitFor(() => expect(api.get).toHaveBeenCalledWith('/products/my/products', { params: { commerceProfileId: 3 } }));
   expect(await screen.findByText('Unauzia BiS')).toBeInTheDocument();
   expect(await screen.findByTestId('pos-product-1')).toBeInTheDocument();
+});
+
+
+test('cashier PIN rejection becomes actionable and refreshes proof only for the original cashier', async () => {
+  const clientSaleId = '4a2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f';
+  await enqueueSale({
+    clientSaleId, createdAt: new Date().toISOString(),
+    body: { clientSaleId, channel: 'local_pos', cashierUserId: 9, cashierPinProof: 'a'.repeat(64) },
+    userId: CTX.userId, accountRoleId: CTX.accountRoleId, scopeKey: '70:7:0:0:0',
+    summary: { total: 3200 },
+  });
+  const post = jest.fn().mockRejectedValue({
+    response: { status: 403, data: { message: 'PIN ya mhudumu si sahihi au imebadilishwa.' } },
+  });
+  const result = await syncQueue({ post, isSameTill: () => true });
+  expect(result.failed).toBe(1);
+  let queued = await listQueue();
+  expect(queued[0]).toMatchObject({ status: 'failed', body: { cashierUserId: 9, cashierPinProof: 'a'.repeat(64) } });
+  await expect(retryFailed(clientSaleId, { userId: 10, pinProof: 'b'.repeat(64) })).resolves.toBe(false);
+  await expect(retryFailed(clientSaleId, { userId: 9, pinProof: 'b'.repeat(64) })).resolves.toBe(true);
+  queued = await listQueue();
+  expect(queued[0]).toMatchObject({ status: 'waiting', body: { cashierUserId: 9, cashierPinProof: 'b'.repeat(64) } });
+});
+
+test('non-PIN 403 remains waiting for permission recovery', async () => {
+  const clientSaleId = '5a2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f';
+  await enqueueSale({
+    clientSaleId, createdAt: new Date().toISOString(),
+    body: { clientSaleId, channel: 'local_pos' },
+    userId: CTX.userId, accountRoleId: CTX.accountRoleId, scopeKey: '70:7:0:0:0',
+    summary: { total: 3200 },
+  });
+  const result = await syncQueue({
+    post: jest.fn().mockRejectedValue({ response: { status: 403, data: { message: 'POS permission required' } } }),
+    isSameTill: () => true,
+  });
+  expect(result.left).toBe(1);
+  expect(result.failed).toBe(0);
+  expect((await listQueue())[0].status).toBe('waiting');
 });

@@ -179,13 +179,17 @@ export async function syncQueue({ post, isSameTill }) {
       out.results.push({ clientSaleId: entry.clientSaleId, sale: res?.data ?? null });
     } catch (err) {
       const status = err?.response?.status;
-      if (!status || status === 401 || status === 403 || status === 408 || status === 429 || status >= 500) {
+      const m = err?.response?.data?.message;
+      const message = Array.isArray(m) ? m.join(', ') : String(m || '');
+      const cashierPinRejected = status === 403 &&
+        /PIN ya mhudumu si sahihi au imebadilishwa|Thibitisha PIN ya mhudumu/i.test(message);
+      if (!status || status === 401 || (status === 403 && !cashierPinRejected) ||
+          status === 408 || status === 429 || status >= 500) {
         out.stoppedOffline = !status;
         out.left += 1;
         break;
       }
-      const m = err?.response?.data?.message;
-      await put('queue', entry.clientSaleId, { ...entry, status: 'failed', error: Array.isArray(m) ? m.join(', ') : (m || 'Imekataliwa') });
+      await put('queue', entry.clientSaleId, { ...entry, status: 'failed', error: message || 'Imekataliwa' });
       out.failed += 1;
     }
   }
@@ -194,10 +198,20 @@ export async function syncQueue({ post, isSameTill }) {
   return out;
 }
 /** Re-open a rejected sale for an explicit cashier retry after resolving its cause. */
-export async function retryFailed(clientSaleId) {
+export async function retryFailed(clientSaleId, replacementCashier = null) {
   const entry = await get('queue', clientSaleId);
   if (!entry || entry.status !== 'failed') return false;
-  await put('queue', clientSaleId, { ...entry, status: 'waiting', error: null, retriedAt: new Date().toISOString() });
+  const pinFailure = /PIN ya mhudumu si sahihi au imebadilishwa|Thibitisha PIN ya mhudumu/i.test(String(entry.error || ''));
+  let body = entry.body;
+  if (pinFailure) {
+    const originalCashierId = Number(entry.body?.cashierUserId);
+    const replacementId = Number(replacementCashier?.userId);
+    const proof = typeof replacementCashier?.pinProof === 'string' ? replacementCashier.pinProof : '';
+    if (!Number.isSafeInteger(originalCashierId) || originalCashierId <= 0 ||
+        replacementId !== originalCashierId || !/^[0-9a-f]{64}$/i.test(proof)) return false;
+    body = { ...entry.body, cashierPinProof: proof };
+  }
+  await put('queue', clientSaleId, { ...entry, body, status: 'waiting', error: null, retriedAt: new Date().toISOString() });
   return true;
 }
 export async function dropFailed(clientSaleId) { await del('queue', clientSaleId); }

@@ -233,17 +233,27 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const [stockLocationId, setStockLocationId] = useState('');
   const managedProductIds = saleLocationOptions.managedProductIds || [];
   const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
-  const refreshCashiers = useCallback(() => Promise.resolve(api.get('/sales/pos/cashiers')).then((r) => {
+  const refreshCashiers = useCallback((updatedVerifier) => Promise.resolve(api.get('/sales/pos/cashiers')).then((r) => {
     const incoming = Array.isArray(r?.data?.cashiers) ? r.data.cashiers : [];
     const cached = loadCashiers(saleLocationScopeKey);
     const byId = new Map(cached.map((c) => [Number(c.userId), c]));
     const list = incoming.map((c) => {
       const prior = byId.get(Number(c.userId));
+      if (updatedVerifier?.pinHash && Number(updatedVerifier.userId) === Number(c.userId)) {
+        return { ...c, salt: updatedVerifier.salt, pinHash: updatedVerifier.pinHash };
+      }
       return c.pinHash ? c : { ...c, salt: prior?.salt ?? null, pinHash: prior?.pinHash ?? null };
     });
     setCashiers(list); saveCashiers(saleLocationScopeKey, list);
     return list;
-  }).catch(() => loadCashiers(saleLocationScopeKey)), [saleLocationScopeKey]);
+  }).catch(() => {
+    const cached = loadCashiers(saleLocationScopeKey);
+    if (!updatedVerifier?.pinHash) return cached;
+    const list = cached.map((c) => Number(c.userId) === Number(updatedVerifier.userId)
+      ? { ...c, salt: updatedVerifier.salt, pinHash: updatedVerifier.pinHash } : c);
+    setCashiers(list); saveCashiers(saleLocationScopeKey, list);
+    return list;
+  }), [saleLocationScopeKey]);
   // One click to the till (owner 2026-11-03): address /pos and the "KenteXa POS" install.
   useEffect(() => enterPosApp(), []);
   useEffect(() => { if (online && !offlineBoot) refreshCashiers(); }, [online, offlineBoot, refreshCashiers]);
@@ -647,11 +657,21 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
         <div className="pos-no-print" style={{ margin: '10px 16px 0', padding: 12, borderRadius: 12, background: '#fef2f2', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {queue.failed.map((f) => (
             <div key={f.clientSaleId} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
-              <span style={{ flex: 1 }}>{tzs(f.summary?.total)} · {new Date(f.createdAt).toLocaleString('sw-TZ')} · {f.error}</span>
-              <button type="button" style={pill} disabled={!online || offlineBoot} onClick={async () => {
-                const reopened = await retryFailed(f.clientSaleId);
-                if (reopened) await sendQueue();
-              }}>Jaribu tena</button>
+              <span style={{ flex: 1 }}>{tzs(f.summary?.total)} · {new Date(f.createdAt).toLocaleString('sw-TZ')} · {f.error}
+                {/PIN ya mhudumu si sahihi au imebadilishwa|Thibitisha PIN ya mhudumu/i.test(String(f.error || '')) &&
+                  <strong style={{ display: 'block', marginTop: 4 }}>Chagua mhudumu huyu tena na ingiza PIN yake ya sasa kabla ya kujaribu tena.</strong>}
+              </span>
+              <button type="button" style={pill}
+                disabled={!online || offlineBoot || (
+                  /PIN ya mhudumu si sahihi au imebadilishwa|Thibitisha PIN ya mhudumu/i.test(String(f.error || '')) &&
+                  (Number(onDuty?.userId) !== Number(f.body?.cashierUserId) || !onDuty?.pinProof)
+                )}
+                onClick={async () => {
+                  const pinFailure = /PIN ya mhudumu si sahihi au imebadilishwa|Thibitisha PIN ya mhudumu/i.test(String(f.error || ''));
+                  const replacement = pinFailure ? { userId: onDuty.userId, pinProof: onDuty.pinProof } : null;
+                  const reopened = await retryFailed(f.clientSaleId, replacement);
+                  if (reopened) await sendQueue();
+                }}>Jaribu tena</button>
               <button type="button" style={pill} onClick={async () => { await dropFailed(f.clientSaleId); refreshQueue(); }}>Ondoa</button>
             </div>
           ))}

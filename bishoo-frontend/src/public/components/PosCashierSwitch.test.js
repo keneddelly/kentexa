@@ -25,9 +25,10 @@ test('Badilisha mhudumu: the cashier picks their name and types the PIN, also of
 
 test('a wrong PIN is refused; a cashier without a PIN sets one online', async () => {
   pinMatches.mockResolvedValue(false);
-  api.post.mockResolvedValue({ data: { hasPin: true } });
+  api.post.mockResolvedValue({ data: { hasPin: true, userId: 2, salt: 'new-salt', pinHash: 'c'.repeat(64) } });
   const onPick = jest.fn();
-  render(<PosCashierSwitch cashiers={cashiers} online onPick={onPick} onClose={jest.fn()} onPinSet={jest.fn()} openShiftWarning current={{ userId: 1, name: 'Asha' }} onCloseShiftFirst={jest.fn()} />);
+  const onPinSet = jest.fn(async (verifier) => [{ userId: 2, name: 'Juma', salt: verifier.salt, pinHash: verifier.pinHash }]);
+  render(<PosCashierSwitch cashiers={cashiers} online onPick={onPick} onClose={jest.fn()} onPinSet={onPinSet} openShiftWarning current={{ userId: 1, name: 'Asha' }} onCloseShiftFirst={jest.fn()} />);
   expect(screen.getByText(/Zamu ya Asha bado iko wazi/)).toBeInTheDocument();
   fireEvent.click(screen.getByTestId('cashier-1'));
   for (const d of ['9', '9', '9', '9']) await act(async () => { fireEvent.click(screen.getByTestId(`pin-${d}`)); });
@@ -37,5 +38,6 @@ test('a wrong PIN is refused; a cashier without a PIN sets one online', async ()
   fireEvent.click(screen.getByTestId('cashier-2'));
   for (const d of ['4', '3', '2', '1']) await act(async () => { fireEvent.click(screen.getByTestId(`pin-${d}`)); });
   expect(api.post).toHaveBeenCalledWith('/sales/pos/cashiers/2/pin', { pin: '4321' });
-  expect(onPick).toHaveBeenCalledWith({ userId: 2, name: 'Juma', pinProof: null });
+  expect(onPinSet).toHaveBeenCalledWith({ hasPin: true, userId: 2, salt: 'new-salt', pinHash: 'c'.repeat(64) });
+  expect(onPick).toHaveBeenCalledWith({ userId: 2, name: 'Juma', pinProof: 'c'.repeat(64) });
 });

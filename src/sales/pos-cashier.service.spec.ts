@@ -79,3 +79,17 @@ describe('PosCashierService.onDuty', () => {
     await expect(service.onDuty(1, 2, 9)).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
+
+
+describe('PosCashierService.setPin verifier refresh', () => {
+  it('returns the new verifier to a cashier setting their own PIN', async () => {
+    const db = { query: jest.fn()
+      .mockResolvedValueOnce([{ ok: true }])
+      .mockResolvedValueOnce([{ ok: true }])
+      .mockResolvedValueOnce([]) };
+    const service = new PosCashierService(db as any);
+    const result = await service.setPin(1, 9, false, 9, '1234');
+    expect(result).toMatchObject({ userId: 9, hasPin: true, salt: expect.any(String), pinHash: expect.any(String) });
+    expect(result.pinHash).toBe(hashPin(result.salt, '1234'));
+  });
+});
