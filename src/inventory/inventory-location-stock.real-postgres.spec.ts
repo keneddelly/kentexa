@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import { getB5BTestConnectionConfig, resetB5BTestSchema } from '../business/b5b-closure-test-db';
-import { AddPosLocationBootstrap1800006000000 } from '../database/migrations/1800006000000-AddPosLocationBootstrap';
+import { AddPosLocationBootstrap1800006500000 } from '../database/migrations/1800006500000-AddPosLocationBootstrap';
 import { ConfigurePosOnlineFulfilmentLocation1800009000000 } from '../database/migrations/1800009000000-ConfigurePosOnlineFulfilmentLocation';
 import { InventoryService } from './inventory.service';
 import { InventoryMovementReason } from './entities/inventory-movement.entity';
@@ -60,7 +60,7 @@ suite('POS Gate D online fulfilment stock deduction: real PostgreSQL', () => {
     )`);
     const runner = ds.createQueryRunner();
     try {
-      await new AddPosLocationBootstrap1800006000000().up(runner);
+      await new AddPosLocationBootstrap1800006500000().up(runner);
       await new ConfigurePosOnlineFulfilmentLocation1800009000000().up(runner);
     } finally { await runner.release(); }
     inventory = new InventoryService(ds);
