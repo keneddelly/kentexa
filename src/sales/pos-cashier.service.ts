@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { DataSource } from 'typeorm';
 
 /**
@@ -35,7 +35,7 @@ export class PosCashierService {
   }
 
   /** The owner first, then active team members with the POS permission (with their PIN hash when set). */
-  async list(sellerId: number) {
+  async list(sellerId: number, includePinVerifiers = false) {
     const ready = await this.tablesReady();
     const rows: any[] = await this.db.query(`
       SELECT u.id AS "userId", u.name, u.phone, true AS owner
@@ -51,7 +51,8 @@ export class PosCashierService {
       ready,
       cashiers: rows.map((r) => {
         const p = byUser.get(Number(r.userId));
-        return { userId: Number(r.userId), name: r.name || r.phone || 'Mhudumu', owner: !!r.owner, hasPin: !!p, salt: p?.salt ?? null, pinHash: p?.pinHash ?? null };
+        return { userId: Number(r.userId), name: r.name || r.phone || 'Mhudumu', owner: !!r.owner, hasPin: !!p,
+          ...(includePinVerifiers ? { salt: p?.salt ?? null, pinHash: p?.pinHash ?? null } : {}) };
       }),
     };
   }
@@ -65,11 +66,28 @@ export class PosCashierService {
   }
 
   /** The cashier on duty a request names, or the caller when none is named; anyone else is refused. */
-  async onDuty(sellerId: number, callerId: number, requested: unknown): Promise<number> {
-    const id = Number(requested);
-    if (requested == null || requested === '' || !Number.isFinite(id)) return callerId;
-    if (id === callerId || (await this.isCashier(sellerId, id))) return id;
-    throw new ForbiddenException(PIN_TEXT.notCashier);
+  async onDuty(sellerId: number, callerId: number, requested: unknown, pinProof?: unknown): Promise<number> {
+    if (requested == null || requested === '') return callerId;
+    const validNumber = typeof requested === 'number' && Number.isSafeInteger(requested);
+    const validText = typeof requested === 'string' && /^[1-9]\d*$/.test(requested.trim());
+    const id = validNumber ? requested as number : validText ? Number((requested as string).trim()) : NaN;
+    if (!Number.isSafeInteger(id) || id <= 0) throw new BadRequestException('Kitambulisho cha mhudumu si sahihi.');
+    if (id === callerId) return id;
+    if (!(await this.isCashier(sellerId, id))) throw new ForbiddenException(PIN_TEXT.notCashier);
+    const proof = typeof pinProof === 'string' ? pinProof.trim().toLowerCase() : '';
+    if (!/^[0-9a-f]{64}$/.test(proof) || !(await this.tablesReady())) {
+      throw new ForbiddenException('Thibitisha PIN ya mhudumu kabla ya kutumia jina lake.');
+    }
+    const [stored] = await this.db.query(
+      `SELECT "pinHash" FROM public.pos_cashier_pin WHERE "sellerId"=$1::int AND "userId"=$2::int`,
+      [sellerId, id],
+    );
+    const expected = String(stored?.pinHash ?? '').trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(expected) ||
+        !timingSafeEqual(Buffer.from(proof, 'hex'), Buffer.from(expected, 'hex'))) {
+      throw new ForbiddenException('PIN ya mhudumu si sahihi au imebadilishwa.');
+    }
+    return id;
   }
 
   /** The owner (or a team member allowed to manage the team) sets a cashier's PIN; a cashier may set their own. */
@@ -85,12 +103,21 @@ export class PosCashierService {
       VALUES ($1::int, $2::int, $3::varchar, $4::varchar, $5::int, now())
       ON CONFLICT ("sellerId", "userId") DO UPDATE SET salt = EXCLUDED.salt, "pinHash" = EXCLUDED."pinHash", "setByUserId" = EXCLUDED."setByUserId", "updatedAt" = now()`,
       [sellerId, targetUserId, salt, hashPin(salt, p), actorId]);
-    return { userId: targetUserId, hasPin: true };
+    return {
+      userId: targetUserId,
+      hasPin: true,
+      // Only the cashier setting their own PIN receives this verifier.
+      ...(actorId === targetUserId ? { salt, pinHash: hashPin(salt, p) } : {}),
+    };
   }
 
-  /** Puts the cashier on duty on a sale just saved (after the migration). Never fails the sale. */
-  async stamp(saleId: number, cashierUserId: number | null) {
-    if (!cashierUserId || !(await this.tablesReady())) return;
-    await this.db.query(`UPDATE public.sale SET "cashierUserId" = $2::int WHERE id = $1::int`, [saleId, cashierUserId]).catch(() => undefined);
+  /** Records the cashier once. Idempotent retries must never replace the original cashier. */
+  async stamp(saleId: number, cashierUserId: number) {
+    if (!Number.isSafeInteger(saleId) || saleId <= 0 || !Number.isSafeInteger(cashierUserId) || cashierUserId <= 0 || !(await this.tablesReady())) return;
+    try {
+      await this.db.query(`UPDATE public.sale SET "cashierUserId" = $2::int WHERE id = $1::int AND "cashierUserId" IS NULL`, [saleId, cashierUserId]);
+    } catch {
+      // Attribution is best-effort and must never break an otherwise successful POS sale.
+    }
   }
 }

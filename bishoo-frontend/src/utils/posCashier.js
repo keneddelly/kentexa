@@ -6,17 +6,27 @@
 const LIST_KEY = 'kentexa_pos_cashiers';
 const DUTY_KEY = 'kentexa_pos_on_duty';
 
-export function saveCashiers(ownerUserId, cashiers) {
-  try { localStorage.setItem(LIST_KEY, JSON.stringify({ ownerUserId, cashiers, savedAt: new Date().toISOString() })); } catch { /* private mode */ }
+export function saveCashiers(scopeKey, cashiers) {
+  try { localStorage.setItem(LIST_KEY, JSON.stringify({ scopeKey: scopeKey ?? null, cashiers, savedAt: new Date().toISOString() })); } catch { /* private mode */ }
 }
-export function loadCashiers() {
-  try { return JSON.parse(localStorage.getItem(LIST_KEY) || 'null')?.cashiers || []; } catch { return []; }
+export function loadCashiers(scopeKey) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LIST_KEY) || 'null');
+    if (scopeKey != null && saved?.scopeKey !== scopeKey) return [];
+    return saved?.cashiers || [];
+  } catch { return []; }
 }
-export function saveOnDuty(cashier) {
-  try { if (cashier) localStorage.setItem(DUTY_KEY, JSON.stringify({ userId: cashier.userId, name: cashier.name })); else localStorage.removeItem(DUTY_KEY); } catch { /* private mode */ }
+export function saveOnDuty(scopeKey, cashier) {
+  try {
+    if (cashier) localStorage.setItem(DUTY_KEY, JSON.stringify({ scopeKey: scopeKey ?? null, userId: cashier.userId, name: cashier.name, pinProof: cashier.pinProof || null }));
+    else localStorage.removeItem(DUTY_KEY);
+  } catch { /* private mode */ }
 }
-export function loadOnDuty() {
-  try { return JSON.parse(localStorage.getItem(DUTY_KEY) || 'null'); } catch { return null; }
+export function loadOnDuty(scopeKey) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DUTY_KEY) || 'null');
+    return saved?.scopeKey === (scopeKey ?? null) ? saved : null;
+  } catch { return null; }
 }
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');

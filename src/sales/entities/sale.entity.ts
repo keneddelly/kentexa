@@ -61,6 +61,15 @@ export class Sale {
   @Column({ type: 'enum', enum: SaleChannel })
   channel: SaleChannel;
 
+  // Offline POS identity and original sale time are persisted by the POS
+  // foundation migration. They must be mapped here so TypeORM hydrates them
+  // when a sale is loaded for idempotency and exact stock reversal.
+  @Column({ type: 'varchar', nullable: true })
+  clientSaleId: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  soldAt: Date | null;
+
   @Column({ unique: true })
   receiptNumber: string;
 
@@ -97,6 +106,11 @@ export class Sale {
 
   @Column('decimal', { precision: 12, scale: 2 })
   amountPaid: number;
+
+  // Tender history, including later COD/credit balance collections.
+  // The column is introduced by migration 1793600000000.
+  @Column({ type: 'jsonb', nullable: true })
+  payments: Array<{ method: string; amount: number; reference: string | null; kind?: string }> | null;
 
   @Column('decimal', { precision: 12, scale: 2, default: 0 })
   changeDue: number;
