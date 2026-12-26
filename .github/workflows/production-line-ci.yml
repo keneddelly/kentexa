@@ -24,6 +24,7 @@ on:
   push:
     branches:
       - worktree-service-provider-profiles
+      - feature/pos-location-bootstrap-reconciliation
   workflow_dispatch:
 
 permissions:
