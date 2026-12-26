@@ -472,6 +472,9 @@ export class SalesService {
            FROM public.parcel p JOIN public."order" o ON o.id = p."orderId"
           WHERE p."saleId" = $1 AND o.source::text = 'seller_shipment' AND o.status::text <> 'cancelled'
           ORDER BY p.id DESC LIMIT 1 FOR UPDATE OF o`, [sale.id]));
+      if (linked && linked.paymentMethod === 'cod' && linked.codBalanceCollected) {
+        throw new ConflictException('Salio la mzigo huu tayari limepokelewa. Hakuna malipo mengine yanayohitajika.');
+      }
       const linkedOpen = linked && linked.paymentMethod === 'cod' && !linked.codBalanceCollected;
       if (linkedOpen && (linked.officeHandles || await agentHoldsDelivery(em, Number(linked.id)))) {
         throw new BadRequestException('Mzigo huu unapelekwa na KenteXa: wakala au ofisi atapokea pesa kwa mteja.');
