@@ -30,6 +30,26 @@ describe('PosDayService historical cost reporting', () => {
     expect(saleCashForShift(sale)).toBe(0);
   });
 
+  it('keeps cash from a voided sale in the drawer snapshot until a refund is recorded as an expense', async () => {
+    const query = jest.fn(async () => []);
+    const service: any = new PosDayService({ query } as any);
+    const salesOf = jest.fn(async (_seller: number, _scope: any, _extra: string, _params: any[], includeVoided: boolean) => {
+      expect(includeVoided).toBe(true);
+      return [{
+        id: 9, total: 100, paymentMethod: 'cash', amountPaid: 100,
+        changeDue: 0, balanceDue: 0, payments: [{ method: 'cash', amount: 100 }],
+      }];
+    });
+    service.salesOf = salesOf;
+    service.cashierCol = jest.fn(async () => 's."createdByUserId"');
+    service.stock = { shiftCash: jest.fn(async () => ({ debtIn: 0, supplierOut: 0 })) };
+    await service.shiftParts(1, 7, { id: 4, openedAt: new Date('2026-12-26T07:00:00Z') });
+    expect(salesOf).toHaveBeenCalledWith(
+      1, undefined, expect.stringContaining('createdByUserId'),
+      [7, expect.any(Date)], true,
+    );
+  });
+
   it('counts balance collection cash once through the debt ledger, not twice through sale cash', () => {
     const sale = {
       total: 100, paymentMethod: 'cash', amountPaid: 100, changeDue: 0, balanceDue: 0,
