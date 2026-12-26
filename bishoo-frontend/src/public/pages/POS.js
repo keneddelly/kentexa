@@ -243,7 +243,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
     });
     setCashiers(list); saveCashiers(saleLocationScopeKey, list);
     return list;
-  }).catch(() => loadCashiers()), [activeContext?.userId]);
+  }).catch(() => loadCashiers(saleLocationScopeKey)), [saleLocationScopeKey]);
   // One click to the till (owner 2026-11-03): address /pos and the "KenteXa POS" install.
   useEffect(() => enterPosApp(), []);
   useEffect(() => { if (online && !offlineBoot) refreshCashiers(); }, [online, offlineBoot, refreshCashiers]);
