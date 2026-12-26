@@ -32,6 +32,14 @@ export function saleByMethod(s: SaleRow): Record<string, number> {
 /** Cash that went into the drawer for one sale. */
 export const saleCash = (s: SaleRow) => saleByMethod(s).cash || 0;
 
+/** Cash for a shift sale, excluding balance collections separately recorded in the debt ledger. */
+export const saleCashForShift = (s: SaleRow) => {
+  const payments = Array.isArray(s.payments)
+    ? s.payments.filter((payment: any) => payment?.kind !== 'balance_collection')
+    : s.payments;
+  return saleCash({ ...s, payments });
+};
+
 export function sumByMethod(sales: SaleRow[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const s of sales) for (const [m, a] of Object.entries(saleByMethod(s))) out[m] = r2((out[m] || 0) + a);

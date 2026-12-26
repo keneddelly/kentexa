@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Optional } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { Product } from '../products/entities/products.entity';
 import {
@@ -126,6 +126,120 @@ export class InventoryService {
     // that was never committed.
     if (!opts.manager && soldOut) await this.sendRestockNotice(productId);
     return { ...result, soldOut };
+  }
+
+  /**
+   * Atomic location-aware stock mutation. Used by marketplace order creation
+   * only after a product is explicitly activated and its online fulfilment
+   * location has been selected. The caller supplies the order transaction.
+   */
+  async adjustStockAtLocationWithMovement(
+    productId: number,
+    delta: number,
+    reason: InventoryMovementReason,
+    stockLocationId: number,
+    workspaceId: number,
+    opts: {
+      referenceType: 'order' | 'sale';
+      referenceId: number;
+      note?: string | null;
+      userId?: number | null;
+      manager: EntityManager;
+      allowAnyActiveLocation?: boolean;
+    },
+  ): Promise<{ product: Product; movement: InventoryMovement; soldOut: boolean }> {
+    if (!opts?.manager) throw new BadRequestException('Location stock changes require an active transaction.');
+    if (!Number.isSafeInteger(productId) || productId <= 0 || !Number.isSafeInteger(stockLocationId) ||
+      stockLocationId <= 0 || !Number.isSafeInteger(workspaceId) || workspaceId <= 0 ||
+      !Number.isSafeInteger(delta) || delta === 0) {
+      throw new BadRequestException('Invalid location stock movement.');
+    }
+    const manager = opts.manager;
+    const [product] = await manager.query(`
+      SELECT id,name,stock,"sellerId","workspaceId","isAvailable"
+        FROM public.product WHERE id=$1::int FOR UPDATE
+    `, [productId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
+    if (!product) throw new NotFoundException('Product not found.');
+    if (Number(product.workspaceId) !== workspaceId) {
+      throw new ForbiddenException('Product does not belong to the authenticated workspace.');
+    }
+    const [location] = await manager.query(`
+      SELECT l.id FROM public.pos_stock_location l
+      JOIN public.pos_outlet o ON o.id=l."outletId"
+      WHERE l.id=$1::int AND l.status='active' AND o.status='active' AND o."workspaceId"=$2::int
+      FOR UPDATE OF l,o
+    `, [stockLocationId, workspaceId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
+    if (!location) throw new ForbiddenException('Online fulfilment location is not active in the authenticated workspace.');
+    const [configuration] = await manager.query(`
+      SELECT status,"workspaceId","onlineFulfilmentLocationId"
+        FROM public.pos_product_stock_configuration
+       WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
+    `, [productId, workspaceId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
+    if (configuration?.status !== 'active' ||
+      (!opts.allowAnyActiveLocation && Number(configuration.onlineFulfilmentLocationId) !== stockLocationId)) {
+      throw new ConflictException('Product does not have this active online fulfilment location.');
+    }
+
+    const [totals] = await manager.query(`
+      SELECT COALESCE(SUM(b.quantity),0)::int AS "locationTotal",
+             COUNT(*) FILTER (WHERE l.status <> 'active' OR o.status <> 'active'
+               OR o."workspaceId" <> $2::int)::int AS "invalidLocationCount"
+        FROM public.pos_stock_balance b
+        JOIN public.pos_stock_location l ON l.id=b."stockLocationId"
+        JOIN public.pos_outlet o ON o.id=l."outletId"
+       WHERE b."productId"=$1::int
+    `, [productId, workspaceId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
+    const currentStock = Number(product.stock);
+    if (Number(totals?.locationTotal ?? 0) !== currentStock || Number(totals?.invalidLocationCount ?? 0) !== 0) {
+      throw new ConflictException('Product stock and location balances are not reconciled.');
+    }
+
+    const [balance] = await manager.query(`
+      SELECT id,quantity FROM public.pos_stock_balance
+       WHERE "productId"=$1::int AND "stockLocationId"=$2::int FOR UPDATE
+    `, [productId, stockLocationId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
+    if (!balance) throw new ConflictException('Online fulfilment location has no product stock balance.');
+    const nextProductStock = currentStock + delta;
+    const nextLocationBalance = Number(balance.quantity) + delta;
+    if (!Number.isSafeInteger(nextProductStock) || nextProductStock < 0 || nextProductStock > 2_147_483_647 ||
+      !Number.isSafeInteger(nextLocationBalance) || nextLocationBalance < 0 || nextLocationBalance > 2_147_483_647) {
+      const locationLabel = opts.allowAnyActiveLocation ? 'selected POS stock location' : 'online fulfilment location';
+      throw new BadRequestException(
+        delta < 0 ? `Insufficient stock at the ${locationLabel} — have ${Number(balance.quantity)}, need ${-delta}`
+          : 'Location stock would exceed the supported range.',
+      );
+    }
+    await manager.query(`
+      UPDATE public.product SET stock=$2::int,
+        "isAvailable"=CASE WHEN $2::int <= 0 THEN false ELSE "isAvailable" END,
+        "updatedAt"=now()
+       WHERE id=$1::int
+    `, [productId, nextProductStock]);
+    await manager.query(`
+      UPDATE public.pos_stock_balance SET quantity=$2::int,"updatedAt"=now() WHERE id=$1::int
+    `, [Number(balance.id), nextLocationBalance]);
+    const [movement] = await manager.query(`
+      INSERT INTO public.inventory_movement
+        ("productId",delta,reason,"referenceType","referenceId","stockLocationId",
+         "locationBalanceAfter","balanceAfter",note,"createdByUserId")
+      VALUES ($1::int,$2::int,$3,$4::varchar,$5::int,$6::int,$7::int,$8::int,$9::varchar,$10::int)
+      RETURNING id
+    `, [productId, delta, reason, opts.referenceType, opts.referenceId, stockLocationId,
+      nextLocationBalance, nextProductStock, opts.note ?? null, opts.userId ?? null]);
+    const updatedProduct = {
+      ...product,
+      stock: nextProductStock,
+      isAvailable: nextProductStock <= 0 ? false : product.isAvailable,
+    } as Product;
+    const savedMovement = {
+      id: Number(movement.id), productId, delta, reason,
+      referenceType: opts.referenceType, referenceId: opts.referenceId,
+      stockLocationId, locationBalanceAfter: nextLocationBalance,
+      balanceAfter: nextProductStock, note: opts.note ?? null,
+      createdByUserId: opts.userId ?? null,
+    } as InventoryMovement;
+    const soldOut = currentStock > 0 && nextProductStock <= 0;
+    return { product: updatedProduct, movement: savedMovement, soldOut };
   }
 
   /** Notify only after the transaction that depleted stock has committed. */

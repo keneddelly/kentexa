@@ -10,7 +10,7 @@ import { DataSource, Repository, Between, MoreThanOrEqual, IsNull } from 'typeor
 import { Sale, SaleChannel, SalePaymentMethod, SaleStatus } from './entities/sale.entity';
 import { SaleItem } from './entities/sale-item.entity';
 import { Product } from '../products/entities/products.entity';
-import { Order, OrderSource, OrderStatus } from '../orders/entities/order.entity';
+import { Order, OrderSource, OrderStatus, PaymentStatus } from '../orders/entities/order.entity';
 import { User } from '../users/entities/user.entity';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { SellerScope, assertResourceInBusinessScope, workspacePartition } from '../business/seller-scope.service';
@@ -18,6 +18,7 @@ import { ownershipFlag } from '../ownership/ownership-feature-flags.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { InventoryMovementReason } from '../inventory/entities/inventory-movement.entity';
 import { InvoicesService } from '../invoices/invoices.service';
+import { lockPosCashierShift } from './pos-shift-lock';
 import { SmsService } from '../sms/sms.service';
 import { GrowthInviteService, InviteContext } from '../sms/growth-invite.service';
 import { COD_MESSAGES } from '../super-agents/cod-sms';
@@ -38,16 +39,30 @@ const CLIENT_SALE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]
  * A split payment, checked: each part a known method and a positive amount. The sale's
  * paymentMethod is the largest part; amountPaid is the sum. Null when none was sent.
  */
+const MAX_SALE_AMOUNT = 9_999_999_999.99;
+// Convert decimal currency to integer cents without losing half-cent ties to
+// binary floating-point representation (for example, 10.005 * 100).
+const toCents = (amount: number): number => {
+  const scaled = amount * 100;
+  return Math.round(scaled + Number.EPSILON * Math.abs(scaled));
+};
+
 export function normalizePayments(raw: unknown): { method: string; amount: number; reference: string | null }[] | null {
   if (raw == null) return null;
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > 6) throw new BadRequestException(POS_MESSAGES.badPayments);
-  return raw.map((p: any) => {
+  const normalized = raw.map((p: any) => {
     const method = String(p?.method || '');
     const amount = Math.round(Number(p?.amount) * 100) / 100;
-    if (!PAY_METHODS.includes(method) || !Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_MESSAGES.badPayments);
+    if (!PAY_METHODS.includes(method) || !Number.isFinite(amount) || amount <= 0 || amount > MAX_SALE_AMOUNT) {
+      throw new BadRequestException(POS_MESSAGES.badPayments);
+    }
     const reference = typeof p?.reference === 'string' && p.reference.trim() ? p.reference.trim().slice(0, 60) : null;
     return { method, amount, reference };
   });
+  const total = Math.round(normalized.reduce((sum, part) => sum + part.amount, 0) * 100) / 100;
+  // sale.amountPaid is numeric(12,2); reject overflow before the database write.
+  if (!Number.isFinite(total) || total > MAX_SALE_AMOUNT) throw new BadRequestException(POS_MESSAGES.badPayments);
+  return normalized;
 }
 
 @Injectable()
@@ -110,7 +125,18 @@ export class SalesService {
     }
 
     // POS part 1: offline id, split payment, credit ("Deni"), the real time of an offline sale.
-    const clientSaleId = typeof dto.clientSaleId === 'string' && CLIENT_SALE_ID.test(dto.clientSaleId) ? dto.clientSaleId.toLowerCase() : null;
+    const clientSaleIdProvided = dto.clientSaleId != null && String(dto.clientSaleId).trim() !== '';
+    if (clientSaleIdProvided &&
+        (typeof dto.clientSaleId !== 'string' || !CLIENT_SALE_ID.test(dto.clientSaleId))) {
+      throw new BadRequestException('Kitambulisho cha mauzo ya POS si sahihi.');
+    }
+    const clientSaleId = clientSaleIdProvided ? dto.clientSaleId!.toLowerCase() : null;
+    if (dto.soldAt && !clientSaleId) {
+      throw new BadRequestException('Mauzo ya nje ya mtandao yanahitaji kitambulisho cha kipekee cha POS.');
+    }
+    if ((clientSaleId || dto.soldAt) && dto.channel !== SaleChannel.LOCAL_POS) {
+      throw new BadRequestException('Kitambulisho na muda wa mauzo ya POS vinatumika kwa mauzo ya POS pekee.');
+    }
     const payments = normalizePayments(dto.payments);
     const credit = !!dto.credit;
     let soldAt: Date | null = null;
@@ -142,10 +168,38 @@ export class SalesService {
     const depletedProductIds = new Set<number>();
     try {
     saved = await this.dataSource.transaction(async (manager) => {
+      // Serialize local POS sale commits with cashier shift closing. The lock key
+      // is intentionally seller + cashier (not workspace): one cashier's drawer
+      // must have a single ordered boundary even if they switch business scope.
+      // A sale that gets this lock first commits before closeShift calculates the
+      // drawer; a close that gets it first commits before a later sale can proceed.
+      if (dto.channel === SaleChannel.LOCAL_POS) {
+        await lockPosCashierShift(manager, sellerId, cashierId);
+        // A cashier may continue using POS without shifts in legacy shops,
+        // but once a shift has been opened and closed, later sales must wait
+        // for a new shift. Otherwise they would be absent from the closed
+        // drawer snapshot even though the sale itself was accepted.
+        const [shiftTable] = await manager.query(
+          `SELECT to_regclass('public.pos_shift') IS NOT NULL AS ok`,
+        );
+        if (shiftTable?.ok) {
+          const [latestShift] = await manager.query(
+            `SELECT id, status FROM public.pos_shift
+              WHERE "sellerId" = $1::int
+                AND "openedByUserId" = $2::int
+                AND "workspaceId" IS NOT DISTINCT FROM $3::int
+              ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+            [sellerId, cashierId, scope?.workspaceId ?? null],
+          );
+          if (latestShift?.status === 'closed') {
+            throw new BadRequestException('Cashier shift is closed. Open a new shift before recording another POS sale.');
+          }
+        }
+      }
       const productRepo = manager.getRepository(Product);
       const saleRepo = manager.getRepository(Sale);
 
-      let subtotal = 0;
+      let subtotalCents = 0;
       const items: SaleItem[] = [];
       // A team member (cashier) sells for the owner's business: the sale belongs to the business
       // the products belong to, so the owner sees it in that business (owner 2026-11-03).
@@ -166,10 +220,28 @@ export class SalesService {
           throw new BadRequestException(`"${product.name}" is not available for local shop sale`);
         }
 
-        const unitPrice = line.unitPrice ?? Number(product.displayPrice);
-        const lineDiscount = line.lineDiscount || 0;
-        const lineTotal = unitPrice * line.quantity - lineDiscount;
-        subtotal += unitPrice * line.quantity;
+        const rawUnitPrice = line.unitPrice ?? Number(product.displayPrice);
+        const rawLineDiscount = line.lineDiscount ?? 0;
+        if (!Number.isFinite(rawUnitPrice) || rawUnitPrice < 0 || rawUnitPrice > MAX_SALE_AMOUNT ||
+            !Number.isFinite(rawLineDiscount) || rawLineDiscount < 0 || rawLineDiscount > MAX_SALE_AMOUNT ||
+            !Number.isFinite(line.quantity) || line.quantity < 1) {
+          throw new BadRequestException('Invalid sale price, quantity or discount.');
+        }
+        const unitPriceCents = toCents(rawUnitPrice);
+        const lineDiscountCents = toCents(rawLineDiscount);
+        const grossLineCents = Math.round(unitPriceCents * line.quantity);
+        if (!Number.isSafeInteger(grossLineCents) || grossLineCents > MAX_SALE_AMOUNT * 100 ||
+            lineDiscountCents > grossLineCents) {
+          throw new BadRequestException('Line discount cannot exceed the line value.');
+        }
+        const lineTotalCents = grossLineCents - lineDiscountCents;
+        subtotalCents += grossLineCents;
+        if (!Number.isSafeInteger(subtotalCents) || subtotalCents > MAX_SALE_AMOUNT * 100) {
+          throw new BadRequestException('Sale total exceeds the supported amount.');
+        }
+        const unitPrice = unitPriceCents / 100;
+        const lineDiscount = lineDiscountCents / 100;
+        const lineTotal = lineTotalCents / 100;
 
         const item = manager.getRepository(SaleItem).create({
           product,
@@ -180,14 +252,29 @@ export class SalesService {
           unitPrice,
           lineDiscount,
           lineTotal,
+          costPriceSnapshot: product.costPrice == null ? null : Number(product.costPrice),
         });
         items.push(item);
       }
 
-      const discountAmount =
-        (dto.discountAmount || 0) + items.reduce((s, i) => s + Number(i.lineDiscount || 0), 0);
-      const total = subtotal - discountAmount;
-      if (total < 0) throw new BadRequestException('Discount exceeds sale total');
+      const orderDiscount = dto.discountAmount ?? 0;
+      if (!Number.isFinite(orderDiscount) || orderDiscount < 0 || orderDiscount > MAX_SALE_AMOUNT) {
+        throw new BadRequestException('Invalid sale discount.');
+      }
+      const lineDiscountCents = items.reduce((sum, item) => sum + toCents(Number(item.lineDiscount || 0)), 0);
+      const discountCents = toCents(orderDiscount) + lineDiscountCents;
+      const totalCents = subtotalCents - discountCents;
+      if (!Number.isSafeInteger(discountCents) || discountCents < 0 || totalCents < 0 ||
+          totalCents > MAX_SALE_AMOUNT * 100) {
+        throw new BadRequestException('Discount exceeds sale total or supported amount.');
+      }
+      const subtotal = subtotalCents / 100;
+      const discountAmount = discountCents / 100;
+      const total = totalCents / 100;
+      if (!Number.isFinite(dto.amountPaid) || dto.amountPaid < 0 || dto.amountPaid > MAX_SALE_AMOUNT) {
+        throw new BadRequestException('Invalid amount paid.');
+      }
+      dto.amountPaid = toCents(dto.amountPaid) / 100;
 
       // Cash on Delivery is the ONE explicit escape hatch from "paid in
       // full at creation" — everything else still enforces amountPaid >=
@@ -234,7 +321,7 @@ export class SalesService {
         total,
         paymentMethod: dto.paymentMethod,
         amountPaid: dto.amountPaid,
-        changeDue: dto.isCod || credit ? 0 : dto.amountPaid - total,
+        changeDue: dto.isCod || credit ? 0 : toCents(dto.amountPaid - total) / 100,
         isCod: !!dto.isCod,
         balanceDue,
         status: SaleStatus.COMPLETED,
@@ -254,7 +341,42 @@ export class SalesService {
       for (const item of saved.items) {
         // Keep lightweight legacy test doubles and older injected adapters compatible;
         // the production InventoryService exposes the transaction-aware helper.
-        if (typeof this.inventory.adjustStockWithMovement === 'function') {
+        // Gate E: active location-managed products must sell from an explicitly
+        // selected POS stock location. Prepared/unconfigured products retain the
+        // legacy shared-stock path; suspended configurations fail closed.
+        const productWorkspaceId = Number((item.product as any)?.workspaceId ?? (scope?.workspaceId ?? 0));
+        const [stockConfiguration] = await manager.query(
+          `SELECT status, "workspaceId" AS "workspaceId", "onlineFulfilmentLocationId"
+             FROM public.pos_product_stock_configuration
+            WHERE "productId" = $1::int
+            FOR UPDATE`,
+          [item.productId],
+        );
+        if (stockConfiguration?.status === 'active') {
+          const workspaceId = Number(stockConfiguration.workspaceId);
+          const stockLocationId = Number(dto.stockLocationId);
+          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0 ||
+              !Number.isSafeInteger(stockLocationId) || stockLocationId <= 0 ||
+              (scope?.workspaceId != null && Number(scope.workspaceId) !== workspaceId) ||
+              (productWorkspaceId > 0 && productWorkspaceId !== workspaceId)) {
+            throw new BadRequestException('Choose a valid active POS stock location for this product.');
+          }
+          if (typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
+            throw new BadRequestException('Location-aware POS stock is not available; sale was not recorded.');
+          }
+          const adjustment = await this.inventory.adjustStockAtLocationWithMovement(
+            item.productId!, -item.quantity, reason, stockLocationId, workspaceId, {
+              referenceType: 'sale',
+              referenceId: saved.id,
+              userId: cashierId,
+              manager,
+              allowAnyActiveLocation: true,
+            } as any,
+          );
+          if (adjustment.soldOut) depletedProductIds.add(item.productId!);
+        } else if (stockConfiguration && stockConfiguration.status !== 'prepared') {
+          throw new BadRequestException('This product stock configuration is not active for POS sales.');
+        } else if (typeof this.inventory.adjustStockWithMovement === 'function') {
           const adjustment = await this.inventory.adjustStockWithMovement(item.productId!, -item.quantity, reason, {
             referenceType: 'sale',
             referenceId: saved.id,
@@ -376,7 +498,8 @@ export class SalesService {
   // customer pays on delivery/pickup. No payment-gateway involvement here,
   // same as the rest of this manual-sale flow: Kentexa records that money
   // changed hands, it never held or moved it electronically.
-  async recordCodBalancePayment(sellerId: number, saleId: number, scope?: SellerScope): Promise<Sale> {
+  async recordCodBalancePayment(sellerId: number, saleId: number, paymentMethod: string, scope?: SellerScope, cashierId?: number): Promise<Sale> {
+    if (!PAY_METHODS.includes(paymentMethod)) throw new BadRequestException('Chagua njia sahihi ya kupokea salio.');
     const sale = await this.saleRepo.findOne({ where: { id: saleId, sellerId, ...this.saleWs(scope) } });
     if (!sale) throw new NotFoundException('Sale not found');
     if (!sale.isCod) {
@@ -389,25 +512,86 @@ export class SalesService {
       throw new BadRequestException('No balance is due on this sale');
     }
 
-    // A shipped COD sale: the order on its parcel moves with it. An Agent or office carrying
-    // it collects the cash at the door instead, so the till must not take it too.
-    const [linked] = await this.dataSource.query(
-      `SELECT o.id, o."codBalanceCollected", o."paymentMethod"::text AS "paymentMethod",
-              (p."superAgentId" IS NOT NULL OR p."destinationSuperAgentId" IS NOT NULL) AS "officeHandles"
-         FROM public.parcel p JOIN public."order" o ON o.id = p."orderId"
-        WHERE p."saleId" = $1 AND o.source::text = 'seller_shipment' AND o.status::text <> 'cancelled'
-        ORDER BY p.id DESC LIMIT 1`, [sale.id]);
-    const linkedOpen = linked && linked.paymentMethod === 'cod' && !linked.codBalanceCollected;
-    if (linkedOpen && (linked.officeHandles || await agentHoldsDelivery(this.dataSource.manager, Number(linked.id)))) {
-      throw new BadRequestException('Mzigo huu unapelekwa na KenteXa: wakala au ofisi atapokea pesa kwa mteja.');
-    }
-
-    sale.amountPaid = sale.total;
-    sale.balanceDue = 0;
+    // Lock the sale first, then its linked order/parcel/pickup task. Agent claim uses
+    // parcel -> task locking; taking those same locks here makes seller collection
+    // serialize with a concurrent Agent claim instead of racing a pre-transaction read.
     const updated = await this.dataSource.transaction(async (em) => {
-      const saved = await em.getRepository(Sale).save(sale);
-      if (linkedOpen) await recordSellerCodReceived(em, Number(linked.id));
-      return saved;
+      const actorId = Number(cashierId) > 0 ? Number(cashierId) : sellerId;
+      await lockPosCashierShift(em, sellerId, actorId);
+      const [shiftTable] = await em.query(`SELECT to_regclass('public.pos_shift') IS NOT NULL AS ok`);
+      if (shiftTable?.ok) {
+        const shiftParams: any[] = [sellerId, actorId];
+        let workspaceSql = '';
+        if (scope && !scope.delegated && ownershipFlag('SALE_WORKSPACE_ENFORCE')) {
+          shiftParams.push(scope.workspaceId ?? null);
+          workspaceSql = ` AND sh."workspaceId" IS NOT DISTINCT FROM $3::int`;
+        }
+        const [latestShift] = await em.query(`SELECT sh.status FROM public.pos_shift sh
+          WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int${workspaceSql}
+          ORDER BY sh.id DESC LIMIT 1`, shiftParams);
+        if (latestShift?.status === 'closed') {
+          throw new BadRequestException('Cashier shift is closed. Open a new shift before collecting this balance.');
+        }
+      }
+      const [current] = await em.query(
+        `SELECT "amountPaid", "balanceDue", payments, "paymentMethod"::text AS "paymentMethod" FROM public.sale
+          WHERE id = $1 AND "sellerId" = $2 FOR UPDATE`, [sale.id, sellerId]);
+      const balance = Number(current?.balanceDue ?? 0);
+      if (!(balance > 0)) throw new BadRequestException('No balance is due on this sale');
+
+      const linkedRows: any[] = await em.query(
+        `SELECT o.id, o."codBalanceCollected", o."paymentMethod"::text AS "paymentMethod",
+                (p."superAgentId" IS NOT NULL OR p."destinationSuperAgentId" IS NOT NULL) AS "officeHandles",
+                p.id AS "parcelId"
+           FROM public.parcel p JOIN public."order" o ON o.id = p."orderId"
+          WHERE p."saleId" = $1 AND o.source::text = 'seller_shipment' AND o.status::text <> 'cancelled'
+          ORDER BY p.id FOR UPDATE OF o, p`, [sale.id]);
+      const linkedOpenRows = linkedRows.filter((row: any) =>
+        row.paymentMethod === 'cod' && !row.codBalanceCollected);
+      const linkedOpen = linkedOpenRows.length > 0;
+      if (linkedOpen) {
+        // Lock every parcel/task associated with this sale: legacy data can contain
+        // more than one parcel for an order, so checking only the newest could miss
+        // an Agent who already claimed an older direct-delivery task.
+        const parcelIds = linkedOpenRows.map((row: any) => Number(row.parcelId));
+        const tasks: any[] = parcelIds.length
+          ? await em.query(
+            `SELECT id, status, "servicePath" FROM public.parcel_pickup_task
+              WHERE "parcelId" = ANY($1::int[]) AND status IN ('requested','claimed','collected','awaiting_hub')
+              ORDER BY "parcelId", id FOR UPDATE`, [parcelIds])
+          : [];
+        const officeHandles = linkedOpenRows.some((row: any) => !!row.officeHandles);
+        const agentHolds = tasks.some((task: any) =>
+          task.servicePath === 'direct_delivery' && ['claimed', 'collected'].includes(task.status));
+        if (officeHandles || agentHolds) {
+          throw new BadRequestException('Mzigo huu unapelekwa na KenteXa: wakala au ofisi atapokea pesa kwa mteja.');
+        }
+      }
+
+      let history: Array<{ method: string; amount: number; reference: string | null; kind?: string }> = [];
+      if (Array.isArray(current?.payments)) {
+        history = current.payments.filter((p: any) => p && PAY_METHODS.includes(String(p.method)) && Number.isFinite(Number(p.amount)) && Number(p.amount) > 0);
+      } else if (Number(current?.amountPaid) > 0) {
+        // Older single-tender sales predate the JSONB breakdown.
+        history.push({ method: String(current.paymentMethod || sale.paymentMethod), amount: Number(current.amountPaid), reference: null });
+      }
+      history.push({ method: paymentMethod, amount: balance, reference: null, kind: 'balance_collection' });
+      await em.query(
+        `UPDATE public.sale SET "amountPaid" = total, "balanceDue" = 0, payments = $2::jsonb
+          WHERE id = $1`, [sale.id, JSON.stringify(history)]);
+      const [debtTable] = await em.query(`SELECT to_regclass('public.pos_debt_payment') IS NOT NULL AS ok`);
+      if (debtTable?.ok) {
+        await em.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "saleId", amount, method, "createdByUserId")
+          VALUES ($1::int, $2::int, 'customer', $3::int, $4::numeric, $5::varchar, $6::int)`,
+          [sellerId, scope?.workspaceId ?? null, sale.id, balance, paymentMethod, actorId]);
+      }
+      for (const orderId of new Set(linkedOpenRows.map((row: any) => Number(row.id)))) {
+        await recordSellerCodReceived(em, orderId);
+      }
+      sale.amountPaid = sale.total;
+      sale.balanceDue = 0;
+      sale.payments = history;
+      return sale;
     });
 
     if (updated.customerPhone) {
@@ -450,19 +634,107 @@ export class SalesService {
   async voidSale(sellerId: number, id: number, reason: string, actorId: number, scope?: SellerScope) {
     return this.dataSource.transaction(async (manager) => {
       const saleRepo = manager.getRepository(Sale);
-      const sale = await saleRepo.findOne({ where: { id, sellerId, ...this.saleWs(scope) } });
+      // Serialize concurrent void requests. Without a row lock, two cashiers
+      // could both observe COMPLETED and restore the same stock twice.
+      const sale = await saleRepo.findOne({
+        where: { id, sellerId, ...this.saleWs(scope) },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!sale) throw new NotFoundException('Sale not found');
       if (sale.status !== SaleStatus.COMPLETED) {
         throw new BadRequestException('Only a completed sale can be voided');
       }
 
+      // Aggregate duplicate product lines before reversing stock. A basket may
+      // contain the same product on multiple lines; each line created its own
+      // negative movement, so selecting only the first movement is unsafe.
+      const quantitiesByProduct = new Map<number, number>();
       for (const item of sale.items) {
-        await this.inventory.adjustStock(
+        quantitiesByProduct.set(
           item.productId!,
-          item.quantity,
-          InventoryMovementReason.ADJUSTMENT,
-          { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+          (quantitiesByProduct.get(item.productId!) || 0) + Number(item.quantity),
         );
+      }
+
+      for (const [productId, totalQuantity] of quantitiesByProduct) {
+        // Read the immutable sale movements before consulting current configuration.
+        // A product may have been switched back to prepared or its configuration
+        // removed since the sale; that must never turn a location-aware reversal
+        // into an aggregate stock adjustment.
+        const originalMovements = await manager.query(
+          `SELECT delta, "stockLocationId"
+             FROM public.inventory_movement
+            WHERE "productId" = $1::int
+              AND "referenceType" = 'sale'
+              AND "referenceId" = $2::int
+              AND delta < 0
+            ORDER BY id ASC
+            FOR UPDATE`,
+          [productId, sale.id],
+        );
+        const [configuration] = await manager.query(
+          `SELECT status, "workspaceId" AS "workspaceId"
+             FROM public.pos_product_stock_configuration
+            WHERE "productId" = $1::int
+            FOR UPDATE`,
+          [productId],
+        );
+        const hasLocationAwareMovement = originalMovements.some(
+          (movement: any) => movement.stockLocationId != null,
+        );
+
+        if (configuration?.status === 'active' || hasLocationAwareMovement) {
+          const originalLocations = new Set(
+            originalMovements.map((movement: any) => Number(movement.stockLocationId)),
+          );
+          const originalDelta = originalMovements.reduce(
+            (sum: number, movement: any) => sum + Number(movement.delta),
+            0,
+          );
+          const originalLocationId = originalMovements[0]?.stockLocationId;
+          if (configuration?.status !== 'active' ||
+              !originalMovements.length ||
+              originalDelta !== -totalQuantity ||
+              originalMovements.some((movement: any) =>
+                movement.stockLocationId == null ||
+                !Number.isSafeInteger(Number(movement.stockLocationId)) ||
+                Number(movement.stockLocationId) <= 0) ||
+              originalLocations.size !== 1 ||
+              !Number.isSafeInteger(Number(originalLocationId)) ||
+              Number(originalLocationId) <= 0) {
+            throw new BadRequestException(
+              'Cannot void this location-managed sale safely: its active configuration or original stock-location movement is missing or inconsistent.',
+            );
+          }
+          if (typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
+            throw new BadRequestException('Location-aware stock reversal is unavailable; sale was not voided.');
+          }
+          await this.inventory.adjustStockAtLocationWithMovement(
+            productId,
+            totalQuantity,
+            InventoryMovementReason.ADJUSTMENT,
+            Number(originalLocationId),
+            Number(configuration.workspaceId),
+            {
+              referenceType: 'sale',
+              referenceId: sale.id,
+              userId: actorId,
+              manager,
+              allowAnyActiveLocation: true,
+            },
+          );
+        } else if (configuration && configuration.status !== 'prepared') {
+          throw new BadRequestException(
+            'Cannot void this sale while its location-managed stock configuration is suspended.',
+          );
+        } else {
+          await this.inventory.adjustStock(
+            productId,
+            totalQuantity,
+            InventoryMovementReason.ADJUSTMENT,
+            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+          );
+        }
       }
 
       sale.status = SaleStatus.VOIDED;
@@ -495,8 +767,13 @@ export class SalesService {
       .leftJoin('o.seller', 'seller')
       .where('seller.id = :sellerId', { sellerId })
       .andWhere('o.source = :source', { source: OrderSource.ONLINE })
+      // Gross sales and margin include only fully settled orders. COD orders
+      // still awaiting collection and upfront-only balances are not revenue.
+      .andWhere('o.paymentStatus IN (:...settledPaymentStatuses)', {
+        settledPaymentStatuses: [PaymentStatus.PAID, PaymentStatus.RELEASED],
+      })
       .andWhere('o.status NOT IN (:...excluded)', {
-        excluded: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED],
+        excluded: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED, OrderStatus.DISPUTED],
       })
       .andWhere('o.createdAt >= :start', { start: startOfDay })
       .andWhere(orderPart ? orderPart.clause : '1=1', orderPart?.params ?? {})
@@ -506,27 +783,52 @@ export class SalesService {
     const byPaymentMethod: Record<string, number> = {};
     let itemsSoldToday = 0;
     let costOfGoodsToday = 0;
+    let costOfGoodsComplete = true;
 
     for (const s of salesToday) {
       byChannel[s.channel] = (byChannel[s.channel] || 0) + Number(s.total);
-      byPaymentMethod[s.paymentMethod] = (byPaymentMethod[s.paymentMethod] || 0) + Number(s.total);
+      const tenderRows = Array.isArray(s.payments) ? s.payments : null;
+      if (tenderRows?.length) {
+        let cashTender = 0;
+        for (const tender of tenderRows) {
+          const method = String(tender?.method || '');
+          const amount = Number(tender?.amount);
+          if (!PAY_METHODS.includes(method) || !Number.isFinite(amount) || amount <= 0) continue;
+          if (method === SalePaymentMethod.CASH) cashTender += amount;
+          else byPaymentMethod[method] = (byPaymentMethod[method] || 0) + amount;
+        }
+        // Change is returned to the customer; subtract it once from aggregate cash, not each cash part.
+        const netCash = Math.max(0, cashTender - Number(s.changeDue || 0));
+        if (netCash > 0) byPaymentMethod[SalePaymentMethod.CASH] = (byPaymentMethod[SalePaymentMethod.CASH] || 0) + netCash;
+      } else if (Number(s.amountPaid) > 0) {
+        // Legacy sale without split-tender history: report only money actually received.
+        const netPaid = Math.max(0, Number(s.amountPaid) - Number(s.changeDue || 0));
+        byPaymentMethod[s.paymentMethod] = (byPaymentMethod[s.paymentMethod] || 0) + netPaid;
+      }
       for (const item of s.items) {
         itemsSoldToday += item.quantity;
-        if (item.product?.costPrice != null) {
-          costOfGoodsToday += Number(item.product.costPrice) * item.quantity;
+        if (item.costPriceSnapshot == null) {
+          costOfGoodsComplete = false;
+        } else {
+          costOfGoodsToday += Number(item.costPriceSnapshot) * item.quantity;
         }
       }
     }
     for (const o of onlineOrdersToday) {
       byChannel.kentexa_online += Number(o.totalAmount || 0);
+      const orderPaymentMethod = String(o.paymentMethod || 'online');
+      byPaymentMethod[orderPaymentMethod] = (byPaymentMethod[orderPaymentMethod] || 0) + Number(o.totalAmount || 0);
       itemsSoldToday += o.quantity;
-      if (o.product?.costPrice != null) {
-        costOfGoodsToday += Number(o.product.costPrice) * o.quantity;
+      if (o.costPriceSnapshot == null) {
+        costOfGoodsComplete = false;
+      } else {
+        costOfGoodsToday += Number(o.costPriceSnapshot) * Number(o.quantity || 0);
       }
     }
 
     const grossSales = byChannel.local_pos + byChannel.manual + byChannel.kentexa_online;
-    const grossProfit = grossSales - costOfGoodsToday;
+    const reportedCostOfGoods = costOfGoodsComplete ? costOfGoodsToday : null;
+    const grossProfit = reportedCostOfGoods == null ? null : grossSales - reportedCostOfGoods;
 
     // Inventory snapshot — current, not "today".
     const products = await this.productRepo.find({ where: { seller: { id: sellerId } } });
@@ -547,8 +849,13 @@ export class SalesService {
       .leftJoin('o.seller', 'seller')
       .where('seller.id = :sellerId', { sellerId })
       .andWhere('o.source = :source', { source: OrderSource.ONLINE })
+      // Gross sales and margin include only fully settled orders. COD orders
+      // still awaiting collection and upfront-only balances are not revenue.
+      .andWhere('o.paymentStatus IN (:...settledPaymentStatuses)', {
+        settledPaymentStatuses: [PaymentStatus.PAID, PaymentStatus.RELEASED],
+      })
       .andWhere('o.status NOT IN (:...excluded)', {
-        excluded: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED],
+        excluded: [OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED, OrderStatus.DISPUTED],
       })
       .andWhere('o.createdAt >= :start', { start: since30 })
       .andWhere(orderPart ? orderPart.clause : '1=1', orderPart?.params ?? {})
@@ -581,7 +888,7 @@ export class SalesService {
         itemsSold: itemsSoldToday,
       },
       grossSales,
-      costOfGoods: costOfGoodsToday,
+      costOfGoods: reportedCostOfGoods,
       grossProfit,
       inventory: { totalProducts: products.length, totalStockUnits },
       lowStock,
