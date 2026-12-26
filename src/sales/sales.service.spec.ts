@@ -373,6 +373,15 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     expect(h.saleRepo.save).not.toHaveBeenCalled();
   });
 
+  it('rejects fractional or unsafe sale quantities before touching inventory', async () => {
+    const h = harness();
+    await expect(h.service.createSale(1, 9, {
+      ...base, items: [{ productId: 10, quantity: 1.5 }], amountPaid: 10000,
+    } as any)).rejects.toThrow(/invalid sale price, quantity or discount/i);
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+    expect(h.adjustStock).not.toHaveBeenCalled();
+  });
+
   it('rejects a line discount larger than that line value before saving a sale', async () => {
     const h = harness();
     await expect(h.service.createSale(1, 9, {
