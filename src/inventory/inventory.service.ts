@@ -207,7 +207,7 @@ export class InventoryService {
     let movementNote = opts.note ?? null;
     if (delta < 0 && availableAtLocation + delta < 0 && opts.floorAtZero) {
       const oversold = -delta - availableAtLocation;
-      appliedDelta = -availableAtLocation;
+      appliedDelta = availableAtLocation > 0 ? -availableAtLocation : 0;
       movementNote = `${movementNote ? movementNote + ' ' : ''}Imeuzwa nje ya mtandao: ${oversold} zaidi ya idadi iliyokuwa imeandikwa.`;
     }
     const nextProductStock = currentStock + appliedDelta;
