@@ -373,6 +373,33 @@ describe('POS stock and debts', () => {
     expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_debt_payment'))).toBe(false);
   });
 
+  it('rejects fractional TZS amounts for customer and supplier debt payments', async () => {
+    const transaction = jest.fn();
+    const service = new PosStockService({
+      query: jest.fn(async () => [{ ok: true }]), transaction,
+    } as any, {} as any);
+    await expect(service.payCustomer(7, 19, {
+      amount: 100.5, customerKey: 'p:712345678', method: 'cash',
+    })).rejects.toThrow('Andika kiasi sahihi.');
+    await expect(service.paySupplier(7, 19, {
+      amount: 100.5, supplierId: 8, method: 'cash',
+    })).rejects.toThrow('Andika kiasi sahihi.');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects fractional TZS supplier unit costs for location receipts before transaction', async () => {
+    const transaction = jest.fn();
+    const service = new PosStockService({
+      query: jest.fn(async () => [{ ok: true }]), transaction,
+    } as any, {} as any);
+    await expect(service.receiveAtLocation(7, 19, {
+      stockLocationId: 3,
+      operationKey: '11111111-1111-4111-8111-111111111111',
+      items: [{ productId: 4, qty: 1, unitCost: 100.5 }],
+    }, { workspaceId: 42 } as any)).rejects.toThrow('Bidhaa moja si yako au idadi si sahihi.');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
   it('every query parameter carries its type', () => {
     for (const f of ['pos-stock.service.ts', 'pos-day.service.ts']) {
       const src = readFileSync(join(__dirname, f), 'utf8');
