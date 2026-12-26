@@ -294,6 +294,7 @@ export class SalesService {
               stockMode: 'location_managed',
               stockLocationId,
               deductionMovementId: adjustment.movement?.id ?? null,
+              stockDeductedQuantity: adjustment.movement ? Math.abs(Number(adjustment.movement.delta)) : 0,
             },
           );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
@@ -313,7 +314,8 @@ export class SalesService {
           });
           await manager.getRepository(SaleItem).update(
             { id: item.id },
-            { stockMode: 'legacy_shared', stockLocationId: null, deductionMovementId: adjustment.movement?.id ?? null },
+            { stockMode: 'legacy_shared', stockLocationId: null, deductionMovementId: adjustment.movement?.id ?? null,
+              stockDeductedQuantity: adjustment.movement ? Math.abs(Number(adjustment.movement.delta)) : 0 },
           );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
         } else {
@@ -326,7 +328,7 @@ export class SalesService {
           });
           await manager.getRepository(SaleItem).update(
             { id: item.id },
-            { stockMode: 'legacy_shared', stockLocationId: null, deductionMovementId: null },
+            { stockMode: 'legacy_shared', stockLocationId: null, deductionMovementId: null, stockDeductedQuantity: null },
           );
         }
       }
@@ -581,13 +583,14 @@ export class SalesService {
           continue;
         }
 
+        if (item.stockDeductedQuantity === 0) continue;
         if (item.reversalMovementId != null || item.stockReversedAt != null) {
           throw new ConflictException('Sale item stock was already reversed.');
         }
         if (typeof this.inventory.adjustStockWithMovement === 'function') {
           const reversal = await this.inventory.adjustStockWithMovement(
             item.productId!,
-            item.quantity,
+            item.stockDeductedQuantity ?? item.quantity,
             InventoryMovementReason.ADJUSTMENT,
             { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
           );
