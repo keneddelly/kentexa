@@ -224,7 +224,7 @@ export class SalesService {
         const rawLineDiscount = line.lineDiscount ?? 0;
         if (!Number.isFinite(rawUnitPrice) || rawUnitPrice < 0 || rawUnitPrice > MAX_SALE_AMOUNT ||
             !Number.isFinite(rawLineDiscount) || rawLineDiscount < 0 || rawLineDiscount > MAX_SALE_AMOUNT ||
-            !Number.isFinite(line.quantity) || line.quantity < 1) {
+            !Number.isSafeInteger(line.quantity) || line.quantity < 1) {
           throw new BadRequestException('Invalid sale price, quantity or discount.');
         }
         const unitPriceCents = toCents(rawUnitPrice);
