@@ -37,5 +37,5 @@ test('a wrong PIN is refused; a cashier without a PIN sets one online', async ()
   fireEvent.click(screen.getByTestId('cashier-2'));
   for (const d of ['4', '3', '2', '1']) await act(async () => { fireEvent.click(screen.getByTestId(`pin-${d}`)); });
   expect(api.post).toHaveBeenCalledWith('/sales/pos/cashiers/2/pin', { pin: '4321' });
-  expect(onPick).toHaveBeenCalledWith({ userId: 2, name: 'Juma' });
+  expect(onPick).toHaveBeenCalledWith({ userId: 2, name: 'Juma', pinProof: null });
 });

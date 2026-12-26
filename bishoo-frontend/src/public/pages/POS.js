@@ -234,9 +234,16 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const managedProductIds = saleLocationOptions.managedProductIds || [];
   const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
   const refreshCashiers = useCallback(() => Promise.resolve(api.get('/sales/pos/cashiers')).then((r) => {
-    const list = Array.isArray(r?.data?.cashiers) ? r.data.cashiers : [];
+    const incoming = Array.isArray(r?.data?.cashiers) ? r.data.cashiers : [];
+    const cached = loadCashiers();
+    const byId = new Map(cached.map((c) => [Number(c.userId), c]));
+    const list = incoming.map((c) => {
+      const prior = byId.get(Number(c.userId));
+      return c.pinHash ? c : { ...c, salt: prior?.salt ?? null, pinHash: prior?.pinHash ?? null };
+    });
     setCashiers(list); saveCashiers(activeContext?.userId ?? null, list);
-  }).catch(() => {}), [activeContext?.userId]);
+    return list;
+  }).catch(() => loadCashiers()), [activeContext?.userId]);
   // One click to the till (owner 2026-11-03): address /pos and the "KenteXa POS" install.
   useEffect(() => enterPosApp(), []);
   useEffect(() => { if (online && !offlineBoot) refreshCashiers(); }, [online, offlineBoot, refreshCashiers]);
@@ -277,7 +284,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const openSwitch = () => {
     setShowSwitch(true); setShiftWarn(false);
     if (!online || offlineBoot) return;
-    Promise.resolve(api.get('/sales/pos/today', { params: onDuty?.userId ? { cashierUserId: onDuty.userId } : {} }))
+    Promise.resolve(api.get('/sales/pos/today', { params: onDuty?.userId ? { cashierUserId: onDuty.userId, cashierPinProof: onDuty.pinProof } : {} }))
       .then((r) => setShiftWarn(Boolean(r?.data?.shift))).catch(() => {});
   };
   const [history, setHistory] = useState(null);
@@ -495,7 +502,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
       ...(credit ? { credit: true } : {}), ...(cod ? { isCod: true } : {}), ...(toShip && !cod ? { toShip: true } : {}),
       customerName: customer.name.trim() || undefined, customerPhone: customer.phone.trim() || undefined,
       ...(requiresStockLocation ? { stockLocationId: Number(stockLocationId) } : {}),
-      ...(onDuty?.userId ? { cashierUserId: onDuty.userId } : {}),
+      ...(onDuty?.userId ? { cashierUserId: onDuty.userId, cashierPinProof: onDuty.pinProof } : {}),
     };
     const local = {
       shopName, cashier, items: cart, total, subtotal, discount: num(discount), payments, change: totals.change,
@@ -576,14 +583,14 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
             return next;
           })} />
       )}
-      {panel === 'debts' && <PosDebts shopName={shopName} cashierUserId={onDuty?.userId} onClose={() => setPanel(null)} />}
+      {panel === 'debts' && <PosDebts shopName={shopName} cashierUserId={onDuty?.userId} cashierPinProof={onDuty?.pinProof} onClose={() => setPanel(null)} />}
       {showSwitch && (
         <PosCashierSwitch cashiers={cashiers} current={onDuty || (currentUser ? { userId: activeContext?.userId, name: currentUser.name } : null)}
           online={online && !offlineBoot} openShiftWarning={shiftWarn}
           onCloseShiftFirst={() => { setShowSwitch(false); setShowToday(true); }}
           onPick={pickCashier} onClose={() => setShowSwitch(false)} onPinSet={refreshCashiers} />
       )}
-      {showToday && <PosToday cashierUserId={onDuty?.userId} cashierName={cashier} onClose={() => { setShowToday(false); Promise.resolve(api.get('/sales/dashboard')).then((r) => setToday(r?.data?.today?.total ?? null)).catch(() => {}); }} />}
+      {showToday && <PosToday cashierUserId={onDuty?.userId} cashierPinProof={onDuty?.pinProof} cashierName={cashier} onClose={() => { setShowToday(false); Promise.resolve(api.get('/sales/dashboard')).then((r) => setToday(r?.data?.today?.total ?? null)).catch(() => {}); }} />}
 
       <header className="pos-no-print" style={{ background: '#fff', borderBottom: `1px solid ${LINE}`, padding: '10px 16px', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         {posTeam && <span data-testid="pos-team" style={{ fontSize: 13, fontWeight: 800 }}>Unauzia {team?.businessName || posTeam.businessName}</span>}

@@ -112,4 +112,8 @@ export class CreateSaleDto {
   @IsOptional()
   @IsInt()
   cashierUserId?: number;
+
+  @IsOptional()
+  @IsString()
+  cashierPinProof?: string;
 }

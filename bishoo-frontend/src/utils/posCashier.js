@@ -13,7 +13,7 @@ export function loadCashiers() {
   try { return JSON.parse(localStorage.getItem(LIST_KEY) || 'null')?.cashiers || []; } catch { return []; }
 }
 export function saveOnDuty(cashier) {
-  try { if (cashier) localStorage.setItem(DUTY_KEY, JSON.stringify({ userId: cashier.userId, name: cashier.name })); else localStorage.removeItem(DUTY_KEY); } catch { /* private mode */ }
+  try { if (cashier) localStorage.setItem(DUTY_KEY, JSON.stringify({ userId: cashier.userId, name: cashier.name, pinProof: cashier.pinProof || null })); else localStorage.removeItem(DUTY_KEY); } catch { /* private mode */ }
 }
 export function loadOnDuty() {
   try { return JSON.parse(localStorage.getItem(DUTY_KEY) || 'null'); } catch { return null; }

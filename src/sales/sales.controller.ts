@@ -42,25 +42,25 @@ export class SalesController {
   @Get('pos/today')
   async posToday(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx);
-    return this.posDay.today(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, req.query?.cashierUserId), scope);
+    return this.posDay.today(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, req.query?.cashierUserId, req.query?.cashierPinProof), scope);
   }
 
   @Post('pos/expenses')
   async posExpense(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx);
-    return this.posDay.addExpense(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId), body || {}, scope);
+    return this.posDay.addExpense(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId, body?.cashierPinProof), body || {}, scope);
   }
 
   @Post('pos/shifts/open')
   async posOpenShift(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx);
-    return this.posDay.openShift(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId), body?.openingFloat, scope);
+    return this.posDay.openShift(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId, body?.cashierPinProof), body?.openingFloat, scope);
   }
 
   @Post('pos/shifts/close')
   async posCloseShift(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx);
-    return this.posDay.closeShift(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId), body || {}, scope);
+    return this.posDay.closeShift(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId, body?.cashierPinProof), body || {}, scope);
   }
 
   // ── POS part 3 (owner approved 2026-11-03): Stoo and Madeni. ──
@@ -151,13 +151,13 @@ export class SalesController {
   @Post('pos/debts/customer')
   async posPayCustomer(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx);
-    return this.posStock.payCustomer(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId), body || {}, scope);
+    return this.posStock.payCustomer(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId, body?.cashierPinProof), body || {}, scope);
   }
 
   @Post('pos/debts/supplier')
   async posPaySupplier(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx);
-    return this.posStock.paySupplier(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId), body || {}, scope);
+    return this.posStock.paySupplier(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, body?.cashierUserId, body?.cashierPinProof), body || {}, scope);
   }
 
   @Get('pos/shifts')
@@ -170,7 +170,7 @@ export class SalesController {
   async create(@Request() req, @Body() dto: CreateSaleDto, @CurrentRoleContext() ctx: RoleContext) {
     const sellerId = await this.sellerScope.resolve(req.user, 'canOperatePOS');
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, ctx);
-    const cashier = await this.posCashiers.onDuty(sellerId, req.user.id, dto.cashierUserId);
+    const cashier = await this.posCashiers.onDuty(sellerId, req.user.id, dto.cashierUserId, dto.cashierPinProof);
     const sale = await this.service.createSale(sellerId, cashier, dto, scope);
     // Stamp the effective cashier even when it is the logged-in owner. The service only fills NULL,
     // so replaying an offline clientSaleId cannot overwrite the original cashier attribution.
@@ -182,7 +182,8 @@ export class SalesController {
   @Get('pos/cashiers')
   async posCashierList(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId } = await this.till(req, ctx);
-    return this.posCashiers.list(sellerId);
+    const canManage = await this.sellerScope.resolve(req.user, 'canManageTeam').then((id) => id === sellerId).catch(() => false);
+    return this.posCashiers.list(sellerId, canManage);
   }
 
   @Post('pos/cashiers/:userId/pin')

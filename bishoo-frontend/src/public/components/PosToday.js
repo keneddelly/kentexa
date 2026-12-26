@@ -30,8 +30,8 @@ const Row = ({ label, value, strong, tone }) => (
   </div>
 );
 
-export default function PosToday({ onClose, cashierUserId, cashierName }) {
-  const who = cashierUserId ? { cashierUserId } : {};
+export default function PosToday({ onClose, cashierUserId, cashierPinProof, cashierName }) {
+  const who = cashierUserId ? { cashierUserId, cashierPinProof } : {};
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,7 +70,7 @@ export default function PosToday({ onClose, cashierUserId, cashierName }) {
   };
 
   const load = useCallback(() => {
-    Promise.resolve(api.get('/sales/pos/today', cashierUserId ? { params: { cashierUserId } } : undefined)).then((r) => setData(r?.data || null))
+    Promise.resolve(api.get('/sales/pos/today', cashierUserId ? { params: { cashierUserId, cashierPinProof } } : undefined)).then((r) => setData(r?.data || null))
       .catch((e) => setError(e?.response?.data?.message || 'Haikupakia. Jaribu tena.'));
   }, [cashierUserId]);
   useEffect(() => { load(); }, [load]);

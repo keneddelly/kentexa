@@ -51,7 +51,7 @@ export const waPhone = (phone) => {
   return d.length >= 11 ? d : null;
 };
 
-export default function PosDebts({ onClose, shopName, cashierUserId }) {
+export default function PosDebts({ onClose, shopName, cashierUserId, cashierPinProof }) {
   const [tab, setTab] = useState('customers');
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(null);
@@ -69,7 +69,7 @@ export default function PosDebts({ onClose, shopName, cashierUserId }) {
   const pay = async (kind, target) => {
     setBusy(true); setError(''); setDone('');
     try {
-      const who = cashierUserId ? { cashierUserId } : {};
+      const who = cashierUserId ? { cashierUserId, cashierPinProof } : {};
       const numericAmount = Number(digits(amount));
       const targetKey = kind === 'customer' ? target.key : target.id;
       const storageKey = debtOperationStorageKey(kind, targetKey, numericAmount, method);

@@ -32,12 +32,13 @@ export default function PosCashierSwitch({ cashiers = [], current, online, openS
       setBusy(true);
       try {
         await api.post(`/sales/pos/cashiers/${who.userId}/pin`, { pin: next });
-        await onPinSet?.();
-        onPick({ userId: who.userId, name: who.name });
+        const refreshed = await onPinSet?.();
+        const saved = Array.isArray(refreshed) ? refreshed.find((c) => Number(c.userId) === Number(who.userId)) : null;
+        onPick({ userId: who.userId, name: who.name, pinProof: saved?.pinHash || null });
       } catch (e) { setError(e?.response?.data?.message || 'PIN haikuwekwa. Jaribu tena.'); setPin(''); } finally { setBusy(false); }
       return;
     }
-    if (await pinMatches(who, next)) onPick({ userId: who.userId, name: who.name });
+    if (await pinMatches(who, next)) onPick({ userId: who.userId, name: who.name, pinProof: who.pinHash });
     else { setError('PIN si sahihi.'); setPin(''); }
   };
 
