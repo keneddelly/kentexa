@@ -146,6 +146,8 @@ export class InventoryService {
       userId?: number | null;
       manager: EntityManager;
       allowAnyActiveLocation?: boolean;
+      /** An already-completed offline POS sale may exceed the recorded location count. */
+      allowOfflineFloorAtZero?: boolean;
     },
   ): Promise<{ product: Product; movement: InventoryMovement; soldOut: boolean }> {
     if (!opts?.manager) throw new BadRequestException('Location stock changes require an active transaction.');
@@ -199,16 +201,27 @@ export class InventoryService {
        WHERE "productId"=$1::int AND "stockLocationId"=$2::int FOR UPDATE
     `, [productId, stockLocationId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
     if (!balance) throw new ConflictException('Online fulfilment location has no product stock balance.');
-    const nextProductStock = currentStock + delta;
-    const nextLocationBalance = Number(balance.quantity) + delta;
+    const recordedLocationStock = Number(balance.quantity);
+    const requestedLocationBalance = recordedLocationStock + delta;
+    const offlineShortage = delta < 0 && requestedLocationBalance < 0 && opts.allowOfflineFloorAtZero === true;
+    // Offline sales already happened physically. Reconcile only the recorded units
+    // down to zero; the unrecorded overage is retained in the immutable movement note.
+    // This preserves sum(location balances) === Product.stock and never creates negatives.
+    const appliedDelta = offlineShortage ? -recordedLocationStock : delta;
+    const oversoldQuantity = offlineShortage ? -requestedLocationBalance : 0;
+    const nextProductStock = currentStock + appliedDelta;
+    const nextLocationBalance = recordedLocationStock + appliedDelta;
     if (!Number.isSafeInteger(nextProductStock) || nextProductStock < 0 || nextProductStock > 2_147_483_647 ||
       !Number.isSafeInteger(nextLocationBalance) || nextLocationBalance < 0 || nextLocationBalance > 2_147_483_647) {
       const locationLabel = opts.allowAnyActiveLocation ? 'selected POS stock location' : 'online fulfilment location';
       throw new BadRequestException(
-        delta < 0 ? `Insufficient stock at the ${locationLabel} — have ${Number(balance.quantity)}, need ${-delta}`
+        delta < 0 ? `Insufficient stock at the ${locationLabel} — have ${recordedLocationStock}, need ${-delta}`
           : 'Location stock would exceed the supported range.',
       );
     }
+    const movementNote = oversoldQuantity > 0
+      ? `Imeuzwa bila mtandao: ${oversoldQuantity} zaidi ya idadi iliyokuwa imeandikwa katika eneo hili.`
+      : opts.note ?? null;
     await manager.query(`
       UPDATE public.product SET stock=$2::int,
         "isAvailable"=CASE WHEN $2::int <= 0 THEN false ELSE "isAvailable" END,
@@ -224,18 +237,18 @@ export class InventoryService {
          "locationBalanceAfter","balanceAfter",note,"createdByUserId")
       VALUES ($1::int,$2::int,$3,$4::varchar,$5::int,$6::int,$7::int,$8::int,$9::varchar,$10::int)
       RETURNING id
-    `, [productId, delta, reason, opts.referenceType, opts.referenceId, stockLocationId,
-      nextLocationBalance, nextProductStock, opts.note ?? null, opts.userId ?? null]);
+    `, [productId, appliedDelta, reason, opts.referenceType, opts.referenceId, stockLocationId,
+      nextLocationBalance, nextProductStock, movementNote, opts.userId ?? null]);
     const updatedProduct = {
       ...product,
       stock: nextProductStock,
       isAvailable: nextProductStock <= 0 ? false : product.isAvailable,
     } as Product;
     const savedMovement = {
-      id: Number(movement.id), productId, delta, reason,
+      id: Number(movement.id), productId, delta: appliedDelta, reason,
       referenceType: opts.referenceType, referenceId: opts.referenceId,
       stockLocationId, locationBalanceAfter: nextLocationBalance,
-      balanceAfter: nextProductStock, note: opts.note ?? null,
+      balanceAfter: nextProductStock, note: movementNote,
       createdByUserId: opts.userId ?? null,
     } as InventoryMovement;
     const soldOut = currentStock > 0 && nextProductStock <= 0;
