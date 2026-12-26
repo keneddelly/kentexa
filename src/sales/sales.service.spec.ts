@@ -395,16 +395,51 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     expect(h.saleRepo.save).not.toHaveBeenCalled();
   });
 
-  it('the same offline sale sent twice is recorded once', async () => {
-    const h = harness({ existing: { id: 44, receiptNumber: 'R-44' } });
-    await expect(h.service.createSale(1, 9, { ...base, amountPaid: 10000, clientSaleId: id, soldAt: new Date().toISOString() } as any))
-      .resolves.toMatchObject({ id: 44 });
+  it('the same offline sale sent twice is recorded once when its payload matches', async () => {
+    const soldAt = new Date();
+    const existing = {
+      id: 44, receiptNumber: 'R-44', channel: SaleChannel.LOCAL_POS,
+      soldAt, amountPaid: 100000, paymentMethod: SalePaymentMethod.CASH,
+      subtotal: 100000, discountAmount: 0, total: 100000,
+      isCod: false, creditSale: false, customerId: null, customerName: null, customerPhone: null,
+      payments: null,
+      items: [{ productId: 10, quantity: 2, unitPrice: 50000, lineDiscount: 0, stockLocationId: null }],
+    };
+    const h = harness({ existing });
+    await expect(h.service.createSale(1, 9, {
+      ...base, amountPaid: 100000, clientSaleId: id, soldAt: soldAt.toISOString(),
+    } as any)).resolves.toMatchObject({ id: 44 });
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects reuse of an offline sale id when the payment or basket has changed', async () => {
+    const soldAt = new Date();
+    const existing = {
+      id: 44, receiptNumber: 'R-44', channel: SaleChannel.LOCAL_POS,
+      soldAt, amountPaid: 100000, paymentMethod: SalePaymentMethod.CASH,
+      subtotal: 100000, discountAmount: 0, total: 100000,
+      isCod: false, creditSale: false, customerId: null, customerName: null, customerPhone: null,
+      payments: null,
+      items: [{ productId: 10, quantity: 2, unitPrice: 50000, lineDiscount: 0, stockLocationId: null }],
+    };
+    const h = harness({ existing });
+    await expect(h.service.createSale(1, 9, {
+      ...base, amountPaid: 99999, clientSaleId: id, soldAt: soldAt.toISOString(),
+    } as any)).rejects.toThrow(/tayari kimetumika kwa maudhui tofauti/i);
     expect(h.saleRepo.save).not.toHaveBeenCalled();
   });
 
   it('keeps workspace isolation when a concurrent POS idempotency insert wins elsewhere', async () => {
     const h = harness();
-    const existing = { id: 44, receiptNumber: 'R-44' };
+    const soldAt = new Date();
+    const existing = {
+      id: 44, receiptNumber: 'R-44', channel: SaleChannel.LOCAL_POS,
+      soldAt, amountPaid: 100000, paymentMethod: SalePaymentMethod.CASH,
+      subtotal: 100000, discountAmount: 0, total: 100000,
+      isCod: false, creditSale: false, customerId: null, customerName: null, customerPhone: null,
+      payments: null,
+      items: [{ productId: 10, quantity: 2, unitPrice: 50000, lineDiscount: 0, stockLocationId: null }],
+    };
     let replayLookups = 0;
     (h.service as any).saleWs = () => ({ workspaceId: 42 });
     h.dataSource.query.mockImplementation(async (sql: string) => {
@@ -418,7 +453,7 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     h.dataSource.transaction.mockRejectedValue(Object.assign(new Error('unique conflict'), { code: '23505' }));
     h.saleRepo.findOne.mockResolvedValue(existing);
     await expect(h.service.createSale(1, 9, {
-      ...base, amountPaid: 10000, clientSaleId: id, soldAt: new Date().toISOString(),
+      ...base, amountPaid: 100000, clientSaleId: id, soldAt: soldAt.toISOString(),
     } as any, { workspaceId: 42 } as any)).resolves.toEqual(existing);
     const replayQuery = h.dataSource.query.mock.calls.filter(([sql]) => String(sql).includes('"clientSaleId" = $2'))[1];
     expect(replayQuery[0]).toContain('"workspaceId" IS NOT DISTINCT FROM $3::int');
