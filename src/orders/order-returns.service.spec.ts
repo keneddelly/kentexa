@@ -4,7 +4,7 @@ import { AccountRoleType } from '../role-context/entities/account-role.entity';
 import { OrderReturnDisposition } from './entities/order-return.entity';
 
 describe('OrderReturnsService safety gates', () => {
-  const dataSource: any = { transaction: jest.fn() };
+  const dataSource: any = { transaction: jest.fn(), query: jest.fn() };
   let service: OrderReturnsService;
 
   beforeEach(() => {
