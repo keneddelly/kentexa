@@ -1139,6 +1139,36 @@ export class PosStockService {
     };
   }
 
+  private async beginDebtPaymentOperation(em: any, sellerId: number, userId: number, workspaceId: number | null | undefined,
+    kind: 'customer' | 'supplier', body: any, target: string | number, amount: number, method: string) {
+    const operationKey = body?.operationKey == null || body.operationKey === '' ? null : String(body.operationKey).trim();
+    if (!operationKey) return null;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationKey)) {
+      throw new BadRequestException('Kitambulisho cha muamala si sahihi.');
+    }
+    const payloadHash = createHash('sha256').update(JSON.stringify({ kind, target, amount, method, workspaceId: workspaceId ?? null })).digest('hex');
+    const lockKey = `pos-debt:${sellerId}:${workspaceId ?? 'legacy'}:${kind}:${operationKey}`;
+    await em.query('SELECT pg_advisory_xact_lock(hashtext($1::text))', [lockKey]);
+    const rows = queryRows<any>(await em.query(`SELECT id, "payloadHash", result FROM public.pos_debt_payment_operation
+      WHERE "sellerId" = $1::int AND "workspaceId" IS NOT DISTINCT FROM $2::int AND kind = $3::varchar AND "operationKey" = $4::uuid FOR UPDATE`,
+      [sellerId, workspaceId ?? null, kind, operationKey]));
+    if (rows.length) {
+      if (String(rows[0].payloadHash).trim() !== payloadHash) throw new ConflictException('Kitambulisho hiki tayari kimetumika kwa malipo tofauti.');
+      if (rows[0].result) return { id: Number(rows[0].id), replay: rows[0].result };
+      throw new ConflictException('Malipo haya bado yanachakatwa. Jaribu tena.');
+    }
+    const inserted = queryRows<any>(await em.query(`INSERT INTO public.pos_debt_payment_operation
+      ("sellerId","workspaceId",kind,"operationKey","payloadHash","createdByUserId")
+      VALUES ($1::int,$2::int,$3::varchar,$4::uuid,$5::char(64),$6::int) RETURNING id`,
+      [sellerId, workspaceId ?? null, kind, operationKey, payloadHash, userId]));
+    return { id: Number(inserted[0].id), replay: null };
+  }
+
+  private async finishDebtPaymentOperation(em: any, operation: any, result: { paid: number; left: number }) {
+    if (operation) await em.query('UPDATE public.pos_debt_payment_operation SET result = $2::jsonb WHERE id = $1::int',
+      [operation.id, JSON.stringify(result)]);
+    return result;
+  }
   /** "Pokea malipo": the customer's payment goes to their oldest unpaid receipts first. */
   async payCustomer(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
@@ -1152,6 +1182,8 @@ export class PosStockService {
     }
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
     return this.db.transaction(async (em) => {
+      const operation = await this.beginDebtPaymentOperation(em, sellerId, userId, scope?.workspaceId, 'customer', body, customer, amount, method);
+      if (operation?.replay) return operation.replay;
       // Cash debt collections are part of the drawer snapshot. Serialize them
       // with sale creation and shift closing so no payment falls across close.
       await lockPosCashierShift(em, sellerId, userId);
@@ -1204,7 +1236,7 @@ export class PosStockService {
           VALUES ($1::int, $2::int, 'customer', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, s.id, take, method, userId]);
         left -= take;
       }
-      return { paid: amount, left: Math.max(0, owed - amount) };
+      return this.finishDebtPaymentOperation(em, operation, { paid: amount, left: Math.max(0, owed - amount) });
     });
   }
 
@@ -1218,6 +1250,8 @@ export class PosStockService {
     if (!Number.isSafeInteger(supplierId) || supplierId <= 0) throw new BadRequestException(POS_STOCK_TEXT.noSupplier);
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
     return this.db.transaction(async (em) => {
+      const operation = await this.beginDebtPaymentOperation(em, sellerId, userId, scope?.workspaceId, 'supplier', body, supplierId, amount, method);
+      if (operation?.replay) return operation.replay;
       // Supplier cash-outs also affect expected drawer cash and must be ordered
       // before or after shift close as one atomic operation.
       await lockPosCashierShift(em, sellerId, userId);
@@ -1247,7 +1281,7 @@ export class PosStockService {
       if (amount > owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
       await em.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "supplierId", amount, method, "createdByUserId")
         VALUES ($1::int, $2::int, 'supplier', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, supplierId, amount, method, userId]);
-      return { paid: amount, left: owed - amount };
+      return this.finishDebtPaymentOperation(em, operation, { paid: amount, left: owed - amount });
     });
   }
 
