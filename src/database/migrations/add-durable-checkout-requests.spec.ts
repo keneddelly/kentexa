@@ -65,10 +65,10 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(packageJson.scripts['start:prod']).toContain('scripts/assert-pos-migration-bound.js');
     expect(() => guard.assertMinimumMigrationBound('1800003900000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(() => guard.assertMinimumMigrationBound('1800004000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800005000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800006000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800006500000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800007000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(() => guard.assertMinimumMigrationBound('1800005000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(() => guard.assertMinimumMigrationBound('1800006000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(() => guard.assertMinimumMigrationBound('1800006500000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(() => guard.assertMinimumMigrationBound('1800007000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(guard.assertMinimumMigrationBound('1800008000000')).toBe(1800008000000);
   });
 
