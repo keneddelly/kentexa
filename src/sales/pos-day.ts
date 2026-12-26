@@ -8,7 +8,7 @@ export interface SaleRow {
   amountPaid: number | string;
   changeDue: number | string;
   balanceDue: number | string;
-  payments: Array<{ method: string; amount: number }> | null;
+  payments: Array<{ method: string; amount: number; kind?: string; reference?: string | null }> | null;
 }
 
 const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
