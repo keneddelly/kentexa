@@ -1081,6 +1081,7 @@ export class PosStockService {
       // cannot both accept the same stale customer debt.
       const sales = queryRows<any>(await em.query(`
         SELECT s.id, s."receiptNumber", s."customerName", s."customerPhone", s."balanceDue", s.total,
+               s."amountPaid", s."paymentMethod"::text AS "paymentMethod", s.payments,
                COALESCE(s."soldAt", s."createdAt") AS at
           FROM public.sale s
          WHERE s."sellerId" = $1::int AND s.status = 'completed'
@@ -1098,7 +1099,24 @@ export class PosStockService {
         const due = Number(cur?.balanceDue) || 0;
         const take = Math.min(due, left);
         if (take <= 0) continue;
-        await em.query(`UPDATE public.sale SET "balanceDue" = "balanceDue" - $2::numeric, "amountPaid" = "amountPaid" + $2::numeric WHERE id = $1::int`, [s.id, take]);
+        // Keep the sale's tender history in sync with the debt ledger so the
+        // daily payment-method report includes later collections. Mark these
+        // entries explicitly: shift cash is already counted from pos_debt_payment.
+        let history: Array<{ method: string; amount: number; reference: string | null; kind?: string }> = [];
+        if (Array.isArray(s.payments)) {
+          history = s.payments.filter((p: any) => p && METHODS.includes(String(p.method)) &&
+            Number.isFinite(Number(p.amount)) && Number(p.amount) > 0);
+        } else if (Number(s.amountPaid) > 0) {
+          history.push({
+            method: METHODS.includes(String(s.paymentMethod)) ? String(s.paymentMethod) : 'cash',
+            amount: Number(s.amountPaid),
+            reference: null,
+          });
+        }
+        history.push({ method, amount: take, reference: null, kind: 'balance_collection' });
+        await em.query(`UPDATE public.sale SET "balanceDue" = "balanceDue" - $2::numeric,
+          "amountPaid" = "amountPaid" + $2::numeric, payments = $3::jsonb WHERE id = $1::int`,
+          [s.id, take, JSON.stringify(history)]);
         await em.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "saleId", amount, method, "createdByUserId")
           VALUES ($1::int, $2::int, 'customer', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, s.id, take, method, userId]);
         left -= take;
