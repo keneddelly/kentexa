@@ -21,6 +21,8 @@ on:
   pull_request:
     branches:
       - worktree-service-provider-profiles
+      # Validate the stacked POS location/checkout gates before promotion.
+      - feature/pos-location-inventory-operations
   push:
     branches:
       - worktree-service-provider-profiles
