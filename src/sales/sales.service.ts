@@ -730,12 +730,25 @@ export class SalesService {
             'Cannot void this sale while its location-managed stock configuration is suspended.',
           );
         } else {
-          await this.inventory.adjustStock(
-            productId,
-            totalQuantity,
-            InventoryMovementReason.ADJUSTMENT,
-            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
-          );
+          // Offline sales are accepted even when recorded stock is lower than the
+          // basket quantity. Reverse only what the original inventory ledger
+          // actually deducted; restoring the full sold quantity would create stock.
+          // A zero-movement offline sale deducted nothing. For pre-ledger legacy
+          // sales, retain the historical full-quantity fallback.
+          const deductedQuantity = originalMovements.length
+            ? -originalDelta
+            : (sale.clientSaleId && sale.soldAt ? 0 : totalQuantity);
+          if (!Number.isSafeInteger(deductedQuantity) || deductedQuantity < 0) {
+            throw new BadRequestException('Cannot void this sale safely: its original stock deduction is invalid.');
+          }
+          if (deductedQuantity > 0) {
+            await this.inventory.adjustStock(
+              productId,
+              deductedQuantity,
+              InventoryMovementReason.ADJUSTMENT,
+              { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+            );
+          }
         }
       }
 
