@@ -374,6 +374,22 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     expect(h.saleRepo.save).not.toHaveBeenCalled();
   });
 
+  it('rejects a malformed client sale identifier instead of silently treating it as an online sale', async () => {
+    const h = harness();
+    await expect(h.service.createSale(1, 9, {
+      ...base, amountPaid: 10000, clientSaleId: 'not-a-uuid', soldAt: new Date().toISOString(),
+    } as any)).rejects.toThrow(/kitambulisho cha mauzo ya POS si sahihi/i);
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('requires an idempotency identifier whenever an offline sale timestamp is supplied', async () => {
+    const h = harness();
+    await expect(h.service.createSale(1, 9, {
+      ...base, amountPaid: 10000, soldAt: new Date().toISOString(),
+    } as any)).rejects.toThrow(/yanahitaji kitambulisho cha kipekee/i);
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
   it('an offline sale takes stock to zero instead of refusing; an online one does not', async () => {
     const h = harness();
     await h.service.createSale(1, 9, { ...base, amountPaid: 10000, clientSaleId: id, soldAt: new Date().toISOString() } as any);
