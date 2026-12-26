@@ -731,7 +731,7 @@ export class SalesService {
           );
           reversalMovementId = Number(reversal.movement?.id) || null;
         }
-        if (!Number.isSafeInteger(reversalMovementId) || reversalMovementId <= 0) {
+        if (reversalMovementId === null || !Number.isSafeInteger(reversalMovementId) || reversalMovementId <= 0) {
           throw new BadRequestException(
             'Cannot void this sale safely: the reversal movement was not recorded.',
           );
