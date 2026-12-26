@@ -61,6 +61,15 @@ export class Sale {
   @Column({ type: 'enum', enum: SaleChannel })
   channel: SaleChannel;
 
+  // Offline POS identity and original sale time are persisted by the POS
+  // foundation migration. They must be mapped here so TypeORM hydrates them
+  // when a sale is loaded for idempotency and exact stock reversal.
+  @Column({ type: 'varchar', nullable: true })
+  clientSaleId: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  soldAt: Date | null;
+
   @Column({ unique: true })
   receiptNumber: string;
 
