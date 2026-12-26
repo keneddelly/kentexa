@@ -235,15 +235,15 @@ export class InventoryService {
          "locationBalanceAfter","balanceAfter",note,"createdByUserId")
       VALUES ($1::int,$2::int,$3,$4::varchar,$5::int,$6::int,$7::int,$8::int,$9::varchar,$10::int)
       RETURNING id
-    `, [productId, delta, reason, opts.referenceType, opts.referenceId, stockLocationId,
-      nextLocationBalance, nextProductStock, opts.note ?? null, opts.userId ?? null]);
+    `, [productId, appliedDelta, reason, opts.referenceType, opts.referenceId, stockLocationId,
+      nextLocationBalance, nextProductStock, movementNote, opts.userId ?? null]);
     const updatedProduct = {
       ...product,
       stock: nextProductStock,
       isAvailable: nextProductStock <= 0 ? false : product.isAvailable,
     } as Product;
     const savedMovement = {
-      id: Number(movement.id), productId, delta, reason,
+      id: Number(movement.id), productId, delta: appliedDelta, reason,
       referenceType: opts.referenceType, referenceId: opts.referenceId,
       stockLocationId, locationBalanceAfter: nextLocationBalance,
       balanceAfter: nextProductStock, note: movementNote,
