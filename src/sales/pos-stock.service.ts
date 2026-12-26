@@ -998,6 +998,18 @@ export class PosStockService {
     // Receipt, supplier, product costs, stock rows and movement audit must
     // commit together. A failed line must never leave a partial receipt.
     return this.db.transaction(async (manager) => {
+      const [locationSchema] = await manager.query(
+        `SELECT to_regclass('public.pos_product_stock_configuration') IS NOT NULL AS ok`,
+      );
+      if (locationSchema?.ok) {
+        const configured = queryRows(await manager.query(
+          `SELECT "productId" FROM public.pos_product_stock_configuration WHERE "productId"=ANY($1::int[])`,
+          [[...new Set<number>(items.map((item: any) => item.productId))]],
+        ));
+        if (configured.length) {
+          throw new ConflictException('Use location-aware receiving for products configured with POS stock locations.');
+        }
+      }
       const supplierId = await this.supplierId(sellerId, scope, body?.supplierName, body?.supplierPhone, manager);
       const unpaid = unpaidRequested && supplierId != null;
       for (const i of items) {
@@ -1040,6 +1052,18 @@ export class PosStockService {
         params,
       ));
       if (locked.length !== ids.length) throw new BadRequestException(POS_STOCK_TEXT.badItem);
+      const [locationSchema] = await manager.query(
+        `SELECT to_regclass('public.pos_product_stock_configuration') IS NOT NULL AS ok`,
+      );
+      if (locationSchema?.ok) {
+        const configured = queryRows(await manager.query(
+          `SELECT "productId" FROM public.pos_product_stock_configuration WHERE "productId"=ANY($1::int[])`,
+          [ids],
+        ));
+        if (configured.length) {
+          throw new ConflictException('Use location-aware stock counts for products configured with POS stock locations.');
+        }
+      }
       const byId = new Map(items.map((item: any) => [item.productId, item.counted]));
       const changes = locked.map((product: any) => ({
         productId: Number(product.id), name: product.name, before: Number(product.stock),
