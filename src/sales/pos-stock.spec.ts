@@ -4,6 +4,30 @@ import { customerKey, PosStockService } from './pos-stock.service';
 
 // POS part 3 (owner approved 2026-11-03): Stoo and Madeni.
 describe('POS stock and debts', () => {
+  it('upserts suppliers inside the active workspace rather than seller-wide', async () => {
+    const statements: Array<{ sql: string; params: any[] }> = [];
+    const db = {
+      query: jest.fn(async (sql: string, params: any[]) => {
+        statements.push({ sql, params });
+        return [{ id: statements.length }];
+      }),
+    };
+    const service = new PosStockService(db as any, {} as any);
+
+    const first = await (service as any).supplierId(7, { workspaceId: 42 }, '  Same Supplier ', '0712 345 678');
+    const second = await (service as any).supplierId(7, { workspaceId: 43 }, 'Same Supplier', null);
+    const legacy = await (service as any).supplierId(7, undefined, 'Same Supplier', null);
+
+    expect([first, second, legacy]).toEqual([1, 2, 3]);
+    expect(statements[0].sql).toContain('ON CONFLICT ("sellerId", "workspaceId", lower(name))');
+    expect(statements[0].sql).toContain('WHERE ("workspaceId" IS NOT NULL)');
+    expect(statements[0].params).toEqual([7, 42, 'Same Supplier', '0712345678']);
+    expect(statements[1].params).toEqual([7, 43, 'Same Supplier', null]);
+    expect(statements[2].sql).toContain('ON CONFLICT ("sellerId", lower(name))');
+    expect(statements[2].sql).toContain('WHERE ("workspaceId" IS NULL)');
+    expect(statements[2].params).toEqual([7, null, 'Same Supplier', null]);
+  });
+
   it('one customer = same phone (any format), else same name', () => {
     expect(customerKey('0712 345 678', 'Neema')).toBe('p:712345678');
     expect(customerKey('+255712345678', 'N. Juma')).toBe('p:712345678');
