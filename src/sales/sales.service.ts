@@ -717,7 +717,12 @@ export class SalesService {
             { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager, allowAnyActiveLocation: true },
           );
           reversalMovementId = Number(reversal.movement?.id) || null;
-        } else if (typeof this.inventory.adjustStockWithMovement === 'function') {
+        } else {
+          if (typeof this.inventory.adjustStockWithMovement !== 'function') {
+            throw new BadRequestException(
+              'Cannot void this sale safely: movement-audited stock reversal is unavailable.',
+            );
+          }
           const reversal = await this.inventory.adjustStockWithMovement(
             item.productId,
             deductedQuantity,
@@ -725,22 +730,18 @@ export class SalesService {
             { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
           );
           reversalMovementId = Number(reversal.movement?.id) || null;
-        } else {
-          await this.inventory.adjustStock(
-            item.productId,
-            deductedQuantity,
-            InventoryMovementReason.ADJUSTMENT,
-            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+        }
+        if (!Number.isSafeInteger(reversalMovementId) || reversalMovementId <= 0) {
+          throw new BadRequestException(
+            'Cannot void this sale safely: the reversal movement was not recorded.',
           );
         }
-        if (reversalMovementId) {
-          await manager.query(
-            `UPDATE public.sale_item
-                SET "reversalMovementId"=$2::int, "stockReversedAt"=now()
-              WHERE id=$1::int AND "reversalMovementId" IS NULL`,
-            [item.id, reversalMovementId],
-          );
-        }
+        await manager.query(
+          `UPDATE public.sale_item
+              SET "reversalMovementId"=$2::int, "stockReversedAt"=now()
+            WHERE id=$1::int AND "reversalMovementId" IS NULL`,
+          [item.id, reversalMovementId],
+        );
       }
 
       // Aggregate only legacy rows without a per-item deduction reference.
