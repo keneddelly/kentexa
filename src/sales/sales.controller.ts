@@ -66,13 +66,27 @@ export class SalesController {
   // ── POS part 3 (owner approved 2026-11-03): Stoo and Madeni. ──
   @Get('pos/stock')
   async posStockView(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
-    const { sellerId } = await this.till(req, ctx);
-    return this.posStock.stock(sellerId);
+    const { sellerId, scope } = await this.till(req, ctx);
+    return this.posStock.stock(sellerId, scope);
+  }
+
+  // Inventory-manager overview for location bootstrap, reconciliation and activation.
+  @Get('pos/stock/location/overview')
+  async posLocationStockOverview(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.locationStockOverview(sellerId, scope);
+  }
+
+  // Gate E: checkout may select any active stock location in the authenticated workspace.
+  @Get('pos/stock/location/sale-options')
+  async posSaleLocationOptions(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx);
+    return this.posStock.saleLocationOptions(sellerId, scope);
   }
 
   @Post('pos/stock/receive')
   async posReceive(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
-    const { sellerId, scope } = await this.till(req, ctx);
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
     return this.posStock.receive(sellerId, req.user.id, body || {}, scope);
   }
 
@@ -97,8 +111,8 @@ export class SalesController {
 
   @Post('pos/stock/count')
   async posCount(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
-    const { sellerId } = await this.till(req, ctx);
-    return this.posStock.count(sellerId, req.user.id, body || {});
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.count(sellerId, req.user.id, body || {}, scope);
   }
 
   // Gate B: prepare/reconcile an explicitly selected product and location.
@@ -114,6 +128,18 @@ export class SalesController {
   async posStockLocationReconcile(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
     return this.posStock.reconcileLocation(sellerId, req.user.id, body || {}, scope);
+  }
+
+  @Post('pos/stock/location/online-fulfilment')
+  async posSetOnlineFulfilmentLocation(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.setOnlineFulfilmentLocation(sellerId, req.user.id, body || {}, scope);
+  }
+
+  @Post('pos/stock/location/activate')
+  async posActivateLocationProduct(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.activateLocationProduct(sellerId, req.user.id, body || {}, scope);
   }
 
   @Get('pos/debts')
@@ -146,7 +172,9 @@ export class SalesController {
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, ctx);
     const cashier = await this.posCashiers.onDuty(sellerId, req.user.id, dto.cashierUserId);
     const sale = await this.service.createSale(sellerId, req.user.id, dto, scope);
-    await this.posCashiers.stamp(Number((sale as any).id), cashier === req.user.id && dto.cashierUserId == null ? null : cashier);
+    // Stamp the effective cashier even when it is the logged-in owner. The service only fills NULL,
+    // so replaying an offline clientSaleId cannot overwrite the original cashier attribution.
+    await this.posCashiers.stamp(Number((sale as any).id), cashier);
     return sale;
   }
 
@@ -222,9 +250,9 @@ export class SalesController {
   // recording the sale itself (whoever can operate the POS/record a manual
   // sale is trusted to confirm they were paid the rest of it).
   @Post(':id/collect-cod-balance')
-  async collectCodBalance(@Request() req, @Param('id', ParseIntPipe) id: number, @CurrentRoleContext() ctx: RoleContext) {
+  async collectCodBalance(@Request() req, @Param('id', ParseIntPipe) id: number, @Body('paymentMethod') paymentMethod: string, @CurrentRoleContext() ctx: RoleContext) {
     const sellerId = await this.sellerScope.resolve(req.user, 'canOperatePOS');
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, ctx);
-    return this.service.recordCodBalancePayment(sellerId, id, scope);
+    return this.service.recordCodBalancePayment(sellerId, id, paymentMethod, scope, Number(req.user.id));
   }
 }

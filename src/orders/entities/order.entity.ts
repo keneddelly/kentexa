@@ -180,6 +180,11 @@ export class Order {
   @Column('decimal', { precision: 10, scale: 2, default: 0 })
   baseAmount: number;
 
+  // Immutable unit cost at order creation. NULL remains intentional for legacy
+  // orders or products without a recorded cost.
+  @Column('decimal', { precision: 12, scale: 2, nullable: true })
+  costPriceSnapshot: number | null;
+
   @Column({ type: 'varchar', nullable: true })
   recipientName: string | null;
 
