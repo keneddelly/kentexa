@@ -1,4 +1,4 @@
-import { drawer, saleByMethod, saleCash, sumByMethod } from './pos-day';
+import { drawer, saleByMethod, saleCash, saleCashForShift, sumByMethod } from './pos-day';
 
 // POS part 2 (owner approved 2026-11-03): Leo and Funga zamu.
 describe('POS day and drawer', () => {
@@ -14,6 +14,29 @@ describe('POS day and drawer', () => {
 
   it('the day by payment method', () => {
     expect(sumByMethod([cash, split, credit])).toEqual({ cash: 34000, mpesa: 30000, deni: 8000 });
+  });
+
+  it('keeps original cash from a voided sale in the shift until a refund is actually recorded', () => {
+    // Voiding reverses stock and excludes the sale from revenue reports, but it
+    // does not itself prove cash was handed back to the customer.
+    const voidedSale = {
+      total: 12000, paymentMethod: 'cash', amountPaid: 12000, changeDue: 0,
+      balanceDue: 0, payments: [{ method: 'cash', amount: 12000 }],
+    };
+    expect(saleCashForShift(voidedSale)).toBe(12000);
+  });
+
+  it('counts cash debt collections from the debt ledger, not twice as original sale tender', () => {
+    const collectedLater = {
+      total: 12000, paymentMethod: 'cash', amountPaid: 12000, changeDue: 0,
+      balanceDue: 0,
+      payments: [
+        { method: 'cash', amount: 4000 },
+        { method: 'cash', amount: 8000, kind: 'balance_collection' },
+      ],
+    };
+    expect(saleCash(collectedLater)).toBe(12000);
+    expect(saleCashForShift(collectedLater)).toBe(4000);
   });
 
   it('the drawer: start + cash sales + debts paid in cash - expenses, and the difference', () => {

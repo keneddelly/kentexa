@@ -16,7 +16,7 @@ const pill = (dark, disabled) => ({ height: 44, padding: '0 18px', borderRadius:
   color: dark ? '#fff' : INK, fontSize: 15, fontWeight: 700, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.55 : 1, fontFamily: 'inherit' });
 const key = { height: 56, borderRadius: 14, border: `1px solid ${EDGE}`, background: '#fff', fontSize: 22, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', color: INK };
 
-export default function PosCashierSwitch({ cashiers = [], current, online, openShiftWarning, onCloseShiftFirst, onPick, onClose, onPinSet }) {
+export default function PosCashierSwitch({ cashiers = [], current, online, openShiftWarning, shiftCheckPending = false, shiftCheckFailed = false, onCloseShiftFirst, onPick, onClose, onPinSet }) {
   const [who, setWho] = useState(null);
   const [pin, setPin] = useState('');
   const [setting, setSetting] = useState(false);
@@ -31,13 +31,14 @@ export default function PosCashierSwitch({ cashiers = [], current, online, openS
     if (setting) {
       setBusy(true);
       try {
-        await api.post(`/sales/pos/cashiers/${who.userId}/pin`, { pin: next });
-        await onPinSet?.();
-        onPick({ userId: who.userId, name: who.name });
+        const response = await api.post(`/sales/pos/cashiers/${who.userId}/pin`, { pin: next });
+        const refreshed = await onPinSet?.(response?.data);
+        const saved = Array.isArray(refreshed) ? refreshed.find((c) => Number(c.userId) === Number(who.userId)) : null;
+        onPick({ userId: who.userId, name: who.name, pinProof: response?.data?.pinHash || saved?.pinHash || null });
       } catch (e) { setError(e?.response?.data?.message || 'PIN haikuwekwa. Jaribu tena.'); setPin(''); } finally { setBusy(false); }
       return;
     }
-    if (await pinMatches(who, next)) onPick({ userId: who.userId, name: who.name });
+    if (await pinMatches(who, next)) onPick({ userId: who.userId, name: who.name, pinProof: who.pinHash });
     else { setError('PIN si sahihi.'); setPin(''); }
   };
 
@@ -49,20 +50,26 @@ export default function PosCashierSwitch({ cashiers = [], current, online, openS
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>{who ? who.name : 'Nani yuko kaunta?'}</h2>
           <button type="button" onClick={onClose} style={{ ...pill(false), height: 36 }}>Funga</button>
         </div>
-        {openShiftWarning && !who && (
-          <div style={{ background: '#fffbeb', color: '#92400e', borderRadius: 12, padding: 12, fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            Zamu ya {current?.name || 'mhudumu huyu'} bado iko wazi. Ifunge kwanza ili droo yake ihesabiwe peke yake.
-            <button type="button" onClick={onCloseShiftFirst} style={{ ...pill(true), height: 38 }}>Funga zamu kwanza</button>
+        {(openShiftWarning || shiftCheckPending || shiftCheckFailed) && !who && (
+          <div role="status" style={{ background: '#fffbeb', color: '#92400e', borderRadius: 12, padding: 12, fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {shiftCheckPending
+              ? 'Inakagua hali ya zamu ya mhudumu wa sasa…'
+              : shiftCheckFailed
+                ? 'Hali ya zamu haijathibitishwa. Hakikisha mtandao upo na ujaribu tena kabla ya kubadilisha mhudumu.'
+                : `Zamu ya ${current?.name || 'mhudumu huyu'} bado iko wazi. Ifunge kwanza ili droo yake ihesabiwe peke yake.`}
+            {openShiftWarning && <button type="button" onClick={onCloseShiftFirst} style={{ ...pill(true), height: 38 }}>Funga zamu kwanza</button>}
           </div>
         )}
         {!who ? (
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {cashiers.length === 0 && <p style={{ margin: 0, color: MUTED, fontSize: 14 }}>Hakuna wahudumu. Ongeza timu kwenye Kazi → Timu, ruhusa ya POS.</p>}
             {cashiers.map((c) => (
-              <button key={c.userId} type="button" data-testid={`cashier-${c.userId}`} disabled={!c.hasPin && !online}
+              <button key={c.userId} type="button" data-testid={`cashier-${c.userId}`}
+                disabled={(!c.hasPin && !online) || ((!!openShiftWarning || shiftCheckPending || shiftCheckFailed) && Number(c.userId) !== Number(current?.userId))}
                 onClick={() => { setWho(c); setPin(''); setSetting(!c.hasPin); setError(''); }}
                 style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', border: 'none', borderBottom: `1px solid ${LINE}`, background: 'none',
-                  cursor: !c.hasPin && !online ? 'default' : 'pointer', fontFamily: 'inherit', color: INK, textAlign: 'left', opacity: !c.hasPin && !online ? 0.5 : 1 }}>
+                  cursor: (!c.hasPin && !online) || ((!!openShiftWarning || shiftCheckPending || shiftCheckFailed) && Number(c.userId) !== Number(current?.userId)) ? 'default' : 'pointer', fontFamily: 'inherit', color: INK, textAlign: 'left',
+                  opacity: (!c.hasPin && !online) || ((!!openShiftWarning || shiftCheckPending || shiftCheckFailed) && Number(c.userId) !== Number(current?.userId)) ? 0.5 : 1 }}>
                 <span style={{ width: 40, height: 40, borderRadius: 20, background: '#f7f9f9', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{String(c.name || 'M').charAt(0).toUpperCase()}</span>
                 <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                   <b style={{ fontSize: 15 }}>{c.name}{current?.userId === c.userId ? ' · yuko kaunta' : ''}</b>

@@ -1007,6 +1007,20 @@ export class ProductsService {
     return this.inventory.adjustStockWithMovement(id, -quantity, reason, opts);
   }
 
+  /** Online-order deduction from the product's explicitly configured fulfilment location. */
+  async decreaseStockAtLocationWithMovement(
+    id: number,
+    quantity: number,
+    reason: InventoryMovementReason,
+    stockLocationId: number,
+    workspaceId: number,
+    opts: { referenceType: 'order'; referenceId: number; userId?: number | null; manager: EntityManager },
+  ) {
+    return this.inventory.adjustStockAtLocationWithMovement(
+      id, -quantity, reason, stockLocationId, workspaceId, opts,
+    );
+  }
+
   /** Post-commit seller notice for stock depleted inside a caller-owned transaction. */
   async notifyStockDepleted(productId: number): Promise<void> {
     await this.inventory.notifyStockDepleted(productId);

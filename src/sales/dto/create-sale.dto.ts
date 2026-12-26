@@ -17,7 +17,7 @@ export class SaleItemDto {
   @IsInt()
   productId: number;
 
-  @IsNumber()
+  @IsInt()
   @Min(1)
   quantity: number;
 
@@ -103,7 +103,17 @@ export class CreateSaleDto {
   credit?: boolean;
 
   // "Badilisha mhudumu" (owner 2026-11-03): the cashier on duty at the till (checked by the server).
+  // Gate E: explicit stock location selected by the cashier for this sale.
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  stockLocationId?: number;
+
   @IsOptional()
   @IsInt()
   cashierUserId?: number;
+
+  @IsOptional()
+  @IsString()
+  cashierPinProof?: string;
 }

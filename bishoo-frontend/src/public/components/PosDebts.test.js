@@ -20,6 +20,50 @@ test('Madeni: customers who owe, Pokea malipo, reminder by the shop\'s own Whats
   expect(screen.getByText('Mkumbushe (WhatsApp)').closest('a').getAttribute('href')).toContain('https://wa.me/255712345678?text=');
   fireEvent.change(screen.getByLabelText('Kiasi kilicholipwa'), { target: { value: '4000' } });
   await act(async () => { fireEvent.click(screen.getByTestId('debt-pay-customer')); });
-  expect(api.post).toHaveBeenCalledWith('/sales/pos/debts/customer', { customerKey: 'p:712345678', amount: 4000, method: 'cash' });
+  expect(api.post).toHaveBeenCalledWith('/sales/pos/debts/customer', expect.objectContaining({ customerKey: 'p:712345678', amount: 4000, method: 'cash', operationKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }));
   expect(screen.getByRole('status')).toHaveTextContent('Limebaki TZS 8,000');
+});
+
+test('switching debt tabs clears the pending amount and retry operation key', async () => {
+  api.get.mockResolvedValue({ data: { ready: true, customerTotal: 100, supplierTotal: 100, suppliers: [
+    { id: 8, name: 'Supplier A', owed: 100 },
+  ], customers: [
+    { key: 'p:712345678', name: 'Neema Juma', phone: '0712345678', owed: 100, since: '2026-10-12', sales: [
+      { id: 3, receiptNumber: 'R-0388', at: '2026-10-12', balanceDue: 100 },
+    ] },
+  ] } });
+  await act(async () => { render(<PosDebts shopName="BIS" onClose={jest.fn()} />); });
+  fireEvent.click(screen.getByText('Neema Juma'));
+  fireEvent.change(screen.getByLabelText('Kiasi kilicholipwa'), { target: { value: '40' } });
+  fireEvent.click(screen.getByRole('tab', { name: /Ninadaiwa/ }));
+  fireEvent.click(screen.getByRole('tab', { name: /Wateja wanadaiwa/ }));
+  fireEvent.click(screen.getByText('Neema Juma'));
+  expect(screen.getByLabelText('Kiasi kilicholipwa')).toHaveValue('');
+});
+
+test('reuses the same debt operation key after a reload when the first response is lost', async () => {
+  window.sessionStorage.clear();
+  api.get.mockResolvedValue({ data: { ready: true, customerTotal: 100, supplierTotal: 0, suppliers: [], customers: [
+    { key: 'p:712345678', name: 'Neema Juma', phone: '0712345678', owed: 100, since: '2026-10-12', sales: [
+      { id: 3, receiptNumber: 'R-0388', at: '2026-10-12', balanceDue: 100 },
+    ] },
+  ] } });
+  api.post.mockRejectedValueOnce(new Error('Network response lost'))
+    .mockResolvedValueOnce({ data: { paid: 40, left: 60 } });
+  const first = render(<PosDebts shopName="BIS" onClose={jest.fn()} />);
+  await act(async () => {});
+  fireEvent.click(screen.getByText('Neema Juma'));
+  fireEvent.change(screen.getByLabelText('Kiasi kilicholipwa'), { target: { value: '40' } });
+  await act(async () => { fireEvent.click(screen.getByTestId('debt-pay-customer')); });
+  const firstKey = api.post.mock.calls[0][1].operationKey;
+  expect(firstKey).toMatch(/^[0-9a-f-]{36}$/);
+  first.unmount();
+
+  render(<PosDebts shopName="BIS" onClose={jest.fn()} />);
+  await act(async () => {});
+  fireEvent.click(screen.getByText('Neema Juma'));
+  fireEvent.change(screen.getByLabelText('Kiasi kilicholipwa'), { target: { value: '40' } });
+  await act(async () => { fireEvent.click(screen.getByTestId('debt-pay-customer')); });
+  expect(api.post.mock.calls[1][1].operationKey).toBe(firstKey);
+  expect(window.sessionStorage.length).toBe(0);
 });
