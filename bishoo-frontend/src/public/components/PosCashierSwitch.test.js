@@ -52,3 +52,20 @@ test('an open cashier shift blocks switching to another cashier until it is clos
   fireEvent.click(screen.getByText('Funga zamu kwanza'));
   expect(onCloseShiftFirst).toHaveBeenCalledTimes(1);
 });
+
+
+test('cashier switching stays blocked while the current shift status is being checked', () => {
+  render(<PosCashierSwitch cashiers={cashiers} online shiftCheckPending current={{ userId: 1, name: 'Asha' }}
+    onPick={jest.fn()} onClose={jest.fn()} />);
+  expect(screen.getByText(/Inakagua hali ya zamu/)).toBeInTheDocument();
+  expect(screen.getByTestId('cashier-1')).toBeEnabled();
+  expect(screen.getByTestId('cashier-2')).toBeDisabled();
+});
+
+test('cashier switching fails closed when the current shift status cannot be verified', () => {
+  render(<PosCashierSwitch cashiers={cashiers} online shiftCheckFailed current={{ userId: 1, name: 'Asha' }}
+    onPick={jest.fn()} onClose={jest.fn()} />);
+  expect(screen.getByText(/Hali ya zamu haijathibitishwa/)).toBeInTheDocument();
+  expect(screen.getByTestId('cashier-1')).toBeEnabled();
+  expect(screen.getByTestId('cashier-2')).toBeDisabled();
+});
