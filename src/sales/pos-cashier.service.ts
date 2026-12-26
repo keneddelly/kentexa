@@ -68,7 +68,7 @@ export class PosCashierService {
   async onDuty(sellerId: number, callerId: number, requested: unknown): Promise<number> {
     if (requested == null || requested === '') return callerId;
     const validNumber = typeof requested === 'number' && Number.isSafeInteger(requested);
-    const validText = typeof requested === 'string' && /^[1-9]\\d*$/.test(requested.trim());
+    const validText = typeof requested === 'string' && /^[1-9]\d*$/.test(requested.trim());
     const id = validNumber ? requested as number : validText ? Number((requested as string).trim()) : NaN;
     if (!Number.isSafeInteger(id) || id <= 0) {
       throw new BadRequestException('Kitambulisho cha mhudumu si sahihi.');
