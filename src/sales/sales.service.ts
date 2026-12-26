@@ -374,6 +374,15 @@ export class SalesService {
               floorAtZero: offline,
             } as any,
           );
+          await manager.getRepository(SaleItem).update(
+            { id: item.id },
+            {
+              stockMode: 'location_managed',
+              stockLocationId,
+              deductionMovementId: adjustment.movement?.id ?? null,
+              stockDeductedQuantity: adjustment.movement ? Math.abs(Number(adjustment.movement.delta)) : 0,
+            },
+          );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
         } else if (stockConfiguration && stockConfiguration.status !== 'prepared') {
           throw new BadRequestException('This product stock configuration is not active for POS sales.');
@@ -385,6 +394,15 @@ export class SalesService {
             manager,
             floorAtZero: offline,
           });
+          await manager.getRepository(SaleItem).update(
+            { id: item.id },
+            {
+              stockMode: 'legacy_shared',
+              stockLocationId: null,
+              deductionMovementId: adjustment.movement?.id ?? null,
+              stockDeductedQuantity: adjustment.movement ? Math.abs(Number(adjustment.movement.delta)) : 0,
+            },
+          );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
         } else {
           await this.inventory.adjustStock(item.productId!, -item.quantity, reason, {
@@ -394,6 +412,10 @@ export class SalesService {
             manager,
             floorAtZero: offline,
           });
+          await manager.getRepository(SaleItem).update(
+            { id: item.id },
+            { stockMode: 'legacy_shared', stockLocationId: null, deductionMovementId: null, stockDeductedQuantity: null },
+          );
         }
       }
 
