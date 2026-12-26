@@ -99,6 +99,7 @@ test('Deni needs the customer and leaves the rest owed', async () => {
   fireEvent.click(screen.getByTestId('pos-confirm'));
   expect(await screen.findByRole('alert')).toHaveTextContent('jina na simu');
   fireEvent.change(screen.getAllByLabelText('Jina la mteja')[0], { target: { value: 'Neema' } });
+  fireEvent.change(screen.getAllByLabelText('Jina la mteja')[0], { target: { value: 'Neema' } });
   fireEvent.change(screen.getAllByLabelText('Simu ya mteja')[0], { target: { value: '0712345678' } });
   fireEvent.click(screen.getByTestId('pos-confirm'));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/sales', expect.objectContaining({ credit: true, amountPaid: 2000, customerName: 'Neema' })));
