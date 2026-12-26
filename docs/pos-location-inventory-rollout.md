@@ -70,6 +70,19 @@ Before changing marketplace order writes:
 
 Required integration tests include two application-level retries with the same key across service instances, same key with changed payload, key omitted, expiry/restart simulation, partial checkout resume after one line commits, concurrent final-unit requests, and concurrent cancellation replay. These tests must run against isolated PostgreSQL, not mocks alone.
 
+## Gate B implementation: prepared location bootstrap and reconciliation
+
+The Gate B branch adds migration `1800006000000-AddPosLocationBootstrap` and two workspace-scoped operations:
+
+- `POST /sales/pos/stock/location/bootstrap`: an inventory manager selects one product and one active stock location. The server verifies the product's seller and exact `workspaceId`, then verifies the location and outlet belong to that same workspace. It snapshots the current `Product.stock` into one `pos_stock_balance` row, creates a `prepared` product configuration, and writes a durable bootstrap audit event.
+- `POST /sales/pos/stock/location/reconcile`: records a read-only comparison of `Product.stock` with the sum of location balances. A mismatch is recorded and returned; it is never silently repaired.
+
+Both operations require a UUID `operationKey` and are idempotent for the same product/operation. A different payload under a reused key conflicts. Products with NULL workspace ownership, products belonging to another seller/workspace, inactive locations, cross-workspace outlets, existing unconfigured balances, and duplicate bootstrap attempts fail closed.
+
+**Important rollout boundary:** bootstrap creates only a `prepared` configuration. It does not activate location-managed stock and no current POS sale, online order, cancellation, receive, or count path reads this configuration as authoritative. This prevents the new location snapshot from silently diverging from the still-active shared `Product.stock` path. Activation remains blocked until the transactional location-aware operations in Gates C and E are complete and reconciled.
+
+The migration is additive and preserves non-reversible audit history. Its startup bound is raised to `1800006000000` in the code branch; the live Render variable is not changed here and must be reviewed separately before any rollout.
+
 ## Durable stock-allocation schema now present; runtime contract remains gated
 
 PR #675 now adds `pos_stock_allocation` as a schema/entity foundation. It records order/product identity, stock mode, optional exact location, quantity, the required deduction movement, optional reversal movement, lifecycle status, reversal timestamp, and reversal error text. Database constraints enforce one allocation per order/product, unique deduction/reversal movement references, positive quantity, valid stock-mode/location pairing, and consistent reversed-state fields. Foreign keys protect the order, product, location, and movement history.

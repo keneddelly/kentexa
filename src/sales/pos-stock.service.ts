@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { InventoryService } from '../inventory/inventory.service';
 import { InventoryMovementReason } from '../inventory/entities/inventory-movement.entity';
@@ -28,6 +28,10 @@ export const POS_STOCK_TEXT = {
   reasonShort: 'Eleza sababu ya tofauti (angalau herufi 3).',
 } as const;
 
+function queryRows<T = any>(result: any): T[] {
+  return Array.isArray(result?.[0]) ? result[0] : result;
+}
+
 const METHODS = ['cash', 'mpesa', 'tigo_pesa', 'airtel_money', 'halopesa', 'bank', 'other'];
 const digits = (v: unknown) => String(v ?? '').replace(/[^0-9]/g, '');
 /** One customer = same phone (last 9 digits), or the same name when there is no phone. */
@@ -54,6 +58,190 @@ export class PosStockService {
     return this.ready;
   }
   private async need() { if (!(await this.tablesReady())) throw new BadRequestException(POS_STOCK_TEXT.notReady); }
+
+  private async assertLocationTablesReady(): Promise<void> {
+    const [row] = await this.db.query(`
+      SELECT to_regclass('public.pos_product_stock_configuration') IS NOT NULL
+        AND to_regclass('public.pos_stock_reconciliation_event') IS NOT NULL AS ok
+    `);
+    if (!row?.ok) throw new BadRequestException('POS location bootstrap is not installed yet.');
+  }
+
+  private locationOperationKey(value: unknown): string {
+    const key = String(value || '').trim().toLowerCase();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) {
+      throw new BadRequestException('A valid UUID operationKey is required.');
+    }
+    return key;
+  }
+
+  /**
+   * Gate B preparation only. The resulting configuration remains 'prepared';
+   * no existing sale, online checkout, or stock-adjustment path reads it as
+   * active authority until the later transactional location gates are proven.
+   */
+  async bootstrapLocation(sellerId: number, userId: number, body: any, scope?: SellerScope) {
+    await this.assertLocationTablesReady();
+    const workspaceId = Number(scope?.workspaceId);
+    const productId = Number(body?.productId);
+    const stockLocationId = Number(body?.stockLocationId);
+    const operationKey = this.locationOperationKey(body?.operationKey);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) {
+      throw new ForbiddenException('An active business workspace is required for location bootstrap.');
+    }
+    if (!Number.isSafeInteger(productId) || productId <= 0 ||
+        !Number.isSafeInteger(stockLocationId) || stockLocationId <= 0) {
+      throw new BadRequestException('Choose a valid product and stock location.');
+    }
+
+    return this.db.transaction(async (manager) => {
+      const [product] = queryRows(await manager.query(`
+        SELECT id, "sellerId", "workspaceId", stock
+          FROM public.product WHERE id=$1::int FOR UPDATE
+      `, [productId]));
+      if (!product) throw new NotFoundException('Product not found.');
+      if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+        throw new ForbiddenException('Product does not belong to the authenticated seller workspace.');
+      }
+      const stock = Number(product.stock);
+      if (!Number.isSafeInteger(stock) || stock < 0) {
+        throw new ConflictException('Product stock is invalid; location bootstrap was not performed.');
+      }
+
+      const [location] = queryRows(await manager.query(`
+        SELECT l.id
+          FROM public.pos_stock_location l
+          JOIN public.pos_outlet o ON o.id=l."outletId"
+         WHERE l.id=$1::int AND l.status='active' AND o.status='active'
+           AND o."workspaceId"=$2::int
+         FOR UPDATE OF l,o
+      `, [stockLocationId, workspaceId]));
+      if (!location) throw new ForbiddenException('Stock location is not active in the authenticated workspace.');
+
+      const [replay] = queryRows(await manager.query(`
+        SELECT id, "eventType", "stockLocationId", "productStock"
+          FROM public.pos_stock_reconciliation_event
+         WHERE "productId"=$1::int AND "operationKey"=$2::uuid
+         FOR UPDATE
+      `, [productId, operationKey]));
+      if (replay) {
+        if (replay.eventType !== 'bootstrap' || Number(replay.stockLocationId) !== stockLocationId) {
+          throw new ConflictException('operationKey was already used for a different POS stock operation.');
+        }
+        return {
+          idempotentReplay: true, configurationStatus: 'prepared',
+          productId, stockLocationId, quantity: Number(replay.productStock), auditEventId: Number(replay.id),
+        };
+      }
+
+      const [configuration] = queryRows(await manager.query(`
+        SELECT "productId" FROM public.pos_product_stock_configuration
+         WHERE "productId"=$1::int FOR UPDATE
+      `, [productId]));
+      if (configuration) throw new ConflictException('Product already has a POS stock-location configuration.');
+      const [existingBalance] = queryRows(await manager.query(`
+        SELECT id FROM public.pos_stock_balance WHERE "productId"=$1::int LIMIT 1 FOR UPDATE
+      `, [productId]));
+      if (existingBalance) {
+        throw new ConflictException('Unconfigured location balances already exist; reconcile them before bootstrap.');
+      }
+
+      await manager.query(`
+        INSERT INTO public.pos_product_stock_configuration
+          ("productId","workspaceId",status,"sourceStockSnapshot","preparedByUserId")
+        VALUES ($1::int,$2::int,'prepared',$3::int,$4::int)
+      `, [productId, workspaceId, stock, userId]);
+      await manager.query(`
+        INSERT INTO public.pos_stock_balance ("productId","stockLocationId",quantity)
+        VALUES ($1::int,$2::int,$3::int)
+      `, [productId, stockLocationId, stock]);
+      const [event] = queryRows(await manager.query(`
+        INSERT INTO public.pos_stock_reconciliation_event
+          ("productId","workspaceId","operationKey","eventType","stockLocationId",
+           "productStock","locationTotal","invalidLocationCount",delta,outcome,"actorUserId")
+        VALUES ($1::int,$2::int,$3::uuid,'bootstrap',$4::int,$5::int,$5::int,0,0,'bootstrapped',$6::int)
+        RETURNING id
+      `, [productId, workspaceId, operationKey, stockLocationId, stock, userId]));
+      return {
+        idempotentReplay: false, configurationStatus: 'prepared',
+        productId, stockLocationId, quantity: stock, auditEventId: Number(event.id),
+      };
+    });
+  }
+
+  /** Read-only reconciliation: record the comparison and never repair a mismatch silently. */
+  async reconcileLocation(sellerId: number, userId: number, body: any, scope?: SellerScope) {
+    await this.assertLocationTablesReady();
+    const workspaceId = Number(scope?.workspaceId);
+    const productId = Number(body?.productId);
+    const operationKey = this.locationOperationKey(body?.operationKey);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) {
+      throw new ForbiddenException('An active business workspace is required for stock reconciliation.');
+    }
+    if (!Number.isSafeInteger(productId) || productId <= 0) {
+      throw new BadRequestException('Choose a valid product.');
+    }
+
+    return this.db.transaction(async (manager) => {
+      const [product] = queryRows(await manager.query(`
+        SELECT id, "sellerId", "workspaceId", stock
+          FROM public.product WHERE id=$1::int FOR UPDATE
+      `, [productId]));
+      if (!product) throw new NotFoundException('Product not found.');
+      if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+        throw new ForbiddenException('Product does not belong to the authenticated seller workspace.');
+      }
+      const [configuration] = queryRows(await manager.query(`
+        SELECT status FROM public.pos_product_stock_configuration
+         WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
+      `, [productId, workspaceId]));
+      if (!configuration) throw new ConflictException('Product has not been prepared for POS location tracking.');
+
+      const [replay] = queryRows(await manager.query(`
+        SELECT id,"eventType","productStock","locationTotal","invalidLocationCount",delta,outcome
+          FROM public.pos_stock_reconciliation_event
+         WHERE "productId"=$1::int AND "operationKey"=$2::uuid
+         FOR UPDATE
+      `, [productId, operationKey]));
+      if (replay) {
+        if (replay.eventType !== 'reconcile') {
+          throw new ConflictException('operationKey was already used for a different POS stock operation.');
+        }
+        return {
+          idempotentReplay: true, consistent: replay.outcome === 'balanced',
+          productStock: Number(replay.productStock), locationTotal: Number(replay.locationTotal),
+          invalidLocationCount: Number(replay.invalidLocationCount),
+          delta: Number(replay.delta), auditEventId: Number(replay.id),
+        };
+      }
+
+      const [totals] = queryRows(await manager.query(`
+        SELECT COALESCE(SUM(b.quantity),0)::int AS "locationTotal",
+               COUNT(*) FILTER (WHERE l.status <> 'active' OR o.status <> 'active'
+                 OR o."workspaceId" <> $2::int)::int AS "invalidLocationCount"
+          FROM public.pos_stock_balance b
+          JOIN public.pos_stock_location l ON l.id=b."stockLocationId"
+          JOIN public.pos_outlet o ON o.id=l."outletId"
+         WHERE b."productId"=$1::int
+      `, [productId, workspaceId]));
+      const productStock = Number(product.stock);
+      const locationTotal = Number(totals?.locationTotal ?? 0);
+      const invalidLocationCount = Number(totals?.invalidLocationCount ?? 0);
+      const delta = productStock - locationTotal;
+      const outcome = delta === 0 && invalidLocationCount === 0 ? 'balanced' : 'mismatch';
+      const [event] = queryRows(await manager.query(`
+        INSERT INTO public.pos_stock_reconciliation_event
+          ("productId","workspaceId","operationKey","eventType","productStock",
+           "locationTotal","invalidLocationCount",delta,outcome,"actorUserId")
+        VALUES ($1::int,$2::int,$3::uuid,'reconcile',$4::int,$5::int,$6::int,$7::int,$8::varchar,$9::int)
+        RETURNING id
+      `, [productId, workspaceId, operationKey, productStock, locationTotal, invalidLocationCount, delta, outcome, userId]));
+      return {
+        idempotentReplay: false, consistent: outcome === 'balanced',
+        productStock, locationTotal, invalidLocationCount, delta, auditEventId: Number(event.id),
+      };
+    });
+  }
 
   private ws(scope: SellerScope | undefined, alias: string, params: any[]): string {
     if (!scope || (scope as any).delegated || !ownershipFlag('SALE_WORKSPACE_ENFORCE')) return '';
