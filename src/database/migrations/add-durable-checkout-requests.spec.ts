@@ -5,7 +5,6 @@ import { AddPosLocationReceiving1800007000000 } from './1800007000000-AddPosLoca
 import { AddPosLocationCountsAndTransfers1800008000000 } from './1800008000000-AddPosLocationCountsAndTransfers';
 import { ConfigurePosOnlineFulfilmentLocation1800009000000 } from './1800009000000-ConfigurePosOnlineFulfilmentLocation';
 import { AddSaleItemStockAllocation1800010000000 } from './1800010000000-AddSaleItemStockAllocation';
-import { AddSaleItemStockAllocation1800010000000 } from './1800010000000-AddSaleItemStockAllocation';
 import { AddPosStockAllocations1799270000000 } from './1799270000000-AddPosStockAllocations';
 import { migrationTimestamp, selectMigrations } from '../run-migrations-direct';
 
