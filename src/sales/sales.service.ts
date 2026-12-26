@@ -439,6 +439,7 @@ export class SalesService {
     // Lock the sale before reading its balance. Two tills/requests must not
     // both collect the same outstanding amount, and a concurrent void must
     // not race a balance settlement.
+    let collectedAmount = 0;
     const updated = await this.dataSource.transaction(async (em) => {
       const [locked] = queryRows(await em.query(
         `SELECT id,status::text AS status FROM public.sale
@@ -480,6 +481,7 @@ export class SalesService {
         throw new BadRequestException('Mzigo huu unapelekwa na KenteXa: wakala au ofisi atapokea pesa kwa mteja.');
       }
 
+      collectedAmount = Number(sale.balanceDue);
       sale.amountPaid = sale.total;
       sale.balanceDue = 0;
       const saved = await em.getRepository(Sale).save(sale);
@@ -488,7 +490,7 @@ export class SalesService {
     });
 
     if (updated.customerPhone) {
-      const message = `KenteXa: Asante! Salio la TZS ${Number(updated.total).toLocaleString()} kwa risiti ${updated.receiptNumber} limekamilika.`;
+      const message = `KenteXa: Asante! Salio la TZS ${collectedAmount.toLocaleString()} kwa risiti ${updated.receiptNumber} limekamilika.`;
       this.smsService
         .sendSms(updated.customerPhone, message)
         .catch((e) => console.error('COD balance-paid SMS failed (non-critical):', e.message));
