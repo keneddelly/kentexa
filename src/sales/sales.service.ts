@@ -177,18 +177,26 @@ export class SalesService {
     }));
     const requestedPayments = normalizeTender(payments);
     const persistedPayments = normalizeTender(savedPayments);
+    const expectedSubtotal = savedItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+    const expectedDiscount = cents(dto.discountAmount) +
+      requestedItems.reduce((sum, item) => sum + item.lineDiscount, 0);
+    const expectedTotal = expectedSubtotal - expectedDiscount;
+    const requestedLocation = Number(dto.stockLocationId || 0);
+    const locationMatches = (existing.items || []).every((item: any) =>
+      Number(item.stockLocationId || 0) === requestedLocation);
     return existing.channel === dto.channel &&
       sameTime(existing.soldAt, soldAt) &&
       cents(existing.amountPaid) === cents(dto.amountPaid) &&
       existing.paymentMethod === dto.paymentMethod &&
-      cents(existing.discountAmount) === cents(dto.discountAmount) &&
-      cents(existing.total) === cents(existing.total) &&
+      cents(existing.subtotal) === expectedSubtotal &&
+      cents(existing.discountAmount) === expectedDiscount &&
+      cents(existing.total) === expectedTotal &&
       Boolean((existing as any).isCod) === Boolean(dto.isCod) &&
       Boolean((existing as any).creditSale) === credit &&
       Number(existing.customerId || 0) === Number(dto.customerId || 0) &&
       String(existing.customerName || '') === String(dto.customerName || '') &&
       String(existing.customerPhone || '') === String(dto.customerPhone || '') &&
-      Number((existing.items || [])[0]?.stockLocationId || 0) === Number(dto.stockLocationId || 0) &&
+      locationMatches &&
       JSON.stringify(persistedPayments) === JSON.stringify(requestedPayments);
   }
 
