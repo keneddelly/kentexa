@@ -454,9 +454,12 @@ describe('POS stock and debts', () => {
   });
 
   it('replays a completed customer debt payment operation without creating another payment', async () => {
+    const payloadHash = require('crypto').createHash('sha256').update(JSON.stringify({
+      kind: 'customer', target: 'p:712345678', amount: 300, method: 'cash', workspaceId: 42,
+    })).digest('hex');
     const managerQuery = jest.fn()
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ id: 91, payloadHash: 'wrong-is-not-used', result: { paid: 300, left: 700 } }]);
+      .mockResolvedValueOnce([{ id: 91, payloadHash, result: { paid: 300, left: 700 } }]);
     const service = new PosStockService({ query: jest.fn() } as any, {} as any);
     const result = await (service as any).beginDebtPaymentOperation(
       { query: managerQuery }, 7, 19, 42, 'customer',
