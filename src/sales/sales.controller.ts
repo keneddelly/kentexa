@@ -76,6 +76,25 @@ export class SalesController {
     return this.posStock.receive(sellerId, req.user.id, body || {}, scope);
   }
 
+  // Gate C1: separate location-aware receiving; only active product configurations qualify.
+  @Post('pos/stock/location/receive')
+  async posReceiveAtLocation(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.receiveAtLocation(sellerId, req.user.id, body || {}, scope);
+  }
+
+  @Post('pos/stock/location/count')
+  async posCountAtLocation(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.countAtLocation(sellerId, req.user.id, body || {}, scope);
+  }
+
+  @Post('pos/stock/location/transfer')
+  async posTransferAtLocation(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.transferAtLocation(sellerId, req.user.id, body || {}, scope);
+  }
+
   @Post('pos/stock/count')
   async posCount(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId } = await this.till(req, ctx);
