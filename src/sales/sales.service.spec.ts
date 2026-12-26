@@ -814,7 +814,7 @@ describe('POS split payment normalization', () => {
       { method: 'mpesa', amount: 1.005 },
     ])).toEqual([
       { method: 'cash', amount: 0.3, reference: 'CASH-1' },
-      { method: 'mpesa', amount: 1, reference: null },
+      { method: 'mpesa', amount: 1.01, reference: null },
     ]);
   });
 
