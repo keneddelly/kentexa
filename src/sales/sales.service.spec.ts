@@ -150,7 +150,11 @@ describe('SalesService — Cash on Delivery', () => {
           { method: 'cash', amount: 30_000, reference: null, kind: 'balance_collection' },
         ]),
       ]);
-      expect(smsService.sendSms).toHaveBeenCalled();
+      expect(smsService.sendSms).toHaveBeenCalledWith(
+        '0700000000',
+        expect.stringContaining('Salio la TZS 30,000'),
+      );
+      expect(smsService.sendSms.mock.calls[0][1]).not.toContain('50,000');
     });
 
     it('a shipped COD sale: the order on its parcel is settled in the same step', async () => {
