@@ -123,15 +123,73 @@ export class SalesService {
     const workspaceScoped = Object.prototype.hasOwnProperty.call(partition, 'workspaceId');
     const [row] = await this.dataSource.query(
       workspaceScoped
-        ? `SELECT id FROM public.sale
+        ? `SELECT id, "creditSale" FROM public.sale
              WHERE "sellerId" = $1 AND "clientSaleId" = $2
                AND "workspaceId" IS NOT DISTINCT FROM $3::int`
-        : `SELECT id FROM public.sale WHERE "sellerId" = $1 AND "clientSaleId" = $2`,
+        : `SELECT id, "creditSale" FROM public.sale WHERE "sellerId" = $1 AND "clientSaleId" = $2`,
       workspaceScoped ? [sellerId, clientSaleId, scope?.workspaceId ?? null] : [sellerId, clientSaleId],
     );
-    return row
-      ? this.saleRepo.findOne({ where: { id: Number(row.id), ...partition } })
-      : null;
+    if (!row) return null;
+    const sale = await this.saleRepo.findOne({ where: { id: Number(row.id), ...partition } });
+    if (sale) (sale as any).creditSale = Boolean(row.creditSale);
+    return sale;
+  }
+
+  /** Compare a replay against the persisted checkout, not merely its UUID. */
+  private sameClientSalePayload(
+    existing: Sale,
+    dto: CreateSaleDto,
+    payments: ReturnType<typeof normalizePayments>,
+    soldAt: Date | null,
+    credit: boolean,
+  ): boolean {
+    const cents = (value: unknown) => toCents(Number(value ?? 0));
+    const sameTime = (a: unknown, b: Date | null) => {
+      if (a == null || b == null) return a == null && b == null;
+      const parsed = a instanceof Date ? a : new Date(String(a));
+      return !Number.isNaN(parsed.getTime()) && parsed.getTime() === b.getTime();
+    };
+    const savedItems = (existing.items || []).map((item: any) => ({
+      productId: Number(item.productId ?? item.product?.id),
+      quantity: Number(item.quantity),
+      unitPrice: cents(item.unitPrice),
+      lineDiscount: cents(item.lineDiscount),
+    })).sort((a, b) => a.productId - b.productId || a.quantity - b.quantity ||
+      a.unitPrice - b.unitPrice || a.lineDiscount - b.lineDiscount);
+    const requestedItems = (dto.items || []).map((item) => ({
+      productId: Number(item.productId),
+      quantity: Number(item.quantity),
+      // When price is omitted, it was the product's server-side price at the
+      // original checkout; the stored snapshot remains authoritative on replay.
+      unitPrice: item.unitPrice == null ? null : cents(item.unitPrice),
+      lineDiscount: cents(item.lineDiscount),
+    })).sort((a, b) => a.productId - b.productId || a.quantity - b.quantity ||
+      (a.unitPrice ?? -1) - (b.unitPrice ?? -1) || a.lineDiscount - b.lineDiscount);
+    if (savedItems.length !== requestedItems.length || savedItems.some((item, i) => {
+      const requested = requestedItems[i];
+      return item.productId !== requested.productId || item.quantity !== requested.quantity ||
+        (requested.unitPrice != null && item.unitPrice !== requested.unitPrice) ||
+        item.lineDiscount !== requested.lineDiscount;
+    })) return false;
+    const savedPayments = Array.isArray((existing as any).payments) ? (existing as any).payments : null;
+    const normalizeTender = (parts: any[] | null) => (parts || []).map((part) => ({
+      method: String(part.method), amount: cents(part.amount), reference: part.reference || null,
+    }));
+    const requestedPayments = normalizeTender(payments);
+    const persistedPayments = normalizeTender(savedPayments);
+    return existing.channel === dto.channel &&
+      sameTime(existing.soldAt, soldAt) &&
+      cents(existing.amountPaid) === cents(dto.amountPaid) &&
+      existing.paymentMethod === dto.paymentMethod &&
+      cents(existing.discountAmount) === cents(dto.discountAmount) &&
+      cents(existing.total) === cents(existing.total) &&
+      Boolean((existing as any).isCod) === Boolean(dto.isCod) &&
+      Boolean((existing as any).creditSale) === credit &&
+      Number(existing.customerId || 0) === Number(dto.customerId || 0) &&
+      String(existing.customerName || '') === String(dto.customerName || '') &&
+      String(existing.customerPhone || '') === String(dto.customerPhone || '') &&
+      Number((existing.items || [])[0]?.stockLocationId || 0) === Number(dto.stockLocationId || 0) &&
+      JSON.stringify(persistedPayments) === JSON.stringify(requestedPayments);
   }
 
   async createSale(
@@ -169,13 +227,18 @@ export class SalesService {
     }
     const posReady = await this.isPosReady();
     if (credit && !posReady) throw new BadRequestException(POS_MESSAGES.notReady);
-    if (clientSaleId && posReady) {
-      const existing = await this.findClientSale(sellerId, clientSaleId, scope);
-      if (existing) return existing;
-    }
     if (payments) {
       dto.amountPaid = payments.reduce((sum, payment) => sum + toCents(payment.amount), 0) / 100;
       dto.paymentMethod = [...payments].sort((a, b) => b.amount - a.amount)[0].method as SalePaymentMethod;
+    }
+    if (clientSaleId && posReady) {
+      const existing = await this.findClientSale(sellerId, clientSaleId, scope);
+      if (existing) {
+        if (!this.sameClientSalePayload(existing, dto, payments, soldAt, credit)) {
+          throw new BadRequestException('Kitambulisho hiki cha mauzo ya POS tayari kimetumika kwa maudhui tofauti.');
+        }
+        return existing;
+      }
     }
     if (credit) {
       if (dto.isCod) throw new BadRequestException(POS_MESSAGES.badPayments);
