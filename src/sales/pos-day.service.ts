@@ -58,13 +58,17 @@ export class PosDayService {
     return ` AND ${alias}."workspaceId" = $${params.length}::int`;
   }
 
-  private async salesOf(sellerId: number, scope: SellerScope | undefined, extra: string, extraParams: any[]): Promise<Array<SaleRow & { id: number }>> {
+  private async salesOf(
+    sellerId: number, scope: SellerScope | undefined, extra: string, extraParams: any[],
+    includeVoided = false,
+  ): Promise<Array<SaleRow & { id: number }>> {
     const params: any[] = [sellerId, ...extraParams];
     const w = this.ws(scope, 's', params);
+    const statuses = includeVoided ? "s.status IN ('completed', 'voided')" : "s.status = 'completed'";
     return this.db.query(`
       SELECT s.id, s.total, s."paymentMethod", s."amountPaid", s."changeDue", s."balanceDue", s.payments
         FROM public.sale s
-       WHERE s."sellerId" = $1::int AND s.status = 'completed' AND s.channel = 'local_pos' ${extra}${w}`, params);
+       WHERE s."sellerId" = $1::int AND ${statuses} AND s.channel = 'local_pos' ${extra}${w}`, params);
   }
 
   async today(sellerId: number, userId: number, scope?: SellerScope) {
@@ -153,7 +157,7 @@ export class PosDayService {
   private async shiftParts(sellerId: number, userId: number, sh: any, scope?: SellerScope) {
     const col = await this.cashierCol();
     const sales = await this.salesOf(sellerId, scope,
-      `AND ${col} = $2::int AND COALESCE(s."soldAt", s."createdAt") >= $3::timestamptz`, [userId, sh.openedAt]);
+      `AND ${col} = $2::int AND COALESCE(s."soldAt", s."createdAt") >= $3::timestamptz`, [userId, sh.openedAt], true);
     const cashSales = Math.round(sales.reduce((sum, s) => sum + saleCashForShift(s), 0) * 100) / 100;
     const [ex] = await this.db.query(`SELECT COALESCE(SUM(amount), 0) AS cash FROM public.pos_expense
       WHERE "shiftId" = $1::int AND "paidFrom" = 'cash'`, [sh.id]);
