@@ -199,3 +199,12 @@ The reverse-carrier assignment migration uses timestamp `1800006000000`. POS loc
 Reverse-carrier assignments are returned as the camel-case `reverseAssignments` JSON property. SQL aliases must remain quoted so PostgreSQL does not lowercase this API field.
 
 The receiving and count/transfer PostgreSQL fixtures must import the renamed `1800006500000-AddPosLocationBootstrap` migration before applying their Gate C migrations.
+
+
+## Offline POS sales against activated location-managed stock
+
+Offline local POS sales are accepted even when the cashier's recorded location quantity is lower than the quantity already sold. The sync path floors only the selected location balance at zero, reduces the compatibility Product.stock total by the quantity that was actually present there, and records the oversold remainder in the inventory movement note. It never borrows stock from another location or creates a negative location balance.
+
+Voiding an offline location-managed sale restores only the negative quantity recorded by its original sale movements, at the exact original location. If the selected location was empty and the movement records zero actual deduction, voiding creates no stock. Online sales remain strict and are rejected when the configured location cannot fulfil the full quantity.
+
+The operator must reconcile the physical count after offline overselling. The sale and its payment remain recorded; the stock movement is an auditable correction of the last known quantity, not proof that the physical count was accurate.
