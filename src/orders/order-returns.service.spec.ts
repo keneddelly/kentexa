@@ -375,4 +375,21 @@ describe('OrderReturnsService safety gates', () => {
     )).rejects.toBeInstanceOf(ForbiddenException);
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
+
+  it('blocks a legacy return restock after its product becomes location-managed', async () => {
+    const manager = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 7, status: 'received', sellerId: 30, orderId: 10 }])
+        .mockResolvedValueOnce([{ id: 8, productId: 40, quantity: 1, originalStockLocationId: null, disposition: 'pending' }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 40, stock: 9 }])
+        .mockResolvedValueOnce([{ status: 'active' }]),
+    };
+    dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
+    await expect(service.inspectReturn(7, 30, 30, OrderReturnDisposition.RESTOCK, 'Legacy order'))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(manager.query.mock.calls.some((call: any[]) =>
+      String(call[0]).includes('UPDATE public.product SET stock'))).toBe(false);
+  });
+
 });

@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import api from '../../api/api';
 import POS, { payTotals, receiptText, stockStop } from './POS';
-import { listQueue, enqueueSale, __resetPosOfflineForTests, saveCatalog, saveSession } from '../../utils/posOffline';
+import { listQueue, enqueueSale, __resetPosOfflineForTests, saveCatalog, loadCatalog, takeFromCatalog, saveSession, saveSaleLocationOptions } from '../../utils/posOffline';
 
 jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('../components/BackBar', () => ({ title }) => <div>{title}</div>);
@@ -32,6 +32,17 @@ test('split payment: change only comes out of cash; WhatsApp receipt text', () =
     total: 6400, payments: [{ method: 'mpesa', amount: 6400 }], balanceDue: 0, change: 0 })).toContain('M-Pesa TZS 6,400');
 });
 
+
+test('offline catalogue subtracts every repeated line for the same product', async () => {
+  await saveCatalog([{ id: 1, name: 'Sukari 1kg', stock: 10 }]);
+  await takeFromCatalog([
+    { productId: 1, quantity: 2 },
+    { productId: 1, quantity: 3 },
+  ]);
+  const catalog = await loadCatalog();
+  expect(catalog.products[0].stock).toBe(5);
+});
+
 test('online: a split payment goes to the server with its own id and both parts', async () => {
   api.post.mockResolvedValue({ data: { id: 9, receiptNumber: 'R-9', balanceDue: 0, items: [] } });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
@@ -53,6 +64,31 @@ test('online: a split payment goes to the server with its own id and both parts'
   expect(await screen.findByTestId('pos-receipt')).toHaveTextContent('Risiti R-9');
 });
 
+test('location-managed POS product requires cashier location selection and sends it with the sale', async () => {
+  api.get.mockImplementation((url) => Promise.resolve(
+    url === '/products/my/products' ? { data: PRODUCTS }
+      : url === '/sales/pos/stock/location/sale-options'
+        ? { data: { locations: [{ id: 7, label: 'Mahali #7' }, { id: 8, label: 'Mahali #8' }], managedProductIds: [1] } }
+        : { data: { today: { total: 0 } } },
+  ));
+  api.post.mockResolvedValue({ data: { id: 12, receiptNumber: 'R-12', balanceDue: 0, items: [] } });
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
+  fireEvent.click(await screen.findByTestId('pos-product-1'));
+  fireEvent.click(screen.getByTestId('pos-pay'));
+  expect(await screen.findByTestId('pos-stock-location')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Chagua stoo hai');
+  expect(api.post).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByTestId('pos-stock-location'), { target: { value: '8' } });
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/sales', expect.objectContaining({
+    stockLocationId: 8,
+    items: [expect.objectContaining({ productId: 1, quantity: 1 })],
+  })));
+});
+
 test('Deni needs the customer and leaves the rest owed', async () => {
   api.post.mockResolvedValue({ data: { id: 10, receiptNumber: 'R-10', balanceDue: 1200, items: [] } });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
@@ -69,13 +105,40 @@ test('Deni needs the customer and leaves the rest owed', async () => {
   expect(await screen.findByTestId('pos-receipt')).toHaveTextContent('Deni');
 });
 
+test('balance collection records the actual tender selected by the cashier', async () => {
+  api.post.mockResolvedValueOnce({ data: {
+    id: 18, receiptNumber: 'R-18', balanceDue: 1200, total: 3200, amountPaid: 2000,
+    isCod: false, items: [{ productId: 1, productName: 'Sukari 1kg', quantity: 1, unitPrice: 3200 }],
+  } });
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
+  fireEvent.click(await screen.findByTestId('pos-product-1'));
+  fireEvent.click(screen.getByTestId('pos-pay'));
+  fireEvent.change(screen.getByTestId('pos-amount-0'), { target: { value: '2000' } });
+  fireEvent.click(screen.getByTestId('pos-credit'));
+  fireEvent.change(screen.getAllByLabelText('Jina la mteja')[0], { target: { value: 'Neema' } });
+  fireEvent.change(screen.getAllByLabelText('Simu ya mteja')[0], { target: { value: '0712345678' } });
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  await screen.findByTestId('pos-receipt');
+  fireEvent.change(screen.getByTestId('pos-balance-method'), { target: { value: 'mpesa' } });
+  api.post.mockResolvedValueOnce({ data: { id: 18, balanceDue: 0, amountPaid: 3200, payments: [
+    { method: 'cash', amount: 2000, reference: null },
+    { method: 'mpesa', amount: 1200, reference: null, kind: 'balance_collection' },
+  ] } });
+  fireEvent.click(screen.getByText('Amelipa salio TZS 1,200'));
+  await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/sales/18/collect-cod-balance', { paymentMethod: 'mpesa' }));
+});
+
 test('without internet: the sale is kept on this computer, then sent once the internet is back', async () => {
   Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false });
   await saveCatalog([{ id: 1, name: 'Sukari 1kg', price: 3200, stock: 48 }]);
+  // This till previously synced the empty location-managed product list.
+  // Without a snapshot, offline checkout must fail closed until it reconnects.
+  await saveSaleLocationOptions('70:7:0:0:0', { locations: [], managedProductIds: [] });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
   expect(await screen.findByTestId('pos-network')).toHaveTextContent('Hakuna mtandao');
   fireEvent.click(await screen.findByTestId('pos-product-1'));
   fireEvent.click(screen.getByTestId('pos-pay'));
+  await screen.findByTestId('pos-offline-stock-ready');
   fireEvent.click(screen.getByTestId('pos-confirm'));
   expect(await screen.findByText('Imehifadhiwa kwenye kompyuta hii')).toBeInTheDocument();
   expect(api.post).not.toHaveBeenCalled();
@@ -91,12 +154,73 @@ test('without internet: the sale is kept on this computer, then sent once the in
   await waitFor(async () => expect(await listQueue()).toHaveLength(0));
 });
 
+
+test('a rejected offline sale can be explicitly retried after the cashier resolves the issue', async () => {
+  const clientSaleId = '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f';
+  await enqueueSale({
+    clientSaleId, createdAt: new Date().toISOString(),
+    body: { clientSaleId, channel: 'local_pos', amountPaid: 3200 },
+    userId: CTX.userId, accountRoleId: CTX.accountRoleId, scopeKey: '70:7:0:0:0',
+    summary: { total: 3200 },
+  });
+  api.post
+    .mockRejectedValueOnce({ response: { status: 409, data: { message: 'Stoo halina salio la kutosha' } } })
+    .mockResolvedValueOnce({ data: { id: 88, receiptNumber: 'R-88' } });
+
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
+  const retry = await screen.findByRole('button', { name: 'Jaribu tena' });
+  expect(screen.getByText(/Stoo halina salio la kutosha/)).toBeInTheDocument();
+  fireEvent.click(retry);
+
+  await waitFor(async () => expect(await listQueue()).toHaveLength(0));
+  expect(api.post).toHaveBeenCalledTimes(2);
+  expect(api.post).toHaveBeenLastCalledWith('/sales', expect.objectContaining({ clientSaleId }));
+});
+
 test('a waiting sale of another account or role is never sent from this session', async () => {
-  await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1 }, userId: 99, accountRoleId: 1, summary: { total: 1 } });
+  await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1 }, userId: 99, accountRoleId: 1, scopeKey: '99:1:0:0:0', summary: { total: 1 } });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
   await screen.findByTestId('pos-product-1');
   await new Promise((r) => setTimeout(r, 20));
   expect(api.post).not.toHaveBeenCalled();
+});
+
+
+test('a failed offline sale from another business does not expose its details or retry controls', async () => {
+  await enqueueSale({
+    clientSaleId: '5f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f',
+    createdAt: new Date().toISOString(),
+    body: { amountPaid: 3200 },
+    userId: CTX.userId,
+    accountRoleId: CTX.accountRoleId,
+    scopeKey: '70:7:0:8:3',
+    status: 'failed',
+    error: 'PRIVATE SHOP STOCK REJECTION',
+    summary: { total: 3200 },
+  });
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
+  expect(await screen.findByTestId('pos-queue-blocked')).toHaveTextContent('akaunti au duka jingine');
+  expect(screen.queryByText(/PRIVATE SHOP STOCK REJECTION/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Jaribu tena' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Ondoa' })).not.toBeInTheDocument();
+  expect(await listQueue()).toHaveLength(1);
+});
+
+test('offline sales from another business are not synced by the same user and role', async () => {
+  await enqueueSale({
+    clientSaleId: '4f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f',
+    createdAt: new Date().toISOString(),
+    body: { amountPaid: 3200 },
+    userId: CTX.userId,
+    accountRoleId: CTX.accountRoleId,
+    scopeKey: '70:7:0:8:3',
+    summary: { total: 3200 },
+  });
+  render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }}
+    posTeam={{ sellerId: 9, commerceProfileId: 3, businessName: 'BiS' }} />);
+  expect(await screen.findByTestId('pos-queue-blocked')).toHaveTextContent('akaunti au duka jingine');
+  expect(api.post).not.toHaveBeenCalled();
+  expect(await listQueue()).toHaveLength(1);
 });
 
 test('opened offline as the installed till: the saved products and the shop name, nothing sent', async () => {
@@ -106,6 +230,38 @@ test('opened offline as the installed till: the saved products and the shop name
   expect(await screen.findByTestId('pos-product-1')).toHaveTextContent('Sukari 1kg');
   expect(screen.getByText('BIS Store')).toBeInTheDocument();
   expect(api.get).not.toHaveBeenCalled();
+});
+
+test('offline installed till restores only its own cached stock locations for a managed POS sale', async () => {
+  saveSession({ userId: 70, accountRoleId: 7, shopName: 'BIS Store', cashier: 'Asha' });
+  await saveCatalog([{ id: 1, name: 'Sukari 1kg', price: 3200, stock: 48 }]);
+  await saveSaleLocationOptions('70:7:0:0:0', {
+    locations: [{ id: 17, label: 'Mahali #17' }],
+    managedProductIds: [1],
+  });
+  render(<POS onNavigate={jest.fn()} offlineBoot />);
+  fireEvent.click(await screen.findByTestId('pos-product-1'));
+  fireEvent.click(screen.getByTestId('pos-pay'));
+  expect(await screen.findByTestId('pos-stock-location')).toBeInTheDocument();
+  fireEvent.change(screen.getByTestId('pos-stock-location'), { target: { value: '17' } });
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  expect(await screen.findByText('Imehifadhiwa kwenye kompyuta hii')).toBeInTheDocument();
+  const q = await listQueue();
+  expect(q).toHaveLength(1);
+  expect(q[0].body).toMatchObject({ stockLocationId: 17, clientSaleId: expect.any(String) });
+  expect(api.get).not.toHaveBeenCalled();
+});
+
+test('offline installed till refuses checkout when stock-location metadata has never been cached', async () => {
+  saveSession({ userId: 70, accountRoleId: 7, shopName: 'BIS Store', cashier: 'Asha' });
+  await saveCatalog([{ id: 1, name: 'Sukari 1kg', price: 3200, stock: 48 }]);
+  render(<POS onNavigate={jest.fn()} offlineBoot />);
+  fireEvent.click(await screen.findByTestId('pos-product-1'));
+  fireEvent.click(screen.getByTestId('pos-pay'));
+  fireEvent.click(screen.getByTestId('pos-confirm'));
+  expect(await screen.findByText(/Unganisha mtandao kwanza ili POS ithibitishe/)).toBeInTheDocument();
+  expect(await listQueue()).toHaveLength(0);
+  expect(api.post).not.toHaveBeenCalled();
 });
 
 test('Weka kando keeps the cart aside and brings it back', async () => {

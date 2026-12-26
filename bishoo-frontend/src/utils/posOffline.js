@@ -97,12 +97,43 @@ export async function saveCatalog(products) {
 export async function loadCatalog() {
   return (await get('catalog', 'products')) || { products: [], savedAt: null };
 }
+
+/** Cache the authenticated workspace's active POS stock-location options for offline checkout. */
+export async function saveSaleLocationOptions(scopeKey, options) {
+  const key = `sale-location-options:${String(scopeKey || 'unscoped')}`;
+  await put('catalog', key, {
+    locations: Array.isArray(options?.locations) ? options.locations : [],
+    managedProductIds: Array.isArray(options?.managedProductIds) ? options.managedProductIds.map(Number) : [],
+    savedAt: new Date().toISOString(),
+  });
+}
+export async function loadSaleLocationOptions(scopeKey) {
+  const key = `sale-location-options:${String(scopeKey || 'unscoped')}`;
+  const value = await get('catalog', key);
+  return value && Array.isArray(value.locations) && Array.isArray(value.managedProductIds)
+    ? value : { locations: [], managedProductIds: [], savedAt: null };
+}
 /** Lowers the local stock after a sale made here, so the till shows what is left. */
 export async function takeFromCatalog(lines) {
   const cat = await loadCatalog();
   if (!cat.products.length) return;
-  const sold = new Map(lines.map((l) => [l.productId, l.quantity]));
-  const products = cat.products.map((p) => (sold.has(p.id) ? { ...p, stock: Math.max(0, Number(p.stock || 0) - sold.get(p.id)) } : p));
+  // A basket may contain repeated lines for the same product (for example,
+  // imported/parked baskets). Aggregate them so the offline catalogue reflects
+  // the full quantity sold instead of letting the last line overwrite earlier ones.
+  const sold = new Map();
+  for (const line of lines) {
+    const productId = Number(line?.productId);
+    const quantity = Number(line?.quantity);
+    if (!Number.isSafeInteger(productId) || productId <= 0 ||
+        !Number.isSafeInteger(quantity) || quantity <= 0) continue;
+    sold.set(productId, (sold.get(productId) || 0) + quantity);
+  }
+  const products = cat.products.map((p) => {
+    const quantitySold = sold.get(Number(p.id));
+    return quantitySold
+      ? { ...p, stock: Math.max(0, Number(p.stock || 0) - quantitySold) }
+      : p;
+  });
   await put('catalog', 'products', { products, savedAt: cat.savedAt });
 }
 
@@ -144,6 +175,13 @@ export async function syncQueue({ post, isSameTill }) {
   const remaining = await listQueue();
   out.left = remaining.filter((e) => e.status !== 'failed').length;
   return out;
+}
+/** Re-open a rejected sale for an explicit cashier retry after resolving its cause. */
+export async function retryFailed(clientSaleId) {
+  const entry = await get('queue', clientSaleId);
+  if (!entry || entry.status !== 'failed') return false;
+  await put('queue', clientSaleId, { ...entry, status: 'waiting', error: null, retriedAt: new Date().toISOString() });
+  return true;
 }
 export async function dropFailed(clientSaleId) { await del('queue', clientSaleId); }
 

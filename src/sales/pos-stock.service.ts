@@ -5,6 +5,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { InventoryMovementReason } from '../inventory/entities/inventory-movement.entity';
 import { ownershipFlag } from '../ownership/ownership-feature-flags.service';
 import type { SellerScope } from '../business/seller-scope.service';
+import { lockPosCashierShift } from './pos-shift-lock';
 
 /**
  * POS part 3 (owner approved 2026-11-03, design "KenteXa POS ya kisasa", boards "Stoo" and
@@ -59,6 +60,19 @@ export class PosStockService {
     return this.ready;
   }
   private async need() { if (!(await this.tablesReady())) throw new BadRequestException(POS_STOCK_TEXT.notReady); }
+
+  private async assertCashierShiftNotClosed(manager: any, sellerId: number, userId: number, scope?: SellerScope): Promise<void> {
+    const [table] = await manager.query(`SELECT to_regclass('public.pos_shift') IS NOT NULL AS ok`);
+    if (!table?.ok) return;
+    const params: any[] = [sellerId, userId];
+    const workspace = this.ws(scope, 'sh', params);
+    const [latest] = await manager.query(`SELECT sh.status FROM public.pos_shift sh
+      WHERE sh."sellerId" = $1::int AND sh."openedByUserId" = $2::int${workspace}
+      ORDER BY sh.id DESC LIMIT 1`, params);
+    if (latest?.status === 'closed') {
+      throw new BadRequestException('Cashier shift is closed. Open a new shift before recording another cash transaction.');
+    }
+  }
 
   private async assertLocationTablesReady(): Promise<void> {
     const [row] = await this.db.query(`
@@ -284,17 +298,103 @@ export class PosStockService {
   }
 
   // ── Stoo ──────────────────────────────────────────────────────────────
-  async stock(sellerId: number) {
+  /** Inventory-manager view of location setup and balances, scoped to the active seller workspace. */
+  async locationStockOverview(sellerId: number, scope?: SellerScope) {
+    const workspaceId = Number(scope?.workspaceId);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) {
+      return { locations: [], configurations: [] };
+    }
+    const [schema] = await this.db.query(`
+      SELECT to_regclass('public.pos_product_stock_configuration') IS NOT NULL
+        AND to_regclass('public.pos_stock_balance') IS NOT NULL
+        AND to_regclass('public.pos_stock_location') IS NOT NULL
+        AND to_regclass('public.pos_outlet') IS NOT NULL AS ok
+    `);
+    if (!schema?.ok) return { locations: [], configurations: [] };
+    const locations = await this.db.query(`
+      SELECT l.id, l.name, l.code, l.type, l.status, l."isDefault",
+             o.id AS "outletId", o.name AS "outletName"
+        FROM public.pos_stock_location l
+        JOIN public.pos_outlet o ON o.id=l."outletId"
+       WHERE o."workspaceId"=$1::int
+       ORDER BY o.name ASC, l.name ASC, l.id ASC
+    `, [workspaceId]);
+    const configurations = await this.db.query(`
+      SELECT c."productId", c.status, c."onlineFulfilmentLocationId",
+             p.name AS "productName", p.stock AS "productStock",
+             COALESCE(json_agg(json_build_object(
+               'stockLocationId', b."stockLocationId", 'quantity', b.quantity
+             ) ORDER BY b."stockLocationId") FILTER (WHERE b.id IS NOT NULL), '[]'::json) AS balances
+        FROM public.pos_product_stock_configuration c
+        JOIN public.product p ON p.id=c."productId"
+        LEFT JOIN public.pos_stock_balance b ON b."productId"=c."productId"
+       WHERE c."workspaceId"=$1::int AND p."sellerId"=$2::int AND p."workspaceId"=$1::int
+       GROUP BY c."productId", c.status, c."onlineFulfilmentLocationId", p.name, p.stock
+       ORDER BY p.name ASC, c."productId" ASC
+    `, [workspaceId, sellerId]);
+    return {
+      locations: locations.map((row: any) => ({
+        id: Number(row.id), name: row.name, code: row.code, type: row.type,
+        status: row.status, isDefault: Boolean(row.isDefault),
+        outletId: Number(row.outletId), outletName: row.outletName,
+      })),
+      configurations: configurations.map((row: any) => ({
+        productId: Number(row.productId), productName: row.productName,
+        status: row.status, productStock: Number(row.productStock),
+        onlineFulfilmentLocationId: row.onlineFulfilmentLocationId == null ? null : Number(row.onlineFulfilmentLocationId),
+        balances: typeof row.balances === 'string' ? JSON.parse(row.balances) : row.balances,
+      })),
+    };
+  }
+
+  /** Read-only POS sale options: active stock locations and products requiring a location selection. */
+  async saleLocationOptions(sellerId: number, scope?: SellerScope) {
+    const workspaceId = Number(scope?.workspaceId);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) {
+      return { locations: [], managedProductIds: [] as number[] };
+    }
+    const [schema] = await this.db.query(`
+      SELECT to_regclass('public.pos_product_stock_configuration') IS NOT NULL
+        AND to_regclass('public.pos_stock_location') IS NOT NULL AS ok
+    `);
+    if (!schema?.ok) return { locations: [], managedProductIds: [] as number[] };
+    const locations = await this.db.query(`
+      SELECT l.id
+        FROM public.pos_stock_location l
+        JOIN public.pos_outlet o ON o.id=l."outletId"
+       WHERE l.status='active' AND o.status='active' AND o."workspaceId"=$1::int
+       ORDER BY l.id ASC
+    `, [workspaceId]);
+    const managed = await this.db.query(`
+      SELECT c."productId"
+        FROM public.pos_product_stock_configuration c
+        JOIN public.product p ON p.id=c."productId"
+       WHERE c."workspaceId"=$1::int AND c.status='active'
+         AND p."sellerId"=$2::int AND p."workspaceId"=$1::int
+       ORDER BY c."productId" ASC
+    `, [workspaceId, sellerId]);
+    return {
+      locations: locations.map((row: any) => ({ id: Number(row.id), label: `Mahali #${Number(row.id)}` })),
+      managedProductIds: managed.map((row: any) => Number(row.productId)),
+    };
+  }
+
+  async stock(sellerId: number, scope?: SellerScope) {
+    const productParams: any[] = [sellerId];
+    const productWorkspace = this.ws(scope, 'p', productParams);
+    const salesWorkspace = this.ws(scope, 's', productParams);
     const low: any[] = await this.db.query(`
       SELECT p.id, p.name, p.stock, p."minStockThreshold" AS min,
              COALESCE((SELECT SUM(i.quantity) FROM public.sale_item i JOIN public.sale s ON s.id = i."saleId"
-                        WHERE i."productId" = p.id AND s.status = 'completed' AND s."createdAt" > now() - interval '7 days'), 0)::int AS "sold7"
+                        WHERE i."productId" = p.id AND s.status = 'completed' AND s."createdAt" > now() - interval '7 days'${salesWorkspace}), 0)::int AS "sold7"
         FROM public.product p
-       WHERE p."sellerId" = $1::int AND p."isActive" = true
+       WHERE p."sellerId" = $1::int AND p."isActive" = true${productWorkspace}
          AND p.stock <= GREATEST(COALESCE(p."minStockThreshold", 0), 3)
-       ORDER BY p.stock ASC, p.name ASC LIMIT 50`, [sellerId]);
+       ORDER BY p.stock ASC, p.name ASC LIMIT 50`, productParams);
+    const supplierParams: any[] = [sellerId];
+    const supplierWorkspace = this.ws(scope, 's', supplierParams);
     const suppliers = (await this.tablesReady())
-      ? await this.db.query(`SELECT id, name, phone FROM public.pos_supplier WHERE "sellerId" = $1::int ORDER BY name ASC LIMIT 200`, [sellerId])
+      ? await this.db.query(`SELECT s.id, s.name, s.phone FROM public.pos_supplier s WHERE s."sellerId" = $1::int${supplierWorkspace} ORDER BY s.name ASC LIMIT 200`, supplierParams)
       : [];
     return {
       ready: await this.tablesReady(),
@@ -303,9 +403,13 @@ export class PosStockService {
     };
   }
 
-  /** The seller's own products among these ids (anything else is refused). */
-  private async ownProducts(sellerId: number, ids: number[]) {
-    const rows: any[] = await this.db.query(`SELECT id, name, stock FROM public.product WHERE "sellerId" = $1::int AND id = ANY($2::int[])`, [sellerId, ids]);
+  /** The seller's own products in the authorized workspace among these ids. */
+  private async ownProducts(sellerId: number, ids: number[], scope?: SellerScope) {
+    const params: any[] = [sellerId, ids];
+    const workspace = this.ws(scope, 'p', params);
+    const rows: any[] = await this.db.query(
+      `SELECT p.id, p.name, p.stock FROM public.product p
+        WHERE p."sellerId" = $1::int AND p.id = ANY($2::int[]) ${workspace}`, params);
     const map = new Map(rows.map((r) => [Number(r.id), r]));
     if (ids.some((id) => !map.has(id))) throw new BadRequestException(POS_STOCK_TEXT.badItem);
     return map;
@@ -328,6 +432,148 @@ export class PosStockService {
    * updates Product.stock, the selected location balance, receipt, item rows,
    * and inventory movements.
    */
+  async setOnlineFulfilmentLocation(sellerId: number, userId: number, body: any, scope?: SellerScope) {
+    const workspaceId = Number(scope?.workspaceId);
+    const productId = Number(body?.productId);
+    const stockLocationId = Number(body?.stockLocationId);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0 ||
+      !Number.isSafeInteger(productId) || productId <= 0 ||
+      !Number.isSafeInteger(stockLocationId) || stockLocationId <= 0) {
+      throw new BadRequestException('Choose a valid workspace, product and online fulfilment location.');
+    }
+    const [schema] = await this.db.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='pos_product_stock_configuration'
+           AND column_name='onlineFulfilmentLocationId'
+      ) AS ok
+    `);
+    if (!schema?.ok) throw new BadRequestException('Online fulfilment location configuration is not installed yet.');
+
+    return this.db.transaction(async (manager) => {
+      const [product] = queryRows(await manager.query(`
+        SELECT id,stock,"sellerId","workspaceId" FROM public.product WHERE id=$1::int FOR UPDATE
+      `, [productId]));
+      if (!product) throw new NotFoundException('Product not found.');
+      if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+        throw new ForbiddenException('Product does not belong to this seller workspace.');
+      }
+      const [location] = queryRows(await manager.query(`
+        SELECT l.id FROM public.pos_stock_location l
+        JOIN public.pos_outlet o ON o.id=l."outletId"
+        WHERE l.id=$1::int AND l.status='active' AND o.status='active'
+          AND o."workspaceId"=$2::int FOR UPDATE OF l,o
+      `, [stockLocationId, workspaceId]));
+      if (!location) throw new ForbiddenException('Online fulfilment location is not active in the authenticated workspace.');
+      const [configuration] = queryRows(await manager.query(`
+        SELECT status,"onlineFulfilmentLocationId" FROM public.pos_product_stock_configuration
+         WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
+      `, [productId, workspaceId]));
+      if (!configuration) throw new ConflictException('Bootstrap this product before selecting its online fulfilment location.');
+      if (configuration.status !== 'prepared') {
+        throw new ConflictException('Online fulfilment location can only be changed before product activation.');
+      }
+      await this.assertLocationStockConsistent(manager, productId, workspaceId, Number(product.stock));
+      const [balance] = queryRows(await manager.query(`
+        SELECT id FROM public.pos_stock_balance
+         WHERE "productId"=$1::int AND "stockLocationId"=$2::int FOR UPDATE
+      `, [productId, stockLocationId]));
+      if (!balance) throw new ConflictException('The product has no stock balance at the selected fulfilment location.');
+      const previousLocationId = configuration.onlineFulfilmentLocationId == null
+        ? null : Number(configuration.onlineFulfilmentLocationId);
+      if (previousLocationId === stockLocationId) {
+        return { productId, onlineFulfilmentLocationId: stockLocationId, activated: false, unchanged: true };
+      }
+      await manager.query(`
+        UPDATE public.pos_product_stock_configuration
+           SET "onlineFulfilmentLocationId"=$3::int,"updatedAt"=now()
+         WHERE "productId"=$1::int AND "workspaceId"=$2::int AND status='prepared'
+      `, [productId, workspaceId, stockLocationId]);
+      await manager.query(`
+        INSERT INTO public.pos_product_online_fulfilment_event
+          ("productId","workspaceId","previousLocationId","newLocationId","actorUserId")
+        VALUES ($1::int,$2::int,$3::int,$4::int,$5::int)
+      `, [productId, workspaceId, previousLocationId, stockLocationId, userId]);
+      return { productId, onlineFulfilmentLocationId: stockLocationId, activated: false, unchanged: false };
+    });
+  }
+
+  /** Activate location stock only after explicit preparation, fulfilment selection and a locked reconciliation. */
+  async activateLocationProduct(sellerId: number, userId: number, body: any, scope?: SellerScope) {
+    await this.assertLocationTablesReady();
+    const workspaceId = Number(scope?.workspaceId);
+    const productId = Number(body?.productId);
+    const operationKey = this.locationOperationKey(body?.operationKey);
+    if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0 || !Number.isSafeInteger(productId) || productId <= 0) {
+      throw new BadRequestException('Choose a valid workspace and product for activation.');
+    }
+    return this.db.transaction(async (manager) => {
+      const [product] = queryRows(await manager.query(`SELECT id,stock,"sellerId","workspaceId", "isActive" FROM public.product WHERE id=$1::int FOR UPDATE`, [productId]));
+      if (!product) throw new NotFoundException('Product not found.');
+      if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+        throw new ForbiddenException('Product does not belong to this seller workspace.');
+      }
+      if (product.isActive === false) throw new ConflictException('An inactive product cannot be activated for location stock.');
+      const [configuration] = queryRows(await manager.query(`SELECT status,"onlineFulfilmentLocationId" FROM public.pos_product_stock_configuration WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE`, [productId, workspaceId]));
+      if (!configuration) throw new ConflictException('Prepare this product for location stock before activation.');
+      const [prior] = queryRows(await manager.query(`SELECT id FROM public.pos_product_stock_activation_event WHERE "productId"=$1::int AND "operationKey"=$2::uuid FOR UPDATE`, [productId, operationKey]));
+      if (prior && configuration.status === 'active') return { idempotentReplay: true, activated: true, productId, auditEventId: Number(prior.id) };
+      if (configuration.status === 'active') throw new ConflictException('Product is already active under location stock authority.');
+      if (configuration.status !== 'prepared') throw new ConflictException('Only a prepared product can be activated.');
+      const fulfilmentId = Number(configuration.onlineFulfilmentLocationId);
+      if (!Number.isSafeInteger(fulfilmentId) || fulfilmentId <= 0) throw new ConflictException('Select an online fulfilment location before activation.');
+      const [location] = queryRows(await manager.query(`SELECT l.id FROM public.pos_stock_location l JOIN public.pos_outlet o ON o.id=l."outletId" WHERE l.id=$1::int AND l.status='active' AND o.status='active' AND o."workspaceId"=$2::int FOR UPDATE OF l,o`, [fulfilmentId, workspaceId]));
+      if (!location) throw new ConflictException('The configured online fulfilment location is no longer active in this workspace.');
+      await this.assertLocationStockConsistent(manager, productId, workspaceId, Number(product.stock));
+      // A legacy order can still be cancelled and restore Product.stock through
+      // the shared-stock path. A pending legacy return can likewise restock
+      // without a location allocation. Neither may cross the activation boundary.
+      const [pendingLegacyOrder] = queryRows(await manager.query(`
+        SELECT o.id FROM public."order" o
+         WHERE o."productId"=$1::int AND o.status NOT IN ('cancelled','completed')
+           AND NOT EXISTS (
+             SELECT 1 FROM public.pos_stock_allocation a
+              WHERE a."orderId"=o.id AND a."productId"=$1::int
+                AND a."stockMode"='location_managed' AND a."stockLocationId" IS NOT NULL
+           )
+         ORDER BY o.id ASC LIMIT 1
+      `, [productId]));
+      if (pendingLegacyOrder) {
+        throw new ConflictException(`Resolve legacy order #${Number(pendingLegacyOrder.id)} before activating location-managed stock.`);
+      }
+      const [pendingLegacyReturn] = queryRows(await manager.query(`
+        SELECT r.id FROM public.order_return r
+        JOIN public.order_return_item i ON i."returnId"=r.id
+        JOIN public."order" o ON o.id=r."orderId"
+        WHERE i."productId"=$1::int AND r.status IN ('requested','approved','in_transit','received')
+          AND NOT EXISTS (
+            SELECT 1 FROM public.pos_stock_allocation a
+             WHERE a."orderId"=o.id AND a."productId"=$1::int
+               AND a."stockMode"='location_managed' AND a."stockLocationId" IS NOT NULL
+          )
+        ORDER BY r.id ASC LIMIT 1
+      `, [productId]));
+      if (pendingLegacyReturn) {
+        throw new ConflictException(`Resolve legacy return #${Number(pendingLegacyReturn.id)} before activating location-managed stock.`);
+      }
+      const [reconciliation] = queryRows(await manager.query(`
+        SELECT "productStock","locationTotal","invalidLocationCount",outcome
+          FROM public.pos_stock_reconciliation_event
+         WHERE "productId"=$1::int AND "workspaceId"=$2::int AND "eventType"='reconcile'
+         ORDER BY "createdAt" DESC,id DESC LIMIT 1 FOR UPDATE
+      `, [productId, workspaceId]));
+      if (!reconciliation || reconciliation.outcome !== 'balanced' ||
+          Number(reconciliation.productStock) !== Number(product.stock) ||
+          Number(reconciliation.locationTotal) !== Number(product.stock) ||
+          Number(reconciliation.invalidLocationCount) !== 0) {
+        throw new ConflictException('Run a successful stock reconciliation after the latest stock changes before activation.');
+      }
+      const [event] = queryRows(await manager.query(`INSERT INTO public.pos_product_stock_activation_event ("productId","workspaceId","operationKey","stockSnapshot","onlineFulfilmentLocationId","actorUserId") VALUES ($1::int,$2::int,$3::uuid,$4::int,$5::int,$6::int) RETURNING id`, [productId, workspaceId, operationKey, Number(product.stock), fulfilmentId, userId]));
+      await manager.query(`UPDATE public.pos_product_stock_configuration SET status='active',"updatedAt"=now() WHERE "productId"=$1::int AND "workspaceId"=$2::int AND status='prepared'`, [productId, workspaceId]);
+      return { idempotentReplay: false, activated: true, productId, onlineFulfilmentLocationId: fulfilmentId, quantity: Number(product.stock), auditEventId: Number(event.id) };
+    });
+  }
+
   async receiveAtLocation(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.assertLocationReceivingTablesReady();
     const workspaceId = Number(scope?.workspaceId);
@@ -399,6 +645,19 @@ export class PosStockService {
         };
       }
 
+      const lockedProducts = new Map<number, any>();
+      for (const item of items) {
+        const [product] = queryRows(await manager.query(`
+          SELECT id,name,stock,"sellerId","workspaceId"
+            FROM public.product WHERE id=$1::int FOR UPDATE
+        `, [item.productId]));
+        if (!product) throw new NotFoundException('Product not found.');
+        if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+          throw new ForbiddenException('Product does not belong to this seller workspace.');
+        }
+        lockedProducts.set(item.productId, product);
+      }
+
       const [location] = queryRows(await manager.query(`
         SELECT l.id
           FROM public.pos_stock_location l
@@ -431,14 +690,7 @@ export class PosStockService {
       const savedItems: any[] = [];
 
       for (const item of items) {
-        const [product] = queryRows(await manager.query(`
-          SELECT id,name,stock,"sellerId","workspaceId"
-            FROM public.product WHERE id=$1::int FOR UPDATE
-        `, [item.productId]));
-        if (!product) throw new NotFoundException('Product not found.');
-        if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
-          throw new ForbiddenException('Product does not belong to this seller workspace.');
-        }
+        const product = lockedProducts.get(item.productId);
         const [configuration] = queryRows(await manager.query(`
           SELECT status FROM public.pos_product_stock_configuration
            WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
@@ -535,6 +787,18 @@ export class PosStockService {
           movementId: row.movementId == null ? null : Number(row.movementId),
         })) };
       }
+      const lockedProducts = new Map<number, any>();
+      for (const item of items) {
+        const [product] = queryRows(await manager.query(`
+          SELECT id,name,stock,"sellerId","workspaceId" FROM public.product
+           WHERE id=$1::int FOR UPDATE
+        `, [item.productId]));
+        if (!product) throw new NotFoundException('Product not found.');
+        if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+          throw new ForbiddenException('Product does not belong to this seller workspace.');
+        }
+        lockedProducts.set(item.productId, product);
+      }
       const [location] = queryRows(await manager.query(`
         SELECT l.id FROM public.pos_stock_location l
         JOIN public.pos_outlet o ON o.id=l."outletId"
@@ -552,14 +816,7 @@ export class PosStockService {
       const results: any[] = [];
 
       for (const item of items) {
-        const [product] = queryRows(await manager.query(`
-          SELECT id,name,stock,"sellerId","workspaceId" FROM public.product
-           WHERE id=$1::int FOR UPDATE
-        `, [item.productId]));
-        if (!product) throw new NotFoundException('Product not found.');
-        if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
-          throw new ForbiddenException('Product does not belong to this seller workspace.');
-        }
+        const product = lockedProducts.get(item.productId);
         const [configuration] = queryRows(await manager.query(`
           SELECT status FROM public.pos_product_stock_configuration
            WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
@@ -645,6 +902,14 @@ export class PosStockService {
         };
       }
 
+      const [product] = queryRows(await manager.query(`
+        SELECT id,name,stock,"sellerId","workspaceId" FROM public.product WHERE id=$1::int FOR UPDATE
+      `, [productId]));
+      if (!product) throw new NotFoundException('Product not found.');
+      if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
+        throw new ForbiddenException('Product does not belong to this seller workspace.');
+      }
+
       const locationIds = [sourceLocationId, destinationLocationId].sort((a, b) => a - b);
       const locations = queryRows(await manager.query(`
         SELECT l.id FROM public.pos_stock_location l
@@ -654,14 +919,6 @@ export class PosStockService {
         ORDER BY l.id FOR UPDATE OF l,o
       `, [locationIds, workspaceId]));
       if (locations.length !== 2) throw new ForbiddenException('Both stock locations must be active in the authenticated workspace.');
-
-      const [product] = queryRows(await manager.query(`
-        SELECT id,name,stock,"sellerId","workspaceId" FROM public.product WHERE id=$1::int FOR UPDATE
-      `, [productId]));
-      if (!product) throw new NotFoundException('Product not found.');
-      if (Number(product.sellerId) !== sellerId || Number(product.workspaceId) !== workspaceId) {
-        throw new ForbiddenException('Product does not belong to this seller workspace.');
-      }
       const [configuration] = queryRows(await manager.query(`
         SELECT status FROM public.pos_product_stock_configuration
          WHERE "productId"=$1::int AND "workspaceId"=$2::int FOR UPDATE
@@ -733,7 +990,7 @@ export class PosStockService {
     if (items.length > 100 || items.some((i: any) => !Number.isInteger(i.productId) || i.productId <= 0 || !(i.qty > 0) || i.qty > 1_000_000 || i.unitCost < 0)) {
       throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
-    const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))]);
+    const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))], scope);
     const supplierId = await this.supplierId(sellerId, scope, body?.supplierName, body?.supplierPhone);
     const unpaid = !!body?.unpaid && supplierId != null;
     const note = typeof body?.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 200) : null;
@@ -750,13 +1007,13 @@ export class PosStockService {
     return { id: Number(row.id), total, unpaid, items: lines.length };
   }
 
-  async count(sellerId: number, userId: number, body: any) {
+  async count(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
     const reason = String(body?.reason ?? '').trim().slice(0, 150);
     const items = (Array.isArray(body?.items) ? body.items : []).map((i: any) => ({ productId: Number(i?.productId), counted: Math.round(Number(i?.counted)) }));
     if (!items.length) throw new BadRequestException(POS_STOCK_TEXT.noItems);
     if (items.length > 300 || items.some((i: any) => !Number.isInteger(i.productId) || !(i.counted >= 0) || i.counted > 10_000_000)) throw new BadRequestException(POS_STOCK_TEXT.badItem);
-    const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))]);
+    const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))], scope);
     const changes = items.map((i: any) => ({ productId: i.productId, name: own.get(i.productId).name, before: Number(own.get(i.productId).stock), after: i.counted }))
       .filter((c: any) => c.after !== c.before);
     if (changes.length && reason.length < 3) throw new BadRequestException(POS_STOCK_TEXT.reasonShort);
@@ -790,12 +1047,14 @@ export class PosStockService {
       groups.set(key, g);
     }
     const customers = [...groups.values()].sort((a, b) => b.owed - a.owed);
+    const supplierParams: any[] = [sellerId];
+    const supplierWorkspace = this.ws(scope, 'sp', supplierParams);
     const suppliers: any[] = await this.db.query(`
       SELECT sp.id, sp.name, sp.phone,
              COALESCE((SELECT SUM(total) FROM public.pos_stock_receipt r WHERE r."supplierId" = sp.id AND r.unpaid = true), 0)
            + COALESCE((SELECT SUM(total) FROM public.pos_location_stock_receipt lr WHERE lr."supplierId" = sp.id AND lr.unpaid = true), 0)
            - COALESCE((SELECT SUM(amount) FROM public.pos_debt_payment p WHERE p."supplierId" = sp.id AND p.kind = 'supplier'), 0) AS owed
-        FROM public.pos_supplier sp WHERE sp."sellerId" = $1::int`, [sellerId]);
+        FROM public.pos_supplier sp WHERE sp."sellerId" = $1::int${supplierWorkspace}`, supplierParams);
     const owing = suppliers.map((s) => ({ id: Number(s.id), name: s.name, phone: s.phone, owed: Math.max(0, Math.round(Number(s.owed))) })).filter((s) => s.owed > 0)
       .sort((a, b) => b.owed - a.owed);
     return {
@@ -811,12 +1070,28 @@ export class PosStockService {
     const amount = Math.round(Number(body?.amount));
     const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
-    const sales = (await this.creditSales(sellerId, scope)).filter((s) => customerKey(s.customerPhone, s.customerName) === String(body?.customerKey ?? ''));
-    if (!sales.length) throw new BadRequestException(POS_STOCK_TEXT.noDebt);
-    const owed = sales.reduce((t, s) => t + s.balanceDue, 0);
-    if (amount > Math.round(owed)) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
-    let left = amount;
-    await this.db.transaction(async (em) => {
+    return this.db.transaction(async (em) => {
+      // Cash debt collections are part of the drawer snapshot. Serialize them
+      // with sale creation and shift closing so no payment falls across close.
+      await lockPosCashierShift(em, sellerId, userId);
+      await this.assertCashierShiftNotClosed(em, sellerId, userId, scope);
+      const saleParams: any[] = [sellerId];
+      const saleWorkspace = this.ws(scope, 's', saleParams);
+      // Lock candidate debts before calculating the balance so two cashiers
+      // cannot both accept the same stale customer debt.
+      const sales = queryRows<any>(await em.query(`
+        SELECT s.id, s."receiptNumber", s."customerName", s."customerPhone", s."balanceDue", s.total,
+               COALESCE(s."soldAt", s."createdAt") AS at
+          FROM public.sale s
+         WHERE s."sellerId" = $1::int AND s.status = 'completed'
+           AND s."creditSale" = true AND s."balanceDue" > 0${saleWorkspace}
+         ORDER BY COALESCE(s."soldAt", s."createdAt") ASC, s.id ASC
+         FOR UPDATE`, saleParams))
+        .filter((s) => customerKey(s.customerPhone, s.customerName) === String(body?.customerKey ?? ''));
+      if (!sales.length) throw new BadRequestException(POS_STOCK_TEXT.noDebt);
+      const owed = sales.reduce((t, s) => t + Number(s.balanceDue || 0), 0);
+      if (amount > Math.round(owed)) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
+      let left = amount;
       for (const s of sales) {
         if (left <= 0) break;
         const [cur] = await em.query(`SELECT "balanceDue" FROM public.sale WHERE id = $1::int FOR UPDATE`, [s.id]);
@@ -828,8 +1103,8 @@ export class PosStockService {
           VALUES ($1::int, $2::int, 'customer', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, s.id, take, method, userId]);
         left -= take;
       }
+      return { paid: amount, left: Math.max(0, Math.round(owed - amount)) };
     });
-    return { paid: amount, left: Math.max(0, Math.round(owed - amount)) };
   }
 
   async paySupplier(sellerId: number, userId: number, body: any, scope?: SellerScope) {
@@ -837,22 +1112,46 @@ export class PosStockService {
     const amount = Math.round(Number(body?.amount));
     const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
-    const supplier = (await this.debts(sellerId, scope)).suppliers.find((s: any) => s.id === Number(body?.supplierId));
-    if (!supplier) throw new BadRequestException(POS_STOCK_TEXT.noSupplier);
-    if (amount > supplier.owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
-    await this.db.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "supplierId", amount, method, "createdByUserId")
-      VALUES ($1::int, $2::int, 'supplier', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, supplier.id, amount, method, userId]);
-    return { paid: amount, left: supplier.owed - amount };
+    return this.db.transaction(async (em) => {
+      // Supplier cash-outs also affect expected drawer cash and must be ordered
+      // before or after shift close as one atomic operation.
+      await lockPosCashierShift(em, sellerId, userId);
+      await this.assertCashierShiftNotClosed(em, sellerId, userId, scope);
+      const supplierId = Number(body?.supplierId);
+      const supplierParams: any[] = [sellerId, supplierId];
+      const supplierWorkspace = this.ws(scope, 'sp', supplierParams);
+      const [supplierRow] = queryRows<any>(await em.query(`
+        SELECT sp.id FROM public.pos_supplier sp
+         WHERE sp."sellerId" = $1::int AND sp.id = $2::int${supplierWorkspace}
+         FOR UPDATE`, supplierParams));
+      if (!supplierRow) throw new BadRequestException(POS_STOCK_TEXT.noSupplier);
+      const [balance] = queryRows<any>(await em.query(`
+        SELECT
+          COALESCE((SELECT SUM(total) FROM public.pos_stock_receipt r
+                     WHERE r."supplierId" = sp.id AND r.unpaid = true), 0)
+        + COALESCE((SELECT SUM(total) FROM public.pos_location_stock_receipt lr
+                     WHERE lr."supplierId" = sp.id AND lr.unpaid = true), 0)
+        - COALESCE((SELECT SUM(amount) FROM public.pos_debt_payment p
+                     WHERE p."supplierId" = sp.id AND p.kind = 'supplier'), 0) AS owed
+          FROM public.pos_supplier sp WHERE sp.id = $1::int`, [supplierId]));
+      const owed = Math.max(0, Math.round(Number(balance?.owed) || 0));
+      if (amount > owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
+      await em.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "supplierId", amount, method, "createdByUserId")
+        VALUES ($1::int, $2::int, 'supplier', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, supplierId, amount, method, userId]);
+      return { paid: amount, left: owed - amount };
+    });
   }
 
   /** For the cashier's drawer: cash taken for customer debts and cash paid to suppliers since the shift opened. */
-  async shiftCash(sellerId: number, userId: number, since: Date | string) {
+  async shiftCash(sellerId: number, userId: number, since: Date | string, scope?: SellerScope) {
     if (!(await this.tablesReady())) return { debtIn: 0, supplierOut: 0 };
+    const params: any[] = [sellerId, userId, since];
+    const workspace = this.ws(scope, 'd', params);
     const [r] = await this.db.query(`
-      SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'customer'), 0) AS "debtIn",
-             COALESCE(SUM(amount) FILTER (WHERE kind = 'supplier'), 0) AS "supplierOut"
-        FROM public.pos_debt_payment
-       WHERE "sellerId" = $1::int AND "createdByUserId" = $2::int AND method = 'cash' AND "createdAt" >= $3::timestamptz`, [sellerId, userId, since]);
+      SELECT COALESCE(SUM(d.amount) FILTER (WHERE d.kind = 'customer'), 0) AS "debtIn",
+             COALESCE(SUM(d.amount) FILTER (WHERE d.kind = 'supplier'), 0) AS "supplierOut"
+        FROM public.pos_debt_payment d
+       WHERE d."sellerId" = $1::int AND d."createdByUserId" = $2::int AND d.method = 'cash' AND d."createdAt" >= $3::timestamptz${workspace}`, params);
     return { debtIn: Number(r?.debtIn) || 0, supplierOut: Number(r?.supplierOut) || 0 };
   }
 }

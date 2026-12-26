@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { customerKey } from './pos-stock.service';
+import { customerKey, PosStockService } from './pos-stock.service';
 
 // POS part 3 (owner approved 2026-11-03): Stoo and Madeni.
 describe('POS stock and debts', () => {
@@ -8,6 +8,116 @@ describe('POS stock and debts', () => {
     expect(customerKey('0712 345 678', 'Neema')).toBe('p:712345678');
     expect(customerKey('+255712345678', 'N. Juma')).toBe('p:712345678');
     expect(customerKey(null, ' Neema Juma ')).toBe('n:neema juma');
+  });
+
+
+  it('scopes the low-stock overview to the authenticated workspace when enforcement is enabled', async () => {
+    const previous = process.env.OWNERSHIP_FLAG_SALE_WORKSPACE_ENFORCE;
+    process.env.OWNERSHIP_FLAG_SALE_WORKSPACE_ENFORCE = 'true';
+    try {
+      const query = jest.fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ ok: false }]);
+      const service = new PosStockService({ query } as any, {} as any);
+      await service.stock(7, { workspaceId: 42, delegated: false } as any);
+      expect(query.mock.calls[0][0]).toContain('p."workspaceId" = $2::int');
+      expect(query.mock.calls[0][0]).toContain('s."workspaceId" = $3::int');
+      expect(query.mock.calls[0][1]).toEqual([7, 42, 42]);
+    } finally {
+      if (previous === undefined) delete process.env.OWNERSHIP_FLAG_SALE_WORKSPACE_ENFORCE;
+      else process.env.OWNERSHIP_FLAG_SALE_WORKSPACE_ENFORCE = previous;
+    }
+  });
+
+  it('takes the cashier shift lock before customer debt payment validation', async () => {
+    const managerQuery = jest.fn(async () => []);
+    const dbQuery = jest.fn(async (sql: string) => {
+      if (sql.includes("to_regclass('public.pos_debt_payment')")) return [{ ok: true }];
+      if (sql.includes('FROM public.sale s')) return [];
+      return [];
+    });
+    const db = {
+      query: dbQuery,
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.payCustomer(7, 19, { amount: 100, customerKey: 'p:712345678' }))
+      .rejects.toThrow('Mteja huyu hana deni.');
+    expect(managerQuery).toHaveBeenCalledWith(
+      expect.stringContaining('pg_advisory_xact_lock'),
+      [7, 19],
+    );
+  });
+
+  it('blocks customer debt collection after the cashier shift has closed', async () => {
+    const managerQuery = jest.fn(async (sql: string) => (
+      sql.includes("to_regclass('public.pos_shift')") ? [{ ok: true }]
+        : sql.includes('SELECT sh.status FROM public.pos_shift') ? [{ status: 'closed' }]
+          : []
+    ));
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.payCustomer(7, 19, {
+      amount: 100, customerKey: 'p:712345678', method: 'cash',
+    })).rejects.toThrow(/shift is closed/i);
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('FROM public.sale s'))).toBe(false);
+  });
+
+  it('blocks supplier payment after the cashier shift has closed', async () => {
+    const managerQuery = jest.fn(async (sql: string) => (
+      sql.includes("to_regclass('public.pos_shift')") ? [{ ok: true }]
+        : sql.includes('SELECT sh.status FROM public.pos_shift') ? [{ status: 'closed' }]
+          : []
+    ));
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.paySupplier(7, 19, {
+      amount: 100, supplierId: 8, method: 'cash',
+    })).rejects.toThrow(/shift is closed/i);
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('FROM public.pos_supplier'))).toBe(false);
+  });
+
+  it('rechecks customer debt after locking the sale rows', async () => {
+    const managerQuery = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.sale s')) {
+        return [{ id: 31, customerName: 'Neema', customerPhone: '0712345678', balanceDue: 100, total: 500 }];
+      }
+      return [];
+    });
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.payCustomer(7, 19, {
+      amount: 150, customerKey: 'p:712345678', method: 'cash',
+    })).rejects.toThrow('Kiasi kinazidi deni lake.');
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('FOR UPDATE'))).toBe(true);
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_debt_payment'))).toBe(false);
+  });
+
+  it('rechecks supplier balance while holding the supplier row lock', async () => {
+    const managerQuery = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.pos_supplier sp') && sql.includes('FOR UPDATE')) return [{ id: 8 }];
+      if (sql.includes('AS owed')) return [{ owed: 100 }];
+      return [];
+    });
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.paySupplier(7, 19, {
+      amount: 150, supplierId: 8, method: 'cash',
+    })).rejects.toThrow('Kiasi kinazidi deni lake.');
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('FOR UPDATE'))).toBe(true);
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_debt_payment'))).toBe(false);
   });
 
   it('every query parameter carries its type', () => {

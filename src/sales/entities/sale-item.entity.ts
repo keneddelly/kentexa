@@ -47,4 +47,9 @@ export class SaleItem {
 
   @Column('decimal', { precision: 12, scale: 2 })
   lineTotal: number;
+
+  // Immutable unit cost at the time of sale. NULL is intentional for legacy
+  // rows and products whose cost was not recorded; reports must not invent it.
+  @Column('decimal', { precision: 12, scale: 2, nullable: true })
+  costPriceSnapshot: number | null;
 }
