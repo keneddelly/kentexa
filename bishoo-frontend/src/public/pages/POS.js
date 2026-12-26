@@ -31,7 +31,8 @@ import TourTrigger from '../../onboarding/TourTrigger';
 import { isAppleMobile } from '../utils/isAppleMobile';
 import {
   newSaleId, saveSession, loadSession, saveCatalog, loadCatalog, takeFromCatalog,
-  enqueueSale, listQueue, syncQueue, dropFailed, parkSale, listParked, unpark,
+  saveSaleLocationOptions, loadSaleLocationOptions,
+  enqueueSale, listQueue, syncQueue, dropFailed, retryFailed, parkSale, listParked, unpark,
 } from '../../utils/posOffline';
 
 const INK = '#0f1419';
@@ -169,6 +170,17 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   // (owner 2026-11-03: "the invited user do not see products"); a till saved on this phone is refreshed.
   const [team, setTeam] = useState(posTeam);
   const productProfileId = posTeam ? team?.commerceProfileId : activeProfileId;
+  const computedSaleLocationScopeKey = [
+    activeContext?.userId ?? session?.userId ?? 'guest',
+    activeContext?.accountRoleId ?? session?.accountRoleId ?? 0,
+    activeContext?.workspaceId ?? session?.workspaceId ?? 0,
+    posTeam?.sellerId ?? activeContext?.sellerId ?? session?.sellerId ?? 0,
+    productProfileId ?? session?.commerceProfileId ?? 0,
+  ].join(':');
+  // An installed till must retain the exact business scope it last synchronized,
+  // not silently reconstruct a personal/owner scope when opened offline.
+  const saleLocationScopeKey = !activeContext && !posTeam && !activeProfileId && session?.scopeKey
+    ? session.scopeKey : computedSaleLocationScopeKey;
   useEffect(() => {
     if (!posTeam?.sellerId || offlineBoot) return undefined;
     let live = true;
@@ -204,14 +216,23 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const [saleId, setSaleId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
+  const [balanceMethod, setBalanceMethod] = useState('cash');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [queue, setQueue] = useState({ waiting: 0, failed: [] });
+  const [queue, setQueue] = useState({ waiting: 0, failed: [], blocked: [] });
   const [parked, setParked] = useState([]);
   const [showParked, setShowParked] = useState(false);
   const [today, setToday] = useState(null);
   const [showToday, setShowToday] = useState(false);
   const [panel, setPanel] = useState(null); // 'stock' | 'debts'
+  // Gate E: active location-managed products require an explicit cashier stock location.
+  const [saleLocationOptions, setSaleLocationOptions] = useState({ locations: [], managedProductIds: [] });
+  // Without a cached options snapshot, an offline till cannot know whether a
+  // product is location-managed. Fail closed rather than queueing an unsafe sale.
+  const [saleLocationOptionsKnownFor, setSaleLocationOptionsKnownFor] = useState(null);
+  const [stockLocationId, setStockLocationId] = useState('');
+  const managedProductIds = saleLocationOptions.managedProductIds || [];
+  const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
   const refreshCashiers = useCallback(() => Promise.resolve(api.get('/sales/pos/cashiers')).then((r) => {
     const list = Array.isArray(r?.data?.cashiers) ? r.data.cashiers : [];
     setCashiers(list); saveCashiers(activeContext?.userId ?? null, list);
@@ -219,6 +240,39 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   // One click to the till (owner 2026-11-03): address /pos and the "KenteXa POS" install.
   useEffect(() => enterPosApp(), []);
   useEffect(() => { if (online && !offlineBoot) refreshCashiers(); }, [online, offlineBoot, refreshCashiers]);
+  useEffect(() => {
+    let live = true;
+    if (!online || offlineBoot) {
+      loadSaleLocationOptions(saleLocationScopeKey).then((cached) => {
+        if (!live) return;
+        setSaleLocationOptions(cached);
+        setSaleLocationOptionsKnownFor(cached.savedAt ? saleLocationScopeKey : null);
+        setStockLocationId((current) => cached.locations.some((l) => Number(l.id) === Number(current)) ? current : '');
+      }).catch(() => {});
+      return () => { live = false; };
+    }
+    Promise.resolve(api.get('/sales/pos/stock/location/sale-options'))
+      .then(async (r) => {
+        if (!live) return;
+        const next = {
+          locations: Array.isArray(r?.data?.locations) ? r.data.locations : [],
+          managedProductIds: Array.isArray(r?.data?.managedProductIds) ? r.data.managedProductIds.map(Number) : [],
+        };
+        setSaleLocationOptions(next);
+        setSaleLocationOptionsKnownFor(saleLocationScopeKey);
+        setStockLocationId((current) => next.locations.some((l) => Number(l.id) === Number(current)) ? current : '');
+        // IndexedDB is a resilience cache, not a prerequisite for an online checkout.
+        await saveSaleLocationOptions(saleLocationScopeKey, next).catch(() => {});
+      })
+      .catch(async () => {
+        const cached = await loadSaleLocationOptions(saleLocationScopeKey).catch(() => ({ locations: [], managedProductIds: [] }));
+        if (live) {
+          setSaleLocationOptions(cached);
+          setSaleLocationOptionsKnownFor(cached.savedAt ? saleLocationScopeKey : null);
+        }
+      });
+    return () => { live = false; };
+  }, [online, offlineBoot, saleLocationScopeKey]);
   const pickCashier = (c) => { setOnDuty(c); saveOnDuty(c); setShowSwitch(false); setShiftWarn(false); };
   const openSwitch = () => {
     setShowSwitch(true); setShiftWarn(false);
@@ -232,13 +286,22 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
 
   const isSameTill = useCallback((entry) => !!activeContext
     && Number(entry.userId) === Number(activeContext.userId)
-    && Number(entry.accountRoleId) === Number(activeContext.accountRoleId), [activeContext]);
+    && Number(entry.accountRoleId) === Number(activeContext.accountRoleId)
+    && typeof entry.scopeKey === 'string'
+    && entry.scopeKey === saleLocationScopeKey, [activeContext, saleLocationScopeKey]);
 
   const refreshQueue = useCallback(async () => {
     const q = await listQueue().catch(() => []);
-    setQueue({ waiting: q.filter((e) => e.status !== 'failed').length, failed: q.filter((e) => e.status === 'failed') });
+    setQueue({
+      waiting: q.filter((e) => e.status !== 'failed' && isSameTill(e)).length,
+      // Failed-sale details belong to the exact till scope that created them.
+      // Other tills see only the generic blocked count, never another shop's
+      // totals, timestamps, rejection reasons, or retry/delete controls.
+      failed: q.filter((e) => e.status === 'failed' && isSameTill(e)),
+      blocked: q.filter((e) => !isSameTill(e)),
+    });
     return q;
-  }, []);
+  }, [isSameTill]);
 
   const sendQueue = useCallback(async () => {
     if (syncing.current || !activeContext || offlineBoot) return;
@@ -272,7 +335,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           setCatalogAt(new Date().toISOString());
           saveCatalog(list).catch(() => {});
           if (activeContext) {
-            saveSession({ userId: activeContext.userId, accountRoleId: activeContext.accountRoleId, shopName, cashier });
+            saveSession({ userId: activeContext.userId, accountRoleId: activeContext.accountRoleId, workspaceId: activeContext.workspaceId ?? 0, sellerId: posTeam?.sellerId ?? activeContext.sellerId ?? 0, commerceProfileId: productProfileId ?? 0, scopeKey: saleLocationScopeKey, shopName, cashier });
           }
         } catch (err) {
           if (!err?.response) setOnline(false);
@@ -409,6 +472,15 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
     if (owes && totals.left <= 0) { setError('Amelipa yote: hakuna deni.'); return; }
     if (toShip && !cod && (!customer.name.trim() || !customer.phone.trim())) { setError('Mzigo wa kutuma unahitaji jina na simu ya mteja.'); setShowCustomer(true); return; }
     if (totals.overNonCash) { setError('Kiasi cha simu au benki kimezidi jumla.'); return; }
+    if ((!online || offlineBoot) && saleLocationOptionsKnownFor !== saleLocationScopeKey) {
+      setError('Unganisha mtandao kwanza ili POS ithibitishe kama bidhaa zinahitaji stoo maalum. Pakua taarifa za stoo kabla ya kutumia POS bila mtandao.');
+      return;
+    }
+    if (requiresStockLocation && (!stockLocationId ||
+      !saleLocationOptions.locations.some((location) => Number(location.id) === Number(stockLocationId)))) {
+      setError('Chagua stoo hai ya kutoa bidhaa kabla ya kukamilisha mauzo.');
+      return;
+    }
     const amountPaid = Math.min(totals.paid, total);
     // The server keeps the parts as paid; change given back is not part of the payment.
     const payments = totals.change > 0
@@ -422,6 +494,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
       ...(payments.length ? { payments } : {}),
       ...(credit ? { credit: true } : {}), ...(cod ? { isCod: true } : {}), ...(toShip && !cod ? { toShip: true } : {}),
       customerName: customer.name.trim() || undefined, customerPhone: customer.phone.trim() || undefined,
+      ...(requiresStockLocation ? { stockLocationId: Number(stockLocationId) } : {}),
       ...(onDuty?.userId ? { cashierUserId: onDuty.userId } : {}),
     };
     const local = {
@@ -432,6 +505,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
       const soldAt = new Date().toISOString();
       await enqueueSale({ clientSaleId: saleId, createdAt: soldAt, body: { ...body, soldAt },
         userId: activeContext?.userId ?? session?.userId, accountRoleId: activeContext?.accountRoleId ?? session?.accountRoleId,
+        scopeKey: saleLocationScopeKey,
         summary: { total, items: count, customer: customer.name || null } });
       await takeFromCatalog(cart).catch(() => {});
       const c = await loadCatalog().catch(() => null);
@@ -462,7 +536,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const collectBalance = async () => {
     if (!receipt?.server?.id) return;
     try {
-      const r = await api.post(`/sales/${receipt.server.id}/collect-cod-balance`);
+      const r = await api.post(`/sales/${receipt.server.id}/collect-cod-balance`, { paymentMethod: balanceMethod });
       setReceipt((x) => ({ ...x, server: r.data, balanceDue: 0 }));
     } catch (err) { setError(err?.response?.data?.message || 'Imeshindikana kupokea salio.'); }
   };
@@ -523,6 +597,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           </button>
         )}
         {queue.failed.length > 0 && <span style={{ fontSize: 13, color: RED, fontWeight: 700 }}>Mauzo {queue.failed.length} yamekataliwa (angalia chini)</span>}
+        {queue.blocked.length > 0 && <span data-testid="pos-queue-blocked" style={{ fontSize: 13, color: AMBER, fontWeight: 700 }}>Mauzo {queue.blocked.length} yanasubiri kwenye akaunti au duka jingine. Rudi kwenye muktadha uliotengeneza mauzo ili kuyatuma.</span>}
         <span style={{ flex: 1 }} />
         <button type="button" data-testid="pos-on-duty" style={pill} onClick={openSwitch}>
           Mhudumu: {cashier || 'chagua'} · Badilisha
@@ -550,6 +625,10 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
           {queue.failed.map((f) => (
             <div key={f.clientSaleId} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
               <span style={{ flex: 1 }}>{tzs(f.summary?.total)} · {new Date(f.createdAt).toLocaleString('sw-TZ')} · {f.error}</span>
+              <button type="button" style={pill} disabled={!online || offlineBoot} onClick={async () => {
+                const reopened = await retryFailed(f.clientSaleId);
+                if (reopened) await sendQueue();
+              }}>Jaribu tena</button>
               <button type="button" style={pill} onClick={async () => { await dropFailed(f.clientSaleId); refreshQueue(); }}>Ondoa</button>
             </div>
           ))}
@@ -652,6 +731,20 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
         <div className="pos-no-print" style={{ maxWidth: 520, width: '100%', margin: '0 auto', padding: 16, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <span style={{ fontSize: 14, color: MUTED }}>{customer.name || 'Mteja'} · vitu {count}</span>
           <strong data-testid="pos-due" style={{ fontSize: 40, fontVariantNumeric: 'tabular-nums' }}>{tzs(total)}</strong>
+          {requiresStockLocation && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 12, border: `1px solid ${BORDER}`, borderRadius: 12, background: '#fff' }}>
+              <label htmlFor="pos-sale-stock-location" style={{ fontSize: 14, fontWeight: 800 }}>Stoo la kutoa bidhaa</label>
+              <select id="pos-sale-stock-location" data-testid="pos-stock-location" aria-label="Chagua stoo ya kutoa bidhaa"
+                value={stockLocationId} onChange={(e) => setStockLocationId(e.target.value)} style={{ ...input, width: '100%', background: '#fff' }}>
+                <option value="">Chagua stoo</option>
+                {saleLocationOptions.locations.map((location) => (
+                  <option key={location.id} value={String(location.id)}>{location.label || `Mahali #${location.id}`}</option>
+                ))}
+              </select>
+              {!saleLocationOptions.locations.length && <span role="alert" style={{ color: RED, fontSize: 13 }}>Hakuna stoo hai iliyopatikana. Mauzo hayawezi kukamilika mpaka stoo ipatikane.</span>}
+              <span style={{ color: MUTED, fontSize: 12 }}>Bidhaa za stoo zinazofuatiliwa kwa maeneo zitapunguzwa kwenye stoo hii.</span>
+            </div>
+          )}
           <span style={{ fontSize: 14, fontWeight: 800 }}>Amelipaje</span>
           {parts.map((p, idx) => (
             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', border: `2px solid ${BLUE}`, borderRadius: 14, background: BLUE_SOFT, flexWrap: 'wrap' }}>
@@ -694,6 +787,9 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
             <span>Chenji {tzs(totals.change)}</span>
           </div>
           {!online || offlineBoot ? <span style={{ fontSize: 13, color: AMBER }}>Hakuna mtandao: mauzo yatahifadhiwa hapa na kutumwa mtandao ukirudi.</span> : null}
+          {(!online || offlineBoot) && saleLocationOptionsKnownFor === saleLocationScopeKey
+            ? <span data-testid="pos-offline-stock-ready" style={{ fontSize: 12, color: MUTED }}>Taarifa za stoo zimehakikiwa kwa akaunti hii.</span>
+            : null}
           <button type="button" data-testid="pos-confirm" onClick={confirm} disabled={submitting}
             style={{ height: 58, borderRadius: 29, border: 'none', background: BLUE, color: '#fff', fontSize: 18, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
             {submitting ? 'Inahifadhi' : 'Kamilisha mauzo'}
@@ -717,7 +813,14 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
             </span>
           </div>
           {receipt.server && Number(receipt.balanceDue) > 0 && (
-            <button type="button" className="pos-no-print" style={pill} onClick={collectBalance}>Amelipa salio {tzs(receipt.balanceDue)}</button>
+            <div className="pos-no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label htmlFor="pos-balance-method" style={{ fontSize: 13, fontWeight: 700 }}>Njia ya kupokea salio</label>
+              <select id="pos-balance-method" data-testid="pos-balance-method" aria-label="Njia ya kupokea salio"
+                value={balanceMethod} onChange={(e) => setBalanceMethod(e.target.value)} style={{ ...input, flex: 1, minWidth: 140, background: '#fff' }}>
+                {POS_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+              <button type="button" style={pill} onClick={collectBalance}>Amelipa salio {tzs(receipt.balanceDue)}</button>
+            </div>
           )}
           {receipt.server && <button type="button" className="pos-no-print" style={pill} onClick={shipIt}>Tuma mzigo kwa mteja</button>}
           <button type="button" data-testid="pos-new-sale" className="pos-no-print" onClick={resetSale}

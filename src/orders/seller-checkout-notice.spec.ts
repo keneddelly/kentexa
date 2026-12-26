@@ -177,6 +177,10 @@ function setup(opts: { sellerPhone?: string | null; storeWhatsApp?: string | nul
     if (/FROM public\.tz_region/.test(sql)) return params[0] === 1 ? [{ id: 1, name: 'Dar es Salaam' }] : params[0] === 3 ? [{ id: 3, name: 'Arusha' }] : [];
     if (/FROM public\.tz_district/.test(sql)) return params[0] === 1 && params[1] === 1 ? [{ id: 1, name: 'Ilala' }] : params[0] === 5 && params[1] === 3 ? [{ id: 5, name: 'Arusha Mjini' }] : [];
     if (/FROM public\.tz_ward/.test(sql)) return params[0] === 11 && params[1] === 1 ? [{ id: 11, name: 'Kariakoo' }] : [];
+    if (sql.includes('FROM public.product')) {
+      const product = products[Number(params[0])];
+      return product ? [{ id: product.id, name: product.name, stock: product.stock, sellerId: seller.id, workspaceId: null }] : [];
+    }
     return [];
   });
   let nextId = 900;
