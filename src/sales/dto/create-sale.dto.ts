@@ -17,7 +17,7 @@ export class SaleItemDto {
   @IsInt()
   productId: number;
 
-  @IsNumber()
+  @IsInt()
   @Min(1)
   quantity: number;
 
