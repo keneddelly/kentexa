@@ -1,6 +1,6 @@
 # POS outlet and location-aware inventory rollout
 
-Status: design/audit note for PR #675. The outlet, location, balance, and allocation tables are schema foundations only; no existing runtime stock path has been switched to location-aware behavior.
+Status: implementation and release-control record for stacked POS PRs #697 and #692. Gates A–F are implemented and exact-head CI has passed. Location-managed stock activation and production migration remain controlled rollout actions; no production migration, deployment, or cohort activation has been performed.
 
 ## Current production-compatible inventory contract
 
@@ -112,7 +112,7 @@ Marketplace order creation now commits the order row, tracking number, stock mov
 
 Existing buyer/admin cancellation reversals already use the immutable allocation and restore location-managed stock to the exact original location. The same transaction marks the allocation reversed and writes the reversal movement. A cancellation retry cannot restore stock twice.
 
-**Remaining Gate E/F boundary:** seller-created manual orders and POS till sales still need an explicit location selector and location-aware allocation before a product can be activated. Gate F must also require fresh reconciliation and verify there are no unsafe legacy open orders before activation. Until those paths are complete, this code does not activate any product.
+**Gate E/F completion and rollout boundary:** seller-created manual orders and POS till sales now have explicit location-aware allocation paths. Gate F includes the guarded backend activation endpoint, immutable activation audit, operator workflow, fresh reconciliation checks, and blockers for legacy open orders and pending returns. Product activation remains an explicit operator action and no product cohort has been activated by this work.
 
 ## Durable stock-allocation runtime contract implemented; rollout remains gated
 
@@ -169,12 +169,12 @@ The following invariants are now implemented in the PR stack and remain mandator
 
 ## Implementation gates
 
-- Gate A: outlet/location/balance/allocation schema and migration tests (current PR foundation; allocation runtime wiring remains gated).
+- Gate A: outlet/location/balance/allocation schema and migration tests (implemented in PR #697; runtime allocation wiring is completed in PR #692).
 - Gate B: explicit product/workspace location configuration and an auditable bootstrap/reconciliation operation; fail closed on mismatches.
 - Gate C: transactional location receiving, counting, and transfer ledger with real-PostgreSQL concurrency tests.
 - Gate D: implemented in PR #692 — durable checkout request/line identity, payload-conflict detection, per-line atomic order/stock/allocation commit, and exact one-time cancellation reversal. Payment and partial-checkout behavior remain separately covered by the checkout tests.
 - Gate E: implemented in PR #692 — location-aware POS sale deductions, immutable per-item movement references, offline queue sync, and original-location void safeguards, with unit and real-PostgreSQL coverage.
-- Gate F: guarded backend activation endpoint, immutable activation audit, operator UI, and legacy order/return blockers are implemented in PR #692. Remaining: final integrated validation, controlled cohort rollout, and post-activation monitoring.
+- Gate F: guarded backend activation endpoint, immutable activation audit, operator UI, fresh reconciliation checks, and legacy order/return blockers are implemented in PR #692. Exact-head integrated CI has passed; remaining release work is external review/approval, controlled cohort rollout, and post-activation monitoring.
 
 ## Explicit non-goals for this PR
 
