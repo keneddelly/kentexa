@@ -102,6 +102,37 @@ describe('POS stock and debts', () => {
     expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_debt_payment'))).toBe(false);
   });
 
+  it('records later customer debt collections in sale tender history without double-counting the shift', async () => {
+    const managerQuery = jest.fn(async (sql: string) => {
+      if (sql.includes("to_regclass('public.pos_shift')")) return [{ ok: false }];
+      if (sql.includes('FROM public.sale s')) return [{
+        id: 31, customerName: 'Neema', customerPhone: '0712345678',
+        balanceDue: 300, total: 500, amountPaid: 200, paymentMethod: 'mpesa',
+        payments: [{ method: 'mpesa', amount: 200, reference: 'MPESA-1' }],
+      }];
+      if (sql.includes('SELECT "balanceDue" FROM public.sale')) return [{ balanceDue: 300 }];
+      return [];
+    });
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    const result = await service.payCustomer(7, 19, {
+      amount: 120, customerKey: 'p:712345678', method: 'cash',
+    });
+    expect(result).toEqual({ paid: 120, left: 180 });
+    const update = managerQuery.mock.calls.find(([sql]) =>
+      String(sql).includes('payments = $3::jsonb'));
+    expect(update?.[1]).toEqual([31, 120, JSON.stringify([
+      { method: 'mpesa', amount: 200, reference: 'MPESA-1' },
+      { method: 'cash', amount: 120, reference: null, kind: 'balance_collection' },
+    ])]);
+    expect(managerQuery.mock.calls.some(([sql]) =>
+      String(sql).includes("INSERT INTO public.pos_debt_payment") &&
+      String(sql).includes("'customer'"))).toBe(true);
+  });
+
   it('rechecks supplier balance while holding the supplier row lock', async () => {
     const managerQuery = jest.fn(async (sql: string) => {
       if (sql.includes('FROM public.pos_supplier sp') && sql.includes('FOR UPDATE')) return [{ id: 8 }];
