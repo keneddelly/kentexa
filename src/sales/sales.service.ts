@@ -786,7 +786,18 @@ export class SalesService {
       // movement against the originating sale item. Older rows continue through
       // the aggregate compatibility path below.
       for (const item of sale.items) {
-        if (!item.productId || !item.deductionMovementId) continue;
+        if (!item.productId) continue;
+        if (!item.deductionMovementId) {
+          // A positive immutable deduction snapshot without its source movement
+          // is corrupt allocation history. Do not silently void the sale while
+          // leaving stock deducted; zero is the only valid no-movement snapshot.
+          if (item.stockDeductedQuantity != null && Number(item.stockDeductedQuantity) > 0) {
+            throw new BadRequestException(
+              'Cannot void this sale safely: its stock allocation is missing the original deduction movement.',
+            );
+          }
+          continue;
+        }
         const [original] = await manager.query(
           `SELECT id, "productId", delta, "stockLocationId"
              FROM public.inventory_movement
