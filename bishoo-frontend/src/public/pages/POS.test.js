@@ -178,7 +178,7 @@ test('a rejected offline sale can be explicitly retried after the cashier resolv
 });
 
 test('a waiting sale of another account or role is never sent from this session', async () => {
-  await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1 }, userId: 99, accountRoleId: 1, scopeKey: '99:1:0:0:0', summary: { total: 1 } });
+  await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1, clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f' }, userId: 99, accountRoleId: 1, scopeKey: '99:1:0:0:0', summary: { total: 1 } });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
   await screen.findByTestId('pos-product-1');
   await new Promise((r) => setTimeout(r, 20));
@@ -190,7 +190,7 @@ test('a failed offline sale from another business does not expose its details or
   await enqueueSale({
     clientSaleId: '5f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f',
     createdAt: new Date().toISOString(),
-    body: { amountPaid: 3200 },
+    body: { amountPaid: 3200, clientSaleId: '5f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f' },
     userId: CTX.userId,
     accountRoleId: CTX.accountRoleId,
     scopeKey: '70:7:0:8:3',
@@ -210,7 +210,7 @@ test('offline sales from another business are not synced by the same user and ro
   await enqueueSale({
     clientSaleId: '4f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f',
     createdAt: new Date().toISOString(),
-    body: { amountPaid: 3200 },
+    body: { amountPaid: 3200, clientSaleId: '4f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f' },
     userId: CTX.userId,
     accountRoleId: CTX.accountRoleId,
     scopeKey: '70:7:0:8:3',

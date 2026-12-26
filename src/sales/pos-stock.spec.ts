@@ -64,6 +64,31 @@ describe('POS stock and debts', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it('rejects fractional quantities and costs in legacy stock receipts before inventory changes', async () => {
+    const query = jest.fn(async () => [{ ok: true }]);
+    const transaction = jest.fn();
+    const inventory = { adjustStock: jest.fn() };
+    const service = new PosStockService({ query, transaction } as any, inventory as any);
+    await expect(service.receive(7, 19, {
+      items: [{ productId: 4, qty: 1.5, unitCost: 100 }],
+    })).rejects.toThrow('Bidhaa moja si yako au idadi si sahihi.');
+    await expect(service.receive(7, 19, {
+      items: [{ productId: 4, qty: 1, unitCost: 100.5 }],
+    })).rejects.toThrow('Bidhaa moja si yako au idadi si sahihi.');
+    expect(transaction).not.toHaveBeenCalled();
+    expect(inventory.adjustStock).not.toHaveBeenCalled();
+  });
+
+  it('rejects fractional legacy stock counts instead of rounding them', async () => {
+    const query = jest.fn(async () => [{ ok: true }]);
+    const transaction = jest.fn();
+    const service = new PosStockService({ query, transaction } as any, {} as any);
+    await expect(service.count(7, 19, {
+      reason: 'Physical count', items: [{ productId: 4, counted: 2.5 }],
+    })).rejects.toThrow('Bidhaa moja si yako au idadi si sahihi.');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
   it('keeps a multi-item stock receipt atomic when a stock adjustment fails', async () => {
     const dbQuery = jest.fn()
       .mockResolvedValueOnce([{ ok: true }])
@@ -174,6 +199,16 @@ describe('POS stock and debts', () => {
     expect(balanceQuery).toContain('r."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"');
     expect(balanceQuery).toContain('lr."workspaceId" = sp."workspaceId"');
     expect(balanceQuery).toContain('p."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"');
+  });
+
+  it('rejects debt collection when the customer has no phone or usable name', async () => {
+    const transaction = jest.fn();
+    const service = new PosStockService({ query: jest.fn(async () => [{ ok: true }]), transaction } as any, {} as any);
+    await expect(service.payCustomer(7, 19, { amount: 100, customerKey: 'n:' }))
+      .rejects.toThrow('A customer phone number or name is required to identify this debt.');
+    await expect(service.payCustomer(7, 19, { amount: 100, customerKey: '' }))
+      .rejects.toThrow('A customer phone number or name is required to identify this debt.');
+    expect(transaction).not.toHaveBeenCalled();
   });
 
   it('takes the cashier shift lock before customer debt payment validation', async () => {
@@ -336,6 +371,125 @@ describe('POS stock and debts', () => {
     })).rejects.toThrow('Kiasi kinazidi deni lake.');
     expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('FOR UPDATE'))).toBe(true);
     expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_debt_payment'))).toBe(false);
+  });
+
+  it('rejects invalid debt payment methods and supplier identifiers before opening a transaction', async () => {
+    const transaction = jest.fn();
+    const service = new PosStockService({
+      query: jest.fn(async () => [{ ok: true }]), transaction,
+    } as any, {} as any);
+
+    await expect(service.payCustomer(7, 19, {
+      amount: 100, customerKey: 'p:712345678', method: 'crypto',
+    })).rejects.toThrow('Chagua njia sahihi ya malipo.');
+    await expect(service.paySupplier(7, 19, {
+      amount: 100, supplierId: 'not-an-id', method: 'cash',
+    })).rejects.toThrow('Msambazaji hapatikani.');
+    await expect(service.paySupplier(7, 19, {
+      amount: 100, supplierId: 8, method: 'unknown',
+    })).rejects.toThrow('Chagua njia sahihi ya malipo.');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects fractional TZS amounts for customer and supplier debt payments', async () => {
+    const transaction = jest.fn();
+    const service = new PosStockService({
+      query: jest.fn(async () => [{ ok: true }]), transaction,
+    } as any, {} as any);
+    await expect(service.payCustomer(7, 19, {
+      amount: 100.5, customerKey: 'p:712345678', method: 'cash',
+    })).rejects.toThrow('Andika kiasi sahihi.');
+    await expect(service.paySupplier(7, 19, {
+      amount: 100.5, supplierId: 8, method: 'cash',
+    })).rejects.toThrow('Andika kiasi sahihi.');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not round fractional legacy debt balances when checking overpayment', async () => {
+    const customerManager = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.sale s')) return [{
+        id: 31, customerName: 'Neema', customerPhone: '0712345678',
+        balanceDue: 100.5, total: 500, amountPaid: 399.5, paymentMethod: 'cash',
+        payments: [{ method: 'cash', amount: 399.5 }],
+      }];
+      return [];
+    });
+    const customerDb = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: customerManager })),
+    };
+    const customerService = new PosStockService(customerDb as any, {} as any);
+    await expect(customerService.payCustomer(7, 19, {
+      amount: 101, customerKey: 'p:712345678', method: 'cash',
+    })).rejects.toThrow('Kiasi kinazidi deni lake.');
+
+    const supplierManager = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.pos_supplier sp') && sql.includes('FOR UPDATE')) return [{ id: 8 }];
+      if (sql.includes('AS owed')) return [{ owed: 100.5 }];
+      return [];
+    });
+    const supplierDb = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: supplierManager })),
+    };
+    const supplierService = new PosStockService(supplierDb as any, {} as any);
+    await expect(supplierService.paySupplier(7, 19, {
+      amount: 101, supplierId: 8, method: 'cash',
+    })).rejects.toThrow('Kiasi kinazidi deni lake.');
+    expect(supplierManager.mock.calls.some(([sql]) =>
+      String(sql).includes('INSERT INTO public.pos_debt_payment'))).toBe(false);
+  });
+
+  it('rejects fractional TZS supplier unit costs for location receipts before transaction', async () => {
+    const transaction = jest.fn();
+    const service = new PosStockService({
+      query: jest.fn(async () => [{ ok: true }]), transaction,
+    } as any, {} as any);
+    await expect(service.receiveAtLocation(7, 19, {
+      stockLocationId: 3,
+      operationKey: '11111111-1111-4111-8111-111111111111',
+      items: [{ productId: 4, qty: 1, unitCost: 100.5 }],
+    }, { workspaceId: 42 } as any)).rejects.toThrow('Bidhaa moja si yako au idadi si sahihi.');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('replays a completed customer debt payment operation without creating another payment', async () => {
+    const payloadHash = require('crypto').createHash('sha256').update(JSON.stringify({
+      kind: 'customer', target: 'p:712345678', amount: 300, method: 'cash', workspaceId: 42,
+    })).digest('hex');
+    const managerQuery = jest.fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 91, payloadHash, result: { paid: 300, left: 700 } }]);
+    const service = new PosStockService({ query: jest.fn() } as any, {} as any);
+    const result = await (service as any).beginDebtPaymentOperation(
+      { query: managerQuery }, 7, 19, 42, 'customer',
+      { operationKey: '11111111-1111-4111-8111-111111111111' }, 'p:712345678', 300, 'cash',
+    );
+    expect(result.replay).toEqual({ paid: 300, left: 700 });
+    expect(managerQuery.mock.calls[0][0]).toContain('pg_advisory_xact_lock');
+    expect(managerQuery.mock.calls[1][0]).toContain('FOR UPDATE');
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_debt_payment_operation'))).toBe(false);
+  });
+
+  it('rejects reuse of a debt payment operation key with a different payload', async () => {
+    const managerQuery = jest.fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 91, payloadHash: '0'.repeat(64), result: { paid: 300, left: 700 } }]);
+    const service = new PosStockService({ query: jest.fn() } as any, {} as any);
+    await expect((service as any).beginDebtPaymentOperation(
+      { query: managerQuery }, 7, 19, 42, 'supplier',
+      { operationKey: '11111111-1111-4111-8111-111111111111' }, 8, 300, 'cash',
+    )).rejects.toThrow('Kitambulisho hiki tayari kimetumika kwa malipo tofauti.');
+  });
+
+  it('rejects malformed debt payment operation keys before database writes', async () => {
+    const managerQuery = jest.fn();
+    const service = new PosStockService({ query: jest.fn() } as any, {} as any);
+    await expect((service as any).beginDebtPaymentOperation(
+      { query: managerQuery }, 7, 19, 42, 'customer',
+      { operationKey: 'not-a-uuid' }, 'p:712345678', 300, 'cash',
+    )).rejects.toThrow('Kitambulisho cha muamala si sahihi.');
+    expect(managerQuery).not.toHaveBeenCalled();
   });
 
   it('every query parameter carries its type', () => {

@@ -168,8 +168,8 @@ export class PosDayService {
 
   async openShift(sellerId: number, userId: number, openingFloat: unknown, scope?: SellerScope) {
     if (!(await this.tablesReady())) throw new BadRequestException(POS_DAY_TEXT.notReady);
-    const float = Math.round(Number(openingFloat ?? 0));
-    if (!Number.isFinite(float) || float < 0 || float > 100_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
+    const float = Number(openingFloat ?? 0);
+    if (!Number.isSafeInteger(float) || float < 0 || float > 100_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
     const opened = await this.db.transaction(async (manager) => {
       // Serialize opening with sale creation and shift closing for this cashier.
       await lockPosCashierShift(manager, sellerId, userId);
@@ -185,8 +185,8 @@ export class PosDayService {
 
   async addExpense(sellerId: number, userId: number, body: { amount?: unknown; reason?: unknown; paidFrom?: unknown }, scope?: SellerScope) {
     if (!(await this.tablesReady())) throw new BadRequestException(POS_DAY_TEXT.notReady);
-    const amount = Math.round(Number(body?.amount));
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
+    const amount = Number(body?.amount);
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 100_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
     const reason = String(body?.reason ?? '').trim().slice(0, 120);
     if (reason.length < 3) throw new BadRequestException(POS_DAY_TEXT.badReason);
     const paidFrom = body?.paidFrom === 'mobile' ? 'mobile' : 'cash';
@@ -220,8 +220,8 @@ export class PosDayService {
 
   async closeShift(sellerId: number, userId: number, body: { countedCash?: unknown; note?: unknown }, scope?: SellerScope) {
     if (!(await this.tablesReady())) throw new BadRequestException(POS_DAY_TEXT.notReady);
-    const counted = Math.round(Number(body?.countedCash));
-    if (!Number.isFinite(counted) || counted < 0 || counted > 1_000_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
+    const counted = Number(body?.countedCash);
+    if (!Number.isSafeInteger(counted) || counted < 0 || counted > 1_000_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
     const note = typeof body?.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 200) : null;
     const result = await this.db.transaction(async (manager) => {
       // Use the same transaction-scoped advisory lock as createSale(). This

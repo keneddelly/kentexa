@@ -9,6 +9,8 @@ import { ScopePosShiftsByWorkspace1800010000000 } from './1800010000000-ScopePos
 import { AddSaleItemCostPriceSnapshot1800011000000 } from './1800011000000-AddSaleItemCostPriceSnapshot';
 import { AddOrderCostPriceSnapshot1800012000000 } from './1800012000000-AddOrderCostPriceSnapshot';
 import { AddPosLocationStockActivation1800013000000 } from './1800013000000-AddPosLocationStockActivation';
+import { AddSaleItemStockAllocation1800015000000 } from './1800015000000-AddSaleItemStockAllocation';
+import { AddPosDebtPaymentIdempotency1800016000000 } from './1800016000000-AddPosDebtPaymentIdempotency';
 import { AddPosStockAllocations1799270000000 } from './1799270000000-AddPosStockAllocations';
 import { migrationTimestamp, selectMigrations } from '../run-migrations-direct';
 
@@ -40,11 +42,11 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(executed.some((sql) => /UPDATE\s+public\."order"/i.test(sql))).toBe(false);
   });
 
-  it('production startup bound includes checkout, return and reverse-carrier migrations', () => {
+  it('production startup bound includes immutable POS sale-item allocations', () => {
     const packageJson = require('../../../package.json');
     const startProd = String(packageJson.scripts['start:prod']);
     const bound = startProd.match(/MIGRATION_RUN_UPTO:-(\d+)/)?.[1];
-    expect(bound).toBe('1800013000000');
+    expect(bound).toBe('1800016000000');
 
     const migrations = [
       new AddPosStockAllocations1799270000000(),
@@ -59,13 +61,15 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
       new AddSaleItemCostPriceSnapshot1800011000000(),
       new AddOrderCostPriceSnapshot1800012000000(),
       new AddPosLocationStockActivation1800013000000(),
+      new AddSaleItemStockAllocation1800015000000(),
+      new AddPosDebtPaymentIdempotency1800016000000(),
     ].map((instance: any) => ({
       instance,
       name: instance.name,
       timestamp: migrationTimestamp(instance),
     }));
     const selection = selectMigrations(migrations, Number(bound));
-    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000, 1800005000000, 1800006000000, 1800006500000, 1800007000000, 1800008000000, 1800009000000, 1800010000000, 1800011000000, 1800012000000, 1800013000000]);
+    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000, 1800005000000, 1800006000000, 1800006500000, 1800007000000, 1800008000000, 1800009000000, 1800010000000, 1800011000000, 1800012000000, 1800013000000, 1800015000000, 1800016000000]);
     expect(selection.excluded).toHaveLength(0);
   });
 
@@ -84,7 +88,9 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(() => guard.assertMinimumMigrationBound('1800010000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(() => guard.assertMinimumMigrationBound('1800011000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(() => guard.assertMinimumMigrationBound('1800012000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800013000000')).toBe(1800013000000);
+    expect(() => guard.assertMinimumMigrationBound('1800013000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(() => guard.assertMinimumMigrationBound('1800015000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(guard.assertMinimumMigrationBound('1800016000000')).toBe(1800016000000);
   });
 
   it('blocks destructive rollback of checkout history', async () => {
@@ -216,6 +222,30 @@ describe('ConfigurePosOnlineFulfilmentLocation1800009000000', () => {
 
   it('preserves online fulfilment configuration on rollback', async () => {
     await expect(new ConfigurePosOnlineFulfilmentLocation1800009000000().down())
+      .rejects.toThrow('intentionally non-reversible');
+  });
+});
+
+
+describe('AddSaleItemStockAllocation1800015000000', () => {
+  it('adds immutable sale-item allocation and reversal references', async () => {
+    const executed: string[] = [];
+    const runner: any = { query: jest.fn(async (sql: string) => { executed.push(sql); return []; }) };
+    await new AddSaleItemStockAllocation1800015000000().up(runner);
+    const ddl = executed.join('\\n');
+    expect(ddl).toContain('ADD COLUMN IF NOT EXISTS "stockMode" varchar(24)');
+    expect(ddl).toContain('FOREIGN KEY ("stockLocationId") REFERENCES public.pos_stock_location(id) ON DELETE RESTRICT');
+    expect(ddl).toContain('FOREIGN KEY ("deductionMovementId") REFERENCES public.inventory_movement(id) ON DELETE RESTRICT');
+    expect(ddl).toContain('FOREIGN KEY ("reversalMovementId") REFERENCES public.inventory_movement(id) ON DELETE RESTRICT');
+    expect(ddl).toContain('CHECK ("stockDeductedQuantity" IS NULL OR "stockDeductedQuantity" >= 0)');
+    expect(ddl).toContain('CHECK (("stockMode"=\'legacy_shared\' AND "stockLocationId" IS NULL) OR ("stockMode"=\'location_managed\' AND "stockLocationId" IS NOT NULL))');
+    expect(ddl).toContain('CHECK (("reversalMovementId" IS NULL AND "stockReversedAt" IS NULL) OR ("reversalMovementId" IS NOT NULL AND "stockReversedAt" IS NOT NULL))');
+    expect(ddl).toContain('UQ_sale_item_deduction_movement');
+    expect(ddl).toContain('UQ_sale_item_reversal_movement');
+  });
+
+  it('preserves sale-item allocation history on rollback', async () => {
+    await expect(new AddSaleItemStockAllocation1800015000000().down())
       .rejects.toThrow('intentionally non-reversible');
   });
 });

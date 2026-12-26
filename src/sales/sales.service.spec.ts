@@ -29,7 +29,7 @@ describe('SalesService — Cash on Delivery', () => {
         return {};
       },
     };
-    managerQuery = jest.fn(async (sql: string) => (/SELECT \"amountPaid\", \"balanceDue\", payments/.test(sql) ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }] : []));
+    managerQuery = jest.fn(async (sql: string) => (/SELECT status::text AS status, \"amountPaid\", \"balanceDue\", payments/.test(sql) ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }] : []));
     (mockManager as any).query = managerQuery;
     dataSource = { transaction: jest.fn((cb) => cb(mockManager)), query: jest.fn(async () => []), manager: mockManager };
     saleRepo = {
@@ -159,8 +159,8 @@ describe('SalesService — Cash on Delivery', () => {
 
     it('a shipped COD sale: the order on its parcel is settled in the same step', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
-      managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
-        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+      managerQuery.mockImplementation(async (sql: string) => (/SELECT status::text AS status, "amountPaid", "balanceDue", payments/.test(sql)
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }]
         : /FROM public.parcel p JOIN public."order"/.test(sql)
           ? [{ id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]
           : /FROM public.parcel_pickup_task/.test(sql) ? []
@@ -181,8 +181,8 @@ describe('SalesService — Cash on Delivery', () => {
         balanceDue: 30_000, customerPhone: '0700000000', receiptNumber: 'KNT-RCP-2026-ABCDE',
       });
       managerQuery.mockImplementation(async (sql: string) => (
-        /SELECT "amountPaid", "balanceDue", payments/.test(sql)
-          ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+        /SELECT status::text AS status, "amountPaid", "balanceDue", payments/.test(sql)
+          ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }]
           : /to_regclass\('public\.pos_shift'\)/.test(sql)
             ? [{ ok: true }]
             : /to_regclass\('public\.pos_debt_payment'\)/.test(sql)
@@ -214,8 +214,8 @@ describe('SalesService — Cash on Delivery', () => {
 
     it('a shipped COD sale an Agent is carrying: the till refuses, the Agent collects', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
-      managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
-        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+      managerQuery.mockImplementation(async (sql: string) => (/SELECT status::text AS status, "amountPaid", "balanceDue", payments/.test(sql)
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }]
         : /FROM public.parcel p JOIN public."order"/.test(sql)
           ? [{ id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]
           : /FROM public.parcel_pickup_task/.test(sql)
@@ -227,8 +227,8 @@ describe('SalesService — Cash on Delivery', () => {
 
     it('checks pickup claims across every parcel linked to the sale', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
-      managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
-        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+      managerQuery.mockImplementation(async (sql: string) => (/SELECT status::text AS status, "amountPaid", "balanceDue", payments/.test(sql)
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }]
         : /FROM public.parcel p JOIN public."order"/.test(sql)
           ? [
             { id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false },
@@ -244,8 +244,8 @@ describe('SalesService — Cash on Delivery', () => {
 
     it('a shipped COD sale assigned to an office cannot be collected at the seller till', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
-      managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
-        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+      managerQuery.mockImplementation(async (sql: string) => (/SELECT status::text AS status, "amountPaid", "balanceDue", payments/.test(sql)
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }]
         : /FROM public.parcel p JOIN public."order"/.test(sql)
           ? [{ id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: true }]
           : /FROM public.parcel_pickup_task/.test(sql) ? [] : []));
@@ -261,6 +261,21 @@ describe('SalesService — Cash on Delivery', () => {
     it('rejects collecting a balance that is already zero', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, balanceDue: 0 });
       await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects collecting a remaining balance when the sale was voided before the locked transaction', async () => {
+      saleRepo.findOne.mockResolvedValue({
+        id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000,
+        balanceDue: 30_000, status: 'completed',
+      });
+      managerQuery.mockImplementation(async (sql: string) => (
+        /SELECT status::text AS status, "amountPaid", "balanceDue", payments/.test(sql)
+          ? [{ status: 'voided', amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+          : []
+      ));
+      await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(/Only a completed sale/);
+      expect(managerQuery.mock.calls.some(([sql]) => /UPDATE public.sale SET/.test(String(sql)))).toBe(false);
+      expect(smsService.sendSms).not.toHaveBeenCalled();
     });
 
     it('rejects a sale that does not belong to this seller', async () => {
@@ -358,6 +373,15 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     expect(h.saleRepo.save).not.toHaveBeenCalled();
   });
 
+  it('rejects fractional or unsafe sale quantities before touching inventory', async () => {
+    const h = harness();
+    await expect(h.service.createSale(1, 9, {
+      ...base, items: [{ productId: 10, quantity: 1.5 }], amountPaid: 10000,
+    } as any)).rejects.toThrow(/invalid sale price, quantity or discount/i);
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+    expect(h.adjustStock).not.toHaveBeenCalled();
+  });
+
   it('rejects a line discount larger than that line value before saving a sale', async () => {
     const h = harness();
     await expect(h.service.createSale(1, 9, {
@@ -371,11 +395,91 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     expect(h.saleRepo.save).not.toHaveBeenCalled();
   });
 
-  it('the same offline sale sent twice is recorded once', async () => {
-    const h = harness({ existing: { id: 44, receiptNumber: 'R-44' } });
-    await expect(h.service.createSale(1, 9, { ...base, amountPaid: 10000, clientSaleId: id, soldAt: new Date().toISOString() } as any))
-      .resolves.toMatchObject({ id: 44 });
+  it('the same offline sale sent twice is recorded once when its payload matches', async () => {
+    const soldAt = new Date();
+    const existing = {
+      id: 44, receiptNumber: 'R-44', channel: SaleChannel.LOCAL_POS,
+      soldAt, amountPaid: 100000, paymentMethod: SalePaymentMethod.CASH,
+      subtotal: 100000, discountAmount: 0, total: 100000,
+      isCod: false, creditSale: false, customerId: null, customerName: null, customerPhone: null,
+      payments: null,
+      items: [{ productId: 10, quantity: 2, unitPrice: 50000, lineDiscount: 0, stockLocationId: null }],
+    };
+    const h = harness({ existing });
+    await expect(h.service.createSale(1, 9, {
+      ...base, amountPaid: 100000, clientSaleId: id, soldAt: soldAt.toISOString(),
+    } as any)).resolves.toMatchObject({ id: 44 });
     expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('matches duplicate product lines as a multiset when a replay omits one price snapshot', async () => {
+    const soldAt = new Date();
+    const existing = {
+      id: 44, receiptNumber: 'R-44', channel: SaleChannel.LOCAL_POS,
+      soldAt, amountPaid: 9000, paymentMethod: SalePaymentMethod.CASH,
+      subtotal: 9000, discountAmount: 0, total: 9000,
+      isCod: false, creditSale: false, customerId: null, customerName: null, customerPhone: null,
+      payments: null,
+      items: [
+        { productId: 10, quantity: 1, unitPrice: 5000, lineDiscount: 0, stockLocationId: null },
+        { productId: 10, quantity: 1, unitPrice: 4000, lineDiscount: 0, stockLocationId: null },
+      ],
+    };
+    const h = harness({ existing });
+    await expect(h.service.createSale(1, 9, {
+      ...base, items: [{ productId: 10, quantity: 1 }, { productId: 10, quantity: 1, unitPrice: 4000 }],
+      amountPaid: 9000, clientSaleId: id, soldAt: soldAt.toISOString(),
+    } as any)).resolves.toMatchObject({ id: 44 });
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects reuse of an offline sale id when the payment or basket has changed', async () => {
+    const soldAt = new Date();
+    const existing = {
+      id: 44, receiptNumber: 'R-44', channel: SaleChannel.LOCAL_POS,
+      soldAt, amountPaid: 100000, paymentMethod: SalePaymentMethod.CASH,
+      subtotal: 100000, discountAmount: 0, total: 100000,
+      isCod: false, creditSale: false, customerId: null, customerName: null, customerPhone: null,
+      payments: null,
+      items: [{ productId: 10, quantity: 2, unitPrice: 50000, lineDiscount: 0, stockLocationId: null }],
+    };
+    const h = harness({ existing });
+    await expect(h.service.createSale(1, 9, {
+      ...base, amountPaid: 99999, clientSaleId: id, soldAt: soldAt.toISOString(),
+    } as any)).rejects.toThrow(/tayari kimetumika kwa maudhui tofauti/i);
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('keeps workspace isolation when a concurrent POS idempotency insert wins elsewhere', async () => {
+    const h = harness();
+    const soldAt = new Date();
+    const existing = {
+      id: 44, receiptNumber: 'R-44', channel: SaleChannel.LOCAL_POS,
+      soldAt, amountPaid: 100000, paymentMethod: SalePaymentMethod.CASH,
+      subtotal: 100000, discountAmount: 0, total: 100000,
+      isCod: false, creditSale: false, customerId: null, customerName: null, customerPhone: null,
+      payments: null,
+      items: [{ productId: 10, quantity: 2, unitPrice: 50000, lineDiscount: 0, stockLocationId: null }],
+    };
+    let replayLookups = 0;
+    (h.service as any).saleWs = () => ({ workspaceId: 42 });
+    h.dataSource.query.mockImplementation(async (sql: string) => {
+      if (sql.includes('information_schema.columns')) return [{ ok: true }];
+      if (sql.includes('"clientSaleId" = $2')) {
+        replayLookups += 1;
+        return replayLookups === 1 ? [] : [{ id: 44 }];
+      }
+      return [];
+    });
+    h.dataSource.transaction.mockRejectedValue(Object.assign(new Error('unique conflict'), { code: '23505' }));
+    h.saleRepo.findOne.mockResolvedValue(existing);
+    await expect(h.service.createSale(1, 9, {
+      ...base, amountPaid: 100000, clientSaleId: id, soldAt: soldAt.toISOString(),
+    } as any, { workspaceId: 42 } as any)).resolves.toEqual(existing);
+    const replayQuery = h.dataSource.query.mock.calls.filter(([sql]) => String(sql).includes('"clientSaleId" = $2'))[1];
+    expect(replayQuery[0]).toContain('"workspaceId" IS NOT DISTINCT FROM $3::int');
+    expect(replayQuery[1]).toEqual([1, id, 42]);
+    expect(h.saleRepo.findOne).toHaveBeenCalledWith({ where: { id: 44, workspaceId: 42 } });
   });
 
   it('rejects a malformed client sale identifier instead of silently treating it as an online sale', async () => {
@@ -651,6 +755,69 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
     expect(h.inventory.adjustStock).not.toHaveBeenCalled();
     expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
   });
+
+  it('does not restore sold quantity when a new immutable allocation records zero stock deducted', async () => {
+    const h = harness(null, undefined, { status: 'prepared', workspaceId: 9 });
+    h.saleRepo.findOne.mockResolvedValue({
+      id: 77, sellerId: 1, status: 'completed', clientSaleId: 'offline-zero-allocation',
+      soldAt: new Date(),
+      items: [{ id: 501, productId: 10, quantity: 3, stockMode: 'legacy_shared',
+        deductionMovementId: null, stockDeductedQuantity: 0 }],
+    });
+    await h.service.voidSale(1, 77, 'zero allocation correction', 5);
+    expect(h.inventory.adjustStock).not.toHaveBeenCalled();
+    expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
+    expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
+  });
+
+  it('reverses each duplicate-product sale line by its own immutable movement and persists each reversal', async () => {
+    const items = [
+      { id: 501, productId: 10, quantity: 2, stockLocationId: 12, deductionMovementId: 301, stockDeductedQuantity: 2 },
+      { id: 502, productId: 10, quantity: 3, stockLocationId: 12, deductionMovementId: 302, stockDeductedQuantity: 1 },
+    ];
+    const h = harness([
+      { id: 301, productId: 10, delta: -2, stockLocationId: 12 },
+      { id: 302, productId: 10, delta: -1, stockLocationId: 12 },
+    ], items);
+    h.managerQuery.mockReset().mockImplementation(async (sql: string, params: any[] = []) => {
+      if (sql.includes('FROM public.inventory_movement')) {
+        const id = Number(params[0]);
+        return id === 301
+          ? [{ id: 301, productId: 10, delta: -2, stockLocationId: 12 }]
+          : id === 302
+            ? [{ id: 302, productId: 10, delta: -1, stockLocationId: 12 }]
+            : [];
+      }
+      if (sql.includes('FROM public.pos_product_stock_configuration')) {
+        return [{ status: 'active', workspaceId: 9 }];
+      }
+      return [];
+    });
+    h.inventory.adjustStockAtLocationWithMovement
+      .mockResolvedValueOnce({ movement: { id: 401 } })
+      .mockResolvedValueOnce({ movement: { id: 402 } });
+    await h.service.voidSale(1, 77, 'duplicate lines correction', 5);
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenNthCalledWith(
+      1, 10, 2, InventoryMovementReason.ADJUSTMENT, 12, 9,
+      expect.objectContaining({ referenceType: 'sale', referenceId: 77 }),
+    );
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenNthCalledWith(
+      2, 10, 1, InventoryMovementReason.ADJUSTMENT, 12, 9,
+      expect.objectContaining({ referenceType: 'sale', referenceId: 77 }),
+    );
+    expect(h.managerQuery).toHaveBeenCalledWith(expect.stringContaining('"reversalMovementId"=$2::int'), [501, 401]);
+    expect(h.managerQuery).toHaveBeenCalledWith(expect.stringContaining('"reversalMovementId"=$2::int'), [502, 402]);
+    expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
+  });
+
+  it('does not void an allocated sale item when the reversal helper fails to return a movement reference', async () => {
+    const item = { id: 501, productId: 10, quantity: 2, stockLocationId: 12, deductionMovementId: 301, stockDeductedQuantity: 2 };
+    const h = harness({ id: 301, productId: 10, delta: -2, stockLocationId: 12 }, [item]);
+    h.inventory.adjustStockAtLocationWithMovement.mockResolvedValue({ soldOut: false });
+    await expect(h.service.voidSale(1, 77, 'missing reversal ledger', 5))
+      .rejects.toThrow(/reversal movement was not recorded/);
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
 });
 
 
@@ -661,7 +828,7 @@ describe('POS split payment normalization', () => {
       { method: 'mpesa', amount: 1.005 },
     ])).toEqual([
       { method: 'cash', amount: 0.3, reference: 'CASH-1' },
-      { method: 'mpesa', amount: 1, reference: null },
+      { method: 'mpesa', amount: 1.01, reference: null },
     ]);
   });
 
@@ -687,5 +854,65 @@ describe('POS split payment normalization', () => {
     ]) {
       expect(() => normalizePayments(payments)).toThrow(BadRequestException);
     }
+  });
+});
+
+
+describe('SalesService — offline sale replay workspace isolation', () => {
+  it('does not find or return a replay from another workspace', async () => {
+    const query = jest.fn(async () => []);
+    const findOne = jest.fn();
+    const service: any = Object.assign(Object.create(SalesService.prototype), {
+      dataSource: { query },
+      saleRepo: { findOne },
+      saleWs: () => ({ workspaceId: 42 }),
+    });
+
+    await expect(service.findClientSale(7, '11111111-1111-4111-8111-111111111111', {
+      workspaceId: 42,
+    })).resolves.toBeNull();
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('"workspaceId" IS NOT DISTINCT FROM $3::int'),
+      [7, '11111111-1111-4111-8111-111111111111', 42],
+    );
+    expect(findOne).not.toHaveBeenCalled();
+  });
+
+  it('loads a replay through the same workspace partition used by sale reads', async () => {
+    const query = jest.fn(async () => [{ id: 91, creditSale: true }]);
+    const findOne = jest.fn(async () => ({ id: 91 }));
+    const partition = { workspaceId: 42 };
+    const service: any = Object.assign(Object.create(SalesService.prototype), {
+      dataSource: { query },
+      saleRepo: { findOne },
+      saleWs: () => partition,
+    });
+
+    await expect(service.findClientSale(7, '11111111-1111-4111-8111-111111111111', {
+      workspaceId: 42,
+    })).resolves.toEqual({ id: 91, creditSale: true });
+
+    expect(findOne).toHaveBeenCalledWith({ where: { id: 91, workspaceId: 42 } });
+  });
+});
+
+
+describe('POS split tender currency precision', () => {
+  it('rounds half-cent tender amounts consistently and sums integer cents', () => {
+    expect(normalizePayments([
+      { method: SalePaymentMethod.CASH, amount: 1.005 },
+      { method: SalePaymentMethod.MPESA, amount: 2.005 },
+    ])).toEqual([
+      { method: SalePaymentMethod.CASH, amount: 1.01, reference: null },
+      { method: SalePaymentMethod.MPESA, amount: 2.01, reference: null },
+    ]);
+  });
+
+  it('rejects a split tender whose rounded total exceeds the supported sale amount', () => {
+    expect(() => normalizePayments([
+      { method: SalePaymentMethod.CASH, amount: 9_999_999_999.99 },
+      { method: SalePaymentMethod.MPESA, amount: 0.01 },
+    ])).toThrow(BadRequestException);
   });
 });

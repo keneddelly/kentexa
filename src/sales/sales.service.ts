@@ -52,16 +52,23 @@ export function normalizePayments(raw: unknown): { method: string; amount: numbe
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > 6) throw new BadRequestException(POS_MESSAGES.badPayments);
   const normalized = raw.map((p: any) => {
     const method = String(p?.method || '');
-    const amount = Math.round(Number(p?.amount) * 100) / 100;
-    if (!PAY_METHODS.includes(method) || !Number.isFinite(amount) || amount <= 0 || amount > MAX_SALE_AMOUNT) {
+    const rawAmount = Number(p?.amount);
+    if (!PAY_METHODS.includes(method) || !Number.isFinite(rawAmount) || rawAmount <= 0 || rawAmount > MAX_SALE_AMOUNT) {
       throw new BadRequestException(POS_MESSAGES.badPayments);
     }
+    const amountCents = toCents(rawAmount);
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > MAX_SALE_AMOUNT * 100) {
+      throw new BadRequestException(POS_MESSAGES.badPayments);
+    }
+    const amount = amountCents / 100;
     const reference = typeof p?.reference === 'string' && p.reference.trim() ? p.reference.trim().slice(0, 60) : null;
     return { method, amount, reference };
   });
-  const total = Math.round(normalized.reduce((sum, part) => sum + part.amount, 0) * 100) / 100;
-  // sale.amountPaid is numeric(12,2); reject overflow before the database write.
-  if (!Number.isFinite(total) || total > MAX_SALE_AMOUNT) throw new BadRequestException(POS_MESSAGES.badPayments);
+  const totalCents = normalized.reduce((sum, part) => sum + toCents(part.amount), 0);
+  // Sum in integer cents so split tenders cannot drift through floating-point addition.
+  if (!Number.isSafeInteger(totalCents) || totalCents > MAX_SALE_AMOUNT * 100) {
+    throw new BadRequestException(POS_MESSAGES.badPayments);
+  }
   return normalized;
 }
 
@@ -107,11 +114,98 @@ export class SalesService {
     return this.posReady;
   }
 
-  /** A sale this till already sent (same clientSaleId): recorded once, never twice. */
-  private async findClientSale(sellerId: number, clientSaleId: string): Promise<Sale | null> {
+  /** A sale this till already sent (same clientSaleId): recorded once, never twice.
+   * Keep the idempotency lookup inside the same business partition as sale reads;
+   * a replay from one workspace must never return another workspace's sale.
+   */
+  private async findClientSale(sellerId: number, clientSaleId: string, scope?: SellerScope): Promise<Sale | null> {
+    const partition = this.saleWs(scope);
+    const workspaceScoped = Object.prototype.hasOwnProperty.call(partition, 'workspaceId');
     const [row] = await this.dataSource.query(
-      `SELECT id FROM public.sale WHERE "sellerId" = $1 AND "clientSaleId" = $2`, [sellerId, clientSaleId]);
-    return row ? this.saleRepo.findOne({ where: { id: Number(row.id) } }) : null;
+      workspaceScoped
+        ? `SELECT id, "creditSale" FROM public.sale
+             WHERE "sellerId" = $1 AND "clientSaleId" = $2
+               AND "workspaceId" IS NOT DISTINCT FROM $3::int`
+        : `SELECT id, "creditSale" FROM public.sale WHERE "sellerId" = $1 AND "clientSaleId" = $2`,
+      workspaceScoped ? [sellerId, clientSaleId, scope?.workspaceId ?? null] : [sellerId, clientSaleId],
+    );
+    if (!row) return null;
+    const sale = await this.saleRepo.findOne({ where: { id: Number(row.id), ...partition } });
+    if (sale) (sale as any).creditSale = Boolean(row.creditSale);
+    return sale;
+  }
+
+  /** Compare a replay against the persisted checkout, not merely its UUID. */
+  private sameClientSalePayload(
+    existing: Sale,
+    dto: CreateSaleDto,
+    payments: ReturnType<typeof normalizePayments>,
+    soldAt: Date | null,
+    credit: boolean,
+  ): boolean {
+    const cents = (value: unknown) => toCents(Number(value ?? 0));
+    const sameTime = (a: unknown, b: Date | null) => {
+      if (a == null || b == null) return a == null && b == null;
+      const parsed = a instanceof Date ? a : new Date(String(a));
+      return !Number.isNaN(parsed.getTime()) && parsed.getTime() === b.getTime();
+    };
+    const savedItems = (existing.items || []).map((item: any) => ({
+      productId: Number(item.productId ?? item.product?.id),
+      quantity: Number(item.quantity),
+      unitPrice: cents(item.unitPrice),
+      lineDiscount: cents(item.lineDiscount),
+    }));
+    const requestedItems = (dto.items || []).map((item) => ({
+      productId: Number(item.productId),
+      quantity: Number(item.quantity),
+      // When price is omitted, it was the product's server-side price at the
+      // original checkout; the stored snapshot remains authoritative on replay.
+      unitPrice: item.unitPrice == null ? null : cents(item.unitPrice),
+      lineDiscount: cents(item.lineDiscount),
+    }));
+    // Treat duplicate product lines as a multiset. A missing unit price is a
+    // wildcard for the persisted snapshot, so sorting by price can pair the
+    // wrong duplicate line and reject an otherwise identical retry.
+    if (savedItems.length !== requestedItems.length) return false;
+    const unmatched = [...savedItems];
+    for (const requested of requestedItems) {
+      const match = unmatched.findIndex((item) =>
+        item.productId === requested.productId &&
+        item.quantity === requested.quantity &&
+        item.lineDiscount === requested.lineDiscount &&
+        (requested.unitPrice == null || item.unitPrice === requested.unitPrice));
+      if (match < 0) return false;
+      unmatched.splice(match, 1);
+    }
+    const savedPayments = Array.isArray((existing as any).payments)
+      ? (existing as any).payments.filter((part: any) => part?.kind !== 'balance_collection')
+      : null;
+    const normalizeTender = (parts: any[] | null) => (parts || []).map((part) => ({
+      method: String(part.method), amount: cents(part.amount), reference: part.reference || null,
+    }));
+    const requestedPayments = normalizeTender(payments);
+    const persistedPayments = normalizeTender(savedPayments);
+    const expectedSubtotal = savedItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+    const expectedDiscount = cents(dto.discountAmount) +
+      requestedItems.reduce((sum, item) => sum + item.lineDiscount, 0);
+    const expectedTotal = expectedSubtotal - expectedDiscount;
+    const requestedLocation = Number(dto.stockLocationId || 0);
+    const locationMatches = (existing.items || []).every((item: any) =>
+      Number(item.stockLocationId || 0) === requestedLocation);
+    return existing.channel === dto.channel &&
+      sameTime(existing.soldAt, soldAt) &&
+      cents(existing.amountPaid) === cents(dto.amountPaid) &&
+      existing.paymentMethod === dto.paymentMethod &&
+      cents(existing.subtotal) === expectedSubtotal &&
+      cents(existing.discountAmount) === expectedDiscount &&
+      cents(existing.total) === expectedTotal &&
+      Boolean((existing as any).isCod) === Boolean(dto.isCod) &&
+      Boolean((existing as any).creditSale) === credit &&
+      Number(existing.customerId || 0) === Number(dto.customerId || 0) &&
+      String(existing.customerName || '') === String(dto.customerName || '') &&
+      String(existing.customerPhone || '') === String(dto.customerPhone || '') &&
+      locationMatches &&
+      JSON.stringify(persistedPayments) === JSON.stringify(requestedPayments);
   }
 
   async createSale(
@@ -149,13 +243,18 @@ export class SalesService {
     }
     const posReady = await this.isPosReady();
     if (credit && !posReady) throw new BadRequestException(POS_MESSAGES.notReady);
-    if (clientSaleId && posReady) {
-      const existing = await this.findClientSale(sellerId, clientSaleId);
-      if (existing) return existing;
-    }
     if (payments) {
-      dto.amountPaid = Math.round(payments.reduce((s, p) => s + p.amount, 0) * 100) / 100;
+      dto.amountPaid = payments.reduce((sum, payment) => sum + toCents(payment.amount), 0) / 100;
       dto.paymentMethod = [...payments].sort((a, b) => b.amount - a.amount)[0].method as SalePaymentMethod;
+    }
+    if (clientSaleId && posReady) {
+      const existing = await this.findClientSale(sellerId, clientSaleId, scope);
+      if (existing) {
+        if (!this.sameClientSalePayload(existing, dto, payments, soldAt, credit)) {
+          throw new BadRequestException('Kitambulisho hiki cha mauzo ya POS tayari kimetumika kwa maudhui tofauti.');
+        }
+        return existing;
+      }
     }
     if (credit) {
       if (dto.isCod) throw new BadRequestException(POS_MESSAGES.badPayments);
@@ -224,7 +323,7 @@ export class SalesService {
         const rawLineDiscount = line.lineDiscount ?? 0;
         if (!Number.isFinite(rawUnitPrice) || rawUnitPrice < 0 || rawUnitPrice > MAX_SALE_AMOUNT ||
             !Number.isFinite(rawLineDiscount) || rawLineDiscount < 0 || rawLineDiscount > MAX_SALE_AMOUNT ||
-            !Number.isFinite(line.quantity) || line.quantity < 1) {
+            !Number.isSafeInteger(line.quantity) || line.quantity < 1) {
           throw new BadRequestException('Invalid sale price, quantity or discount.');
         }
         const unitPriceCents = toCents(rawUnitPrice);
@@ -374,6 +473,14 @@ export class SalesService {
               floorAtZero: offline,
             } as any,
           );
+          await manager.query(
+            `UPDATE public.sale_item
+                SET "stockMode"='location_managed', "stockLocationId"=$2::int,
+                    "deductionMovementId"=$3::int, "stockDeductedQuantity"=$4::int
+              WHERE id=$1::int`,
+            [item.id, stockLocationId, adjustment.movement?.id ?? null,
+              adjustment.movement ? Math.abs(Number(adjustment.movement.delta)) : 0],
+          );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
         } else if (stockConfiguration && stockConfiguration.status !== 'prepared') {
           throw new BadRequestException('This product stock configuration is not active for POS sales.');
@@ -385,6 +492,14 @@ export class SalesService {
             manager,
             floorAtZero: offline,
           });
+          await manager.query(
+            `UPDATE public.sale_item
+                SET "stockMode"='legacy_shared', "stockLocationId"=NULL,
+                    "deductionMovementId"=$2::int, "stockDeductedQuantity"=$3::int
+              WHERE id=$1::int`,
+            [item.id, adjustment.movement?.id ?? null,
+              adjustment.movement ? Math.abs(Number(adjustment.movement.delta)) : 0],
+          );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
         } else {
           await this.inventory.adjustStock(item.productId!, -item.quantity, reason, {
@@ -394,6 +509,13 @@ export class SalesService {
             manager,
             floorAtZero: offline,
           });
+          await manager.query(
+            `UPDATE public.sale_item
+                SET "stockMode"='legacy_shared', "stockLocationId"=NULL,
+                    "deductionMovementId"=NULL, "stockDeductedQuantity"=NULL
+              WHERE id=$1::int`,
+            [item.id],
+          );
         }
       }
 
@@ -402,8 +524,13 @@ export class SalesService {
     } catch (err: any) {
       // The same offline sale sent twice at once: the second one finds the first.
       if (clientSaleId && err?.code === '23505') {
-        const existing = await this.findClientSale(sellerId, clientSaleId);
-        if (existing) return existing;
+        const existing = await this.findClientSale(sellerId, clientSaleId, scope);
+        if (existing) {
+          if (!this.sameClientSalePayload(existing, dto, payments, soldAt, credit)) {
+            throw new BadRequestException('Kitambulisho hiki cha mauzo ya POS tayari kimetumika kwa maudhui tofauti.');
+          }
+          return existing;
+        }
       }
       throw err;
     }
@@ -536,8 +663,14 @@ export class SalesService {
         }
       }
       const [current] = await em.query(
-        `SELECT "amountPaid", "balanceDue", payments, "paymentMethod"::text AS "paymentMethod" FROM public.sale
+        `SELECT status::text AS status, "amountPaid", "balanceDue", payments, "paymentMethod"::text AS "paymentMethod" FROM public.sale
           WHERE id = $1 AND "sellerId" = $2 FOR UPDATE`, [sale.id, sellerId]);
+      // A sale can be voided after the pre-transaction read above. The locked
+      // row is authoritative: never collect a balance against a voided/refunded
+      // sale, even when its legacy balanceDue column is still non-zero.
+      if (current?.status !== SaleStatus.COMPLETED) {
+        throw new BadRequestException('Only a completed sale can receive a balance payment.');
+      }
       const balance = Number(current?.balanceDue ?? 0);
       if (!(Number.isFinite(balance) && balance > 0)) throw new BadRequestException('No balance is due on this sale');
       collectedAmount = balance;
@@ -648,14 +781,92 @@ export class SalesService {
         throw new BadRequestException('Only a completed sale can be voided');
       }
 
-      // Aggregate duplicate product lines before reversing stock. A basket may
-      // contain the same product on multiple lines; each line created its own
-      // negative movement, so selecting only the first movement is unsafe.
+      // New rows reverse by their immutable per-item movement reference. This
+      // preserves duplicate-product line identity and records the exact reversal
+      // movement against the originating sale item. Older rows continue through
+      // the aggregate compatibility path below.
+      for (const item of sale.items) {
+        if (!item.productId || !item.deductionMovementId) continue;
+        const [original] = await manager.query(
+          `SELECT id, "productId", delta, "stockLocationId"
+             FROM public.inventory_movement
+            WHERE id=$1::int AND "productId"=$2::int
+              AND "referenceType"='sale' AND "referenceId"=$3::int
+            FOR UPDATE`,
+          [item.deductionMovementId, item.productId, sale.id],
+        );
+        if (!original || Number(original.delta) > 0 ||
+            Number(item.stockDeductedQuantity ?? 0) !== Math.abs(Number(original.delta))) {
+          throw new BadRequestException(
+            'Cannot void this sale safely: a sale-item stock allocation is missing or inconsistent.',
+          );
+        }
+        const deductedQuantity = Math.abs(Number(original.delta));
+        if (deductedQuantity === 0) continue;
+        let reversalMovementId: number | null = null;
+        if (original.stockLocationId != null) {
+          const [configuration] = await manager.query(
+            `SELECT status, "workspaceId" AS "workspaceId"
+               FROM public.pos_product_stock_configuration
+              WHERE "productId"=$1::int FOR UPDATE`,
+            [item.productId],
+          );
+          if (configuration?.status !== 'active' ||
+              Number(item.stockLocationId) !== Number(original.stockLocationId) ||
+              typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
+            throw new BadRequestException(
+              'Cannot void this location-managed sale safely: its original stock location is unavailable.',
+            );
+          }
+          const reversal = await this.inventory.adjustStockAtLocationWithMovement(
+            item.productId,
+            deductedQuantity,
+            InventoryMovementReason.ADJUSTMENT,
+            Number(original.stockLocationId),
+            Number(configuration.workspaceId),
+            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager, allowAnyActiveLocation: true },
+          );
+          reversalMovementId = Number(reversal.movement?.id) || null;
+        } else {
+          if (typeof this.inventory.adjustStockWithMovement !== 'function') {
+            throw new BadRequestException(
+              'Cannot void this sale safely: movement-audited stock reversal is unavailable.',
+            );
+          }
+          const reversal = await this.inventory.adjustStockWithMovement(
+            item.productId,
+            deductedQuantity,
+            InventoryMovementReason.ADJUSTMENT,
+            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+          );
+          reversalMovementId = Number(reversal.movement?.id) || null;
+        }
+        if (reversalMovementId === null || !Number.isSafeInteger(reversalMovementId) || reversalMovementId <= 0) {
+          throw new BadRequestException(
+            'Cannot void this sale safely: the reversal movement was not recorded.',
+          );
+        }
+        await manager.query(
+          `UPDATE public.sale_item
+              SET "reversalMovementId"=$2::int, "stockReversedAt"=now()
+            WHERE id=$1::int AND "reversalMovementId" IS NULL`,
+          [item.id, reversalMovementId],
+        );
+      }
+
+      // Aggregate only legacy rows without a per-item deduction reference.
+      // A basket may contain duplicate product lines, so keep the historical
+      // aggregate reversal for those pre-allocation records.
       const quantitiesByProduct = new Map<number, number>();
       for (const item of sale.items) {
+        // A non-null stockDeductedQuantity is the immutable allocation snapshot.
+        // Zero means this sale item deducted nothing; do not treat it as a legacy
+        // row and restore the full sold quantity. NULL is reserved for older rows
+        // (or the pre-movement compatibility path) that need aggregate reversal.
+        if (item.deductionMovementId || item.stockDeductedQuantity != null || !item.productId) continue;
         quantitiesByProduct.set(
-          item.productId!,
-          (quantitiesByProduct.get(item.productId!) || 0) + Number(item.quantity),
+          item.productId,
+          (quantitiesByProduct.get(item.productId) || 0) + Number(item.quantity),
         );
       }
 
@@ -671,6 +882,12 @@ export class SalesService {
               AND "referenceType" = 'sale'
               AND "referenceId" = $2::int
               AND delta < 0
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM public.sale_item AS allocated_item
+                 WHERE allocated_item."saleId" = $2::int
+                   AND allocated_item."deductionMovementId" = inventory_movement.id
+              )
             ORDER BY id ASC
             FOR UPDATE`,
           [productId, sale.id],

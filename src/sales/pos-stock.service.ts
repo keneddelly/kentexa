@@ -599,11 +599,11 @@ export class PosStockService {
     const items = rawItems.map((item: any) => ({
       productId: Number(item?.productId),
       quantity: Number(item?.qty),
-      unitCost: Math.round(Number(item?.unitCost ?? 0) * 100) / 100,
+      unitCost: Number(item?.unitCost ?? 0),
     })).sort((a: any, b: any) => a.productId - b.productId);
     if (items.some((item: any) => !Number.isSafeInteger(item.productId) || item.productId <= 0 ||
       !Number.isSafeInteger(item.quantity) || item.quantity <= 0 || item.quantity > 1_000_000 ||
-      !Number.isFinite(item.unitCost) || item.unitCost < 0 || item.unitCost > 99_999_999.99)) {
+      !Number.isSafeInteger(item.unitCost) || item.unitCost < 0 || item.unitCost > 99_999_999)) {
       throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
     if (new Set(items.map((item: any) => item.productId)).size !== items.length) {
@@ -993,10 +993,13 @@ export class PosStockService {
   async receive(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
     const items = (Array.isArray(body?.items) ? body.items : []).map((i: any) => ({
-      productId: Number(i?.productId), qty: Math.round(Number(i?.qty)), unitCost: Math.round(Number(i?.unitCost) || 0),
+      productId: Number(i?.productId), qty: Number(i?.qty), unitCost: Number(i?.unitCost ?? 0),
     }));
     if (!items.length) throw new BadRequestException(POS_STOCK_TEXT.noItems);
-    if (items.length > 100 || items.some((i: any) => !Number.isInteger(i.productId) || i.productId <= 0 || !(i.qty > 0) || i.qty > 1_000_000 || i.unitCost < 0)) {
+    if (items.length > 100 || items.some((i: any) =>
+      !Number.isSafeInteger(i.productId) || i.productId <= 0 ||
+      !Number.isSafeInteger(i.qty) || i.qty <= 0 || i.qty > 1_000_000 ||
+      !Number.isSafeInteger(i.unitCost) || i.unitCost < 0 || i.unitCost > 99_999_999)) {
       throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
     const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))], scope);
@@ -1041,9 +1044,11 @@ export class PosStockService {
   async count(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
     const reason = String(body?.reason ?? '').trim().slice(0, 150);
-    const items = (Array.isArray(body?.items) ? body.items : []).map((i: any) => ({ productId: Number(i?.productId), counted: Math.round(Number(i?.counted)) }));
+    const items = (Array.isArray(body?.items) ? body.items : []).map((i: any) => ({ productId: Number(i?.productId), counted: Number(i?.counted) }));
     if (!items.length) throw new BadRequestException(POS_STOCK_TEXT.noItems);
-    if (items.length > 300 || items.some((i: any) => !Number.isInteger(i.productId) || !(i.counted >= 0) || i.counted > 10_000_000) ||
+    if (items.length > 300 || items.some((i: any) =>
+      !Number.isSafeInteger(i.productId) || i.productId <= 0 ||
+      !Number.isSafeInteger(i.counted) || i.counted < 0 || i.counted > 10_000_000) ||
         new Set(items.map((i: any) => i.productId)).size !== items.length) {
       throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
@@ -1125,7 +1130,7 @@ export class PosStockService {
                        WHERE p."supplierId" = sp.id AND p."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"
                          AND p.kind = 'supplier'), 0) AS owed
         FROM public.pos_supplier sp WHERE sp."sellerId" = $1::int${supplierWorkspace}`, supplierParams);
-    const owing = suppliers.map((s) => ({ id: Number(s.id), name: s.name, phone: s.phone, owed: Math.max(0, Math.round(Number(s.owed))) })).filter((s) => s.owed > 0)
+    const owing = suppliers.map((s) => ({ id: Number(s.id), name: s.name, phone: s.phone, owed: Math.max(0, Number(s.owed) || 0) })).filter((s) => s.owed > 0)
       .sort((a, b) => b.owed - a.owed);
     return {
       ready: true,
@@ -1134,13 +1139,51 @@ export class PosStockService {
     };
   }
 
+  private async beginDebtPaymentOperation(em: any, sellerId: number, userId: number, workspaceId: number | null | undefined,
+    kind: 'customer' | 'supplier', body: any, target: string | number, amount: number, method: string) {
+    const operationKey = body?.operationKey == null || body.operationKey === '' ? null : String(body.operationKey).trim();
+    if (!operationKey) return null;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationKey)) {
+      throw new BadRequestException('Kitambulisho cha muamala si sahihi.');
+    }
+    const payloadHash = createHash('sha256').update(JSON.stringify({ kind, target, amount, method, workspaceId: workspaceId ?? null })).digest('hex');
+    const lockKey = `pos-debt:${sellerId}:${workspaceId ?? 'legacy'}:${kind}:${operationKey}`;
+    await em.query('SELECT pg_advisory_xact_lock(hashtext($1::text))', [lockKey]);
+    const rows = queryRows<any>(await em.query(`SELECT id, "payloadHash", result FROM public.pos_debt_payment_operation
+      WHERE "sellerId" = $1::int AND "workspaceId" IS NOT DISTINCT FROM $2::int AND kind = $3::varchar AND "operationKey" = $4::uuid FOR UPDATE`,
+      [sellerId, workspaceId ?? null, kind, operationKey]));
+    if (rows.length) {
+      if (String(rows[0].payloadHash).trim() !== payloadHash) throw new ConflictException('Kitambulisho hiki tayari kimetumika kwa malipo tofauti.');
+      if (rows[0].result) return { id: Number(rows[0].id), replay: rows[0].result };
+      throw new ConflictException('Malipo haya bado yanachakatwa. Jaribu tena.');
+    }
+    const inserted = queryRows<any>(await em.query(`INSERT INTO public.pos_debt_payment_operation
+      ("sellerId","workspaceId",kind,"operationKey","payloadHash","createdByUserId")
+      VALUES ($1::int,$2::int,$3::varchar,$4::uuid,$5::char(64),$6::int) RETURNING id`,
+      [sellerId, workspaceId ?? null, kind, operationKey, payloadHash, userId]));
+    return { id: Number(inserted[0].id), replay: null };
+  }
+
+  private async finishDebtPaymentOperation(em: any, operation: any, result: { paid: number; left: number }) {
+    if (operation) await em.query('UPDATE public.pos_debt_payment_operation SET result = $2::jsonb WHERE id = $1::int',
+      [operation.id, JSON.stringify(result)]);
+    return result;
+  }
   /** "Pokea malipo": the customer's payment goes to their oldest unpaid receipts first. */
   async payCustomer(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
-    const amount = Math.round(Number(body?.amount));
-    const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
-    if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
+    const amount = Number(body?.amount);
+    const rawMethod = body?.method == null || body.method === '' ? 'cash' : String(body.method);
+    if (!METHODS.includes(rawMethod)) throw new BadRequestException('Chagua njia sahihi ya malipo.');
+    const method = rawMethod;
+    const customer = String(body?.customerKey ?? '').trim();
+    if (!customer || customer === 'n:') {
+      throw new BadRequestException('A customer phone number or name is required to identify this debt.');
+    }
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
     return this.db.transaction(async (em) => {
+      const operation = await this.beginDebtPaymentOperation(em, sellerId, userId, scope?.workspaceId, 'customer', body, customer, amount, method);
+      if (operation?.replay) return operation.replay;
       // Cash debt collections are part of the drawer snapshot. Serialize them
       // with sale creation and shift closing so no payment falls across close.
       await lockPosCashierShift(em, sellerId, userId);
@@ -1163,7 +1206,7 @@ export class PosStockService {
         .filter((s) => customerKey(s.customerPhone, s.customerName) === String(body?.customerKey ?? ''));
       if (!sales.length) throw new BadRequestException(POS_STOCK_TEXT.noDebt);
       const owed = sales.reduce((t, s) => t + Number(s.balanceDue || 0), 0);
-      if (amount > Math.round(owed)) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
+      if (amount > owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
       let left = amount;
       for (const s of sales) {
         if (left <= 0) break;
@@ -1193,23 +1236,28 @@ export class PosStockService {
           VALUES ($1::int, $2::int, 'customer', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, s.id, take, method, userId]);
         left -= take;
       }
-      return { paid: amount, left: Math.max(0, Math.round(owed - amount)) };
+      return this.finishDebtPaymentOperation(em, operation, { paid: amount, left: Math.max(0, owed - amount) });
     });
   }
 
   async paySupplier(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
-    const amount = Math.round(Number(body?.amount));
-    const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
-    if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
+    const amount = Number(body?.amount);
+    const rawMethod = body?.method == null || body.method === '' ? 'cash' : String(body.method);
+    if (!METHODS.includes(rawMethod)) throw new BadRequestException('Chagua njia sahihi ya malipo.');
+    const method = rawMethod;
+    const supplierId = Number(body?.supplierId);
+    if (!Number.isSafeInteger(supplierId) || supplierId <= 0) throw new BadRequestException(POS_STOCK_TEXT.noSupplier);
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
     return this.db.transaction(async (em) => {
+      const operation = await this.beginDebtPaymentOperation(em, sellerId, userId, scope?.workspaceId, 'supplier', body, supplierId, amount, method);
+      if (operation?.replay) return operation.replay;
       // Supplier cash-outs also affect expected drawer cash and must be ordered
       // before or after shift close as one atomic operation.
       await lockPosCashierShift(em, sellerId, userId);
       // Electronic supplier payments do not move till cash and may be settled
       // independently of the cashier's open/closed shift.
       if (method === 'cash') await this.assertCashierShiftNotClosed(em, sellerId, userId, scope);
-      const supplierId = Number(body?.supplierId);
       const supplierParams: any[] = [sellerId, supplierId];
       const supplierWorkspace = this.ws(scope, 'sp', supplierParams);
       const [supplierRow] = queryRows<any>(await em.query(`
@@ -1229,11 +1277,11 @@ export class PosStockService {
                      WHERE p."supplierId" = sp.id
                        AND p."workspaceId" IS NOT DISTINCT FROM sp."workspaceId" AND p.kind = 'supplier'), 0) AS owed
           FROM public.pos_supplier sp WHERE sp.id = $1::int`, [supplierId]));
-      const owed = Math.max(0, Math.round(Number(balance?.owed) || 0));
+      const owed = Math.max(0, Number(balance?.owed) || 0);
       if (amount > owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
       await em.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "supplierId", amount, method, "createdByUserId")
         VALUES ($1::int, $2::int, 'supplier', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, supplierId, amount, method, userId]);
-      return { paid: amount, left: owed - amount };
+      return this.finishDebtPaymentOperation(em, operation, { paid: amount, left: owed - amount });
     });
   }
 

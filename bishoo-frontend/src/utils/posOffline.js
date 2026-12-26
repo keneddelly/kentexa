@@ -139,7 +139,13 @@ export async function takeFromCatalog(lines) {
 
 // ── Sales waiting to be sent ──────────────────────────────────────────────
 export async function enqueueSale(entry) {
-  await put('queue', entry.clientSaleId, { status: 'waiting', error: null, ...entry });
+  const clientSaleId = typeof entry?.clientSaleId === 'string' ? entry.clientSaleId.trim().toLowerCase() : '';
+  const bodySaleId = typeof entry?.body?.clientSaleId === 'string' ? entry.body.clientSaleId.trim().toLowerCase() : '';
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientSaleId);
+  if (!isUuid || bodySaleId !== clientSaleId) {
+    throw new Error('POS sale queue entry has an invalid or mismatched sale identifier.');
+  }
+  await put('queue', clientSaleId, { ...entry, clientSaleId, status: 'waiting', error: null });
 }
 export async function listQueue() {
   return (await all('queue')).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
@@ -154,7 +160,18 @@ export async function syncQueue({ post, isSameTill }) {
   const out = { sent: 0, failed: 0, left: 0, stoppedOffline: false, results: [] };
   for (const entry of await listQueue()) {
     if (entry.status === 'failed') { out.failed += 1; continue; }
-    if (isSameTill && !isSameTill(entry)) { out.left += 1; continue; }
+    // Fail closed: never send an offline sale unless the caller proves this
+    // is still the same authenticated account, workspace, role and cashier/till.
+    // A missing guard must leave the entry queued rather than silently bypassing
+    // the till binding promised by this offline queue.
+    let sameTill = false;
+    try {
+      sameTill = typeof isSameTill === 'function' && (await isSameTill(entry)) === true;
+    } catch {
+      // Identity verification failures are not permission to send queued sales.
+      sameTill = false;
+    }
+    if (!sameTill) { out.left += 1; continue; }
     try {
       const res = await post(entry.body);
       await del('queue', entry.clientSaleId);
