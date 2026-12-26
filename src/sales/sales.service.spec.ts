@@ -661,11 +661,20 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
       { id: 301, productId: 10, delta: -2, stockLocationId: 12 },
       { id: 302, productId: 10, delta: -1, stockLocationId: 12 },
     ], items);
-    h.managerQuery.mockReset()
-      .mockResolvedValueOnce([{ id: 301, productId: 10, delta: -2, stockLocationId: 12 }])
-      .mockResolvedValueOnce([{ status: 'active', workspaceId: 9 }])
-      .mockResolvedValueOnce([{ id: 302, productId: 10, delta: -1, stockLocationId: 12 }])
-      .mockResolvedValueOnce([{ status: 'active', workspaceId: 9 }]);
+    h.managerQuery.mockReset().mockImplementation(async (sql: string, params: any[] = []) => {
+      if (sql.includes('FROM public.inventory_movement')) {
+        const id = Number(params[0]);
+        return id === 301
+          ? [{ id: 301, productId: 10, delta: -2, stockLocationId: 12 }]
+          : id === 302
+            ? [{ id: 302, productId: 10, delta: -1, stockLocationId: 12 }]
+            : [];
+      }
+      if (sql.includes('FROM public.pos_product_stock_configuration')) {
+        return [{ status: 'active', workspaceId: 9 }];
+      }
+      return [];
+    });
     h.inventory.adjustStockAtLocationWithMovement
       .mockResolvedValueOnce({ movement: { id: 401 } })
       .mockResolvedValueOnce({ movement: { id: 402 } });
