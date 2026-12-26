@@ -107,11 +107,24 @@ export class SalesService {
     return this.posReady;
   }
 
-  /** A sale this till already sent (same clientSaleId): recorded once, never twice. */
-  private async findClientSale(sellerId: number, clientSaleId: string): Promise<Sale | null> {
+  /** A sale this till already sent (same clientSaleId): recorded once, never twice.
+   * Keep the idempotency lookup inside the same business partition as sale reads;
+   * a replay from one workspace must never return another workspace's sale.
+   */
+  private async findClientSale(sellerId: number, clientSaleId: string, scope?: SellerScope): Promise<Sale | null> {
+    const partition = this.saleWs(scope);
+    const workspaceScoped = Object.prototype.hasOwnProperty.call(partition, 'workspaceId');
     const [row] = await this.dataSource.query(
-      `SELECT id FROM public.sale WHERE "sellerId" = $1 AND "clientSaleId" = $2`, [sellerId, clientSaleId]);
-    return row ? this.saleRepo.findOne({ where: { id: Number(row.id) } }) : null;
+      workspaceScoped
+        ? `SELECT id FROM public.sale
+             WHERE "sellerId" = $1 AND "clientSaleId" = $2
+               AND "workspaceId" IS NOT DISTINCT FROM $3::int`
+        : `SELECT id FROM public.sale WHERE "sellerId" = $1 AND "clientSaleId" = $2`,
+      workspaceScoped ? [sellerId, clientSaleId, scope?.workspaceId ?? null] : [sellerId, clientSaleId],
+    );
+    return row
+      ? this.saleRepo.findOne({ where: { id: Number(row.id), ...partition } })
+      : null;
   }
 
   async createSale(
@@ -150,7 +163,7 @@ export class SalesService {
     const posReady = await this.isPosReady();
     if (credit && !posReady) throw new BadRequestException(POS_MESSAGES.notReady);
     if (clientSaleId && posReady) {
-      const existing = await this.findClientSale(sellerId, clientSaleId);
+      const existing = await this.findClientSale(sellerId, clientSaleId, scope);
       if (existing) return existing;
     }
     if (payments) {
