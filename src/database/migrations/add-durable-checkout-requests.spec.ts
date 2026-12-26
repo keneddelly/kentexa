@@ -196,6 +196,7 @@ describe('AddSaleItemStockAllocation1800014000000', () => {
     expect(ddl).toContain('ADD COLUMN IF NOT EXISTS "stockMode" varchar(24) NOT NULL DEFAULT \'legacy_shared\'');
     expect(ddl).toContain('FOREIGN KEY ("stockLocationId") REFERENCES public.pos_stock_location(id) ON DELETE RESTRICT');
     expect(ddl).toContain('FOREIGN KEY ("deductionMovementId") REFERENCES public.inventory_movement(id) ON DELETE RESTRICT');
+    expect(ddl).toContain('ADD COLUMN IF NOT EXISTS "stockDeductedQuantity" integer NULL');
     expect(ddl).toContain('UQ_sale_item_deduction_movement');
     expect(ddl).toContain('UQ_sale_item_reversal_movement');
   });
