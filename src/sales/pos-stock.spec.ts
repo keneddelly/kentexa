@@ -176,6 +176,16 @@ describe('POS stock and debts', () => {
     expect(balanceQuery).toContain('p."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"');
   });
 
+  it('rejects debt collection when the customer has no phone or usable name', async () => {
+    const transaction = jest.fn();
+    const service = new PosStockService({ query: jest.fn(), transaction } as any, {} as any);
+    await expect(service.payCustomer(7, 19, { amount: 100, customerKey: 'n:' }))
+      .rejects.toThrow('A customer phone number or name is required to identify this debt.');
+    await expect(service.payCustomer(7, 19, { amount: 100, customerKey: '' }))
+      .rejects.toThrow('A customer phone number or name is required to identify this debt.');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
   it('takes the cashier shift lock before customer debt payment validation', async () => {
     const managerQuery = jest.fn(async () => []);
     const dbQuery = jest.fn(async (sql: string) => {
