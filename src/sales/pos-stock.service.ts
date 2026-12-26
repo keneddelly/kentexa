@@ -419,10 +419,19 @@ export class PosStockService {
     const n = String(name ?? '').trim().slice(0, 120);
     if (!n) return null;
     const ph = digits(phone).slice(0, 30) || null;
+    const workspaceId = scope?.workspaceId ?? null;
+    // Legacy null-workspace suppliers retain their own namespace. Workspace
+    // suppliers are unique only inside that workspace, never across a seller's
+    // separate businesses.
+    const conflict = workspaceId == null
+      ? `ON CONFLICT ("sellerId", lower(name)) WHERE ("workspaceId" IS NULL)`
+      : `ON CONFLICT ("sellerId", "workspaceId", lower(name)) WHERE ("workspaceId" IS NOT NULL)`;
     const [row] = await (manager ?? this.db).query(`
-      INSERT INTO public.pos_supplier ("sellerId", "workspaceId", name, phone) VALUES ($1::int, $2::int, $3::varchar, $4::varchar)
-      ON CONFLICT ("sellerId", lower(name)) DO UPDATE SET phone = COALESCE(EXCLUDED.phone, public.pos_supplier.phone)
-      RETURNING id`, [sellerId, scope?.workspaceId ?? null, n, ph]);
+      INSERT INTO public.pos_supplier ("sellerId", "workspaceId", name, phone)
+      VALUES ($1::int, $2::int, $3::varchar, $4::varchar)
+      ${conflict}
+      DO UPDATE SET phone = COALESCE(EXCLUDED.phone, public.pos_supplier.phone)
+      RETURNING id`, [sellerId, workspaceId, n, ph]);
     return Number(row.id);
   }
 
