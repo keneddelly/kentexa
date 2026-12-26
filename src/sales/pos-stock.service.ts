@@ -1074,7 +1074,9 @@ export class PosStockService {
       // Cash debt collections are part of the drawer snapshot. Serialize them
       // with sale creation and shift closing so no payment falls across close.
       await lockPosCashierShift(em, sellerId, userId);
-      await this.assertCashierShiftNotClosed(em, sellerId, userId, scope);
+      // Only cash collections affect a cashier's physical drawer. Electronic
+      // collections remain valid after shift close and are still ledgered.
+      if (method === 'cash') await this.assertCashierShiftNotClosed(em, sellerId, userId, scope);
       const saleParams: any[] = [sellerId];
       const saleWorkspace = this.ws(scope, 's', saleParams);
       // Lock candidate debts before calculating the balance so two cashiers
@@ -1134,7 +1136,9 @@ export class PosStockService {
       // Supplier cash-outs also affect expected drawer cash and must be ordered
       // before or after shift close as one atomic operation.
       await lockPosCashierShift(em, sellerId, userId);
-      await this.assertCashierShiftNotClosed(em, sellerId, userId, scope);
+      // Electronic supplier payments do not move till cash and may be settled
+      // independently of the cashier's open/closed shift.
+      if (method === 'cash') await this.assertCashierShiftNotClosed(em, sellerId, userId, scope);
       const supplierId = Number(body?.supplierId);
       const supplierParams: any[] = [sellerId, supplierId];
       const supplierWorkspace = this.ws(scope, 'sp', supplierParams);
