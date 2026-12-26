@@ -70,7 +70,7 @@ export default function PosToday({ onClose, cashierUserId, cashierPinProof, cash
   };
 
   const load = useCallback(() => {
-    Promise.resolve(api.get('/sales/pos/today', cashierUserId ? { params: { cashierUserId, cashierPinProof } } : undefined)).then((r) => setData(r?.data || null))
+    Promise.resolve(api.get('/sales/pos/today', cashierUserId ? { params: { cashierUserId }, headers: cashierPinProof ? { 'x-pos-cashier-proof': cashierPinProof } : {} } : undefined)).then((r) => setData(r?.data || null))
       .catch((e) => setError(e?.response?.data?.message || 'Haikupakia. Jaribu tena.'));
   }, [cashierUserId, cashierPinProof]);
   useEffect(() => { load(); }, [load]);

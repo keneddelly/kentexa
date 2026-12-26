@@ -42,7 +42,7 @@ export class SalesController {
   @Get('pos/today')
   async posToday(@Request() req, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId, scope } = await this.till(req, ctx);
-    return this.posDay.today(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, req.query?.cashierUserId, req.query?.cashierPinProof), scope);
+    return this.posDay.today(sellerId, await this.posCashiers.onDuty(sellerId, req.user.id, req.query?.cashierUserId, req.headers?.['x-pos-cashier-proof']), scope);
   }
 
   @Post('pos/expenses')

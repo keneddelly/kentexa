@@ -284,7 +284,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const openSwitch = () => {
     setShowSwitch(true); setShiftWarn(false);
     if (!online || offlineBoot) return;
-    Promise.resolve(api.get('/sales/pos/today', { params: onDuty?.userId ? { cashierUserId: onDuty.userId, cashierPinProof: onDuty.pinProof } : {} }))
+    Promise.resolve(api.get('/sales/pos/today', { params: onDuty?.userId ? { cashierUserId: onDuty.userId } : {}, headers: onDuty?.pinProof ? { 'x-pos-cashier-proof': onDuty.pinProof } : {} }))
       .then((r) => setShiftWarn(Boolean(r?.data?.shift))).catch(() => {});
   };
   const [history, setHistory] = useState(null);

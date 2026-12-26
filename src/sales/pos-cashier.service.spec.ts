@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { PosCashierService } from './pos-cashier.service';
+import { PosCashierService, hashPin } from './pos-cashier.service';
 
 describe('PosCashierService.onDuty', () => {
   const makeService = (cashier = true) => {
@@ -23,10 +23,29 @@ describe('PosCashierService.onDuty', () => {
     },
   );
 
-  it('accepts a valid active cashier id supplied as a number or numeric string', async () => {
+  it('requires a server-verifiable PIN proof before switching to another cashier', async () => {
     const { service } = makeService();
-    await expect(service.onDuty(1, 2, 9)).resolves.toBe(9);
-    await expect(service.onDuty(1, 2, '9')).resolves.toBe(9);
+    await expect(service.onDuty(1, 2, 9)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('accepts an active cashier only with the current stored PIN verifier', async () => {
+    const proof = hashPin('salt', '1234');
+    const db = { query: jest.fn()
+      .mockResolvedValueOnce([{ ok: 1 }])
+      .mockResolvedValueOnce([{ ok: true }])
+      .mockResolvedValueOnce([{ pinHash: proof }]) };
+    const service = new PosCashierService(db as any);
+    await expect(service.onDuty(1, 2, '9', proof)).resolves.toBe(9);
+    expect(db.query).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects a stale or incorrect PIN proof', async () => {
+    const db = { query: jest.fn()
+      .mockResolvedValueOnce([{ ok: 1 }])
+      .mockResolvedValueOnce([{ ok: true }])
+      .mockResolvedValueOnce([{ pinHash: hashPin('salt', '1234') }]) };
+    const service = new PosCashierService(db as any);
+    await expect(service.onDuty(1, 2, 9, hashPin('salt', '9999'))).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('rejects a valid id that is not an authorized cashier', async () => {
