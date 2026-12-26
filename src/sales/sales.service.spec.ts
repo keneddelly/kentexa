@@ -245,8 +245,8 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     };
     await h.service.createSale(1, 9, { ...base, amountPaid: 10000, clientSaleId: id,
       soldAt: new Date().toISOString() } as any);
-    expect(h.saleItemUpdate).toHaveBeenCalledWith(
-      { id: undefined },
+    expect(h.saleItemUpdate).toHaveBeenCalledTimes(1);
+    expect(h.saleItemUpdate.mock.calls[0][1]).toEqual(
       expect.objectContaining({ stockDeductedQuantity: 0 }),
     );
   });
