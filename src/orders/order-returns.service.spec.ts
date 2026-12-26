@@ -120,7 +120,7 @@ describe('OrderReturnsService safety gates', () => {
     expect(manager.query.mock.calls[2][1]).toEqual([8, 99, 'Provider unavailable']);
     expect(manager.query.mock.calls[3][1]).toEqual([
       7, 'reverse_carrier_cancelled', 'reverse-cancel:8', 'buyer', 'transport', 99,
-      AccountRoleType.ADMIN, 'Provider unavailable', null, 3, 8, 44, 21, 44,
+      AccountRoleType.ADMIN, 'Provider unavailable', null, 3, 8, 21, 44,
     ]);
   });
 
@@ -145,6 +145,7 @@ describe('OrderReturnsService safety gates', () => {
           providerStatus: 'verified',
         }])
         .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]),
     };
     dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
@@ -153,9 +154,8 @@ describe('OrderReturnsService safety gates', () => {
       true, 'Accepted',
     );
     expect(manager.query.mock.calls[2][1]).toEqual([
-      7, 'reverse_carrier_accepted', 'reverse-response:8', 501,
-      AccountRoleType.TRANSPORT_PROVIDER, 'buyer', 'transport', 'Accepted',
-      null, 3, 8, 44, null, 44,
+      7, 'reverse_carrier_accepted', 'reverse-response:8', 'buyer', 'transport', 501,
+      AccountRoleType.TRANSPORT_PROVIDER, 'Accepted', null, 3, 8, null, 44,
     ]);
   });
 
@@ -164,6 +164,7 @@ describe('OrderReturnsService safety gates', () => {
       query: jest.fn()
         .mockResolvedValueOnce([{ id: 8, returnId: 7, status: 'accepted', providerId: 44, hubId: null, providerStatus: 'verified' }])
         .mockResolvedValueOnce([{ id: 7, status: 'approved', buyerId: 21 }])
+        .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]),
@@ -234,7 +235,7 @@ describe('OrderReturnsService safety gates', () => {
     expect(manager.query.mock.calls[3][1]).toEqual([
       7, 'reverse_carrier_delivered_to_seller', 'reverse-deliver:8', 'transport', 'seller', 501,
       AccountRoleType.TRANSPORT_PROVIDER, 'Carrier reports delivery; seller confirmation is still required.',
-      'https://res.cloudinary.com/kentexa/image/upload/returns/8-delivered.jpg', 3, 8, 44, 44, 30,
+      'https://res.cloudinary.com/kentexa/image/upload/returns/8-delivered.jpg', 3, 8, 44, 30,
     ]);
   });
 
