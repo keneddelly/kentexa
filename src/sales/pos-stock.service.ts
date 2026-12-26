@@ -1143,7 +1143,9 @@ export class PosStockService {
   async payCustomer(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
     const amount = Number(body?.amount);
-    const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
+    const rawMethod = body?.method == null || body.method === '' ? 'cash' : String(body.method);
+    if (!METHODS.includes(rawMethod)) throw new BadRequestException('Chagua njia sahihi ya malipo.');
+    const method = rawMethod;
     const customer = String(body?.customerKey ?? '').trim();
     if (!customer || customer === 'n:') {
       throw new BadRequestException('A customer phone number or name is required to identify this debt.');
@@ -1209,7 +1211,11 @@ export class PosStockService {
   async paySupplier(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
     const amount = Number(body?.amount);
-    const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
+    const rawMethod = body?.method == null || body.method === '' ? 'cash' : String(body.method);
+    if (!METHODS.includes(rawMethod)) throw new BadRequestException('Chagua njia sahihi ya malipo.');
+    const method = rawMethod;
+    const supplierId = Number(body?.supplierId);
+    if (!Number.isSafeInteger(supplierId) || supplierId <= 0) throw new BadRequestException(POS_STOCK_TEXT.noSupplier);
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
     return this.db.transaction(async (em) => {
       // Supplier cash-outs also affect expected drawer cash and must be ordered
@@ -1218,7 +1224,6 @@ export class PosStockService {
       // Electronic supplier payments do not move till cash and may be settled
       // independently of the cashier's open/closed shift.
       if (method === 'cash') await this.assertCashierShiftNotClosed(em, sellerId, userId, scope);
-      const supplierId = Number(body?.supplierId);
       const supplierParams: any[] = [sellerId, supplierId];
       const supplierWorkspace = this.ws(scope, 'sp', supplierParams);
       const [supplierRow] = queryRows<any>(await em.query(`
