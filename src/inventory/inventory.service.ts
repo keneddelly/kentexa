@@ -203,14 +203,19 @@ export class InventoryService {
     if (!balance) throw new ConflictException('Online fulfilment location has no product stock balance.');
     const recordedLocationStock = Number(balance.quantity);
     const requestedLocationBalance = recordedLocationStock + delta;
-    const offlineShortage = delta < 0 && requestedLocationBalance < 0 && opts.allowOfflineFloorAtZero === true;
-    // Offline sales already happened physically. Reconcile only the recorded units
-    // down to zero; the unrecorded overage is retained in the immutable movement note.
-    // This preserves sum(location balances) === Product.stock and never creates negatives.
-    const appliedDelta = offlineShortage ? -recordedLocationStock : delta;
-    const oversoldQuantity = offlineShortage ? -requestedLocationBalance : 0;
+    const offlineLocationShortage = delta < 0 && requestedLocationBalance < 0 && opts.allowOfflineFloorAtZero === true;
+    // The offline sale already happened. Clamp the selected location and aggregate
+    // product stock independently at zero. If the selected location was short, the
+    // location ledger intentionally remains out of balance with Product.stock; the
+    // immutable movement note exposes the shortage and subsequent mutations fail
+    // the reconciliation check until an operator completes a physical count.
+    const appliedDelta = opts.allowOfflineFloorAtZero && delta < 0
+      ? Math.max(delta, -currentStock)
+      : delta;
     const nextProductStock = currentStock + appliedDelta;
-    const nextLocationBalance = recordedLocationStock + appliedDelta;
+    const nextLocationBalance = offlineLocationShortage ? 0 : requestedLocationBalance;
+    const locationShortage = offlineLocationShortage ? -requestedLocationBalance : 0;
+    const aggregateShortage = Math.max(0, -(currentStock + delta));
     if (!Number.isSafeInteger(nextProductStock) || nextProductStock < 0 || nextProductStock > 2_147_483_647 ||
       !Number.isSafeInteger(nextLocationBalance) || nextLocationBalance < 0 || nextLocationBalance > 2_147_483_647) {
       const locationLabel = opts.allowAnyActiveLocation ? 'selected POS stock location' : 'online fulfilment location';
@@ -219,8 +224,8 @@ export class InventoryService {
           : 'Location stock would exceed the supported range.',
       );
     }
-    const movementNote = oversoldQuantity > 0
-      ? `Imeuzwa bila mtandao: ${oversoldQuantity} zaidi ya idadi iliyokuwa imeandikwa katika eneo hili.`
+    const movementNote = offlineLocationShortage
+      ? `Imeuzwa bila mtandao: eneo limekosa ${locationShortage}; upungufu wa jumla ya bidhaa ${aggregateShortage}. Hesabu ya eneo inahitaji uhakiki wa kimwili.`
       : opts.note ?? null;
     await manager.query(`
       UPDATE public.product SET stock=$2::int,
