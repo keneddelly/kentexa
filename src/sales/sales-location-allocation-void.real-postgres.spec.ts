@@ -87,7 +87,7 @@ suite('POS Gate E sale void restores location allocation: real PostgreSQL', () =
                   [where.id, where.sellerId]);
                 if (!row) return null;
                 const items = await manager.query(`SELECT id,"productId",quantity,"stockMode","stockLocationId",
-                  "deductionMovementId","reversalMovementId","stockReversedAt"
+                  "deductionMovementId","reversalMovementId","stockReversedAt","stockDeductedQuantity"
                   FROM public.sale_item WHERE "saleId"=$1 ORDER BY id`, [where.id]);
                 return { ...row, items };
               },
@@ -151,6 +151,20 @@ suite('POS Gate E sale void restores location allocation: real PostgreSQL', () =
       [sale.id, product.id, location.id, movement.id]);
     return { productId: Number(product.id), saleId: Number(sale.id), saleItemId: Number(item.id), locationId: Number(location.id) };
   }
+
+  it('does not add stock back when an offline legacy sale deducted zero units', async () => {
+    const [product] = await ds.query(`INSERT INTO public.product ("sellerId","workspaceId",name,stock)
+      VALUES (1,10,'Offline over-sale',7) RETURNING id`);
+    const [sale] = await ds.query(`INSERT INTO public.sale ("sellerId",status)
+      VALUES (1,'completed') RETURNING id`);
+    await ds.query(`INSERT INTO public.sale_item
+      ("saleId","productId",quantity,"lineTotal","stockMode","stockDeductedQuantity")
+      VALUES ($1,$2,4,100,'legacy_shared',0)`, [sale.id, product.id]);
+    await service.voidSale(1, Number(sale.id), 'Offline sale correction', 2);
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [product.id]))[0].stock).toBe(7);
+    expect((await ds.query('SELECT status FROM public.sale WHERE id=$1', [sale.id]))[0].status).toBe('voided');
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(0);
+  });
 
   it('restores only the recorded deducted quantity to the original location once', async () => {
     const { productId, saleId, locationId, saleItemId } = await fixture();
