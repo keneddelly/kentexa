@@ -111,6 +111,47 @@ describe('POS stock and debts', () => {
     expect(inventory.adjustStock).not.toHaveBeenCalled();
   });
 
+  it('scopes supplier debt receipts and payments to the supplier workspace', async () => {
+    const statements: string[] = [];
+    const db = {
+      query: jest.fn(async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("to_regclass('public.pos_debt_payment')")) return [{ ok: true }];
+        if (sql.includes('FROM public.sale s')) return [];
+        if (sql.includes('FROM public.pos_supplier sp')) return [];
+        return [];
+      }),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await service.debts(7, { workspaceId: 42, delegated: false } as any);
+    const supplierQuery = statements.find((sql) => sql.includes('FROM public.pos_supplier sp'));
+    expect(supplierQuery).toContain('r."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"');
+    expect(supplierQuery).toContain('lr."workspaceId" = sp."workspaceId"');
+    expect(supplierQuery).toContain('p."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"');
+  });
+
+  it('limits supplier payment balance to receipts and payments in that supplier workspace', async () => {
+    const statements: string[] = [];
+    const managerQuery = jest.fn(async (sql: string) => {
+      statements.push(sql);
+      if (sql.includes('FROM public.pos_supplier sp') && sql.includes('FOR UPDATE')) return [{ id: 8 }];
+      if (sql.includes('AS owed')) return [{ owed: 100 }];
+      return [];
+    });
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.paySupplier(7, 19, {
+      amount: 50, supplierId: 8, method: 'mpesa',
+    }, { workspaceId: 42, delegated: false } as any)).resolves.toEqual({ paid: 50, left: 50 });
+    const balanceQuery = statements.find((sql) => sql.includes('AS owed'));
+    expect(balanceQuery).toContain('r."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"');
+    expect(balanceQuery).toContain('lr."workspaceId" = sp."workspaceId"');
+    expect(balanceQuery).toContain('p."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"');
+  });
+
   it('takes the cashier shift lock before customer debt payment validation', async () => {
     const managerQuery = jest.fn(async () => []);
     const dbQuery = jest.fn(async (sql: string) => {
