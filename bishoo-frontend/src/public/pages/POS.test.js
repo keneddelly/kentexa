@@ -210,7 +210,7 @@ test('offline sales from another business are not synced by the same user and ro
   await enqueueSale({
     clientSaleId: '4f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f',
     createdAt: new Date().toISOString(),
-    body: { amountPaid: 3200 },
+    body: { amountPaid: 3200, clientSaleId: '4f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f' },
     userId: CTX.userId,
     accountRoleId: CTX.accountRoleId,
     scopeKey: '70:7:0:8:3',
