@@ -1,6 +1,6 @@
 'use strict';
 
-const REQUIRED_POS_MIGRATION_BOUND = 1800010000000;
+const REQUIRED_POS_MIGRATION_BOUND = 1800014000000;
 
 function assertMinimumMigrationBound(raw = process.env.MIGRATION_RUN_UPTO) {
   const value = raw === undefined ? REQUIRED_POS_MIGRATION_BOUND : Number(raw);
