@@ -767,6 +767,12 @@ export class SalesService {
               AND "referenceType" = 'sale'
               AND "referenceId" = $2::int
               AND delta < 0
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM public.sale_item AS allocated_item
+                 WHERE allocated_item."saleId" = $2::int
+                   AND allocated_item."deductionMovementId" = inventory_movement.id
+              )
             ORDER BY id ASC
             FOR UPDATE`,
           [productId, sale.id],
