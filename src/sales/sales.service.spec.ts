@@ -402,6 +402,30 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     expect(h.saleRepo.save).not.toHaveBeenCalled();
   });
 
+  it('keeps workspace isolation when a concurrent POS idempotency insert wins elsewhere', async () => {
+    const h = harness();
+    const existing = { id: 44, receiptNumber: 'R-44' };
+    let replayLookups = 0;
+    h.service.saleWs = () => ({ workspaceId: 42 });
+    h.dataSource.query.mockImplementation(async (sql: string) => {
+      if (sql.includes('information_schema.columns')) return [{ ok: true }];
+      if (sql.includes('"clientSaleId" = $2')) {
+        replayLookups += 1;
+        return replayLookups === 1 ? [] : [{ id: 44 }];
+      }
+      return [];
+    });
+    h.dataSource.transaction.mockRejectedValue(Object.assign(new Error('unique conflict'), { code: '23505' }));
+    h.saleRepo.findOne.mockResolvedValue(existing);
+    await expect(h.service.createSale(1, 9, {
+      ...base, amountPaid: 10000, clientSaleId: id, soldAt: new Date().toISOString(),
+    } as any, { workspaceId: 42 } as any)).resolves.toEqual(existing);
+    const replayQuery = h.dataSource.query.mock.calls.filter(([sql]) => String(sql).includes('"clientSaleId" = $2'))[1];
+    expect(replayQuery[0]).toContain('"workspaceId" IS NOT DISTINCT FROM $3::int');
+    expect(replayQuery[1]).toEqual([1, id, 42]);
+    expect(h.saleRepo.findOne).toHaveBeenCalledWith({ where: { id: 44, workspaceId: 42 } });
+  });
+
   it('rejects a malformed client sale identifier instead of silently treating it as an online sale', async () => {
     const h = harness();
     await expect(h.service.createSale(1, 9, {
