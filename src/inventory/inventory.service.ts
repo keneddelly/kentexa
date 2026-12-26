@@ -146,6 +146,9 @@ export class InventoryService {
       userId?: number | null;
       manager: EntityManager;
       allowAnyActiveLocation?: boolean;
+      // An offline till sale has already happened. Deduct only stock physically
+      // recorded at this location and retain an audit note for the oversold part.
+      floorAtZero?: boolean;
     },
   ): Promise<{ product: Product; movement: InventoryMovement; soldOut: boolean }> {
     if (!opts?.manager) throw new BadRequestException('Location stock changes require an active transaction.');
@@ -199,13 +202,21 @@ export class InventoryService {
        WHERE "productId"=$1::int AND "stockLocationId"=$2::int FOR UPDATE
     `, [productId, stockLocationId]).then((r: any[]) => Array.isArray(r?.[0]) ? r[0] : r);
     if (!balance) throw new ConflictException('Online fulfilment location has no product stock balance.');
-    const nextProductStock = currentStock + delta;
-    const nextLocationBalance = Number(balance.quantity) + delta;
+    const availableAtLocation = Number(balance.quantity);
+    let appliedDelta = delta;
+    let movementNote = opts.note ?? null;
+    if (delta < 0 && availableAtLocation + delta < 0 && opts.floorAtZero) {
+      const oversold = -delta - availableAtLocation;
+      appliedDelta = -availableAtLocation;
+      movementNote = `${movementNote ? movementNote + ' ' : ''}Imeuzwa nje ya mtandao: ${oversold} zaidi ya idadi iliyokuwa imeandikwa.`;
+    }
+    const nextProductStock = currentStock + appliedDelta;
+    const nextLocationBalance = availableAtLocation + appliedDelta;
     if (!Number.isSafeInteger(nextProductStock) || nextProductStock < 0 || nextProductStock > 2_147_483_647 ||
       !Number.isSafeInteger(nextLocationBalance) || nextLocationBalance < 0 || nextLocationBalance > 2_147_483_647) {
       const locationLabel = opts.allowAnyActiveLocation ? 'selected POS stock location' : 'online fulfilment location';
       throw new BadRequestException(
-        delta < 0 ? `Insufficient stock at the ${locationLabel} — have ${Number(balance.quantity)}, need ${-delta}`
+        delta < 0 ? `Insufficient stock at the ${locationLabel} — have ${availableAtLocation}, need ${-delta}`
           : 'Location stock would exceed the supported range.',
       );
     }
@@ -235,7 +246,7 @@ export class InventoryService {
       id: Number(movement.id), productId, delta, reason,
       referenceType: opts.referenceType, referenceId: opts.referenceId,
       stockLocationId, locationBalanceAfter: nextLocationBalance,
-      balanceAfter: nextProductStock, note: opts.note ?? null,
+      balanceAfter: nextProductStock, note: movementNote,
       createdByUserId: opts.userId ?? null,
     } as InventoryMovement;
     const soldOut = currentStock > 0 && nextProductStock <= 0;
