@@ -87,6 +87,20 @@ describe('PosDayService historical cost reporting', () => {
     expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_expense'))).toBe(false);
   });
 
+  it('rejects fractional TZS values instead of silently rounding drawer amounts', async () => {
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(),
+    };
+    const service = new PosDayService(db as any);
+    await expect(service.openShift(1, 7, 100.5)).rejects.toThrow(/Andika kiasi sahihi/);
+    await expect(service.addExpense(1, 7, {
+      amount: 10.5, reason: 'Tea expense', paidFrom: 'cash',
+    })).rejects.toThrow(/Andika kiasi sahihi/);
+    await expect(service.closeShift(1, 7, { countedCash: 100.5 })).rejects.toThrow(/Andika kiasi sahihi/);
+    expect(db.transaction).not.toHaveBeenCalled();
+  });
+
   it('reports profit only when every sold item has an immutable cost snapshot', async () => {
     const complete = harness(2, 2, 4200);
     await expect(complete.service.today(1, 7)).resolves.toMatchObject({ profit: 4200 });
