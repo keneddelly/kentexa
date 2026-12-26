@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import { getB5BTestConnectionConfig, resetB5BTestSchema } from '../business/b5b-closure-test-db';
-import { AddPosLocationBootstrap1800006000000 } from '../database/migrations/1800006000000-AddPosLocationBootstrap';
+import { AddPosLocationBootstrap1800006500000 } from '../database/migrations/1800006500000-AddPosLocationBootstrap';
 import { PosStockService } from './pos-stock.service';
 
 const config = getB5BTestConnectionConfig();
@@ -48,7 +48,7 @@ suite('POS Gate B location bootstrap and reconciliation: real PostgreSQL', () =>
       UNIQUE ("productId","stockLocationId")
     )`);
     const runner = ds.createQueryRunner();
-    try { await new AddPosLocationBootstrap1800006000000().up(runner); }
+    try { await new AddPosLocationBootstrap1800006500000().up(runner); }
     finally { await runner.release(); }
     service = new PosStockService(ds, {} as any);
   });
