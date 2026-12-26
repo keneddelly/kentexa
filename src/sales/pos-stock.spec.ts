@@ -83,6 +83,46 @@ describe('POS stock and debts', () => {
     expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('FROM public.pos_supplier'))).toBe(false);
   });
 
+  it('allows electronic customer debt collection after shift close', async () => {
+    const managerQuery = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.sale s')) return [{
+        id: 31, customerName: 'Neema', customerPhone: '0712345678', balanceDue: 100,
+        total: 500, amountPaid: 400, paymentMethod: 'cash',
+        payments: [{ method: 'cash', amount: 400 }],
+      }];
+      if (sql.includes('SELECT "balanceDue" FROM public.sale')) return [{ balanceDue: 100 }];
+      return [];
+    });
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.payCustomer(7, 19, {
+      amount: 100, customerKey: 'p:712345678', method: 'mpesa',
+    })).resolves.toEqual({ paid: 100, left: 0 });
+    expect(managerQuery.mock.calls.some(([sql]) =>
+      String(sql).includes("to_regclass('public.pos_shift')"))).toBe(false);
+  });
+
+  it('allows electronic supplier payment after shift close', async () => {
+    const managerQuery = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.pos_supplier sp') && sql.includes('FOR UPDATE')) return [{ id: 8 }];
+      if (sql.includes('AS owed')) return [{ owed: 100 }];
+      return [];
+    });
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, {} as any);
+    await expect(service.paySupplier(7, 19, {
+      amount: 100, supplierId: 8, method: 'mpesa',
+    })).resolves.toEqual({ paid: 100, left: 0 });
+    expect(managerQuery.mock.calls.some(([sql]) =>
+      String(sql).includes("to_regclass('public.pos_shift')"))).toBe(false);
+  });
+
   it('rechecks customer debt after locking the sale rows', async () => {
     const managerQuery = jest.fn(async (sql: string) => {
       if (sql.includes('FROM public.sale s')) {
