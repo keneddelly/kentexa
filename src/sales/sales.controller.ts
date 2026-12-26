@@ -33,7 +33,7 @@ export class SalesController {
   ) {}
 
   // ── POS part 2 (owner approved 2026-11-03): Leo, Matumizi, Zamu. Declared before ':id'. ──
-  private async till(req: any, ctx: RoleContext, perm: 'canOperatePOS' | 'canViewRevenue' = 'canOperatePOS') {
+  private async till(req: any, ctx: RoleContext, perm: 'canOperatePOS' | 'canViewRevenue' | 'canManageInventory' = 'canOperatePOS') {
     const sellerId = await this.sellerScope.resolve(req.user, perm);
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, ctx);
     return { sellerId, scope };
@@ -80,6 +80,21 @@ export class SalesController {
   async posCount(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
     const { sellerId } = await this.till(req, ctx);
     return this.posStock.count(sellerId, req.user.id, body || {});
+  }
+
+  // Gate B: prepare/reconcile an explicitly selected product and location.
+  // This uses inventory-management authority and never activates location
+  // balances as the live stock source.
+  @Post('pos/stock/location/bootstrap')
+  async posStockLocationBootstrap(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.bootstrapLocation(sellerId, req.user.id, body || {}, scope);
+  }
+
+  @Post('pos/stock/location/reconcile')
+  async posStockLocationReconcile(@Request() req, @Body() body: any, @CurrentRoleContext() ctx: RoleContext) {
+    const { sellerId, scope } = await this.till(req, ctx, 'canManageInventory');
+    return this.posStock.reconcileLocation(sellerId, req.user.id, body || {}, scope);
   }
 
   @Get('pos/debts')
