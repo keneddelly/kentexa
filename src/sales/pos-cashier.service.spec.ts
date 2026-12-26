@@ -1,6 +1,32 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PosCashierService, hashPin } from './pos-cashier.service';
 
+describe('PosCashierService.list', () => {
+  const rows = [{ userId: 9, name: 'Cashier', phone: '0712', owner: false }];
+  const pins = [{ userId: 9, salt: 'a1b2c3', pinHash: 'f'.repeat(64) }];
+  const makeService = () => {
+    const db = { query: jest.fn()
+      .mockResolvedValueOnce([{ ok: true }])
+      .mockResolvedValueOnce(rows)
+      .mockResolvedValueOnce(pins) };
+    return { service: new PosCashierService(db as any), db };
+  };
+
+  it('does not return PIN salts or verifiers to ordinary POS users', async () => {
+    const { service } = makeService();
+    const result = await service.list(1, false);
+    expect(result.cashiers[0]).toMatchObject({ userId: 9, hasPin: true });
+    expect(result.cashiers[0]).not.toHaveProperty('salt');
+    expect(result.cashiers[0]).not.toHaveProperty('pinHash');
+  });
+
+  it('returns PIN verifiers only when the caller can manage the team', async () => {
+    const { service } = makeService();
+    const result = await service.list(1, true);
+    expect(result.cashiers[0]).toMatchObject({ userId: 9, hasPin: true, salt: 'a1b2c3', pinHash: 'f'.repeat(64) });
+  });
+});
+
 describe('PosCashierService.onDuty', () => {
   const makeService = (cashier = true) => {
     const db = { query: jest.fn(async () => cashier ? [{ ok: 1 }] : []) };
