@@ -866,7 +866,7 @@ describe('SalesService — offline sale replay workspace isolation', () => {
   });
 
   it('loads a replay through the same workspace partition used by sale reads', async () => {
-    const query = jest.fn(async () => [{ id: 91 }]);
+    const query = jest.fn(async () => [{ id: 91, creditSale: true }]);
     const findOne = jest.fn(async () => ({ id: 91 }));
     const partition = { workspaceId: 42 };
     const service: any = Object.assign(Object.create(SalesService.prototype), {
@@ -877,7 +877,7 @@ describe('SalesService — offline sale replay workspace isolation', () => {
 
     await expect(service.findClientSale(7, '11111111-1111-4111-8111-111111111111', {
       workspaceId: 42,
-    })).resolves.toEqual({ id: 91 });
+    })).resolves.toEqual({ id: 91, creditSale: true });
 
     expect(findOne).toHaveBeenCalledWith({ where: { id: 91, workspaceId: 42 } });
   });
