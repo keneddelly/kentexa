@@ -61,6 +61,14 @@ describe('PosDayService historical cost reporting', () => {
     expect(saleCashForShift(sale)).toBe(40);
   });
 
+  it('does not fall back to cumulative amountPaid when every recorded tender is a debt collection', () => {
+    const sale = {
+      total: 100, paymentMethod: 'cash', amountPaid: 100, changeDue: 0, balanceDue: 0,
+      payments: [{ method: 'cash', amount: 100, kind: 'balance_collection' }],
+    };
+    expect(saleCashForShift(sale)).toBe(0);
+  });
+
   it('serializes expenses with shift close and rejects expenses after a closed shift', async () => {
     const managerQuery = jest.fn(async (sql: string) => {
       if (sql.includes('SELECT sh.id FROM public.pos_shift')) return [];
