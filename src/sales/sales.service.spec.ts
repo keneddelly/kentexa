@@ -24,7 +24,7 @@ describe('SalesService — Cash on Delivery', () => {
       getRepository: (entity: any) => {
         if (entity.name === 'Product') return { findOne: jest.fn(async () => product) };
         if (entity.name === 'Sale') return saleRepo;
-        if (entity.name === 'SaleItem') return { create: jest.fn((x) => x), update: jest.fn(async () => ({ affected: 1 })) };
+        if (entity.name === 'SaleItem') return { create: jest.fn((x) => x), update: saleItemUpdate };
         return {};
       },
     };
@@ -185,6 +185,7 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
   function harness(opts: { existing?: any } = {}) {
     const managerQuery = jest.fn(async () => []);
     const adjustStock = jest.fn(async () => {});
+    const saleItemUpdate = jest.fn(async () => ({ affected: 1 }));
     const mockManager: any = {
       getRepository: (entity: any) => {
         if (entity.name === 'Product') return { findOne: jest.fn(async () => product) };
@@ -206,7 +207,7 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     const service = new SalesService(saleRepo, {} as any, {} as any, {} as any, { findOne: jest.fn(async () => seller) } as any,
       dataSource, { adjustStock } as any, { generateReceiptNumber: jest.fn(async () => 'R-1') } as any,
       { sendSms: jest.fn(async () => true) } as any, { appendInvite: jest.fn(async (m: string) => m) } as any);
-    return { service, saleRepo, managerQuery, adjustStock, dataSource };
+    return { service, saleRepo, managerQuery, adjustStock, saleItemUpdate, dataSource };
   }
   const id = '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f';
   const base = { channel: SaleChannel.LOCAL_POS, items: [{ productId: 10, quantity: 2 }], paymentMethod: SalePaymentMethod.CASH, amountPaid: 0 };
@@ -235,6 +236,19 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     const online = harness();
     await online.service.createSale(1, 9, { ...base, amountPaid: 10000 } as any);
     expect(online.adjustStock).toHaveBeenCalledWith(10, -2, expect.anything(), expect.objectContaining({ floorAtZero: false }));
+  });
+
+  it('records zero deducted units when an offline sale exceeds legacy stock', async () => {
+    const h = harness();
+    (h.service as any).inventory = {
+      adjustStockWithMovement: jest.fn(async () => ({ movement: null, appliedDelta: 0 })),
+    };
+    await h.service.createSale(1, 9, { ...base, amountPaid: 10000, clientSaleId: id,
+      soldAt: new Date().toISOString() } as any);
+    expect(h.saleItemUpdate).toHaveBeenCalledWith(
+      { id: undefined },
+      expect.objectContaining({ stockDeductedQuantity: 0 }),
+    );
   });
 
   it('deducts an activated product from the explicit POS location', async () => {
