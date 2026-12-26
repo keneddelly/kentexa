@@ -1139,6 +1139,10 @@ export class PosStockService {
     await this.need();
     const amount = Math.round(Number(body?.amount));
     const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
+    const customer = String(body?.customerKey ?? '').trim();
+    if (!customer || customer === 'n:') {
+      throw new BadRequestException('A customer phone number or name is required to identify this debt.');
+    }
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
     return this.db.transaction(async (em) => {
       // Cash debt collections are part of the drawer snapshot. Serialize them
