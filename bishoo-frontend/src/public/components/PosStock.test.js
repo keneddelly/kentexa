@@ -7,6 +7,7 @@ jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(),
 
 // jsdom does not consistently expose randomUUID; provide the browser's secure UUID API.
 beforeEach(() => {
+  window.sessionStorage.clear();
   Object.defineProperty(globalThis, 'crypto', {
     configurable: true,
     value: {
@@ -35,7 +36,11 @@ test('Pokea mzigo: items with cost, supplier unpaid, stock goes up (owner approv
   expect(screen.getByTestId('stock-total')).toHaveTextContent('TZS 54,000');
   fireEvent.click(screen.getByLabelText(/Bado sijamlipa msambazaji/));
   await act(async () => { fireEvent.click(screen.getByTestId('stock-receive')); });
-  expect(api.post).toHaveBeenCalledWith('/sales/pos/stock/receive', { supplierName: 'Bakhresa', supplierPhone: undefined, items: [{ productId: 1, qty: 12, unitCost: 4500 }], unpaid: true });
+  expect(api.post).toHaveBeenCalledWith('/sales/pos/stock/receive', expect.objectContaining({
+    supplierName: 'Bakhresa', supplierPhone: undefined,
+    items: [{ productId: 1, qty: 12, unitCost: 4500 }], unpaid: true,
+    operationKey: '123e4567-e89b-42d3-a456-426614174000',
+  }));
   expect(changed).toHaveBeenCalledWith([{ productId: 1, delta: 12 }]);
 });
 
@@ -76,6 +81,39 @@ test('location stock receipt sends the selected location and active product', as
   expect(api.post).toHaveBeenCalledWith('/sales/pos/stock/location/receive', expect.objectContaining({
     stockLocationId: 9, items: [{ productId: 1, qty: 5, unitCost: 0 }],
   }));
+});
+
+test('location receipt reuses its operation key after a lost response and remount', async () => {
+  const overview = { locations: [{ id: 9, name: 'Rafu kuu', code: 'MAIN', status: 'active', outletName: 'Duka' }],
+    configurations: [{ productId: 1, productName: 'Mafuta ya kupikia 1L', status: 'active', productStock: 4,
+      balances: [{ stockLocationId: 9, quantity: 4 }] }] };
+  api.get.mockImplementation((url) => Promise.resolve({ data: url === '/sales/pos/stock/location/overview' ? overview : { ready: true, low: [], suppliers: [] } }));
+  globalThis.crypto.randomUUID
+    .mockReturnValueOnce('123e4567-e89b-42d3-a456-426614174000')
+    .mockReturnValueOnce('123e4567-e89b-42d3-a456-426614174001');
+  api.post.mockRejectedValueOnce(new Error('network lost')).mockResolvedValueOnce({ data: { id: 22 } });
+
+  const first = render(<PosStock products={products} onClose={jest.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Pokea eneo' }));
+  await act(async () => {});
+  fireEvent.change(screen.getByLabelText('Eneo la kupokea mzigo'), { target: { value: '9' } });
+  fireEvent.change(screen.getByLabelText('Bidhaa ya kupokea eneo'), { target: { value: '1' } });
+  fireEvent.change(screen.getByLabelText('Idadi ya kupokea eneo'), { target: { value: '5' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Hifadhi mapokezi ya eneo' })); });
+  first.unmount();
+
+  render(<PosStock products={products} onClose={jest.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Pokea eneo' }));
+  await act(async () => {});
+  fireEvent.change(screen.getByLabelText('Eneo la kupokea mzigo'), { target: { value: '9' } });
+  fireEvent.change(screen.getByLabelText('Bidhaa ya kupokea eneo'), { target: { value: '1' } });
+  fireEvent.change(screen.getByLabelText('Idadi ya kupokea eneo'), { target: { value: '5' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Hifadhi mapokezi ya eneo' })); });
+
+  const firstKey = api.post.mock.calls[0][1].operationKey;
+  const retryKey = api.post.mock.calls[1][1].operationKey;
+  expect(firstKey).toBe('123e4567-e89b-42d3-a456-426614174000');
+  expect(retryKey).toBe(firstKey);
 });
 
 test('location transfer rejects identical source and destination through the UI', async () => {

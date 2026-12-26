@@ -21,7 +21,8 @@ on:
   pull_request:
     branches:
       - worktree-service-provider-profiles
-      # Validate the stacked POS integration line before promotion.
+      # Validate the stacked POS location/checkout gates before promotion.
+      - feature/pos-location-inventory-operations
       - feature/pos-location-online-fulfilment
   push:
     branches:
@@ -29,7 +30,6 @@ on:
       - feature/pos-location-bootstrap-reconciliation
       - feature/pos-location-inventory-operations
       - feature/pos-location-online-fulfilment
-      - feature/pos-gate-e-rebased
   workflow_dispatch:
 
 permissions:

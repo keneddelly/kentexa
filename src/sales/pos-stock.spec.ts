@@ -89,6 +89,48 @@ describe('POS stock and debts', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it('replays a legacy stock receipt after a lost response without applying stock twice', async () => {
+    let storedReceipt: any = null;
+    const dbQuery = jest.fn(async (sql: string) => (
+      sql.includes("to_regclass('public.pos_debt_payment')") ? [{ ok: true }]
+        : [{ id: 4, name: 'Item A', stock: 2 }]
+    ));
+    const managerQuery = jest.fn(async (sql: string, params: any[] = []) => {
+      if (sql.includes("to_regclass('public.pos_product_stock_configuration')")) return [{ ok: false }];
+      if (sql.includes('FROM public.pos_stock_receipt') && sql.includes('"operationKey"')) {
+        return storedReceipt ? [storedReceipt] : [];
+      }
+      if (sql.includes('INSERT INTO public.pos_stock_receipt')) {
+        storedReceipt = {
+          id: 91, total: params[4], unpaid: params[5],
+          items: JSON.parse(params[3]), payloadHash: params[9],
+        };
+        return [{ id: 91 }];
+      }
+      return [];
+    });
+    const inventory = { adjustStock: jest.fn(async () => ({})) };
+    const db = {
+      query: dbQuery,
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, inventory as any);
+    const body = {
+      operationKey: '123e4567-e89b-42d3-a456-426614174000',
+      items: [{ productId: 4, qty: 2, unitCost: 100 }],
+    };
+
+    const first = await service.receive(7, 19, body);
+    const replay = await service.receive(7, 19, body);
+    await expect(service.receive(7, 19, {
+      ...body, items: [{ productId: 4, qty: 3, unitCost: 100 }],
+    })).rejects.toThrow(/different payload/);
+
+    expect(first).toMatchObject({ id: 91, idempotentReplay: false, total: 200 });
+    expect(replay).toMatchObject({ id: 91, idempotentReplay: true, total: 200 });
+    expect(inventory.adjustStock).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a multi-item stock receipt atomic when a stock adjustment fails', async () => {
     const dbQuery = jest.fn()
       .mockResolvedValueOnce([{ ok: true }])

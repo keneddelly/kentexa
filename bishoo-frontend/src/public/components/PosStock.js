@@ -7,7 +7,7 @@
  *   Zinakaribia kuisha   items running low, with what sold in 7 days.
  * One stock for the till and the online shop (the server changes it through InventoryService).
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../../api/api';
 
 const INK = '#0f1419';
@@ -76,6 +76,24 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
     const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
   };
+  const pendingOperationKeys = useRef(new Map());
+  const getOperationKey = (url, body) => {
+    const storageKey = `kentexa.pos-stock.operation:${url}:${JSON.stringify(body)}`;
+    let key = pendingOperationKeys.current.get(storageKey);
+    if (!key) {
+      try { key = typeof window !== 'undefined' ? window.sessionStorage?.getItem(storageKey) : null; } catch { key = null; }
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(key || ''))) {
+        key = operationKey();
+        try { if (typeof window !== 'undefined') window.sessionStorage?.setItem(storageKey, key); } catch { /* storage may be unavailable */ }
+      }
+      pendingOperationKeys.current.set(storageKey, key);
+    }
+    return { key, storageKey };
+  };
+  const clearOperationKey = (storageKey) => {
+    pendingOperationKeys.current.delete(storageKey);
+    try { if (typeof window !== 'undefined') window.sessionStorage?.removeItem(storageKey); } catch { /* storage may be unavailable */ }
+  };
   const selectedLocationProduct = products.find((p) => String(p.id) === String(locationProductId));
   const selectedLocationConfig = locationOverview.configurations.find((x) => String(x.productId) === String(locationProductId));
   const activeLocations = locationOverview.locations.filter((x) => x.status === 'active');
@@ -83,15 +101,14 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
   const receiveLocationStock = async () => {
     if (!locationId || !locationReceiveProductId || !(Number(locationReceiveQty) > 0)) return;
     await runLocationAction('/sales/pos/stock/location/receive', {
-      stockLocationId: Number(locationId), supplierId: locationSupplierId ? Number(locationSupplierId) : null,
-      operationKey: operationKey(), items: [{ productId: Number(locationReceiveProductId), qty: Number(locationReceiveQty), unitCost: Number(locationReceiveCost) || 0 }],
+      stockLocationId: Number(locationId), supplierId: locationSupplierId ? Number(locationSupplierId) : null, items: [{ productId: Number(locationReceiveProductId), qty: Number(locationReceiveQty), unitCost: Number(locationReceiveCost) || 0 }],
     }, 'Mzigo umepokelewa kwenye eneo lililochaguliwa.');
     setLocationReceiveQty(''); setLocationReceiveCost('');
   };
   const countLocationStock = async () => {
     if (!locationId || !locationCountProductId || locationCountValue === '' || locationCountReason.trim().length < 3) return;
     await runLocationAction('/sales/pos/stock/location/count', {
-      stockLocationId: Number(locationId), operationKey: operationKey(), reason: locationCountReason.trim(),
+      stockLocationId: Number(locationId), reason: locationCountReason.trim(),
       items: [{ productId: Number(locationCountProductId), counted: Number(locationCountValue) }],
     }, 'Hesabu ya eneo imehifadhiwa.');
     setLocationCountValue(''); setLocationCountReason('');
@@ -100,14 +117,16 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
     if (!transferProductId || !transferSourceId || !transferDestinationId || !(Number(transferQuantity) > 0)) return;
     await runLocationAction('/sales/pos/stock/location/transfer', {
       productId: Number(transferProductId), sourceLocationId: Number(transferSourceId),
-      destinationLocationId: Number(transferDestinationId), quantity: Number(transferQuantity), operationKey: operationKey(),
+      destinationLocationId: Number(transferDestinationId), quantity: Number(transferQuantity),
     }, 'Uhamisho wa bidhaa umekamilika.');
     setTransferQuantity('');
   };
   const runLocationAction = async (url, body, success) => {
     setBusy(true); setError(''); setDone('');
+    const { key, storageKey } = getOperationKey(url, body);
     try {
-      await api.post(url, body);
+      await api.post(url, { ...body, operationKey: key });
+      clearOperationKey(storageKey);
       if (url.endsWith('/reconcile')) setReconciledProductId(Number(body.productId));
       if (url.endsWith('/bootstrap')) setReconciledProductId(null);
       setDone(success);
@@ -130,7 +149,11 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
     setBusy(true); setError(''); setDone('');
     try {
       const items = lines.map((l) => ({ productId: l.productId, qty: Number(digits(l.qty)), unitCost: Number(digits(l.unitCost)) || 0 }));
-      await api.post('/sales/pos/stock/receive', { supplierName: supplier.trim() || undefined, supplierPhone: supplierPhone.trim() || undefined, items, unpaid });
+      const url = '/sales/pos/stock/receive';
+      const body = { supplierName: supplier.trim() || undefined, supplierPhone: supplierPhone.trim() || undefined, items, unpaid };
+      const { key, storageKey } = getOperationKey(url, body);
+      await api.post(url, { ...body, operationKey: key });
+      clearOperationKey(storageKey);
       onStockChanged?.(items.map((i) => ({ productId: i.productId, delta: i.qty })));
       setDone(`Mzigo umeongezwa kwenye stoo (${tzs(total)}).${unpaid ? ' Deni la msambazaji limewekwa kwenye Madeni.' : ''}`);
       setLines([]); setUnpaid(false); load();
@@ -272,7 +295,7 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
             {selectedLocationProduct && !selectedLocationConfig && (
               <button type="button" disabled={busy || !locationId} onClick={() => {
                 try { runLocationAction('/sales/pos/stock/location/bootstrap', {
-                  productId: Number(locationProductId), stockLocationId: Number(locationId), operationKey: operationKey(),
+                  productId: Number(locationProductId), stockLocationId: Number(locationId),
                 }, 'Bidhaa imeandaliwa kwa ufuatiliaji wa maeneo.'); }
                 catch (e) { setError(e.message); }
               }} style={pill(true, busy || !locationId)}>Andaa bidhaa</button>
@@ -281,7 +304,7 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
               <>
                 <button type="button" disabled={busy} onClick={() => {
                   try { runLocationAction('/sales/pos/stock/location/reconcile', {
-                    productId: Number(locationProductId), operationKey: operationKey(),
+                    productId: Number(locationProductId),
                   }, 'Uhakiki wa stoo umerekodiwa.'); }
                   catch (e) { setError(e.message); }
                 }} style={pill(false, busy)}>Hakikisha uwiano wa stoo</button>
@@ -292,7 +315,7 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
                 )} style={pill(false, busy || !locationId)}>Weka eneo la oda za mtandaoni</button>
                 <button type="button" disabled={busy || !selectedLocationConfig.onlineFulfilmentLocationId || reconciledProductId !== Number(locationProductId)} onClick={() => {
                   try { runLocationAction('/sales/pos/stock/location/activate', {
-                    productId: Number(locationProductId), operationKey: operationKey(),
+                    productId: Number(locationProductId),
                   }, 'Bidhaa imewashwa kwenye ufuatiliaji wa stoo kwa maeneo.'); }
                   catch (e) { setError(e.message); }
                 }} style={pill(true, busy || !selectedLocationConfig.onlineFulfilmentLocationId || reconciledProductId !== Number(locationProductId))}>Washa ufuatiliaji wa maeneo</button>

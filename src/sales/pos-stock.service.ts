@@ -1007,9 +1007,47 @@ export class PosStockService {
     const note = typeof body?.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 200) : null;
     const total = items.reduce((s: number, i: any) => s + i.qty * i.unitCost, 0);
     const lines = items.map((i: any) => ({ ...i, name: own.get(i.productId)?.name ?? null }));
+    const operationKey = body?.operationKey == null || body.operationKey === ''
+      ? null : this.locationOperationKey(body.operationKey);
+    const supplierName = String(body?.supplierName ?? '').trim().slice(0, 120) || null;
+    const supplierPhone = digits(body?.supplierPhone).slice(0, 30) || null;
+    const payloadHash = operationKey ? createHash('sha256').update(JSON.stringify({
+      sellerId,
+      workspaceId: scope?.workspaceId ?? null,
+      items,
+      supplierName,
+      supplierPhone,
+      unpaid: unpaidRequested,
+      note,
+    })).digest('hex') : null;
     // Receipt, supplier, product costs, stock rows and movement audit must
     // commit together. A failed line must never leave a partial receipt.
     return this.db.transaction(async (manager) => {
+      if (operationKey) {
+        const workspaceId = scope?.workspaceId ?? null;
+        await manager.query('SELECT pg_advisory_xact_lock(hashtext($1::text))', [
+          `pos-stock-receipt:${sellerId}:${workspaceId ?? 'legacy'}:${operationKey}`,
+        ]);
+        const prior = queryRows<any>(await manager.query(`
+          SELECT id,total,unpaid,items,"payloadHash"
+            FROM public.pos_stock_receipt
+           WHERE "sellerId"=$1::int AND "workspaceId" IS NOT DISTINCT FROM $2::int
+             AND "operationKey"=$3::uuid
+           FOR UPDATE
+        `, [sellerId, workspaceId, operationKey]));
+        if (prior.length) {
+          if (String(prior[0].payloadHash ?? '').trim() !== payloadHash) {
+            throw new ConflictException('This stock-receipt operation key was already used with a different payload.');
+          }
+          return {
+            id: Number(prior[0].id),
+            total: Number(prior[0].total),
+            unpaid: Boolean(prior[0].unpaid),
+            items: Array.isArray(prior[0].items) ? prior[0].items.length : 0,
+            idempotentReplay: true,
+          };
+        }
+      }
       const [locationSchema] = await manager.query(
         `SELECT to_regclass('public.pos_product_stock_configuration') IS NOT NULL AS ok`,
       );
@@ -1022,7 +1060,7 @@ export class PosStockService {
           throw new ConflictException('Use location-aware receiving for products configured with POS stock locations.');
         }
       }
-      const supplierId = await this.supplierId(sellerId, scope, body?.supplierName, body?.supplierPhone, manager);
+      const supplierId = await this.supplierId(sellerId, scope, supplierName, supplierPhone, manager);
       const unpaid = unpaidRequested && supplierId != null;
       for (const i of items) {
         await this.inventory.adjustStock(i.productId, i.qty, InventoryMovementReason.PURCHASE, {
@@ -1034,10 +1072,11 @@ export class PosStockService {
         );
       }
       const [row] = await manager.query(`
-        INSERT INTO public.pos_stock_receipt ("sellerId", "workspaceId", "supplierId", items, total, unpaid, note, "createdByUserId")
-        VALUES ($1::int, $2::int, $3::int, $4::jsonb, $5::numeric, $6::boolean, $7::varchar, $8::int) RETURNING id`,
-        [sellerId, scope?.workspaceId ?? null, supplierId, JSON.stringify(lines), total, unpaid, note, userId]);
-      return { id: Number(row.id), total, unpaid, items: lines.length };
+        INSERT INTO public.pos_stock_receipt
+          ("sellerId", "workspaceId", "supplierId", items, total, unpaid, note, "createdByUserId", "operationKey", "payloadHash")
+        VALUES ($1::int, $2::int, $3::int, $4::jsonb, $5::numeric, $6::boolean, $7::varchar, $8::int, $9::uuid, $10::char(64)) RETURNING id`,
+        [sellerId, scope?.workspaceId ?? null, supplierId, JSON.stringify(lines), total, unpaid, note, userId, operationKey, payloadHash]);
+      return { id: Number(row.id), total, unpaid, items: lines.length, idempotentReplay: false };
     });
   }
 
