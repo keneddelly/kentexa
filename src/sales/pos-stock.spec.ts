@@ -66,6 +66,51 @@ describe('POS stock and debts', () => {
     expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_stock_receipt'))).toBe(false);
   });
 
+  it('blocks legacy receiving for products managed by POS stock locations', async () => {
+    const dbQuery = jest.fn()
+      .mockResolvedValueOnce([{ ok: true }])
+      .mockResolvedValueOnce([{ id: 4, name: 'Location item', stock: 5 }]);
+    const managerQuery = jest.fn(async (sql: string) => (
+      sql.includes('to_regclass') ? [{ ok: true }]
+        : sql.includes('pos_product_stock_configuration') ? [{ productId: 4 }]
+          : []
+    ));
+    const inventory = { adjustStock: jest.fn() };
+    const db = {
+      query: dbQuery,
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, inventory as any);
+    await expect(service.receive(7, 19, {
+      items: [{ productId: 4, qty: 2, unitCost: 100 }],
+    })).rejects.toThrow(/location-aware receiving/i);
+    expect(inventory.adjustStock).not.toHaveBeenCalled();
+    expect(managerQuery.mock.calls.some(([sql]) =>
+      String(sql).includes('INSERT INTO public.pos_stock_receipt'))).toBe(false);
+  });
+
+  it('blocks legacy physical counts for products managed by POS stock locations', async () => {
+    const dbQuery = jest.fn()
+      .mockResolvedValueOnce([{ ok: true }])
+      .mockResolvedValueOnce([{ id: 4, name: 'Location item', stock: 5 }]);
+    const managerQuery = jest.fn(async (sql: string) => (
+      sql.includes('FOR UPDATE') ? [{ id: 4, name: 'Location item', stock: 5 }]
+        : sql.includes('to_regclass') ? [{ ok: true }]
+          : sql.includes('pos_product_stock_configuration') ? [{ productId: 4 }]
+            : []
+    ));
+    const inventory = { adjustStock: jest.fn() };
+    const db = {
+      query: dbQuery,
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, inventory as any);
+    await expect(service.count(7, 19, {
+      reason: 'Physical count', items: [{ productId: 4, counted: 8 }],
+    })).rejects.toThrow(/location-aware stock counts/i);
+    expect(inventory.adjustStock).not.toHaveBeenCalled();
+  });
+
   it('takes the cashier shift lock before customer debt payment validation', async () => {
     const managerQuery = jest.fn(async () => []);
     const dbQuery = jest.fn(async (sql: string) => {
