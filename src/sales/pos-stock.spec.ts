@@ -373,6 +373,24 @@ describe('POS stock and debts', () => {
     expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_debt_payment'))).toBe(false);
   });
 
+  it('rejects invalid debt payment methods and supplier identifiers before opening a transaction', async () => {
+    const transaction = jest.fn();
+    const service = new PosStockService({
+      query: jest.fn(async () => [{ ok: true }]), transaction,
+    } as any, {} as any);
+
+    await expect(service.payCustomer(7, 19, {
+      amount: 100, customerKey: 'p:712345678', method: 'crypto',
+    })).rejects.toThrow('Chagua njia sahihi ya malipo.');
+    await expect(service.paySupplier(7, 19, {
+      amount: 100, supplierId: 'not-an-id', method: 'cash',
+    })).rejects.toThrow('Msambazaji huyu hayupo.');
+    await expect(service.paySupplier(7, 19, {
+      amount: 100, supplierId: 8, method: 'unknown',
+    })).rejects.toThrow('Chagua njia sahihi ya malipo.');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
   it('rejects fractional TZS amounts for customer and supplier debt payments', async () => {
     const transaction = jest.fn();
     const service = new PosStockService({
