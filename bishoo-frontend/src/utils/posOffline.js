@@ -97,18 +97,55 @@ export async function saveCatalog(products) {
 export async function loadCatalog() {
   return (await get('catalog', 'products')) || { products: [], savedAt: null };
 }
+
+/** Cache the authenticated workspace's active POS stock-location options for offline checkout. */
+export async function saveSaleLocationOptions(scopeKey, options) {
+  const key = `sale-location-options:${String(scopeKey || 'unscoped')}`;
+  await put('catalog', key, {
+    locations: Array.isArray(options?.locations) ? options.locations : [],
+    managedProductIds: Array.isArray(options?.managedProductIds) ? options.managedProductIds.map(Number) : [],
+    savedAt: new Date().toISOString(),
+  });
+}
+export async function loadSaleLocationOptions(scopeKey) {
+  const key = `sale-location-options:${String(scopeKey || 'unscoped')}`;
+  const value = await get('catalog', key);
+  return value && Array.isArray(value.locations) && Array.isArray(value.managedProductIds)
+    ? value : { locations: [], managedProductIds: [], savedAt: null };
+}
 /** Lowers the local stock after a sale made here, so the till shows what is left. */
 export async function takeFromCatalog(lines) {
   const cat = await loadCatalog();
   if (!cat.products.length) return;
-  const sold = new Map(lines.map((l) => [l.productId, l.quantity]));
-  const products = cat.products.map((p) => (sold.has(p.id) ? { ...p, stock: Math.max(0, Number(p.stock || 0) - sold.get(p.id)) } : p));
+  // A basket may contain repeated lines for the same product (for example,
+  // imported/parked baskets). Aggregate them so the offline catalogue reflects
+  // the full quantity sold instead of letting the last line overwrite earlier ones.
+  const sold = new Map();
+  for (const line of lines) {
+    const productId = Number(line?.productId);
+    const quantity = Number(line?.quantity);
+    if (!Number.isSafeInteger(productId) || productId <= 0 ||
+        !Number.isSafeInteger(quantity) || quantity <= 0) continue;
+    sold.set(productId, (sold.get(productId) || 0) + quantity);
+  }
+  const products = cat.products.map((p) => {
+    const quantitySold = sold.get(Number(p.id));
+    return quantitySold
+      ? { ...p, stock: Math.max(0, Number(p.stock || 0) - quantitySold) }
+      : p;
+  });
   await put('catalog', 'products', { products, savedAt: cat.savedAt });
 }
 
 // ── Sales waiting to be sent ──────────────────────────────────────────────
 export async function enqueueSale(entry) {
-  await put('queue', entry.clientSaleId, { status: 'waiting', error: null, ...entry });
+  const clientSaleId = typeof entry?.clientSaleId === 'string' ? entry.clientSaleId.trim().toLowerCase() : '';
+  const bodySaleId = typeof entry?.body?.clientSaleId === 'string' ? entry.body.clientSaleId.trim().toLowerCase() : '';
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientSaleId);
+  if (!isUuid || bodySaleId !== clientSaleId) {
+    throw new Error('POS sale queue entry has an invalid or mismatched sale identifier.');
+  }
+  await put('queue', clientSaleId, { ...entry, clientSaleId, status: 'waiting', error: null });
 }
 export async function listQueue() {
   return (await all('queue')).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
@@ -123,7 +160,18 @@ export async function syncQueue({ post, isSameTill }) {
   const out = { sent: 0, failed: 0, left: 0, stoppedOffline: false, results: [] };
   for (const entry of await listQueue()) {
     if (entry.status === 'failed') { out.failed += 1; continue; }
-    if (isSameTill && !isSameTill(entry)) { out.left += 1; continue; }
+    // Fail closed: never send an offline sale unless the caller proves this
+    // is still the same authenticated account, workspace, role and cashier/till.
+    // A missing guard must leave the entry queued rather than silently bypassing
+    // the till binding promised by this offline queue.
+    let sameTill = false;
+    try {
+      sameTill = typeof isSameTill === 'function' && (await isSameTill(entry)) === true;
+    } catch {
+      // Identity verification failures are not permission to send queued sales.
+      sameTill = false;
+    }
+    if (!sameTill) { out.left += 1; continue; }
     try {
       const res = await post(entry.body);
       await del('queue', entry.clientSaleId);
@@ -131,19 +179,40 @@ export async function syncQueue({ post, isSameTill }) {
       out.results.push({ clientSaleId: entry.clientSaleId, sale: res?.data ?? null });
     } catch (err) {
       const status = err?.response?.status;
-      if (!status || status === 401 || status === 403 || status === 408 || status === 429 || status >= 500) {
+      const m = err?.response?.data?.message;
+      const message = Array.isArray(m) ? m.join(', ') : String(m || '');
+      const cashierPinRejected = status === 403 &&
+        /PIN ya mhudumu si sahihi au imebadilishwa|Thibitisha PIN ya mhudumu/i.test(message);
+      if (!status || status === 401 || (status === 403 && !cashierPinRejected) ||
+          status === 408 || status === 429 || status >= 500) {
         out.stoppedOffline = !status;
         out.left += 1;
         break;
       }
-      const m = err?.response?.data?.message;
-      await put('queue', entry.clientSaleId, { ...entry, status: 'failed', error: Array.isArray(m) ? m.join(', ') : (m || 'Imekataliwa') });
+      await put('queue', entry.clientSaleId, { ...entry, status: 'failed', error: message || 'Imekataliwa' });
       out.failed += 1;
     }
   }
   const remaining = await listQueue();
   out.left = remaining.filter((e) => e.status !== 'failed').length;
   return out;
+}
+/** Re-open a rejected sale for an explicit cashier retry after resolving its cause. */
+export async function retryFailed(clientSaleId, replacementCashier = null) {
+  const entry = await get('queue', clientSaleId);
+  if (!entry || entry.status !== 'failed') return false;
+  const pinFailure = /PIN ya mhudumu si sahihi au imebadilishwa|Thibitisha PIN ya mhudumu/i.test(String(entry.error || ''));
+  let body = entry.body;
+  if (pinFailure) {
+    const originalCashierId = Number(entry.body?.cashierUserId);
+    const replacementId = Number(replacementCashier?.userId);
+    const proof = typeof replacementCashier?.pinProof === 'string' ? replacementCashier.pinProof : '';
+    if (!Number.isSafeInteger(originalCashierId) || originalCashierId <= 0 ||
+        replacementId !== originalCashierId || !/^[0-9a-f]{64}$/i.test(proof)) return false;
+    body = { ...entry.body, cashierPinProof: proof };
+  }
+  await put('queue', clientSaleId, { ...entry, body, status: 'waiting', error: null, retriedAt: new Date().toISOString() });
+  return true;
 }
 export async function dropFailed(clientSaleId) { await del('queue', clientSaleId); }
 
