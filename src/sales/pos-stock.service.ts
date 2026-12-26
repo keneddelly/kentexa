@@ -1130,7 +1130,7 @@ export class PosStockService {
                        WHERE p."supplierId" = sp.id AND p."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"
                          AND p.kind = 'supplier'), 0) AS owed
         FROM public.pos_supplier sp WHERE sp."sellerId" = $1::int${supplierWorkspace}`, supplierParams);
-    const owing = suppliers.map((s) => ({ id: Number(s.id), name: s.name, phone: s.phone, owed: Math.max(0, Math.round(Number(s.owed))) })).filter((s) => s.owed > 0)
+    const owing = suppliers.map((s) => ({ id: Number(s.id), name: s.name, phone: s.phone, owed: Math.max(0, Number(s.owed) || 0) })).filter((s) => s.owed > 0)
       .sort((a, b) => b.owed - a.owed);
     return {
       ready: true,
@@ -1172,7 +1172,7 @@ export class PosStockService {
         .filter((s) => customerKey(s.customerPhone, s.customerName) === String(body?.customerKey ?? ''));
       if (!sales.length) throw new BadRequestException(POS_STOCK_TEXT.noDebt);
       const owed = sales.reduce((t, s) => t + Number(s.balanceDue || 0), 0);
-      if (amount > Math.round(owed)) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
+      if (amount > owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
       let left = amount;
       for (const s of sales) {
         if (left <= 0) break;
@@ -1202,7 +1202,7 @@ export class PosStockService {
           VALUES ($1::int, $2::int, 'customer', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, s.id, take, method, userId]);
         left -= take;
       }
-      return { paid: amount, left: Math.max(0, Math.round(owed - amount)) };
+      return { paid: amount, left: Math.max(0, owed - amount) };
     });
   }
 
@@ -1238,7 +1238,7 @@ export class PosStockService {
                      WHERE p."supplierId" = sp.id
                        AND p."workspaceId" IS NOT DISTINCT FROM sp."workspaceId" AND p.kind = 'supplier'), 0) AS owed
           FROM public.pos_supplier sp WHERE sp.id = $1::int`, [supplierId]));
-      const owed = Math.max(0, Math.round(Number(balance?.owed) || 0));
+      const owed = Math.max(0, Number(balance?.owed) || 0);
       if (amount > owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
       await em.query(`INSERT INTO public.pos_debt_payment ("sellerId", "workspaceId", kind, "supplierId", amount, method, "createdByUserId")
         VALUES ($1::int, $2::int, 'supplier', $3::int, $4::numeric, $5::varchar, $6::int)`, [sellerId, scope?.workspaceId ?? null, supplierId, amount, method, userId]);
