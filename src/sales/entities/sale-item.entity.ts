@@ -64,4 +64,9 @@ export class SaleItem {
 
   @Column({ type: 'timestamptz', nullable: true })
   stockReversedAt: Date | null;
+
+  // Actual units deducted; null means a pre-ledger legacy sale, zero means
+  // an offline sale exceeded recorded stock and has nothing to restore.
+  @Column({ type: 'int', nullable: true })
+  stockDeductedQuantity: number | null;
 }
