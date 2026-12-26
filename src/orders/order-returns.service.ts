@@ -558,7 +558,7 @@ export class OrderReturnsService {
     // text, arbitrary external URLs, private payment-proof IDs, or caller paths.
     if (parsed.protocol !== 'https:' || parsed.hostname !== 'res.cloudinary.com' ||
         parsed.username || parsed.password || parsed.port ||
-        !/^\/[a-zA-Z0-9_-]+\/image\/upload\/.test(parsed.pathname) ||
+        !/^\/[a-zA-Z0-9_-]+\/image\/upload\//.test(parsed.pathname) ||
         !/\.(?:jpe?g|png|webp|heic|heif)$/i.test(parsed.pathname)) {
       throw new BadRequestException('Custody evidence must be an uploaded Kentexa image URL.');
     }
