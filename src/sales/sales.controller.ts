@@ -171,7 +171,7 @@ export class SalesController {
     const sellerId = await this.sellerScope.resolve(req.user, 'canOperatePOS');
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, ctx);
     const requestedCashier = Number(dto.cashierUserId ?? req.user.id);
-    const isCommittedReplay = !!dto.clientSaleId &&
+    const isCommittedReplay = dto.channel === 'local_pos' && !!dto.clientSaleId &&
       await this.service.isCashierReplay(sellerId, dto.clientSaleId, requestedCashier, scope);
     // Only an already-committed sale with matching immutable cashier attribution
     // can bypass a now-stale PIN. createSale still rejects changed replay payloads.

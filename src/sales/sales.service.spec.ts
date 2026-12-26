@@ -329,6 +329,7 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
       expect.stringContaining('COALESCE("cashierUserId", "createdByUserId")'),
       expect.anything(),
     );
+    expect(h.dataSource.query.mock.calls[0][0]).toContain("channel = 'local_pos'");
   });
 
   it('fails closed when the client sale id is invalid or no committed sale exists', async () => {

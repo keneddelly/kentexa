@@ -158,9 +158,11 @@ export class SalesService {
           ? `SELECT COALESCE("cashierUserId", "createdByUserId") AS "cashierUserId"
                FROM public.sale
               WHERE "sellerId" = $1::int AND "clientSaleId" = $2
+                AND channel = 'local_pos'
                 AND "workspaceId" IS NOT DISTINCT FROM $3::int`
           : `SELECT COALESCE("cashierUserId", "createdByUserId") AS "cashierUserId"
-               FROM public.sale WHERE "sellerId" = $1::int AND "clientSaleId" = $2`,
+               FROM public.sale WHERE "sellerId" = $1::int AND "clientSaleId" = $2
+                 AND channel = 'local_pos'`,
         workspaceScoped
           ? [sellerId, clientSaleId.toLowerCase(), scope?.workspaceId ?? null]
           : [sellerId, clientSaleId.toLowerCase()],
