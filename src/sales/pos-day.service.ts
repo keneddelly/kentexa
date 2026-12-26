@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { InAppNotificationService } from '../notifications/in-app-notification.service';
 import { ownershipFlag } from '../ownership/ownership-feature-flags.service';
@@ -183,14 +184,40 @@ export class PosDayService {
     return this.openShiftView(sellerId, userId, scope);
   }
 
-  async addExpense(sellerId: number, userId: number, body: { amount?: unknown; reason?: unknown; paidFrom?: unknown }, scope?: SellerScope) {
+  async addExpense(sellerId: number, userId: number, body: { amount?: unknown; reason?: unknown; paidFrom?: unknown; operationKey?: unknown }, scope?: SellerScope) {
     if (!(await this.tablesReady())) throw new BadRequestException(POS_DAY_TEXT.notReady);
     const amount = Number(body?.amount);
     if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 100_000_000) throw new BadRequestException(POS_DAY_TEXT.badAmount);
     const reason = String(body?.reason ?? '').trim().slice(0, 120);
     if (reason.length < 3) throw new BadRequestException(POS_DAY_TEXT.badReason);
     const paidFrom = body?.paidFrom === 'mobile' ? 'mobile' : 'cash';
+    const operationKey = body?.operationKey == null || body.operationKey === '' ? null : String(body.operationKey).trim();
+    if (operationKey && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationKey)) {
+      throw new BadRequestException('Kitambulisho cha matumizi si sahihi.');
+    }
+    const payloadHash = operationKey ? createHash('sha256').update(JSON.stringify({
+      sellerId, userId, workspaceId: scope?.workspaceId ?? null, amount, reason, paidFrom,
+    })).digest('hex') : null;
     return this.db.transaction(async (manager) => {
+      if (operationKey) {
+        const workspaceId = scope?.workspaceId ?? null;
+        await manager.query('SELECT pg_advisory_xact_lock(hashtext($1::text))', [
+          `pos-expense:${sellerId}:${workspaceId ?? 'legacy'}:${operationKey}`,
+        ]);
+        const [prior] = await manager.query(`
+          SELECT id,amount,reason,"paidFrom","createdAt","payloadHash"
+            FROM public.pos_expense
+           WHERE "sellerId"=$1::int AND "workspaceId" IS NOT DISTINCT FROM $2::int
+             AND "operationKey"=$3::uuid
+           FOR UPDATE
+        `, [sellerId, workspaceId, operationKey]);
+        if (prior) {
+          if (String(prior.payloadHash ?? '').trim() !== payloadHash) {
+            throw new ConflictException('This POS expense operation key was already used with a different payload.');
+          }
+          return { ...prior, id: Number(prior.id), amount: Number(prior.amount), idempotentReplay: true };
+        }
+      }
       // Expenses affect expected drawer cash, so they share the same
       // transaction-scoped cashier lock as sales, debt payments and shift close.
       await lockPosCashierShift(manager, sellerId, userId);
@@ -210,11 +237,12 @@ export class PosDayService {
         }
       }
       const [row] = await manager.query(`
-        INSERT INTO public.pos_expense ("sellerId", "workspaceId", "shiftId", amount, reason, "paidFrom", "createdByUserId")
-        VALUES ($1::int, $2::int, $3::int, $4::numeric, $5::varchar, $6::varchar, $7::int)
+        INSERT INTO public.pos_expense
+          ("sellerId", "workspaceId", "shiftId", amount, reason, "paidFrom", "createdByUserId", "operationKey", "payloadHash")
+        VALUES ($1::int, $2::int, $3::int, $4::numeric, $5::varchar, $6::varchar, $7::int, $8::uuid, $9::char(64))
         RETURNING id, amount, reason, "paidFrom", "createdAt"`,
-        [sellerId, scope?.workspaceId ?? null, sh?.id ?? null, amount, reason, paidFrom, userId]);
-      return { ...row, id: Number(row.id), amount: Number(row.amount) };
+        [sellerId, scope?.workspaceId ?? null, sh?.id ?? null, amount, reason, paidFrom, userId, operationKey, payloadHash]);
+      return { ...row, id: Number(row.id), amount: Number(row.amount), idempotentReplay: false };
     });
   }
 

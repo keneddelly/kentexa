@@ -100,32 +100,34 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
   const activeLocationProducts = locationOverview.configurations.filter((x) => x.status === 'active');
   const receiveLocationStock = async () => {
     if (!locationId || !locationReceiveProductId || !(Number(locationReceiveQty) > 0)) return;
-    await runLocationAction('/sales/pos/stock/location/receive', {
+    const saved = await runLocationAction('/sales/pos/stock/location/receive', {
       stockLocationId: Number(locationId), supplierId: locationSupplierId ? Number(locationSupplierId) : null, items: [{ productId: Number(locationReceiveProductId), qty: Number(locationReceiveQty), unitCost: Number(locationReceiveCost) || 0 }],
     }, 'Mzigo umepokelewa kwenye eneo lililochaguliwa.');
-    setLocationReceiveQty(''); setLocationReceiveCost('');
+    if (saved) { setLocationReceiveQty(''); setLocationReceiveCost(''); }
   };
   const countLocationStock = async () => {
     if (!locationId || !locationCountProductId || locationCountValue === '' || locationCountReason.trim().length < 3) return;
-    await runLocationAction('/sales/pos/stock/location/count', {
+    const saved = await runLocationAction('/sales/pos/stock/location/count', {
       stockLocationId: Number(locationId), reason: locationCountReason.trim(),
       items: [{ productId: Number(locationCountProductId), counted: Number(locationCountValue) }],
     }, 'Hesabu ya eneo imehifadhiwa.');
-    setLocationCountValue(''); setLocationCountReason('');
+    if (saved) { setLocationCountValue(''); setLocationCountReason(''); }
   };
   const transferLocationStock = async () => {
     if (!transferProductId || !transferSourceId || !transferDestinationId || !(Number(transferQuantity) > 0)) return;
-    await runLocationAction('/sales/pos/stock/location/transfer', {
+    const saved = await runLocationAction('/sales/pos/stock/location/transfer', {
       productId: Number(transferProductId), sourceLocationId: Number(transferSourceId),
       destinationLocationId: Number(transferDestinationId), quantity: Number(transferQuantity),
     }, 'Uhamisho wa bidhaa umekamilika.');
-    setTransferQuantity('');
+    if (saved) setTransferQuantity('');
   };
   const runLocationAction = async (url, body, success) => {
     setBusy(true); setError(''); setDone('');
-    const { key, storageKey } = getOperationKey(url, body);
+    let storageKey = null;
     try {
-      await api.post(url, { ...body, operationKey: key });
+      const operation = getOperationKey(url, body);
+      storageKey = operation.storageKey;
+      await api.post(url, { ...body, operationKey: operation.key });
       clearOperationKey(storageKey);
       if (url.endsWith('/reconcile')) setReconciledProductId(Number(body.productId));
       if (url.endsWith('/bootstrap')) setReconciledProductId(null);
@@ -133,8 +135,11 @@ export default function PosStock({ products = [], onClose, onStockChanged }) {
       await loadLocations();
       await load();
       onStockChanged?.([]);
-    } catch (e) { setError(e?.response?.data?.message || e?.message || 'Imeshindikana. Jaribu tena.'); }
-    finally { setBusy(false); }
+      return true;
+    } catch (e) {
+      setError(e?.response?.data?.message || e?.message || 'Imeshindikana. Jaribu tena.');
+      return false;
+    } finally { setBusy(false); }
   };
   useEffect(() => { load(); }, []);
 

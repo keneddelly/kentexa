@@ -100,6 +100,7 @@ test('location receipt reuses its operation key after a lost response and remoun
   fireEvent.change(screen.getByLabelText('Bidhaa ya kupokea eneo'), { target: { value: '1' } });
   fireEvent.change(screen.getByLabelText('Idadi ya kupokea eneo'), { target: { value: '5' } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Hifadhi mapokezi ya eneo' })); });
+  expect(screen.getByLabelText('Idadi ya kupokea eneo')).toHaveValue('5');
   first.unmount();
 
   render(<PosStock products={products} onClose={jest.fn()} />);

@@ -87,6 +87,42 @@ describe('PosDayService historical cost reporting', () => {
     expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_expense'))).toBe(false);
   });
 
+  it('replays a POS expense after a lost response without charging the drawer twice', async () => {
+    let storedExpense: any = null;
+    const managerQuery = jest.fn(async (sql: string, params: any[] = []) => {
+      if (sql.includes('FROM public.pos_expense') && sql.includes('"operationKey"')) {
+        return storedExpense ? [storedExpense] : [];
+      }
+      if (sql.includes('SELECT sh.id FROM public.pos_shift')) return [{ id: 3 }];
+      if (sql.includes('INSERT INTO public.pos_expense')) {
+        storedExpense = {
+          id: 41, amount: params[3], reason: params[4], paidFrom: params[5],
+          createdAt: new Date('2026-12-26T10:00:00Z'), payloadHash: params[8],
+        };
+        return [storedExpense];
+      }
+      return [];
+    });
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosDayService(db as any);
+    const body = {
+      operationKey: '123e4567-e89b-42d3-a456-426614174000',
+      amount: 500, reason: 'Tea expense', paidFrom: 'cash',
+    };
+
+    const first = await service.addExpense(1, 7, body);
+    const replay = await service.addExpense(1, 7, body);
+    await expect(service.addExpense(1, 7, { ...body, amount: 700 }))
+      .rejects.toThrow(/different payload/);
+
+    expect(first).toMatchObject({ id: 41, amount: 500, idempotentReplay: false });
+    expect(replay).toMatchObject({ id: 41, amount: 500, idempotentReplay: true });
+    expect(managerQuery.mock.calls.filter(([sql]) => String(sql).includes('INSERT INTO public.pos_expense'))).toHaveLength(1);
+  });
+
   it('rejects fractional TZS values instead of silently rounding drawer amounts', async () => {
     const db = {
       query: jest.fn(async () => [{ ok: true }]),

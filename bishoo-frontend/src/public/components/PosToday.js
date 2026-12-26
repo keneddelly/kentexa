@@ -7,7 +7,7 @@
  *              counted cash and shows the difference; the owner gets the report in the app.
  * Every number comes from the server (GET /sales/pos/today).
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../api/api';
 
 const INK = '#0f1419';
@@ -42,6 +42,32 @@ export default function PosToday({ onClose, cashierUserId, cashierName }) {
   const [counted, setCounted] = useState('');
   const [note, setNote] = useState('');
   const [closed, setClosed] = useState(null);
+  const pendingExpenseKeys = useRef(new Map());
+  const getExpenseOperationKey = (body) => {
+    const storageKey = `kentexa.pos-expense:${JSON.stringify(body)}`;
+    let key = pendingExpenseKeys.current.get(storageKey);
+    if (!key) {
+      try { key = typeof window !== 'undefined' ? window.sessionStorage?.getItem(storageKey) : null; } catch { key = null; }
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(key || ''))) {
+        const cryptoApi = typeof window !== 'undefined' ? window.crypto : null;
+        if (cryptoApi?.randomUUID) key = cryptoApi.randomUUID();
+        else if (cryptoApi?.getRandomValues) {
+          const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+          bytes[6] = (bytes[6] & 0x0f) | 0x40;
+          bytes[8] = (bytes[8] & 0x3f) | 0x80;
+          const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+          key = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+        } else throw new Error('Simu hii haiwezi kutengeneza kitambulisho salama cha matumizi.');
+        try { if (typeof window !== 'undefined') window.sessionStorage?.setItem(storageKey, key); } catch { /* storage may be unavailable */ }
+      }
+      pendingExpenseKeys.current.set(storageKey, key);
+    }
+    return { key, storageKey };
+  };
+  const clearExpenseOperationKey = (storageKey) => {
+    pendingExpenseKeys.current.delete(storageKey);
+    try { if (typeof window !== 'undefined') window.sessionStorage?.removeItem(storageKey); } catch { /* storage may be unavailable */ }
+  };
 
   const load = useCallback(() => {
     Promise.resolve(api.get('/sales/pos/today', cashierUserId ? { params: { cashierUserId } } : undefined)).then((r) => setData(r?.data || null))
@@ -54,7 +80,10 @@ export default function PosToday({ onClose, cashierUserId, cashierName }) {
     try { await fn(); load(); } catch (e) { setError(e?.response?.data?.message || 'Imeshindikana. Jaribu tena.'); } finally { setBusy(false); }
   };
   const addExpense = () => run(async () => {
-    await api.post('/sales/pos/expenses', { amount: Number(digits(expAmount)), reason: expReason.trim(), ...who });
+    const body = { amount: Number(digits(expAmount)), reason: expReason.trim(), ...who };
+    const operation = getExpenseOperationKey(body);
+    await api.post('/sales/pos/expenses', { ...body, operationKey: operation.key });
+    clearExpenseOperationKey(operation.storageKey);
     setExpAmount(''); setExpReason(''); setAddingExp(false);
   });
   const openShift = () => run(async () => { await api.post('/sales/pos/shifts/open', { openingFloat: Number(digits(float) || 0), ...who }); setFloat(''); setClosed(null); });

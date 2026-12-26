@@ -33,3 +33,29 @@ test('Funga zamu: the drawer, the counted cash and the difference', async () => 
   expect(api.post).toHaveBeenCalledWith('/sales/pos/shifts/close', { countedCash: 252000, note: undefined });
   expect(screen.getByTestId('pos-shift-closed')).toHaveTextContent('Pungufu TZS 1,000');
 });
+test('POS expense retry reuses its operation key after a lost response', async () => {
+  window.sessionStorage.clear();
+  Object.defineProperty(globalThis, 'crypto', {
+    configurable: true,
+    value: {
+      randomUUID: jest.fn()
+        .mockReturnValueOnce('123e4567-e89b-42d3-a456-426614174000')
+        .mockReturnValueOnce('123e4567-e89b-42d3-a456-426614174001'),
+      getRandomValues: jest.fn((bytes) => bytes),
+    },
+  });
+  api.get.mockResolvedValue(day(null));
+  api.post.mockRejectedValueOnce(new Error('network lost')).mockResolvedValueOnce({ data: { id: 41 } });
+  await act(async () => { render(<PosToday onClose={jest.fn()} />); });
+  fireEvent.click(screen.getByTestId('pos-add-expense'));
+  fireEvent.change(screen.getByLabelText('Matumizi ya nini'), { target: { value: 'Tea expense' } });
+  fireEvent.change(screen.getByLabelText('Kiasi'), { target: { value: '500' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Weka' })); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Weka' })); });
+
+  const calls = api.post.mock.calls.filter(([url]) => url === '/sales/pos/expenses');
+  expect(calls).toHaveLength(2);
+  expect(calls[0][1].operationKey).toBe('123e4567-e89b-42d3-a456-426614174000');
+  expect(calls[1][1].operationKey).toBe(calls[0][1].operationKey);
+});
+
