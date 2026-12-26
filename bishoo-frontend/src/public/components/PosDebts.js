@@ -90,7 +90,7 @@ export default function PosDebts({ onClose, shopName, cashierUserId }) {
           {[['customers', `Wateja wanadaiwa${data ? ` · ${tzs(data.customerTotal)}` : ''}`], ['suppliers', `Ninadaiwa${data ? ` · ${tzs(data.supplierTotal)}` : ''}`]].map(([k, l]) => {
             const on = tab === k;
             return (
-              <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { setTab(k); setOpen(null); setDone(''); setError(''); }}
+              <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { setTab(k); setOpen(null); setAmount(''); setOperationKey(''); setDone(''); setError(''); }}
                 style={{ flex: 1, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: '10px 0 0', display: 'flex', flexDirection: 'column',
                   alignItems: 'center', fontSize: 14, fontWeight: on ? 800 : 600, color: on ? INK : MUTED }}>
                 {l}<span style={{ marginTop: 10, height: 4, width: 40, borderRadius: 2, background: on ? BLUE : 'transparent' }} />
