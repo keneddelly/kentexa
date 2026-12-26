@@ -34,6 +34,8 @@ test('Funga zamu: the drawer, the counted cash and the difference', async () => 
   expect(screen.getByTestId('pos-shift-closed')).toHaveTextContent('Pungufu TZS 1,000');
 });
 test('POS expense retry reuses its operation key after a lost response', async () => {
+  api.get.mockClear();
+  api.post.mockClear();
   window.sessionStorage.clear();
   Object.defineProperty(globalThis, 'crypto', {
     configurable: true,

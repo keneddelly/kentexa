@@ -7,6 +7,7 @@ jest.mock('../../api/api', () => ({ __esModule: true, default: { get: jest.fn(),
 
 // jsdom does not consistently expose randomUUID; provide the browser's secure UUID API.
 beforeEach(() => {
+  jest.clearAllMocks();
   window.sessionStorage.clear();
   Object.defineProperty(globalThis, 'crypto', {
     configurable: true,
