@@ -515,6 +515,7 @@ export class SalesService {
     // Lock the sale first, then its linked order/parcel/pickup task. Agent claim uses
     // parcel -> task locking; taking those same locks here makes seller collection
     // serialize with a concurrent Agent claim instead of racing a pre-transaction read.
+    let collectedAmount = 0;
     const updated = await this.dataSource.transaction(async (em) => {
       const actorId = Number(cashierId) > 0 ? Number(cashierId) : sellerId;
       await lockPosCashierShift(em, sellerId, actorId);
@@ -537,7 +538,8 @@ export class SalesService {
         `SELECT "amountPaid", "balanceDue", payments, "paymentMethod"::text AS "paymentMethod" FROM public.sale
           WHERE id = $1 AND "sellerId" = $2 FOR UPDATE`, [sale.id, sellerId]);
       const balance = Number(current?.balanceDue ?? 0);
-      if (!(balance > 0)) throw new BadRequestException('No balance is due on this sale');
+      if (!(Number.isFinite(balance) && balance > 0)) throw new BadRequestException('No balance is due on this sale');
+      collectedAmount = balance;
 
       const linkedRows: any[] = await em.query(
         `SELECT o.id, o."codBalanceCollected", o."paymentMethod"::text AS "paymentMethod",
@@ -595,7 +597,7 @@ export class SalesService {
     });
 
     if (updated.customerPhone) {
-      const message = `KenteXa: Asante! Salio la TZS ${Number(sale.total).toLocaleString()} kwa risiti ${updated.receiptNumber} limekamilika.`;
+      const message = `KenteXa: Asante! Salio la TZS ${collectedAmount.toLocaleString()} kwa risiti ${updated.receiptNumber} limekamilika.`;
       this.smsService
         .sendSms(updated.customerPhone, message)
         .catch((e) => console.error('COD balance-paid SMS failed (non-critical):', e.message));
