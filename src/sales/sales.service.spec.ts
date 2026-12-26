@@ -28,7 +28,8 @@ describe('SalesService — Cash on Delivery', () => {
         return {};
       },
     };
-    managerQuery = jest.fn(async (sql: string) =>\n      sql.includes('SELECT id,status::text AS status FROM public.sale') ? [{ id: 5 }] : []);
+    managerQuery = jest.fn(async (sql: string) =>
+      sql.includes('SELECT id,status::text AS status FROM public.sale') ? [{ id: 5 }] : []);
     (mockManager as any).query = managerQuery;
     dataSource = { transaction: jest.fn((cb) => cb(mockManager)), query: jest.fn(async () => []), manager: mockManager };
     saleRepo = {
