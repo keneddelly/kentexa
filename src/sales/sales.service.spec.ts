@@ -28,7 +28,7 @@ describe('SalesService — Cash on Delivery', () => {
         return {};
       },
     };
-    managerQuery = jest.fn(async () => []);
+    managerQuery = jest.fn(async (sql: string) =>\n      sql.includes('SELECT id,status::text AS status FROM public.sale') ? [{ id: 5 }] : []);
     (mockManager as any).query = managerQuery;
     dataSource = { transaction: jest.fn((cb) => cb(mockManager)), query: jest.fn(async () => []), manager: mockManager };
     saleRepo = {
@@ -144,10 +144,13 @@ describe('SalesService — Cash on Delivery', () => {
 
     it('a shipped COD sale: the order on its parcel is settled in the same step', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
-      dataSource.query.mockResolvedValueOnce([{ id: 77, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]);
-      managerQuery.mockImplementation(async (sql: string) => (/SELECT source/.test(sql) ? [{ source: 'seller_shipment' }]
-        : /FOR UPDATE/.test(sql) ? [{ id: 77, source: 'seller_shipment', status: 'preparing', paymentStatus: 'paid', paymentMethod: 'cod', codBalanceCollected: true }]
-        : []));
+      managerQuery.mockImplementation(async (sql: string) => (
+        sql.includes('SELECT id,status::text AS status FROM public.sale') ? [{ id: 5 }]
+          : sql.includes('FROM public.parcel p JOIN public."order"') ? [{ id: 77, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]
+          : sql.includes('parcel_pickup_task') ? []
+          : sql.includes('SELECT source::text AS source FROM public."order"') ? [{ source: 'seller_shipment' }]
+          : sql.includes('FROM public."order" WHERE id = $1 FOR UPDATE') ? [{ id: 77, source: 'seller_shipment', status: 'preparing', paymentStatus: 'paid', paymentMethod: 'cod', codBalanceCollected: true }]
+          : []));
       await service.recordCodBalancePayment(1, 5);
       const sqls = managerQuery.mock.calls.map((c) => String(c[0]));
       expect(sqls.some((q) => /"codBalanceCollected" = true/.test(q))).toBe(true);
@@ -156,8 +159,11 @@ describe('SalesService — Cash on Delivery', () => {
 
     it('a shipped COD sale an Agent is carrying: the till refuses, the Agent collects', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
-      dataSource.query.mockResolvedValueOnce([{ id: 77, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]);
-      managerQuery.mockResolvedValueOnce([{ 1: 1 }]); // agentHoldsDelivery
+      managerQuery.mockImplementation(async (sql: string) => (
+        sql.includes('SELECT id,status::text AS status FROM public.sale') ? [{ id: 5 }]
+          : sql.includes('FROM public.parcel p JOIN public."order"') ? [{ id: 77, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]
+          : sql.includes('parcel_pickup_task') ? [{ 1: 1 }]
+          : [])); // agentHoldsDelivery
       await expect(service.recordCodBalancePayment(1, 5)).rejects.toThrow(BadRequestException);
       expect(saleRepo.save).not.toHaveBeenCalled();
     });
