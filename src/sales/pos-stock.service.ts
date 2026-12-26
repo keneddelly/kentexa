@@ -599,11 +599,11 @@ export class PosStockService {
     const items = rawItems.map((item: any) => ({
       productId: Number(item?.productId),
       quantity: Number(item?.qty),
-      unitCost: Math.round(Number(item?.unitCost ?? 0) * 100) / 100,
+      unitCost: Number(item?.unitCost ?? 0),
     })).sort((a: any, b: any) => a.productId - b.productId);
     if (items.some((item: any) => !Number.isSafeInteger(item.productId) || item.productId <= 0 ||
       !Number.isSafeInteger(item.quantity) || item.quantity <= 0 || item.quantity > 1_000_000 ||
-      !Number.isFinite(item.unitCost) || item.unitCost < 0 || item.unitCost > 99_999_999.99)) {
+      !Number.isSafeInteger(item.unitCost) || item.unitCost < 0 || item.unitCost > 99_999_999)) {
       throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
     if (new Set(items.map((item: any) => item.productId)).size !== items.length) {
@@ -1142,13 +1142,13 @@ export class PosStockService {
   /** "Pokea malipo": the customer's payment goes to their oldest unpaid receipts first. */
   async payCustomer(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
-    const amount = Math.round(Number(body?.amount));
+    const amount = Number(body?.amount);
     const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
     const customer = String(body?.customerKey ?? '').trim();
     if (!customer || customer === 'n:') {
       throw new BadRequestException('A customer phone number or name is required to identify this debt.');
     }
-    if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
     return this.db.transaction(async (em) => {
       // Cash debt collections are part of the drawer snapshot. Serialize them
       // with sale creation and shift closing so no payment falls across close.
@@ -1208,7 +1208,7 @@ export class PosStockService {
 
   async paySupplier(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
-    const amount = Math.round(Number(body?.amount));
+    const amount = Number(body?.amount);
     const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
     return this.db.transaction(async (em) => {
