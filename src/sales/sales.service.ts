@@ -374,14 +374,13 @@ export class SalesService {
               floorAtZero: offline,
             } as any,
           );
-          await manager.getRepository(SaleItem).update(
-            { id: item.id },
-            {
-              stockMode: 'location_managed',
-              stockLocationId,
-              deductionMovementId: adjustment.movement?.id ?? null,
-              stockDeductedQuantity: adjustment.movement ? Math.abs(Number(adjustment.movement.delta)) : 0,
-            },
+          await manager.query(
+            `UPDATE public.sale_item
+                SET "stockMode"='location_managed', "stockLocationId"=$2::int,
+                    "deductionMovementId"=$3::int, "stockDeductedQuantity"=$4::int
+              WHERE id=$1::int`,
+            [item.id, stockLocationId, adjustment.movement?.id ?? null,
+              adjustment.movement ? Math.abs(Number(adjustment.movement.delta)) : 0],
           );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
         } else if (stockConfiguration && stockConfiguration.status !== 'prepared') {
@@ -394,14 +393,13 @@ export class SalesService {
             manager,
             floorAtZero: offline,
           });
-          await manager.getRepository(SaleItem).update(
-            { id: item.id },
-            {
-              stockMode: 'legacy_shared',
-              stockLocationId: null,
-              deductionMovementId: adjustment.movement?.id ?? null,
-              stockDeductedQuantity: adjustment.movement ? Math.abs(Number(adjustment.movement.delta)) : 0,
-            },
+          await manager.query(
+            `UPDATE public.sale_item
+                SET "stockMode"='legacy_shared', "stockLocationId"=NULL,
+                    "deductionMovementId"=$2::int, "stockDeductedQuantity"=$3::int
+              WHERE id=$1::int`,
+            [item.id, adjustment.movement?.id ?? null,
+              adjustment.movement ? Math.abs(Number(adjustment.movement.delta)) : 0],
           );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
         } else {
@@ -412,9 +410,12 @@ export class SalesService {
             manager,
             floorAtZero: offline,
           });
-          await manager.getRepository(SaleItem).update(
-            { id: item.id },
-            { stockMode: 'legacy_shared', stockLocationId: null, deductionMovementId: null, stockDeductedQuantity: null },
+          await manager.query(
+            `UPDATE public.sale_item
+                SET "stockMode"='legacy_shared', "stockLocationId"=NULL,
+                    "deductionMovementId"=NULL, "stockDeductedQuantity"=NULL
+              WHERE id=$1::int`,
+            [item.id],
           );
         }
       }
