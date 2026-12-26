@@ -64,6 +64,31 @@ describe('POS stock and debts', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it('rejects fractional quantities and costs in legacy stock receipts before inventory changes', async () => {
+    const query = jest.fn(async () => [{ ok: true }]);
+    const transaction = jest.fn();
+    const inventory = { adjustStock: jest.fn() };
+    const service = new PosStockService({ query, transaction } as any, inventory as any);
+    await expect(service.receive(7, 19, {
+      items: [{ productId: 4, qty: 1.5, unitCost: 100 }],
+    })).rejects.toThrow('Bidhaa moja si yako au idadi si sahihi.');
+    await expect(service.receive(7, 19, {
+      items: [{ productId: 4, qty: 1, unitCost: 100.5 }],
+    })).rejects.toThrow('Bidhaa moja si yako au idadi si sahihi.');
+    expect(transaction).not.toHaveBeenCalled();
+    expect(inventory.adjustStock).not.toHaveBeenCalled();
+  });
+
+  it('rejects fractional legacy stock counts instead of rounding them', async () => {
+    const query = jest.fn(async () => [{ ok: true }]);
+    const transaction = jest.fn();
+    const service = new PosStockService({ query, transaction } as any, {} as any);
+    await expect(service.count(7, 19, {
+      reason: 'Physical count', items: [{ productId: 4, counted: 2.5 }],
+    })).rejects.toThrow('Bidhaa moja si yako au idadi si sahihi.');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
   it('keeps a multi-item stock receipt atomic when a stock adjustment fails', async () => {
     const dbQuery = jest.fn()
       .mockResolvedValueOnce([{ ok: true }])
