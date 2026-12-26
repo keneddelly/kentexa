@@ -44,6 +44,7 @@ export default function PosDebts({ onClose, shopName, cashierUserId }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
+  const [operationKey, setOperationKey] = useState('');
 
   const load = useCallback(() => Promise.resolve(api.get('/sales/pos/debts')).then((r) => setData(r?.data || null))
     .catch((e) => setError(e?.response?.data?.message || 'Haikupakia. Jaribu tena.')), []);
@@ -53,18 +54,20 @@ export default function PosDebts({ onClose, shopName, cashierUserId }) {
     setBusy(true); setError(''); setDone('');
     try {
       const who = cashierUserId ? { cashierUserId } : {};
-      const body = kind === 'customer' ? { customerKey: target.key, amount: Number(digits(amount)), method, ...who } : { supplierId: target.id, amount: Number(digits(amount)), method, ...who };
+      const key = operationKey || (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3) | 8).toString(16); }));
+      if (!operationKey) setOperationKey(key);
+      const body = kind === 'customer' ? { customerKey: target.key, amount: Number(digits(amount)), method, operationKey: key, ...who } : { supplierId: target.id, amount: Number(digits(amount)), method, operationKey: key, ...who };
       const r = await api.post(`/sales/pos/debts/${kind}`, body);
       setDone(`Malipo ya ${tzs(r?.data?.paid)} yamepokelewa.${r?.data?.left > 0 ? ` Limebaki ${tzs(r.data.left)}.` : ' Deni limekwisha.'}`);
-      setOpen(null); setAmount(''); load();
+      setOpen(null); setAmount(''); setOperationKey(''); load();
     } catch (e) { setError(e?.response?.data?.message || 'Imeshindikana. Jaribu tena.'); } finally { setBusy(false); }
   };
 
   const payForm = (kind, target) => (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
       <input aria-label="Kiasi kilicholipwa" inputMode="numeric" placeholder="Kiasi" value={amount ? Number(digits(amount)).toLocaleString('en-US') : ''}
-        onChange={(e) => setAmount(digits(e.target.value))} style={{ ...input, flex: '1 1 120px' }} />
-      <select aria-label="Njia ya malipo" value={method} onChange={(e) => setMethod(e.target.value)} style={{ ...input, flex: '1 1 120px' }}>
+        onChange={(e) => { setAmount(digits(e.target.value)); setOperationKey(''); }} style={{ ...input, flex: '1 1 120px' }} />
+      <select aria-label="Njia ya malipo" value={method} onChange={(e) => { setMethod(e.target.value); setOperationKey(''); }} style={{ ...input, flex: '1 1 120px' }}>
         {METHODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
       <button type="button" data-testid={`debt-pay-${kind}`} disabled={busy || !digits(amount)} onClick={() => pay(kind, target)} style={pill(true, busy || !digits(amount))}>
@@ -104,7 +107,7 @@ export default function PosDebts({ onClose, shopName, cashierUserId }) {
             const text = encodeURIComponent(reminderText(shopName, c.name, c.owed));
             return (
               <div key={c.key} data-testid={`debt-customer-${c.key}`} style={{ borderBottom: `1px solid ${LINE}`, paddingBottom: 12 }}>
-                <button type="button" onClick={() => { setOpen(isOpen ? null : c.key); setAmount(''); setDone(''); }}
+                <button type="button" onClick={() => { setOpen(isOpen ? null : c.key); setAmount(''); setOperationKey(''); setDone(''); }}
                   style={{ display: 'flex', gap: 12, width: '100%', border: 'none', background: 'none', padding: '8px 0', cursor: 'pointer', fontFamily: 'inherit', color: INK, textAlign: 'left' }}>
                   <span style={{ width: 40, height: 40, borderRadius: 20, background: '#f7f9f9', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     {String(c.name || 'M').charAt(0).toUpperCase()}
@@ -137,7 +140,7 @@ export default function PosDebts({ onClose, shopName, cashierUserId }) {
         ) : (
           data.suppliers.length === 0 ? <p style={{ margin: 0, color: MUTED }}>Hudaiwi na msambazaji yeyote.</p> : data.suppliers.map((s) => (
             <div key={s.id} data-testid={`debt-supplier-${s.id}`} style={{ borderBottom: `1px solid ${LINE}`, paddingBottom: 12 }}>
-              <button type="button" onClick={() => { setOpen(open === `s${s.id}` ? null : `s${s.id}`); setAmount(''); setDone(''); }}
+              <button type="button" onClick={() => { setOpen(open === `s${s.id}` ? null : `s${s.id}`); setAmount(''); setOperationKey(''); setDone(''); }}
                 style={{ display: 'flex', justifyContent: 'space-between', width: '100%', border: 'none', background: 'none', padding: '8px 0', cursor: 'pointer', fontFamily: 'inherit', color: INK, fontSize: 15 }}>
                 <span style={{ textAlign: 'left' }}><b>{s.name}</b>{s.phone ? <span style={{ color: MUTED }}> · {s.phone}</span> : null}</span>
                 <b>{tzs(s.owed)}</b>
