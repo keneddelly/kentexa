@@ -114,11 +114,11 @@ Existing buyer/admin cancellation reversals already use the immutable allocation
 
 **Remaining Gate E/F boundary:** seller-created manual orders and POS till sales still need an explicit location selector and location-aware allocation before a product can be activated. Gate F must also require fresh reconciliation and verify there are no unsafe legacy open orders before activation. Until those paths are complete, this code does not activate any product.
 
-## Durable stock-allocation schema now present; runtime contract remains gated
+## Durable stock-allocation runtime contract implemented; rollout remains gated
 
-PR #675 now adds `pos_stock_allocation` as a schema/entity foundation. It records order/product identity, stock mode, optional exact location, quantity, the required deduction movement, optional reversal movement, lifecycle status, reversal timestamp, and reversal error text. Database constraints enforce one allocation per order/product, unique deduction/reversal movement references, positive quantity, valid stock-mode/location pairing, and consistent reversed-state fields. Foreign keys protect the order, product, location, and movement history.
+The foundation branch adds `pos_stock_allocation` as a durable order/product stock ledger. PR #692 wires the runtime lifecycle: online checkout commits each order, its shared or location-managed deduction movement, and allocation in one transaction; cancellation reverses the recorded source once; location-managed POS sale items retain exact deduction and reversal references. Database constraints protect allocation identity and movement references. No historical rows are backfilled.
 
-This table is not yet written by order creation or cancellation. No historical rows are backfilled. The following remains the required runtime contract for a later Gate D implementation:
+The following invariants are now implemented in the PR stack and remain mandatory during final integrated review and controlled rollout:
 
 1. Each stock-affecting order gets one durable allocation identity scoped to the order and product. Enforce a database unique constraint for the order/product allocation key; a process-local cache is not the idempotency authority.
 2. The allocation records quantity, stock mode (legacy shared or location-managed), the exact stock location when applicable, the originating deduction movement, and its lifecycle state. The recorded location is immutable after the first successful deduction.
@@ -172,15 +172,15 @@ This table is not yet written by order creation or cancellation. No historical r
 - Gate A: outlet/location/balance/allocation schema and migration tests (current PR foundation; allocation runtime wiring remains gated).
 - Gate B: explicit product/workspace location configuration and an auditable bootstrap/reconciliation operation; fail closed on mismatches.
 - Gate C: transactional location receiving, counting, and transfer ledger with real-PostgreSQL concurrency tests.
-- Gate D: refactor online order creation/checkout and cancellation into an idempotent atomic stock-reservation lifecycle; prove payment and retry compatibility.
-- Gate E: add location-aware POS sales with original-location offline sync semantics.
-- Gate F: guarded backend activation endpoint, immutable activation audit, operator UI, and legacy order/return blockers are implemented in PR #692. Remaining: controlled cohort rollout, final integrated validation, and post-activation monitoring. Offline location-managed POS sync and void safeguards are implemented and covered by unit and real-PostgreSQL tests.
+- Gate D: implemented in PR #692 — durable checkout request/line identity, payload-conflict detection, per-line atomic order/stock/allocation commit, and exact one-time cancellation reversal. Payment and partial-checkout behavior remain separately covered by the checkout tests.
+- Gate E: implemented in PR #692 — location-aware POS sale deductions, immutable per-item movement references, offline queue sync, and original-location void safeguards, with unit and real-PostgreSQL coverage.
+- Gate F: guarded backend activation endpoint, immutable activation audit, operator UI, and legacy order/return blockers are implemented in PR #692. Remaining: final integrated validation, controlled cohort rollout, and post-activation monitoring.
 
 ## Explicit non-goals for this PR
 
-- No production migration or deployment.
+- No production migration, deployment, or activation of a workspace cohort from this PR stack.
 - No backfill or splitting of existing `Product.stock`.
-- No production changes to marketplace checkout, order/payment lifecycle, POS sale behavior, or inventory mutation paths.
+- Existing legacy products and unactivated workspaces remain on the shared-stock compatibility path.
 - No automatic outlet creation for legacy sellers.
 
 
