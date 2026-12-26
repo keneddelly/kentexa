@@ -406,7 +406,7 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     const h = harness();
     const existing = { id: 44, receiptNumber: 'R-44' };
     let replayLookups = 0;
-    h.service.saleWs = () => ({ workspaceId: 42 });
+    (h.service as any).saleWs = () => ({ workspaceId: 42 });
     h.dataSource.query.mockImplementation(async (sql: string) => {
       if (sql.includes('information_schema.columns')) return [{ ok: true }];
       if (sql.includes('"clientSaleId" = $2')) {
