@@ -29,7 +29,7 @@ describe('SalesService — Cash on Delivery', () => {
         return {};
       },
     };
-    managerQuery = jest.fn(async (sql: string) => (/SELECT \"amountPaid\", \"balanceDue\", payments/.test(sql) ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }] : []));
+    managerQuery = jest.fn(async (sql: string) => (/SELECT \"amountPaid\", \"balanceDue\", payments/.test(sql) ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }] : []));
     (mockManager as any).query = managerQuery;
     dataSource = { transaction: jest.fn((cb) => cb(mockManager)), query: jest.fn(async () => []), manager: mockManager };
     saleRepo = {
@@ -160,7 +160,7 @@ describe('SalesService — Cash on Delivery', () => {
     it('a shipped COD sale: the order on its parcel is settled in the same step', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
       managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
-        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }]
         : /FROM public.parcel p JOIN public."order"/.test(sql)
           ? [{ id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]
           : /FROM public.parcel_pickup_task/.test(sql) ? []
@@ -182,7 +182,7 @@ describe('SalesService — Cash on Delivery', () => {
       });
       managerQuery.mockImplementation(async (sql: string) => (
         /SELECT "amountPaid", "balanceDue", payments/.test(sql)
-          ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+          ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }]
           : /to_regclass\('public\.pos_shift'\)/.test(sql)
             ? [{ ok: true }]
             : /to_regclass\('public\.pos_debt_payment'\)/.test(sql)
@@ -215,7 +215,7 @@ describe('SalesService — Cash on Delivery', () => {
     it('a shipped COD sale an Agent is carrying: the till refuses, the Agent collects', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
       managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
-        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }]
         : /FROM public.parcel p JOIN public."order"/.test(sql)
           ? [{ id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false }]
           : /FROM public.parcel_pickup_task/.test(sql)
@@ -228,7 +228,7 @@ describe('SalesService — Cash on Delivery', () => {
     it('checks pickup claims across every parcel linked to the sale', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
       managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
-        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }]
         : /FROM public.parcel p JOIN public."order"/.test(sql)
           ? [
             { id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: false },
@@ -245,7 +245,7 @@ describe('SalesService — Cash on Delivery', () => {
     it('a shipped COD sale assigned to an office cannot be collected at the seller till', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
       managerQuery.mockImplementation(async (sql: string) => (/SELECT "amountPaid", "balanceDue", payments/.test(sql)
-        ? [{ amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+        ? [{ amountPaid: 20_000, balanceDue: 30_000, status: 'completed', status: 'completed', paymentMethod: SalePaymentMethod.CASH, payments: null }]
         : /FROM public.parcel p JOIN public."order"/.test(sql)
           ? [{ id: 77, parcelId: 88, codBalanceCollected: false, paymentMethod: 'cod', officeHandles: true }]
           : /FROM public.parcel_pickup_task/.test(sql) ? [] : []));
@@ -261,6 +261,21 @@ describe('SalesService — Cash on Delivery', () => {
     it('rejects collecting a balance that is already zero', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, balanceDue: 0 });
       await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects collecting a remaining balance when the sale was voided before the locked transaction', async () => {
+      saleRepo.findOne.mockResolvedValue({
+        id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000,
+        balanceDue: 30_000, status: 'completed',
+      });
+      managerQuery.mockImplementation(async (sql: string) => (
+        /SELECT "amountPaid", "balanceDue", payments/.test(sql)
+          ? [{ status: 'voided', amountPaid: 20_000, balanceDue: 30_000, paymentMethod: SalePaymentMethod.CASH, payments: null }]
+          : []
+      ));
+      await expect(service.recordCodBalancePayment(1, 5, 'cash')).rejects.toThrow(/Only a completed sale/);
+      expect(managerQuery.mock.calls.some(([sql]) => /UPDATE public.sale SET/.test(String(sql)))).toBe(false);
+      expect(smsService.sendSms).not.toHaveBeenCalled();
     });
 
     it('rejects a sale that does not belong to this seller', async () => {
