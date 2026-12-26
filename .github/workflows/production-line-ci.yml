@@ -25,6 +25,8 @@ on:
     branches:
       - worktree-service-provider-profiles
       - feature/pos-location-bootstrap-reconciliation
+      - feature/pos-location-inventory-operations
+      - feature/pos-location-online-fulfilment
   workflow_dispatch:
 
 permissions:
