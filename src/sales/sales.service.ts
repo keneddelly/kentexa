@@ -154,8 +154,7 @@ export class SalesService {
       quantity: Number(item.quantity),
       unitPrice: cents(item.unitPrice),
       lineDiscount: cents(item.lineDiscount),
-    })).sort((a, b) => a.productId - b.productId || a.quantity - b.quantity ||
-      a.unitPrice - b.unitPrice || a.lineDiscount - b.lineDiscount);
+    }));
     const requestedItems = (dto.items || []).map((item) => ({
       productId: Number(item.productId),
       quantity: Number(item.quantity),
@@ -163,14 +162,21 @@ export class SalesService {
       // original checkout; the stored snapshot remains authoritative on replay.
       unitPrice: item.unitPrice == null ? null : cents(item.unitPrice),
       lineDiscount: cents(item.lineDiscount),
-    })).sort((a, b) => a.productId - b.productId || a.quantity - b.quantity ||
-      (a.unitPrice ?? -1) - (b.unitPrice ?? -1) || a.lineDiscount - b.lineDiscount);
-    if (savedItems.length !== requestedItems.length || savedItems.some((item, i) => {
-      const requested = requestedItems[i];
-      return item.productId !== requested.productId || item.quantity !== requested.quantity ||
-        (requested.unitPrice != null && item.unitPrice !== requested.unitPrice) ||
-        item.lineDiscount !== requested.lineDiscount;
-    })) return false;
+    }));
+    // Treat duplicate product lines as a multiset. A missing unit price is a
+    // wildcard for the persisted snapshot, so sorting by price can pair the
+    // wrong duplicate line and reject an otherwise identical retry.
+    if (savedItems.length !== requestedItems.length) return false;
+    const unmatched = [...savedItems];
+    for (const requested of requestedItems) {
+      const match = unmatched.findIndex((item) =>
+        item.productId === requested.productId &&
+        item.quantity === requested.quantity &&
+        item.lineDiscount === requested.lineDiscount &&
+        (requested.unitPrice == null || item.unitPrice === requested.unitPrice));
+      if (match < 0) return false;
+      unmatched.splice(match, 1);
+    }
     const savedPayments = Array.isArray((existing as any).payments)
       ? (existing as any).payments.filter((part: any) => part?.kind !== 'balance_collection')
       : null;
