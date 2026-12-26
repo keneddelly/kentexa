@@ -178,7 +178,7 @@ test('a rejected offline sale can be explicitly retried after the cashier resolv
 });
 
 test('a waiting sale of another account or role is never sent from this session', async () => {
-  await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1 }, userId: 99, accountRoleId: 1, scopeKey: '99:1:0:0:0', summary: { total: 1 } });
+  await enqueueSale({ clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f', createdAt: new Date().toISOString(), body: { amountPaid: 1, clientSaleId: '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f' }, userId: 99, accountRoleId: 1, scopeKey: '99:1:0:0:0', summary: { total: 1 } });
   render(<POS onNavigate={jest.fn()} activeContext={CTX} currentUser={{ name: 'Asha' }} />);
   await screen.findByTestId('pos-product-1');
   await new Promise((r) => setTimeout(r, 20));
