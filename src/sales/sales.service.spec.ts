@@ -173,6 +173,16 @@ describe('SalesService — Cash on Delivery', () => {
       expect(saleRepo.save).not.toHaveBeenCalled();
     });
 
+    it('rejects a second till collection when the linked delivery order already received COD', async () => {
+      saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: true, total: 50_000, amountPaid: 20_000, balanceDue: 30_000 });
+      managerQuery.mockImplementation(async (sql: string) => (
+        sql.includes('SELECT id,status::text AS status FROM public.sale') ? [{ id: 5 }]
+          : sql.includes('FROM public.parcel p JOIN public."order"') ? [{ id: 77, codBalanceCollected: true, paymentMethod: 'cod', officeHandles: false }]
+          : []));
+      await expect(service.recordCodBalancePayment(1, 5)).rejects.toThrow(/tayari limepokelewa/);
+      expect(saleRepo.save).not.toHaveBeenCalled();
+    });
+
     it('rejects collecting a balance on a non-COD sale', async () => {
       saleRepo.findOne.mockResolvedValue({ id: 5, sellerId: 1, isCod: false, balanceDue: 0 });
       await expect(service.recordCodBalancePayment(1, 5)).rejects.toThrow(BadRequestException);
