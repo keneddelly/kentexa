@@ -1106,9 +1106,15 @@ export class PosStockService {
     const supplierWorkspace = this.ws(scope, 'sp', supplierParams);
     const suppliers: any[] = await this.db.query(`
       SELECT sp.id, sp.name, sp.phone,
-             COALESCE((SELECT SUM(total) FROM public.pos_stock_receipt r WHERE r."supplierId" = sp.id AND r.unpaid = true), 0)
-           + COALESCE((SELECT SUM(total) FROM public.pos_location_stock_receipt lr WHERE lr."supplierId" = sp.id AND lr.unpaid = true), 0)
-           - COALESCE((SELECT SUM(amount) FROM public.pos_debt_payment p WHERE p."supplierId" = sp.id AND p.kind = 'supplier'), 0) AS owed
+             COALESCE((SELECT SUM(total) FROM public.pos_stock_receipt r
+                       WHERE r."supplierId" = sp.id AND r."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"
+                         AND r.unpaid = true), 0)
+           + COALESCE((SELECT SUM(total) FROM public.pos_location_stock_receipt lr
+                       WHERE lr."supplierId" = sp.id AND lr."workspaceId" = sp."workspaceId"
+                         AND lr.unpaid = true), 0)
+           - COALESCE((SELECT SUM(amount) FROM public.pos_debt_payment p
+                       WHERE p."supplierId" = sp.id AND p."workspaceId" IS NOT DISTINCT FROM sp."workspaceId"
+                         AND p.kind = 'supplier'), 0) AS owed
         FROM public.pos_supplier sp WHERE sp."sellerId" = $1::int${supplierWorkspace}`, supplierParams);
     const owing = suppliers.map((s) => ({ id: Number(s.id), name: s.name, phone: s.phone, owed: Math.max(0, Math.round(Number(s.owed))) })).filter((s) => s.owed > 0)
       .sort((a, b) => b.owed - a.owed);
@@ -1205,11 +1211,14 @@ export class PosStockService {
       const [balance] = queryRows<any>(await em.query(`
         SELECT
           COALESCE((SELECT SUM(total) FROM public.pos_stock_receipt r
-                     WHERE r."supplierId" = sp.id AND r.unpaid = true), 0)
+                     WHERE r."supplierId" = sp.id
+                       AND r."workspaceId" IS NOT DISTINCT FROM sp."workspaceId" AND r.unpaid = true), 0)
         + COALESCE((SELECT SUM(total) FROM public.pos_location_stock_receipt lr
-                     WHERE lr."supplierId" = sp.id AND lr.unpaid = true), 0)
+                     WHERE lr."supplierId" = sp.id
+                       AND lr."workspaceId" = sp."workspaceId" AND lr.unpaid = true), 0)
         - COALESCE((SELECT SUM(amount) FROM public.pos_debt_payment p
-                     WHERE p."supplierId" = sp.id AND p.kind = 'supplier'), 0) AS owed
+                     WHERE p."supplierId" = sp.id
+                       AND p."workspaceId" IS NOT DISTINCT FROM sp."workspaceId" AND p.kind = 'supplier'), 0) AS owed
           FROM public.pos_supplier sp WHERE sp.id = $1::int`, [supplierId]));
       const owed = Math.max(0, Math.round(Number(balance?.owed) || 0));
       if (amount > owed) throw new BadRequestException(POS_STOCK_TEXT.tooMuch);
