@@ -589,6 +589,24 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
     );
     expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
   });
+
+  it('restores only the quantity actually deducted by an offline sale', async () => {
+    const h = harness({ id: 301, delta: -1, stockLocationId: null }, undefined, { status: 'prepared', workspaceId: 9 });
+    h.saleRepo.findOne.mockResolvedValue({ id: 77, sellerId: 1, status: 'completed', clientSaleId: 'offline-1', soldAt: new Date(), items: [{ productId: 10, quantity: 3 }] });
+    await h.service.voidSale(1, 77, 'offline oversell correction', 5);
+    expect(h.inventory.adjustStock).toHaveBeenCalledWith(
+      10, 1, InventoryMovementReason.ADJUSTMENT,
+      expect.objectContaining({ referenceType: 'sale', referenceId: 77, userId: 5 }),
+    );
+  });
+
+  it('does not create stock when an offline sale recorded no stock deduction', async () => {
+    const h = harness(null, undefined, { status: 'prepared', workspaceId: 9 });
+    h.saleRepo.findOne.mockResolvedValue({ id: 77, sellerId: 1, status: 'completed', clientSaleId: 'offline-2', soldAt: new Date(), items: [{ productId: 10, quantity: 3 }] });
+    await h.service.voidSale(1, 77, 'offline no-stock correction', 5);
+    expect(h.inventory.adjustStock).not.toHaveBeenCalled();
+    expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
+  });
 });
 
 
