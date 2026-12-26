@@ -436,41 +436,56 @@ export class SalesService {
   // same as the rest of this manual-sale flow: Kentexa records that money
   // changed hands, it never held or moved it electronically.
   async recordCodBalancePayment(sellerId: number, saleId: number, scope?: SellerScope): Promise<Sale> {
-    const sale = await this.saleRepo.findOne({ where: { id: saleId, sellerId, ...this.saleWs(scope) } });
-    if (!sale) throw new NotFoundException('Sale not found');
-    if (!sale.isCod) {
-      // A credit sale ("Deni", POS part 1) is collected the same way.
-      const [extra] = (await this.isPosReady())
-        ? await this.dataSource.query(`SELECT "creditSale" FROM public.sale WHERE id = $1`, [sale.id]) : [];
-      if (!extra?.creditSale) throw new BadRequestException('This sale is not a COD sale');
-    }
-    if (Number(sale.balanceDue) <= 0) {
-      throw new BadRequestException('No balance is due on this sale');
-    }
-
-    // A shipped COD sale: the order on its parcel moves with it. An Agent or office carrying
-    // it collects the cash at the door instead, so the till must not take it too.
-    const [linked] = await this.dataSource.query(
-      `SELECT o.id, o."codBalanceCollected", o."paymentMethod"::text AS "paymentMethod",
-              (p."superAgentId" IS NOT NULL OR p."destinationSuperAgentId" IS NOT NULL) AS "officeHandles"
-         FROM public.parcel p JOIN public."order" o ON o.id = p."orderId"
-        WHERE p."saleId" = $1 AND o.source::text = 'seller_shipment' AND o.status::text <> 'cancelled'
-        ORDER BY p.id DESC LIMIT 1`, [sale.id]);
-    const linkedOpen = linked && linked.paymentMethod === 'cod' && !linked.codBalanceCollected;
-    if (linkedOpen && (linked.officeHandles || await agentHoldsDelivery(this.dataSource.manager, Number(linked.id)))) {
-      throw new BadRequestException('Mzigo huu unapelekwa na KenteXa: wakala au ofisi atapokea pesa kwa mteja.');
-    }
-
-    sale.amountPaid = sale.total;
-    sale.balanceDue = 0;
+    // Lock the sale before reading its balance. Two tills/requests must not
+    // both collect the same outstanding amount, and a concurrent void must
+    // not race a balance settlement.
     const updated = await this.dataSource.transaction(async (em) => {
+      const [locked] = queryRows(await em.query(
+        `SELECT id,status::text AS status FROM public.sale
+          WHERE id=$1::int AND "sellerId"=$2::int FOR UPDATE`,
+        [saleId, sellerId],
+      ));
+      if (!locked) throw new NotFoundException('Sale not found');
+
+      const sale = await em.getRepository(Sale).findOne({
+        where: { id: saleId, sellerId, ...this.saleWs(scope) },
+      });
+      if (!sale) throw new NotFoundException('Sale not found');
+      if (sale.status !== SaleStatus.COMPLETED) {
+        throw new BadRequestException('Only a completed sale can receive a balance payment');
+      }
+      if (!sale.isCod) {
+        // A credit sale ("Deni", POS part 1) is collected the same way.
+        const [extra] = (await this.isPosReady())
+          ? queryRows(await em.query(`SELECT "creditSale" FROM public.sale WHERE id = $1`, [sale.id])) : [];
+        if (!extra?.creditSale) throw new BadRequestException('This sale is not a COD sale');
+      }
+      if (Number(sale.balanceDue) <= 0) {
+        throw new BadRequestException('No balance is due on this sale');
+      }
+
+      // A shipped COD sale: the order on its parcel moves with it. An Agent or office carrying
+      // it collects the cash at the door instead, so the till must not take it too.
+      const [linked] = queryRows(await em.query(
+        `SELECT o.id, o."codBalanceCollected", o."paymentMethod"::text AS "paymentMethod",
+                (p."superAgentId" IS NOT NULL OR p."destinationSuperAgentId" IS NOT NULL) AS "officeHandles"
+           FROM public.parcel p JOIN public."order" o ON o.id = p."orderId"
+          WHERE p."saleId" = $1 AND o.source::text = 'seller_shipment' AND o.status::text <> 'cancelled'
+          ORDER BY p.id DESC LIMIT 1`, [sale.id]));
+      const linkedOpen = linked && linked.paymentMethod === 'cod' && !linked.codBalanceCollected;
+      if (linkedOpen && (linked.officeHandles || await agentHoldsDelivery(em, Number(linked.id)))) {
+        throw new BadRequestException('Mzigo huu unapelekwa na KenteXa: wakala au ofisi atapokea pesa kwa mteja.');
+      }
+
+      sale.amountPaid = sale.total;
+      sale.balanceDue = 0;
       const saved = await em.getRepository(Sale).save(sale);
       if (linkedOpen) await recordSellerCodReceived(em, Number(linked.id));
       return saved;
     });
 
     if (updated.customerPhone) {
-      const message = `KenteXa: Asante! Salio la TZS ${Number(sale.total).toLocaleString()} kwa risiti ${updated.receiptNumber} limekamilika.`;
+      const message = `KenteXa: Asante! Salio la TZS ${Number(updated.total).toLocaleString()} kwa risiti ${updated.receiptNumber} limekamilika.`;
       this.smsService
         .sendSms(updated.customerPhone, message)
         .catch((e) => console.error('COD balance-paid SMS failed (non-critical):', e.message));
