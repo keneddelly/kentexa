@@ -184,6 +184,39 @@ suite('POS Gate D online fulfilment stock deduction: real PostgreSQL', () => {
     expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(0);
   });
 
+  it('floors an offline POS oversell at the selected location and records only actual stock movement', async () => {
+    const { productId, otherLocationId } = await fixture(10, [6,4]);
+    const result = await ds.transaction((manager) => inventory.adjustStockAtLocationWithMovement(
+      productId, -7, InventoryMovementReason.LOCAL_POS, otherLocationId, 10,
+      { referenceType: 'sale', referenceId: 9103, userId: 2, manager,
+        allowAnyActiveLocation: true, floorAtZero: true },
+    ));
+    expect(result.movement).toMatchObject({
+      delta: -4, stockLocationId: otherLocationId, locationBalanceAfter: 0, balanceAfter: 6,
+    });
+    expect(result.movement.note).toMatch(/Imeuzwa nje ya mtandao: 3/);
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(6);
+    expect((await ds.query(
+      'SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 AND "stockLocationId"=$2',
+      [productId, otherLocationId],
+    ))[0].quantity).toBe(0);
+  });
+
+  it('records zero actual deduction when an offline sale finds the selected location empty', async () => {
+    const { productId, otherLocationId } = await fixture(6, [6,0]);
+    const result = await ds.transaction((manager) => inventory.adjustStockAtLocationWithMovement(
+      productId, -3, InventoryMovementReason.LOCAL_POS, otherLocationId, 10,
+      { referenceType: 'sale', referenceId: 9104, userId: 2, manager,
+        allowAnyActiveLocation: true, floorAtZero: true },
+    ));
+    expect(result.movement).toMatchObject({
+      delta: 0, stockLocationId: otherLocationId, locationBalanceAfter: 0, balanceAfter: 6,
+    });
+    expect(result.movement.note).toMatch(/Imeuzwa nje ya mtandao: 3/);
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(6);
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(1);
+  });
+
   it('rolls back a POS sale location deduction and movement when a later sale item fails', async () => {
     const { productId, locationId } = await fixture(10, [6,4]);
     await expect(ds.transaction(async (manager) => {
