@@ -192,13 +192,17 @@ suite('POS Gate D online fulfilment stock deduction: real PostgreSQL', () => {
         allowAnyActiveLocation: true, allowOfflineFloorAtZero: true },
     ));
     expect(result.movement).toMatchObject({
-      delta: -4, referenceType: 'sale', referenceId: 9103,
-      stockLocationId: otherLocationId, locationBalanceAfter: 0, balanceAfter: 6,
-      note: 'Imeuzwa bila mtandao: 1 zaidi ya idadi iliyokuwa imeandikwa katika eneo hili.',
+      delta: -5, referenceType: 'sale', referenceId: 9103,
+      stockLocationId: otherLocationId, locationBalanceAfter: 0, balanceAfter: 5,
+      note: 'Imeuzwa bila mtandao: eneo limekosa 1; upungufu wa jumla ya bidhaa 0. Hesabu ya eneo inahitaji uhakiki wa kimwili.',
     });
-    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(6);
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(5);
     const balances = await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 ORDER BY "stockLocationId"', [productId]);
     expect(balances.map((x: any) => Number(x.quantity))).toEqual([6,0]);
+    await expect(ds.transaction((manager) => inventory.adjustStockAtLocationWithMovement(
+      productId, -1, InventoryMovementReason.LOCAL_POS, otherLocationId, 10,
+      { referenceType: 'sale', referenceId: 9104, userId: 2, manager, allowAnyActiveLocation: true },
+    ))).rejects.toThrow(/not reconciled/);
     expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(1);
   });
 
