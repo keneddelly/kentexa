@@ -24,7 +24,7 @@ describe('SalesService — Cash on Delivery', () => {
       getRepository: (entity: any) => {
         if (entity.name === 'Product') return { findOne: jest.fn(async () => product) };
         if (entity.name === 'Sale') return saleRepo;
-        if (entity.name === 'SaleItem') return { create: jest.fn((x) => x), update: saleItemUpdate };
+        if (entity.name === 'SaleItem') return { create: jest.fn((x) => x), update: jest.fn(async () => ({ affected: 1 })) };
         return {};
       },
     };
@@ -190,7 +190,7 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
       getRepository: (entity: any) => {
         if (entity.name === 'Product') return { findOne: jest.fn(async () => product) };
         if (entity.name === 'Sale') return saleRepo;
-        if (entity.name === 'SaleItem') return { create: jest.fn((x) => x), update: jest.fn(async () => ({ affected: 1 })) };
+        if (entity.name === 'SaleItem') return { create: jest.fn((x) => x), update: saleItemUpdate };
         return {};
       },
       query: managerQuery,
