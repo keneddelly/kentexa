@@ -384,7 +384,7 @@ describe('POS stock and debts', () => {
     })).rejects.toThrow('Chagua njia sahihi ya malipo.');
     await expect(service.paySupplier(7, 19, {
       amount: 100, supplierId: 'not-an-id', method: 'cash',
-    })).rejects.toThrow('Msambazaji huyu hayupo.');
+    })).rejects.toThrow('Msambazaji hapatikani.');
     await expect(service.paySupplier(7, 19, {
       amount: 100, supplierId: 8, method: 'unknown',
     })).rejects.toThrow('Chagua njia sahihi ya malipo.');
