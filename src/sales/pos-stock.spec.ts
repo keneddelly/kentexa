@@ -453,6 +453,42 @@ describe('POS stock and debts', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it('replays a completed customer debt payment operation without creating another payment', async () => {
+    const managerQuery = jest.fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 91, payloadHash: 'wrong-is-not-used', result: { paid: 300, left: 700 } }]);
+    const service = new PosStockService({ query: jest.fn() } as any, {} as any);
+    const result = await (service as any).beginDebtPaymentOperation(
+      { query: managerQuery }, 7, 19, 42, 'customer',
+      { operationKey: '11111111-1111-4111-8111-111111111111' }, 'p:712345678', 300, 'cash',
+    );
+    expect(result.replay).toEqual({ paid: 300, left: 700 });
+    expect(managerQuery.mock.calls[0][0]).toContain('pg_advisory_xact_lock');
+    expect(managerQuery.mock.calls[1][0]).toContain('FOR UPDATE');
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_debt_payment_operation'))).toBe(false);
+  });
+
+  it('rejects reuse of a debt payment operation key with a different payload', async () => {
+    const managerQuery = jest.fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 91, payloadHash: '0'.repeat(64), result: { paid: 300, left: 700 } }]);
+    const service = new PosStockService({ query: jest.fn() } as any, {} as any);
+    await expect((service as any).beginDebtPaymentOperation(
+      { query: managerQuery }, 7, 19, 42, 'supplier',
+      { operationKey: '11111111-1111-4111-8111-111111111111' }, 8, 300, 'cash',
+    )).rejects.toThrow('Kitambulisho hiki tayari kimetumika kwa malipo tofauti.');
+  });
+
+  it('rejects malformed debt payment operation keys before database writes', async () => {
+    const managerQuery = jest.fn();
+    const service = new PosStockService({ query: jest.fn() } as any, {} as any);
+    await expect((service as any).beginDebtPaymentOperation(
+      { query: managerQuery }, 7, 19, 42, 'customer',
+      { operationKey: 'not-a-uuid' }, 'p:712345678', 300, 'cash',
+    )).rejects.toThrow('Kitambulisho cha muamala si sahihi.');
+    expect(managerQuery).not.toHaveBeenCalled();
+  });
+
   it('every query parameter carries its type', () => {
     for (const f of ['pos-stock.service.ts', 'pos-day.service.ts']) {
       const src = readFileSync(join(__dirname, f), 'utf8');
