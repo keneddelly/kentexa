@@ -28,6 +28,22 @@ const day = (d) => (d ? new Date(d).toLocaleDateString('sw-TZ', { day: 'numeric'
 /** The shop's polite reminder: its name and the amount only. */
 export const reminderText = (shopName, customerName, owed) =>
   `Habari ${String(customerName || '').split(' ')[0] || ''}, ${shopName || 'duka letu'} linakukumbusha deni la ${tzs(owed)}. Asante kwa kununua kwetu.`.replace(/\s+,/, ',');
+const debtOperationStorageKey = (kind, target, amount, method) =>
+  `kentexa:pos-debt-operation:v1:${kind}:${encodeURIComponent(String(target))}:${amount}:${method}`;
+const createDebtOperationKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID() :
+  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3) | 8).toString(16); }));
+const getDebtOperationKey = (storageKey) => {
+  try {
+    const existing = window.sessionStorage?.getItem(storageKey);
+    if (existing && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(existing)) return existing;
+    const created = createDebtOperationKey();
+    window.sessionStorage?.setItem(storageKey, created);
+    return created;
+  } catch { return createDebtOperationKey(); }
+};
+const clearDebtOperationKey = (storageKey) => {
+  try { window.sessionStorage?.removeItem(storageKey); } catch { /* storage may be unavailable */ }
+};
 export const waPhone = (phone) => {
   let d = digits(phone);
   if (d.startsWith('0')) d = `255${d.slice(1)}`;
@@ -54,12 +70,15 @@ export default function PosDebts({ onClose, shopName, cashierUserId }) {
     setBusy(true); setError(''); setDone('');
     try {
       const who = cashierUserId ? { cashierUserId } : {};
-      const key = operationKey || (window.crypto?.randomUUID ? window.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3) | 8).toString(16); }));
+      const numericAmount = Number(digits(amount));
+      const targetKey = kind === 'customer' ? target.key : target.id;
+      const storageKey = debtOperationStorageKey(kind, targetKey, numericAmount, method);
+      const key = operationKey || getDebtOperationKey(storageKey);
       if (!operationKey) setOperationKey(key);
-      const body = kind === 'customer' ? { customerKey: target.key, amount: Number(digits(amount)), method, operationKey: key, ...who } : { supplierId: target.id, amount: Number(digits(amount)), method, operationKey: key, ...who };
+      const body = kind === 'customer' ? { customerKey: target.key, amount: numericAmount, method, operationKey: key, ...who } : { supplierId: target.id, amount: numericAmount, method, operationKey: key, ...who };
       const r = await api.post(`/sales/pos/debts/${kind}`, body);
       setDone(`Malipo ya ${tzs(r?.data?.paid)} yamepokelewa.${r?.data?.left > 0 ? ` Limebaki ${tzs(r.data.left)}.` : ' Deni limekwisha.'}`);
-      setOpen(null); setAmount(''); setOperationKey(''); load();
+      clearDebtOperationKey(storageKey); setOpen(null); setAmount(''); setOperationKey(''); load();
     } catch (e) { setError(e?.response?.data?.message || 'Imeshindikana. Jaribu tena.'); } finally { setBusy(false); }
   };
 
