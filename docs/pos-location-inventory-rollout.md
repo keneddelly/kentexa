@@ -172,3 +172,7 @@ This table is not yet written by order creation or cancellation. No historical r
 - No backfill or splitting of existing `Product.stock`.
 - No changes to marketplace checkout, order/payment lifecycle, POS sale behavior, or inventory mutation paths.
 - No automatic outlet creation for legacy sellers.
+
+### Return detail API contract
+
+Reverse-carrier assignments are returned as the camel-case `reverseAssignments` JSON property. SQL aliases must remain quoted so PostgreSQL does not lowercase this API field.
