@@ -1,5 +1,5 @@
 import { PosDayService } from './pos-day.service';
-import { saleCashForShift } from './pos-day';
+import { saleCashForShift, sumByMethod } from './pos-day';
 
 describe('PosDayService historical cost reporting', () => {
   function harness(itemCount: number, knownCostCount: number, profit: number) {
@@ -17,6 +17,18 @@ describe('PosDayService historical cost reporting', () => {
     });
     return { service: new PosDayService({ query } as any), query };
   }
+
+  it('reports later customer debt collections by tender while keeping the remaining debt visible', () => {
+    const sale = {
+      total: 500, paymentMethod: 'mpesa', amountPaid: 320, changeDue: 0, balanceDue: 180,
+      payments: [
+        { method: 'mpesa', amount: 200, reference: 'MPESA-1' },
+        { method: 'cash', amount: 120, reference: null, kind: 'balance_collection' },
+      ],
+    };
+    expect(sumByMethod([sale])).toEqual({ mpesa: 200, cash: 120, deni: 180 });
+    expect(saleCashForShift(sale)).toBe(0);
+  });
 
   it('counts balance collection cash once through the debt ledger, not twice through sale cash', () => {
     const sale = {
