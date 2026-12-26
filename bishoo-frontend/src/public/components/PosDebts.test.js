@@ -20,6 +20,6 @@ test('Madeni: customers who owe, Pokea malipo, reminder by the shop\'s own Whats
   expect(screen.getByText('Mkumbushe (WhatsApp)').closest('a').getAttribute('href')).toContain('https://wa.me/255712345678?text=');
   fireEvent.change(screen.getByLabelText('Kiasi kilicholipwa'), { target: { value: '4000' } });
   await act(async () => { fireEvent.click(screen.getByTestId('debt-pay-customer')); });
-  expect(api.post).toHaveBeenCalledWith('/sales/pos/debts/customer', { customerKey: 'p:712345678', amount: 4000, method: 'cash' });
+  expect(api.post).toHaveBeenCalledWith('/sales/pos/debts/customer', expect.objectContaining({ customerKey: 'p:712345678', amount: 4000, method: 'cash', operationKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }));
   expect(screen.getByRole('status')).toHaveTextContent('Limebaki TZS 8,000');
 });
