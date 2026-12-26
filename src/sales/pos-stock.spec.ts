@@ -178,7 +178,7 @@ describe('POS stock and debts', () => {
 
   it('rejects debt collection when the customer has no phone or usable name', async () => {
     const transaction = jest.fn();
-    const service = new PosStockService({ query: jest.fn(), transaction } as any, {} as any);
+    const service = new PosStockService({ query: jest.fn(async () => [{ ok: true }]), transaction } as any, {} as any);
     await expect(service.payCustomer(7, 19, { amount: 100, customerKey: 'n:' }))
       .rejects.toThrow('A customer phone number or name is required to identify this debt.');
     await expect(service.payCustomer(7, 19, { amount: 100, customerKey: '' }))
