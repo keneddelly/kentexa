@@ -859,7 +859,11 @@ export class SalesService {
       // aggregate reversal for those pre-allocation records.
       const quantitiesByProduct = new Map<number, number>();
       for (const item of sale.items) {
-        if (item.deductionMovementId || !item.productId) continue;
+        // A non-null stockDeductedQuantity is the immutable allocation snapshot.
+        // Zero means this sale item deducted nothing; do not treat it as a legacy
+        // row and restore the full sold quantity. NULL is reserved for older rows
+        // (or the pre-movement compatibility path) that need aggregate reversal.
+        if (item.deductionMovementId || item.stockDeductedQuantity != null || !item.productId) continue;
         quantitiesByProduct.set(
           item.productId,
           (quantitiesByProduct.get(item.productId) || 0) + Number(item.quantity),
