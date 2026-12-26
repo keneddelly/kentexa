@@ -671,14 +671,87 @@ export class SalesService {
         throw new BadRequestException('Only a completed sale can be voided');
       }
 
-      // Aggregate duplicate product lines before reversing stock. A basket may
-      // contain the same product on multiple lines; each line created its own
-      // negative movement, so selecting only the first movement is unsafe.
+      // New rows reverse by their immutable per-item movement reference. This
+      // preserves duplicate-product line identity and records the exact reversal
+      // movement against the originating sale item. Older rows continue through
+      // the aggregate compatibility path below.
+      for (const item of sale.items) {
+        if (!item.productId || !item.deductionMovementId) continue;
+        const [original] = await manager.query(
+          `SELECT id, "productId", delta, "stockLocationId"
+             FROM public.inventory_movement
+            WHERE id=$1::int AND "productId"=$2::int
+              AND "referenceType"='sale' AND "referenceId"=$3::int
+            FOR UPDATE`,
+          [item.deductionMovementId, item.productId, sale.id],
+        );
+        if (!original || Number(original.delta) > 0 ||
+            Number(item.stockDeductedQuantity ?? 0) !== Math.abs(Number(original.delta))) {
+          throw new BadRequestException(
+            'Cannot void this sale safely: a sale-item stock allocation is missing or inconsistent.',
+          );
+        }
+        const deductedQuantity = Math.abs(Number(original.delta));
+        if (deductedQuantity === 0) continue;
+        let reversalMovementId: number | null = null;
+        if (original.stockLocationId != null) {
+          const [configuration] = await manager.query(
+            `SELECT status, "workspaceId" AS "workspaceId"
+               FROM public.pos_product_stock_configuration
+              WHERE "productId"=$1::int FOR UPDATE`,
+            [item.productId],
+          );
+          if (configuration?.status !== 'active' ||
+              Number(item.stockLocationId) !== Number(original.stockLocationId) ||
+              typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
+            throw new BadRequestException(
+              'Cannot void this location-managed sale safely: its original stock location is unavailable.',
+            );
+          }
+          const reversal = await this.inventory.adjustStockAtLocationWithMovement(
+            item.productId,
+            deductedQuantity,
+            InventoryMovementReason.ADJUSTMENT,
+            Number(original.stockLocationId),
+            Number(configuration.workspaceId),
+            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager, allowAnyActiveLocation: true },
+          );
+          reversalMovementId = Number(reversal.movement?.id) || null;
+        } else if (typeof this.inventory.adjustStockWithMovement === 'function') {
+          const reversal = await this.inventory.adjustStockWithMovement(
+            item.productId,
+            deductedQuantity,
+            InventoryMovementReason.ADJUSTMENT,
+            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+          );
+          reversalMovementId = Number(reversal.movement?.id) || null;
+        } else {
+          await this.inventory.adjustStock(
+            item.productId,
+            deductedQuantity,
+            InventoryMovementReason.ADJUSTMENT,
+            { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
+          );
+        }
+        if (reversalMovementId) {
+          await manager.query(
+            `UPDATE public.sale_item
+                SET "reversalMovementId"=$2::int, "stockReversedAt"=now()
+              WHERE id=$1::int AND "reversalMovementId" IS NULL`,
+            [item.id, reversalMovementId],
+          );
+        }
+      }
+
+      // Aggregate only legacy rows without a per-item deduction reference.
+      // A basket may contain duplicate product lines, so keep the historical
+      // aggregate reversal for those pre-allocation records.
       const quantitiesByProduct = new Map<number, number>();
       for (const item of sale.items) {
+        if (item.deductionMovementId || !item.productId) continue;
         quantitiesByProduct.set(
-          item.productId!,
-          (quantitiesByProduct.get(item.productId!) || 0) + Number(item.quantity),
+          item.productId,
+          (quantitiesByProduct.get(item.productId) || 0) + Number(item.quantity),
         );
       }
 
