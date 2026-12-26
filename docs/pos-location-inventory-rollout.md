@@ -176,3 +176,5 @@ This table is not yet written by order creation or cancellation. No historical r
 ### Return detail API contract
 
 Reverse-carrier assignments are returned as the camel-case `reverseAssignments` JSON property. SQL aliases must remain quoted so PostgreSQL does not lowercase this API field.
+
+The receiving and count/transfer PostgreSQL fixtures must import the renamed `1800006500000-AddPosLocationBootstrap` migration before applying their Gate C migrations.
