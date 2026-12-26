@@ -21,6 +21,10 @@ on:
   pull_request:
     branches:
       - worktree-service-provider-profiles
+      # POS stack integration branch: validate stacked POS PRs before they
+      # are promoted into the production deployment branch. This does not
+      # deploy or run production migrations.
+      - feature/pos-location-online-fulfilment
   push:
     branches:
       - worktree-service-provider-profiles
