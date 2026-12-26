@@ -762,3 +762,43 @@ describe('POS split payment normalization', () => {
     }
   });
 });
+
+
+describe('SalesService — offline sale replay workspace isolation', () => {
+  it('does not find or return a replay from another workspace', async () => {
+    const query = jest.fn(async () => []);
+    const findOne = jest.fn();
+    const service: any = Object.assign(Object.create(SalesService.prototype), {
+      dataSource: { query },
+      saleRepo: { findOne },
+      saleWs: () => ({ workspaceId: 42 }),
+    });
+
+    await expect(service.findClientSale(7, '11111111-1111-4111-8111-111111111111', {
+      workspaceId: 42,
+    })).resolves.toBeNull();
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('"workspaceId" IS NOT DISTINCT FROM $3::int'),
+      [7, '11111111-1111-4111-8111-111111111111', 42],
+    );
+    expect(findOne).not.toHaveBeenCalled();
+  });
+
+  it('loads a replay through the same workspace partition used by sale reads', async () => {
+    const query = jest.fn(async () => [{ id: 91 }]);
+    const findOne = jest.fn(async () => ({ id: 91 }));
+    const partition = { workspaceId: 42 };
+    const service: any = Object.assign(Object.create(SalesService.prototype), {
+      dataSource: { query },
+      saleRepo: { findOne },
+      saleWs: () => partition,
+    });
+
+    await expect(service.findClientSale(7, '11111111-1111-4111-8111-111111111111', {
+      workspaceId: 42,
+    })).resolves.toEqual({ id: 91 });
+
+    expect(findOne).toHaveBeenCalledWith({ where: { id: 91, workspaceId: 42 } });
+  });
+});
