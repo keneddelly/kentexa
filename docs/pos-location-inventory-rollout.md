@@ -155,3 +155,7 @@ This table is not yet written by order creation or cancellation. No historical r
 ### Migration ordering across the stacked return and POS gates
 
 The reverse-carrier assignment migration uses timestamp `1800006000000`. The POS location-bootstrap migration therefore uses the distinct timestamp `1800006500000`, followed by location receiving at `1800007000000` and counts/transfers at `1800008000000`. Keep these migration timestamps unique across stacked branches; the production startup bound must include the highest migration in the release cohort.
+
+### Return detail API contract
+
+Reverse-carrier assignments are returned as the camel-case `reverseAssignments` JSON property. SQL aliases must remain quoted so PostgreSQL does not lowercase this API field.
