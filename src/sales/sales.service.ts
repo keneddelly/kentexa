@@ -360,7 +360,6 @@ export class SalesService {
               userId: cashierId,
               manager,
               allowAnyActiveLocation: true,
-              allowOfflineFloorAtZero: offline,
             } as any,
           );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
