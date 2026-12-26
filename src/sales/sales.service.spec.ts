@@ -956,7 +956,7 @@ describe('SalesService — offline sale replay workspace isolation', () => {
 
     await expect(service.findClientSale(7, '11111111-1111-4111-8111-111111111111', {
       workspaceId: 42,
-    })).resolves.toEqual({ id: 91, creditSale: true });
+    })).resolves.toMatchObject({ id: 91, creditSale: true, toShip: false });
 
     expect(findOne).toHaveBeenCalledWith({ where: { id: 91, workspaceId: 42 } });
   });
