@@ -74,7 +74,7 @@ describe('run-migrations-direct — bounded selection', () => {
     const packageJson = require('../../package.json');
     const startProd = String(packageJson.scripts['start:prod']);
     const match = startProd.match(/MIGRATION_RUN_UPTO=\$\{MIGRATION_RUN_UPTO:-(\d+)\}/);
-    expect(match?.[1]).toBe('1800004000000');
+    expect(match?.[1]).toBe('1800018000000');
 
     const migrations = [
       new AddPosStockAllocations1799270000000(),
