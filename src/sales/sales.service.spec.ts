@@ -756,6 +756,20 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
     expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
   });
 
+  it('does not restore sold quantity when a new immutable allocation records zero stock deducted', async () => {
+    const h = harness(null, undefined, { status: 'prepared', workspaceId: 9 });
+    h.saleRepo.findOne.mockResolvedValue({
+      id: 77, sellerId: 1, status: 'completed', clientSaleId: 'offline-zero-allocation',
+      soldAt: new Date(),
+      items: [{ id: 501, productId: 10, quantity: 3, stockMode: 'legacy_shared',
+        deductionMovementId: null, stockDeductedQuantity: 0 }],
+    });
+    await h.service.voidSale(1, 77, 'zero allocation correction', 5);
+    expect(h.inventory.adjustStock).not.toHaveBeenCalled();
+    expect(h.inventory.adjustStockAtLocationWithMovement).not.toHaveBeenCalled();
+    expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
+  });
+
   it('reverses each duplicate-product sale line by its own immutable movement and persists each reversal', async () => {
     const items = [
       { id: 501, productId: 10, quantity: 2, stockLocationId: 12, deductionMovementId: 301, stockDeductedQuantity: 2 },
