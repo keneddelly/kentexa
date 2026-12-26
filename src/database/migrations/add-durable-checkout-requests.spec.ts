@@ -41,7 +41,7 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(executed.some((sql) => /UPDATE\s+public\."order"/i.test(sql))).toBe(false);
   });
 
-  it('production startup bound includes checkout, return and reverse-carrier migrations', () => {
+  it('production startup bound includes immutable POS sale-item allocations', () => {
     const packageJson = require('../../../package.json');
     const startProd = String(packageJson.scripts['start:prod']);
     const bound = startProd.match(/MIGRATION_RUN_UPTO:-(\d+)/)?.[1];
@@ -86,7 +86,8 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(() => guard.assertMinimumMigrationBound('1800010000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(() => guard.assertMinimumMigrationBound('1800011000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(() => guard.assertMinimumMigrationBound('1800012000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800013000000')).toBe(1800013000000);
+    expect(() => guard.assertMinimumMigrationBound('1800013000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(guard.assertMinimumMigrationBound('1800015000000')).toBe(1800015000000);
   });
 
   it('blocks destructive rollback of checkout history', async () => {
