@@ -7,6 +7,7 @@ import { ConfigurePosOnlineFulfilmentLocation1800009000000 } from './18000090000
 import { AddPosStockAllocations1799270000000 } from './1799270000000-AddPosStockAllocations';
 import { AddSaleItemCostPriceSnapshot1800011000000 } from './1800011000000-AddSaleItemCostPriceSnapshot';
 import { AddOrderCostPriceSnapshot1800012000000 } from './1800012000000-AddOrderCostPriceSnapshot';
+import { AddPosLocationStockActivation1800013000000 } from './1800013000000-AddPosLocationStockActivation';
 import { migrationTimestamp, selectMigrations } from '../run-migrations-direct';
 
 describe('AddDurableCheckoutRequests1800004000000', () => {
