@@ -125,7 +125,18 @@ export class SalesService {
     }
 
     // POS part 1: offline id, split payment, credit ("Deni"), the real time of an offline sale.
-    const clientSaleId = typeof dto.clientSaleId === 'string' && CLIENT_SALE_ID.test(dto.clientSaleId) ? dto.clientSaleId.toLowerCase() : null;
+    const clientSaleIdProvided = dto.clientSaleId != null && String(dto.clientSaleId).trim() !== '';
+    if (clientSaleIdProvided &&
+        (typeof dto.clientSaleId !== 'string' || !CLIENT_SALE_ID.test(dto.clientSaleId))) {
+      throw new BadRequestException('Kitambulisho cha mauzo ya POS si sahihi.');
+    }
+    const clientSaleId = clientSaleIdProvided ? dto.clientSaleId!.toLowerCase() : null;
+    if (dto.soldAt && !clientSaleId) {
+      throw new BadRequestException('Mauzo ya nje ya mtandao yanahitaji kitambulisho cha kipekee cha POS.');
+    }
+    if ((clientSaleId || dto.soldAt) && dto.channel !== SaleChannel.LOCAL_POS) {
+      throw new BadRequestException('Kitambulisho na muda wa mauzo ya POS vinatumika kwa mauzo ya POS pekee.');
+    }
     const payments = normalizePayments(dto.payments);
     const credit = !!dto.credit;
     let soldAt: Date | null = null;
