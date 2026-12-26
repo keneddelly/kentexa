@@ -415,11 +415,11 @@ export class PosStockService {
     return map;
   }
 
-  private async supplierId(sellerId: number, scope: SellerScope | undefined, name: unknown, phone: unknown): Promise<number | null> {
+  private async supplierId(sellerId: number, scope: SellerScope | undefined, name: unknown, phone: unknown, manager?: any): Promise<number | null> {
     const n = String(name ?? '').trim().slice(0, 120);
     if (!n) return null;
     const ph = digits(phone).slice(0, 30) || null;
-    const [row] = await this.db.query(`
+    const [row] = await (manager ?? this.db).query(`
       INSERT INTO public.pos_supplier ("sellerId", "workspaceId", name, phone) VALUES ($1::int, $2::int, $3::varchar, $4::varchar)
       ON CONFLICT ("sellerId", lower(name)) DO UPDATE SET phone = COALESCE(EXCLUDED.phone, public.pos_supplier.phone)
       RETURNING id`, [sellerId, scope?.workspaceId ?? null, n, ph]);
@@ -991,20 +991,30 @@ export class PosStockService {
       throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
     const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))], scope);
-    const supplierId = await this.supplierId(sellerId, scope, body?.supplierName, body?.supplierPhone);
-    const unpaid = !!body?.unpaid && supplierId != null;
+    const unpaidRequested = !!body?.unpaid;
     const note = typeof body?.note === 'string' && body.note.trim() ? body.note.trim().slice(0, 200) : null;
-    for (const i of items) {
-      await this.inventory.adjustStock(i.productId, i.qty, InventoryMovementReason.PURCHASE, { userId, note: note || 'Pokea mzigo (POS)' });
-      if (i.unitCost > 0) await this.db.query(`UPDATE public.product SET "costPrice" = $2::numeric WHERE id = $1::int`, [i.productId, i.unitCost]);
-    }
     const total = items.reduce((s: number, i: any) => s + i.qty * i.unitCost, 0);
     const lines = items.map((i: any) => ({ ...i, name: own.get(i.productId)?.name ?? null }));
-    const [row] = await this.db.query(`
-      INSERT INTO public.pos_stock_receipt ("sellerId", "workspaceId", "supplierId", items, total, unpaid, note, "createdByUserId")
-      VALUES ($1::int, $2::int, $3::int, $4::jsonb, $5::numeric, $6::boolean, $7::varchar, $8::int) RETURNING id`,
-      [sellerId, scope?.workspaceId ?? null, supplierId, JSON.stringify(lines), total, unpaid, note, userId]);
-    return { id: Number(row.id), total, unpaid, items: lines.length };
+    // Receipt, supplier, product costs, stock rows and movement audit must
+    // commit together. A failed line must never leave a partial receipt.
+    return this.db.transaction(async (manager) => {
+      const supplierId = await this.supplierId(sellerId, scope, body?.supplierName, body?.supplierPhone, manager);
+      const unpaid = unpaidRequested && supplierId != null;
+      for (const i of items) {
+        await this.inventory.adjustStock(i.productId, i.qty, InventoryMovementReason.PURCHASE, {
+          userId, note: note || 'Pokea mzigo (POS)', manager,
+        });
+        if (i.unitCost > 0) await manager.query(
+          `UPDATE public.product SET "costPrice" = $2::numeric WHERE id = $1::int`,
+          [i.productId, i.unitCost],
+        );
+      }
+      const [row] = await manager.query(`
+        INSERT INTO public.pos_stock_receipt ("sellerId", "workspaceId", "supplierId", items, total, unpaid, note, "createdByUserId")
+        VALUES ($1::int, $2::int, $3::int, $4::jsonb, $5::numeric, $6::boolean, $7::varchar, $8::int) RETURNING id`,
+        [sellerId, scope?.workspaceId ?? null, supplierId, JSON.stringify(lines), total, unpaid, note, userId]);
+      return { id: Number(row.id), total, unpaid, items: lines.length };
+    });
   }
 
   async count(sellerId: number, userId: number, body: any, scope?: SellerScope) {
@@ -1012,15 +1022,36 @@ export class PosStockService {
     const reason = String(body?.reason ?? '').trim().slice(0, 150);
     const items = (Array.isArray(body?.items) ? body.items : []).map((i: any) => ({ productId: Number(i?.productId), counted: Math.round(Number(i?.counted)) }));
     if (!items.length) throw new BadRequestException(POS_STOCK_TEXT.noItems);
-    if (items.length > 300 || items.some((i: any) => !Number.isInteger(i.productId) || !(i.counted >= 0) || i.counted > 10_000_000)) throw new BadRequestException(POS_STOCK_TEXT.badItem);
-    const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))], scope);
-    const changes = items.map((i: any) => ({ productId: i.productId, name: own.get(i.productId).name, before: Number(own.get(i.productId).stock), after: i.counted }))
-      .filter((c: any) => c.after !== c.before);
-    if (changes.length && reason.length < 3) throw new BadRequestException(POS_STOCK_TEXT.reasonShort);
-    for (const c of changes) {
-      await this.inventory.adjustStock(c.productId, c.after - c.before, InventoryMovementReason.ADJUSTMENT, { userId, note: `Hesabu stoo: ${reason}` });
+    if (items.length > 300 || items.some((i: any) => !Number.isInteger(i.productId) || !(i.counted >= 0) || i.counted > 10_000_000) ||
+        new Set(items.map((i: any) => i.productId)).size !== items.length) {
+      throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
-    return { changed: changes.length, changes };
+    const ids = items.map((i: any) => i.productId);
+    await this.ownProducts(sellerId, ids, scope);
+    if (reason.length < 3) throw new BadRequestException(POS_STOCK_TEXT.reasonShort);
+    // Lock all counted products and calculate deltas from the locked current
+    // stock, not a stale pre-transaction read. All count adjustments are atomic.
+    return this.db.transaction(async (manager) => {
+      const params: any[] = [sellerId, ids];
+      const workspace = this.ws(scope, 'p', params);
+      const locked = queryRows<any>(await manager.query(
+        `SELECT p.id,p.name,p.stock FROM public.product p
+          WHERE p."sellerId"=$1::int AND p.id=ANY($2::int[])${workspace}
+          ORDER BY p.id FOR UPDATE`,
+        params,
+      ));
+      if (locked.length !== ids.length) throw new BadRequestException(POS_STOCK_TEXT.badItem);
+      const byId = new Map(items.map((item: any) => [item.productId, item.counted]));
+      const changes = locked.map((product: any) => ({
+        productId: Number(product.id), name: product.name, before: Number(product.stock),
+        after: Number(byId.get(Number(product.id))),
+      })).filter((change: any) => change.after !== change.before);
+      for (const change of changes) {
+        await this.inventory.adjustStock(change.productId, change.after - change.before,
+          InventoryMovementReason.ADJUSTMENT, { userId, note: `Hesabu stoo: ${reason}`, manager });
+      }
+      return { changed: changes.length, changes };
+    });
   }
 
   // ── Madeni ────────────────────────────────────────────────────────────
