@@ -184,6 +184,24 @@ suite('POS Gate D online fulfilment stock deduction: real PostgreSQL', () => {
     expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(0);
   });
 
+  it('floors an offline POS sale at zero and records only the reconciled stock deduction', async () => {
+    const { productId, otherLocationId } = await fixture(10, [6,4]);
+    const result = await ds.transaction((manager) => inventory.adjustStockAtLocationWithMovement(
+      productId, -5, InventoryMovementReason.LOCAL_POS, otherLocationId, 10,
+      { referenceType: 'sale', referenceId: 9103, userId: 2, manager,
+        allowAnyActiveLocation: true, allowOfflineFloorAtZero: true },
+    ));
+    expect(result.movement).toMatchObject({
+      delta: -4, referenceType: 'sale', referenceId: 9103,
+      stockLocationId: otherLocationId, locationBalanceAfter: 0, balanceAfter: 6,
+      note: 'Imeuzwa bila mtandao: 1 zaidi ya idadi iliyokuwa imeandikwa katika eneo hili.',
+    });
+    expect((await ds.query('SELECT stock FROM public.product WHERE id=$1', [productId]))[0].stock).toBe(6);
+    const balances = await ds.query('SELECT quantity FROM public.pos_stock_balance WHERE "productId"=$1 ORDER BY "stockLocationId"', [productId]);
+    expect(balances.map((x: any) => Number(x.quantity))).toEqual([6,0]);
+    expect((await ds.query('SELECT count(*)::int AS n FROM public.inventory_movement'))[0].n).toBe(1);
+  });
+
   it('rolls back a POS sale location deduction and movement when a later sale item fails', async () => {
     const { productId, locationId } = await fixture(10, [6,4]);
     await expect(ds.transaction(async (manager) => {
