@@ -371,6 +371,7 @@ export class SalesService {
               userId: cashierId,
               manager,
               allowAnyActiveLocation: true,
+              floorAtZero: offline,
             } as any,
           );
           if (adjustment.soldOut) depletedProductIds.add(item.productId!);
@@ -686,6 +687,7 @@ export class SalesService {
         );
 
         if (configuration?.status === 'active' || hasLocationAwareMovement) {
+          const offlineSale = !!(sale.clientSaleId && sale.soldAt);
           const originalLocations = new Set(
             originalMovements.map((movement: any) => Number(movement.stockLocationId)),
           );
@@ -694,37 +696,43 @@ export class SalesService {
             0,
           );
           const originalLocationId = originalMovements[0]?.stockLocationId;
+          const validOfflinePartial = offlineSale && originalDelta <= 0 && originalDelta >= -totalQuantity;
           if (configuration?.status !== 'active' ||
-              !originalMovements.length ||
-              originalDelta !== -totalQuantity ||
+              (!originalMovements.length && !offlineSale) ||
+              (offlineSale ? !validOfflinePartial : originalDelta !== -totalQuantity) ||
               originalMovements.some((movement: any) =>
                 movement.stockLocationId == null ||
                 !Number.isSafeInteger(Number(movement.stockLocationId)) ||
                 Number(movement.stockLocationId) <= 0) ||
-              originalLocations.size !== 1 ||
-              !Number.isSafeInteger(Number(originalLocationId)) ||
-              Number(originalLocationId) <= 0) {
+              (originalMovements.length > 0 && originalLocations.size !== 1) ||
+              (originalMovements.length > 0 && (!Number.isSafeInteger(Number(originalLocationId)) ||
+                Number(originalLocationId) <= 0))) {
             throw new BadRequestException(
               'Cannot void this location-managed sale safely: its active configuration or original stock-location movement is missing or inconsistent.',
             );
           }
-          if (typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
-            throw new BadRequestException('Location-aware stock reversal is unavailable; sale was not voided.');
+          // Offline sales may exceed the location's recorded stock. Restore only
+          // the quantity actually deducted; a zero-deduction sale restores none.
+          const deductedQuantity = -originalDelta;
+          if (deductedQuantity > 0) {
+            if (typeof this.inventory.adjustStockAtLocationWithMovement !== 'function') {
+              throw new BadRequestException('Location-aware stock reversal is unavailable; sale was not voided.');
+            }
+            await this.inventory.adjustStockAtLocationWithMovement(
+              productId,
+              deductedQuantity,
+              InventoryMovementReason.ADJUSTMENT,
+              Number(originalLocationId),
+              Number(configuration.workspaceId),
+              {
+                referenceType: 'sale',
+                referenceId: sale.id,
+                userId: actorId,
+                manager,
+                allowAnyActiveLocation: true,
+              },
+            );
           }
-          await this.inventory.adjustStockAtLocationWithMovement(
-            productId,
-            totalQuantity,
-            InventoryMovementReason.ADJUSTMENT,
-            Number(originalLocationId),
-            Number(configuration.workspaceId),
-            {
-              referenceType: 'sale',
-              referenceId: sale.id,
-              userId: actorId,
-              manager,
-              allowAnyActiveLocation: true,
-            },
-          );
         } else if (configuration && configuration.status !== 'prepared') {
           throw new BadRequestException(
             'Cannot void this sale while its location-managed stock configuration is suspended.',
