@@ -28,6 +28,7 @@ on:
   push:
     branches:
       - worktree-service-provider-profiles
+      - feature/pos-location-till-sales
   workflow_dispatch:
 
 permissions:
