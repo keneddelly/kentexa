@@ -139,7 +139,13 @@ export async function takeFromCatalog(lines) {
 
 // ── Sales waiting to be sent ──────────────────────────────────────────────
 export async function enqueueSale(entry) {
-  await put('queue', entry.clientSaleId, { status: 'waiting', error: null, ...entry });
+  const clientSaleId = typeof entry?.clientSaleId === 'string' ? entry.clientSaleId.trim().toLowerCase() : '';
+  const bodySaleId = typeof entry?.body?.clientSaleId === 'string' ? entry.body.clientSaleId.trim().toLowerCase() : '';
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientSaleId);
+  if (!isUuid || bodySaleId !== clientSaleId) {
+    throw new Error('POS sale queue entry has an invalid or mismatched sale identifier.');
+  }
+  await put('queue', clientSaleId, { ...entry, clientSaleId, status: 'waiting', error: null });
 }
 export async function listQueue() {
   return (await all('queue')).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
