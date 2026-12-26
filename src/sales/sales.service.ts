@@ -174,7 +174,7 @@ export class SalesService {
       if (existing) return existing;
     }
     if (payments) {
-      dto.amountPaid = Math.round(payments.reduce((s, p) => s + p.amount, 0) * 100) / 100;
+      dto.amountPaid = payments.reduce((sum, payment) => sum + toCents(payment.amount), 0) / 100;
       dto.paymentMethod = [...payments].sort((a, b) => b.amount - a.amount)[0].method as SalePaymentMethod;
     }
     if (credit) {
