@@ -52,16 +52,23 @@ export function normalizePayments(raw: unknown): { method: string; amount: numbe
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > 6) throw new BadRequestException(POS_MESSAGES.badPayments);
   const normalized = raw.map((p: any) => {
     const method = String(p?.method || '');
-    const amount = Math.round(Number(p?.amount) * 100) / 100;
-    if (!PAY_METHODS.includes(method) || !Number.isFinite(amount) || amount <= 0 || amount > MAX_SALE_AMOUNT) {
+    const rawAmount = Number(p?.amount);
+    if (!PAY_METHODS.includes(method) || !Number.isFinite(rawAmount) || rawAmount <= 0 || rawAmount > MAX_SALE_AMOUNT) {
       throw new BadRequestException(POS_MESSAGES.badPayments);
     }
+    const amountCents = toCents(rawAmount);
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > MAX_SALE_AMOUNT * 100) {
+      throw new BadRequestException(POS_MESSAGES.badPayments);
+    }
+    const amount = amountCents / 100;
     const reference = typeof p?.reference === 'string' && p.reference.trim() ? p.reference.trim().slice(0, 60) : null;
     return { method, amount, reference };
   });
-  const total = Math.round(normalized.reduce((sum, part) => sum + part.amount, 0) * 100) / 100;
-  // sale.amountPaid is numeric(12,2); reject overflow before the database write.
-  if (!Number.isFinite(total) || total > MAX_SALE_AMOUNT) throw new BadRequestException(POS_MESSAGES.badPayments);
+  const totalCents = normalized.reduce((sum, part) => sum + toCents(part.amount), 0);
+  // Sum in integer cents so split tenders cannot drift through floating-point addition.
+  if (!Number.isSafeInteger(totalCents) || totalCents > MAX_SALE_AMOUNT * 100) {
+    throw new BadRequestException(POS_MESSAGES.badPayments);
+  }
   return normalized;
 }
 
