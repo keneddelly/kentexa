@@ -193,3 +193,7 @@ Activation is blocked while an order for the product remains non-terminal withou
 ### Migration ordering across the stacked return and POS gates
 
 The reverse-carrier assignment migration uses timestamp `1800006000000`. POS location bootstrap uses the distinct timestamp `1800006500000`, followed by receiving at `1800007000000`, counts/transfers at `1800008000000`, and the checkout/shift/stock-snapshot/activation migrations from `1800009000000` through `1800013000000`. Keep timestamps unique across the stack; production startup must include the highest migration in the release cohort.
+
+### Return detail API contract
+
+Reverse-carrier assignments are returned as the camel-case `reverseAssignments` JSON property. SQL aliases must remain quoted so PostgreSQL does not lowercase this API field.
