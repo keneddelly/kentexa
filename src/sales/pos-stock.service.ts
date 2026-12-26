@@ -993,10 +993,13 @@ export class PosStockService {
   async receive(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
     const items = (Array.isArray(body?.items) ? body.items : []).map((i: any) => ({
-      productId: Number(i?.productId), qty: Math.round(Number(i?.qty)), unitCost: Math.round(Number(i?.unitCost) || 0),
+      productId: Number(i?.productId), qty: Number(i?.qty), unitCost: Number(i?.unitCost ?? 0),
     }));
     if (!items.length) throw new BadRequestException(POS_STOCK_TEXT.noItems);
-    if (items.length > 100 || items.some((i: any) => !Number.isInteger(i.productId) || i.productId <= 0 || !(i.qty > 0) || i.qty > 1_000_000 || i.unitCost < 0)) {
+    if (items.length > 100 || items.some((i: any) =>
+      !Number.isSafeInteger(i.productId) || i.productId <= 0 ||
+      !Number.isSafeInteger(i.qty) || i.qty <= 0 || i.qty > 1_000_000 ||
+      !Number.isSafeInteger(i.unitCost) || i.unitCost < 0 || i.unitCost > 99_999_999)) {
       throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
     const own = await this.ownProducts(sellerId, [...new Set<number>(items.map((i: any) => i.productId))], scope);
@@ -1041,9 +1044,11 @@ export class PosStockService {
   async count(sellerId: number, userId: number, body: any, scope?: SellerScope) {
     await this.need();
     const reason = String(body?.reason ?? '').trim().slice(0, 150);
-    const items = (Array.isArray(body?.items) ? body.items : []).map((i: any) => ({ productId: Number(i?.productId), counted: Math.round(Number(i?.counted)) }));
+    const items = (Array.isArray(body?.items) ? body.items : []).map((i: any) => ({ productId: Number(i?.productId), counted: Number(i?.counted) }));
     if (!items.length) throw new BadRequestException(POS_STOCK_TEXT.noItems);
-    if (items.length > 300 || items.some((i: any) => !Number.isInteger(i.productId) || !(i.counted >= 0) || i.counted > 10_000_000) ||
+    if (items.length > 300 || items.some((i: any) =>
+      !Number.isSafeInteger(i.productId) || i.productId <= 0 ||
+      !Number.isSafeInteger(i.counted) || i.counted < 0 || i.counted > 10_000_000) ||
         new Set(items.map((i: any) => i.productId)).size !== items.length) {
       throw new BadRequestException(POS_STOCK_TEXT.badItem);
     }
