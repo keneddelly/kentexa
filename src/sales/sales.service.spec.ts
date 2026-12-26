@@ -651,6 +651,46 @@ describe('SalesService — Gate E: location-aware POS sale void', () => {
     expect(h.inventory.adjustStock).not.toHaveBeenCalled();
     expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
   });
+
+  it('reverses each duplicate-product sale line by its own immutable movement and persists each reversal', async () => {
+    const items = [
+      { id: 501, productId: 10, quantity: 2, stockLocationId: 12, deductionMovementId: 301, stockDeductedQuantity: 2 },
+      { id: 502, productId: 10, quantity: 3, stockLocationId: 12, deductionMovementId: 302, stockDeductedQuantity: 1 },
+    ];
+    const h = harness([
+      { id: 301, productId: 10, delta: -2, stockLocationId: 12 },
+      { id: 302, productId: 10, delta: -1, stockLocationId: 12 },
+    ], items);
+    h.managerQuery
+      .mockResolvedValueOnce([{ id: 301, productId: 10, delta: -2, stockLocationId: 12 }])
+      .mockResolvedValueOnce([{ status: 'active', workspaceId: 9 }])
+      .mockResolvedValueOnce([{ id: 302, productId: 10, delta: -1, stockLocationId: 12 }])
+      .mockResolvedValueOnce([{ status: 'active', workspaceId: 9 }]);
+    h.inventory.adjustStockAtLocationWithMovement
+      .mockResolvedValueOnce({ movement: { id: 401 } })
+      .mockResolvedValueOnce({ movement: { id: 402 } });
+    await h.service.voidSale(1, 77, 'duplicate lines correction', 5);
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenNthCalledWith(
+      1, 10, 2, InventoryMovementReason.ADJUSTMENT, 12, 9,
+      expect.objectContaining({ referenceType: 'sale', referenceId: 77 }),
+    );
+    expect(h.inventory.adjustStockAtLocationWithMovement).toHaveBeenNthCalledWith(
+      2, 10, 1, InventoryMovementReason.ADJUSTMENT, 12, 9,
+      expect.objectContaining({ referenceType: 'sale', referenceId: 77 }),
+    );
+    expect(h.managerQuery).toHaveBeenCalledWith(expect.stringContaining('"reversalMovementId"=$2::int'), [501, 401]);
+    expect(h.managerQuery).toHaveBeenCalledWith(expect.stringContaining('"reversalMovementId"=$2::int'), [502, 402]);
+    expect(h.saleRepo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'voided' }));
+  });
+
+  it('does not void an allocated sale item when the reversal helper fails to return a movement reference', async () => {
+    const item = { id: 501, productId: 10, quantity: 2, stockLocationId: 12, deductionMovementId: 301, stockDeductedQuantity: 2 };
+    const h = harness({ id: 301, productId: 10, delta: -2, stockLocationId: 12 }, [item]);
+    h.inventory.adjustStockAtLocationWithMovement.mockResolvedValue({ soldOut: false });
+    await expect(h.service.voidSale(1, 77, 'missing reversal ledger', 5))
+      .rejects.toThrow(/reversal movement was not recorded/);
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
 });
 
 
