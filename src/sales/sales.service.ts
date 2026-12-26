@@ -601,7 +601,7 @@ export class SalesService {
         } else {
           await this.inventory.adjustStock(
             item.productId!,
-            item.quantity,
+            item.stockDeductedQuantity ?? item.quantity,
             InventoryMovementReason.ADJUSTMENT,
             { referenceType: 'sale', referenceId: sale.id, userId: actorId, manager },
           );
