@@ -60,10 +60,12 @@ export default function PosCashierSwitch({ cashiers = [], current, online, openS
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {cashiers.length === 0 && <p style={{ margin: 0, color: MUTED, fontSize: 14 }}>Hakuna wahudumu. Ongeza timu kwenye Kazi → Timu, ruhusa ya POS.</p>}
             {cashiers.map((c) => (
-              <button key={c.userId} type="button" data-testid={`cashier-${c.userId}`} disabled={!c.hasPin && !online}
+              <button key={c.userId} type="button" data-testid={`cashier-${c.userId}`}
+                disabled={(!c.hasPin && !online) || (!!openShiftWarning && Number(c.userId) !== Number(current?.userId))}
                 onClick={() => { setWho(c); setPin(''); setSetting(!c.hasPin); setError(''); }}
                 style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', border: 'none', borderBottom: `1px solid ${LINE}`, background: 'none',
-                  cursor: !c.hasPin && !online ? 'default' : 'pointer', fontFamily: 'inherit', color: INK, textAlign: 'left', opacity: !c.hasPin && !online ? 0.5 : 1 }}>
+                  cursor: (!c.hasPin && !online) || (!!openShiftWarning && Number(c.userId) !== Number(current?.userId)) ? 'default' : 'pointer', fontFamily: 'inherit', color: INK, textAlign: 'left',
+                  opacity: (!c.hasPin && !online) || (!!openShiftWarning && Number(c.userId) !== Number(current?.userId)) ? 0.5 : 1 }}>
                 <span style={{ width: 40, height: 40, borderRadius: 20, background: '#f7f9f9', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{String(c.name || 'M').charAt(0).toUpperCase()}</span>
                 <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                   <b style={{ fontSize: 15 }}>{c.name}{current?.userId === c.userId ? ' · yuko kaunta' : ''}</b>
