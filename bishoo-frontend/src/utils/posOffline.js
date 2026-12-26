@@ -154,7 +154,11 @@ export async function syncQueue({ post, isSameTill }) {
   const out = { sent: 0, failed: 0, left: 0, stoppedOffline: false, results: [] };
   for (const entry of await listQueue()) {
     if (entry.status === 'failed') { out.failed += 1; continue; }
-    if (isSameTill && !isSameTill(entry)) { out.left += 1; continue; }
+    // Fail closed: never send an offline sale unless the caller proves this
+    // is still the same authenticated account, workspace, role and cashier/till.
+    // A missing guard must leave the entry queued rather than silently bypassing
+    // the till binding promised by this offline queue.
+    if (typeof isSameTill !== 'function' || !isSameTill(entry)) { out.left += 1; continue; }
     try {
       const res = await post(entry.body);
       await del('queue', entry.clientSaleId);
