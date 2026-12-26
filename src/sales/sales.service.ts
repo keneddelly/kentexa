@@ -171,7 +171,9 @@ export class SalesService {
         (requested.unitPrice != null && item.unitPrice !== requested.unitPrice) ||
         item.lineDiscount !== requested.lineDiscount;
     })) return false;
-    const savedPayments = Array.isArray((existing as any).payments) ? (existing as any).payments : null;
+    const savedPayments = Array.isArray((existing as any).payments)
+      ? (existing as any).payments.filter((part: any) => part?.kind !== 'balance_collection')
+      : null;
     const normalizeTender = (parts: any[] | null) => (parts || []).map((part) => ({
       method: String(part.method), amount: cents(part.amount), reference: part.reference || null,
     }));
