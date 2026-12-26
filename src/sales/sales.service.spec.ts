@@ -412,6 +412,27 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
     expect(h.saleRepo.save).not.toHaveBeenCalled();
   });
 
+  it('matches duplicate product lines as a multiset when a replay omits one price snapshot', async () => {
+    const soldAt = new Date();
+    const existing = {
+      id: 44, receiptNumber: 'R-44', channel: SaleChannel.LOCAL_POS,
+      soldAt, amountPaid: 9000, paymentMethod: SalePaymentMethod.CASH,
+      subtotal: 9000, discountAmount: 0, total: 9000,
+      isCod: false, creditSale: false, customerId: null, customerName: null, customerPhone: null,
+      payments: null,
+      items: [
+        { productId: 10, quantity: 1, unitPrice: 5000, lineDiscount: 0, stockLocationId: null },
+        { productId: 10, quantity: 1, unitPrice: 4000, lineDiscount: 0, stockLocationId: null },
+      ],
+    };
+    const h = harness({ existing });
+    await expect(h.service.createSale(1, 9, {
+      ...base, items: [{ productId: 10, quantity: 1 }, { productId: 10, quantity: 1, unitPrice: 4000 }],
+      amountPaid: 9000, clientSaleId: id, soldAt: soldAt.toISOString(),
+    } as any)).resolves.toMatchObject({ id: 44 });
+    expect(h.saleRepo.save).not.toHaveBeenCalled();
+  });
+
   it('rejects reuse of an offline sale id when the payment or basket has changed', async () => {
     const soldAt = new Date();
     const existing = {
