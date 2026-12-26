@@ -1210,7 +1210,7 @@ export class PosStockService {
     await this.need();
     const amount = Number(body?.amount);
     const method = METHODS.includes(String(body?.method)) ? String(body.method) : 'cash';
-    if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new BadRequestException(POS_STOCK_TEXT.badAmount);
     return this.db.transaction(async (em) => {
       // Supplier cash-outs also affect expected drawer cash and must be ordered
       // before or after shift close as one atomic operation.
