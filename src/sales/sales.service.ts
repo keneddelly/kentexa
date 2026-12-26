@@ -736,7 +736,7 @@ export class SalesService {
           // A zero-movement offline sale deducted nothing. For pre-ledger legacy
           // sales, retain the historical full-quantity fallback.
           const deductedQuantity = originalMovements.length
-            ? -originalDelta
+            ? -originalMovements.reduce((sum: number, movement: any) => sum + Number(movement.delta), 0)
             : (sale.clientSaleId && sale.soldAt ? 0 : totalQuantity);
           if (!Number.isSafeInteger(deductedQuantity) || deductedQuantity < 0) {
             throw new BadRequestException('Cannot void this sale safely: its original stock deduction is invalid.');
