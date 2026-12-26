@@ -29,6 +29,43 @@ describe('POS stock and debts', () => {
     }
   });
 
+  it('rejects duplicate products in a physical stock count instead of applying competing deltas', async () => {
+    const query = jest.fn(async () => [{ ok: true }]);
+    const transaction = jest.fn();
+    const service = new PosStockService({ query, transaction } as any, {} as any);
+    await expect(service.count(7, 19, {
+      reason: 'Physical count',
+      items: [{ productId: 4, counted: 8 }, { productId: 4, counted: 9 }],
+    })).rejects.toThrow('Bidhaa moja si yako au idadi si sahihi.');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('keeps a multi-item stock receipt atomic when a stock adjustment fails', async () => {
+    const dbQuery = jest.fn()
+      .mockResolvedValueOnce([{ ok: true }])
+      .mockResolvedValueOnce([
+        { id: 4, name: 'Item A', stock: 2 },
+        { id: 5, name: 'Item B', stock: 3 },
+      ]);
+    const managerQuery = jest.fn(async () => [{ id: 91 }]);
+    const inventory = {
+      adjustStock: jest.fn()
+        .mockResolvedValueOnce({})
+        .mockRejectedValueOnce(new Error('stock adjustment failed')),
+    };
+    const db = {
+      query: dbQuery,
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosStockService(db as any, inventory as any);
+    await expect(service.receive(7, 19, {
+      items: [{ productId: 4, qty: 2, unitCost: 100 }, { productId: 5, qty: 1, unitCost: 200 }],
+    })).rejects.toThrow('stock adjustment failed');
+    expect(inventory.adjustStock).toHaveBeenNthCalledWith(1, 4, 2, expect.anything(), expect.objectContaining({ manager: expect.any(Object) }));
+    expect(inventory.adjustStock).toHaveBeenNthCalledWith(2, 5, 1, expect.anything(), expect.objectContaining({ manager: expect.any(Object) }));
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_stock_receipt'))).toBe(false);
+  });
+
   it('takes the cashier shift lock before customer debt payment validation', async () => {
     const managerQuery = jest.fn(async () => []);
     const dbQuery = jest.fn(async (sql: string) => {
