@@ -1,0 +1,59 @@
+import { PosDayService } from './pos-day.service';
+import { saleCashForShift } from './pos-day';
+
+describe('PosDayService historical cost reporting', () => {
+  function harness(itemCount: number, knownCostCount: number, profit: number) {
+    const query = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM public.sale s') && sql.includes('COALESCE(s."soldAt"')) {
+        return [{ id: 11, total: 100, paymentMethod: 'cash', amountPaid: 100, changeDue: 0, balanceDue: 0 }];
+      }
+      if (sql.includes('COUNT(*) FILTER (WHERE i."costPriceSnapshot" IS NOT NULL)')) {
+        return [{ itemCount, knownCostCount, profit }];
+      }
+      if (sql.includes('GROUP BY i."productName"')) return [];
+      if (sql.includes('FROM public.sale s LEFT JOIN public."user"')) return [];
+      if (sql.includes("to_regclass('public.pos_shift')")) return [{ ok: false }];
+      return [];
+    });
+    return { service: new PosDayService({ query } as any), query };
+  }
+
+  it('counts balance collection cash once through the debt ledger, not twice through sale cash', () => {
+    const sale = {
+      total: 100, paymentMethod: 'cash', amountPaid: 100, changeDue: 0, balanceDue: 0,
+      payments: [
+        { method: 'cash', amount: 40 },
+        { method: 'cash', amount: 60, kind: 'balance_collection' },
+      ],
+    };
+    expect(saleCashForShift(sale)).toBe(40);
+  });
+
+  it('serializes expenses with shift close and rejects expenses after a closed shift', async () => {
+    const managerQuery = jest.fn(async (sql: string) => {
+      if (sql.includes('SELECT sh.id FROM public.pos_shift')) return [];
+      if (sql.includes('SELECT sh.status FROM public.pos_shift')) return [{ status: 'closed' }];
+      return [];
+    });
+    const db = {
+      query: jest.fn(async () => [{ ok: true }]),
+      transaction: jest.fn(async (callback: any) => callback({ query: managerQuery })),
+    };
+    const service = new PosDayService(db as any);
+    await expect(service.addExpense(1, 7, {
+      amount: 500, reason: 'Tea expense', paidFrom: 'cash',
+    })).rejects.toThrow(/shift is closed/i);
+    expect(managerQuery.mock.calls[0][0]).toContain('pg_advisory_xact_lock');
+    expect(managerQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO public.pos_expense'))).toBe(false);
+  });
+
+  it('reports profit only when every sold item has an immutable cost snapshot', async () => {
+    const complete = harness(2, 2, 4200);
+    await expect(complete.service.today(1, 7)).resolves.toMatchObject({ profit: 4200 });
+    const profitSql = complete.query.mock.calls.find(([sql]) => String(sql).includes('item_cost'))?.[0] as string;
+    expect(profitSql).toContain('GREATEST(s."discountAmount" - ic."lineDiscount", 0)');
+
+    const legacy = harness(2, 1, 2100);
+    await expect(legacy.service.today(1, 7)).resolves.toMatchObject({ profit: null });
+  });
+});

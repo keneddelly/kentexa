@@ -4,6 +4,11 @@ import { AddOrderReturnTransportAssignments1800006000000 } from './1800006000000
 import { AddPosLocationBootstrap1800006500000 } from './1800006500000-AddPosLocationBootstrap';
 import { AddPosLocationReceiving1800007000000 } from './1800007000000-AddPosLocationReceiving';
 import { AddPosLocationCountsAndTransfers1800008000000 } from './1800008000000-AddPosLocationCountsAndTransfers';
+import { ConfigurePosOnlineFulfilmentLocation1800009000000 } from './1800009000000-ConfigurePosOnlineFulfilmentLocation';
+import { ScopePosShiftsByWorkspace1800010000000 } from './1800010000000-ScopePosShiftsByWorkspace';
+import { AddSaleItemCostPriceSnapshot1800011000000 } from './1800011000000-AddSaleItemCostPriceSnapshot';
+import { AddOrderCostPriceSnapshot1800012000000 } from './1800012000000-AddOrderCostPriceSnapshot';
+import { AddPosLocationStockActivation1800013000000 } from './1800013000000-AddPosLocationStockActivation';
 import { AddPosStockAllocations1799270000000 } from './1799270000000-AddPosStockAllocations';
 import { migrationTimestamp, selectMigrations } from '../run-migrations-direct';
 
@@ -39,7 +44,7 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     const packageJson = require('../../../package.json');
     const startProd = String(packageJson.scripts['start:prod']);
     const bound = startProd.match(/MIGRATION_RUN_UPTO:-(\d+)/)?.[1];
-    expect(bound).toBe('1800008000000');
+    expect(bound).toBe('1800013000000');
 
     const migrations = [
       new AddPosStockAllocations1799270000000(),
@@ -49,13 +54,18 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
       new AddPosLocationBootstrap1800006500000(),
       new AddPosLocationReceiving1800007000000(),
       new AddPosLocationCountsAndTransfers1800008000000(),
+      new ConfigurePosOnlineFulfilmentLocation1800009000000(),
+      new ScopePosShiftsByWorkspace1800010000000(),
+      new AddSaleItemCostPriceSnapshot1800011000000(),
+      new AddOrderCostPriceSnapshot1800012000000(),
+      new AddPosLocationStockActivation1800013000000(),
     ].map((instance: any) => ({
       instance,
       name: instance.name,
       timestamp: migrationTimestamp(instance),
     }));
     const selection = selectMigrations(migrations, Number(bound));
-    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000, 1800005000000, 1800006000000, 1800006500000, 1800007000000, 1800008000000]);
+    expect(selection.selected.map((item) => item.timestamp)).toEqual([1799270000000, 1800004000000, 1800005000000, 1800006000000, 1800006500000, 1800007000000, 1800008000000, 1800009000000, 1800010000000, 1800011000000, 1800012000000, 1800013000000]);
     expect(selection.excluded).toHaveLength(0);
   });
 
@@ -69,7 +79,12 @@ describe('AddDurableCheckoutRequests1800004000000', () => {
     expect(guard.assertMinimumMigrationBound('1800006000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(guard.assertMinimumMigrationBound('1800006500000')).toThrow(/requires MIGRATION_RUN_UPTO/);
     expect(guard.assertMinimumMigrationBound('1800007000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
-    expect(guard.assertMinimumMigrationBound('1800008000000')).toBe(1800008000000);
+    expect(guard.assertMinimumMigrationBound('1800008000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(guard.assertMinimumMigrationBound('1800009000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(guard.assertMinimumMigrationBound('1800010000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(guard.assertMinimumMigrationBound('1800011000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(guard.assertMinimumMigrationBound('1800012000000')).toThrow(/requires MIGRATION_RUN_UPTO/);
+    expect(guard.assertMinimumMigrationBound('1800013000000')).toBe(1800013000000);
   });
 
   it('blocks destructive rollback of checkout history', async () => {
@@ -183,6 +198,24 @@ describe('AddPosLocationCountsAndTransfers1800008000000', () => {
 
   it('preserves count and transfer audit history on rollback', async () => {
     await expect(new AddPosLocationCountsAndTransfers1800008000000().down())
+      .rejects.toThrow('intentionally non-reversible');
+  });
+});
+
+describe('ConfigurePosOnlineFulfilmentLocation1800009000000', () => {
+  it('adds an explicit location foreign key and requires one for active products', async () => {
+    const executed: string[] = [];
+    const runner: any = { query: jest.fn(async (sql: string) => { executed.push(sql); return []; }) };
+    await new ConfigurePosOnlineFulfilmentLocation1800009000000().up(runner);
+    const ddl = executed.join('\\n');
+    expect(ddl).toContain('ADD COLUMN IF NOT EXISTS "onlineFulfilmentLocationId" integer NULL');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS public.pos_product_online_fulfilment_event');
+    expect(ddl).toContain('REFERENCES public.pos_stock_location(id) ON DELETE RESTRICT');
+    expect(ddl).toContain("CHECK (status <> 'active' OR \"onlineFulfilmentLocationId\" IS NOT NULL)");
+  });
+
+  it('preserves online fulfilment configuration on rollback', async () => {
+    await expect(new ConfigurePosOnlineFulfilmentLocation1800009000000().down())
       .rejects.toThrow('intentionally non-reversible');
   });
 });

@@ -104,6 +104,16 @@ Both operations require a UUID operation key, use a canonical payload hash, seri
 
 Count/transfer ledgers and their movement references are additive and non-reversible. Product activation remains deferred to Gate F; the new operations are inaccessible for products whose configuration is only `prepared`. Legacy shared-stock operations remain unchanged.
 
+## Gate D implementation: online fulfilment location and order allocation
+
+Gate D adds an explicit `onlineFulfilmentLocationId` to each POS product stock configuration. An inventory manager can set this while the product remains `prepared` using `POST /sales/pos/stock/location/online-fulfilment`. The selected location must be active, belong to the same workspace, have a balance for the product, and reconcile with the compatibility Product.stock total. This setting does not activate the product.
+
+Marketplace order creation now commits the order row, tracking number, stock movement, and `pos_stock_allocation` in one database transaction for both checkout lines and single-order creation. Products without a configuration, or still `prepared`, retain the legacy shared-stock path. An `active` configuration must have a selected online fulfilment location; checkout deducts from that exact location and the compatibility Product.stock total in the same transaction, recording a `location_managed` allocation. A suspended configuration fails closed rather than silently falling back.
+
+Existing buyer/admin cancellation reversals already use the immutable allocation and restore location-managed stock to the exact original location. The same transaction marks the allocation reversed and writes the reversal movement. A cancellation retry cannot restore stock twice.
+
+**Remaining Gate E/F boundary:** seller-created manual orders and POS till sales still need an explicit location selector and location-aware allocation before a product can be activated. Gate F must also require fresh reconciliation and verify there are no unsafe legacy open orders before activation. Until those paths are complete, this code does not activate any product.
+
 ## Durable stock-allocation schema now present; runtime contract remains gated
 
 PR #675 now adds `pos_stock_allocation` as a schema/entity foundation. It records order/product identity, stock mode, optional exact location, quantity, the required deduction movement, optional reversal movement, lifecycle status, reversal timestamp, and reversal error text. Database constraints enforce one allocation per order/product, unique deduction/reversal movement references, positive quantity, valid stock-mode/location pairing, and consistent reversed-state fields. Foreign keys protect the order, product, location, and movement history.
@@ -164,11 +174,18 @@ This table is not yet written by order creation or cancellation. No historical r
 - Gate C: transactional location receiving, counting, and transfer ledger with real-PostgreSQL concurrency tests.
 - Gate D: refactor online order creation/checkout and cancellation into an idempotent atomic stock-reservation lifecycle; prove payment and retry compatibility.
 - Gate E: add location-aware POS sales with original-location offline sync semantics.
-- Gate F: enable by a controlled feature flag for a small workspace cohort; reconcile totals and monitor before expansion.
+- Gate F: guarded backend activation endpoint, immutable activation audit, operator UI, and legacy order/return blockers are implemented in PR #692. Remaining: pending offline-sale safeguards, controlled cohort rollout, final integrated validation, and post-activation monitoring.
 
 ## Explicit non-goals for this PR
 
 - No production migration or deployment.
 - No backfill or splitting of existing `Product.stock`.
-- No changes to marketplace checkout, order/payment lifecycle, POS sale behavior, or inventory mutation paths.
+- No production changes to marketplace checkout, order/payment lifecycle, POS sale behavior, or inventory mutation paths.
 - No automatic outlet creation for legacy sellers.
+
+
+## Operator workflows and activation safety
+
+The POS stock drawer exposes a location overview plus separate location receiving, physical count, and transfer workflows. Location receiving, counting, and transfers require an active location-managed product; each operation sends a fresh UUID operation key. Receiving accepts an existing workspace supplier identity, counts require a reason, and transfers require distinct active source and destination locations. Legacy shared-stock receiving/counting remain available for products that have not been activated.
+
+Activation is blocked while an order for the product remains non-terminal without a location-managed stock allocation, because later cancellation could restore shared stock. It is also blocked while a return for the product is awaiting physical inspection without a location-managed allocation, because a later restock could mutate shared stock. A completed legacy order is not itself a blocker once its cancellation path is no longer available, but any pending return is independently checked. Real-PostgreSQL tests cover both blockers.

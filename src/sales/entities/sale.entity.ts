@@ -98,6 +98,11 @@ export class Sale {
   @Column('decimal', { precision: 12, scale: 2 })
   amountPaid: number;
 
+  // Tender history, including later COD/credit balance collections.
+  // The column is introduced by migration 1793600000000.
+  @Column({ type: 'jsonb', nullable: true })
+  payments: Array<{ method: string; amount: number; reference: string | null; kind?: string }> | null;
+
   @Column('decimal', { precision: 12, scale: 2, default: 0 })
   changeDue: number;
 
