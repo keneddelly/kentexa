@@ -517,7 +517,12 @@ export class SalesService {
       // The same offline sale sent twice at once: the second one finds the first.
       if (clientSaleId && err?.code === '23505') {
         const existing = await this.findClientSale(sellerId, clientSaleId, scope);
-        if (existing) return existing;
+        if (existing) {
+          if (!this.sameClientSalePayload(existing, dto, payments, soldAt, credit)) {
+            throw new BadRequestException('Kitambulisho hiki cha mauzo ya POS tayari kimetumika kwa maudhui tofauti.');
+          }
+          return existing;
+        }
       }
       throw err;
     }
