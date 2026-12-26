@@ -305,6 +305,11 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
       transaction: jest.fn((cb) => cb(mockManager)),
       query: jest.fn(async (sql: string) => {
         if (sql.includes('information_schema.columns')) return [{ ok: true }];
+        if (sql.includes('COALESCE("cashierUserId", "createdByUserId")')) {
+          return opts.existing
+            ? [{ cashierUserId: opts.existing.cashierUserId ?? opts.existing.createdByUserId }]
+            : [];
+        }
         if (sql.includes('"clientSaleId" = $2')) return opts.existing ? [{ id: opts.existing.id }] : [];
         return [];
       }),
@@ -316,6 +321,22 @@ describe('SalesService — POS part 1: offline, split payment, Deni (owner 2026-
   }
   const id = '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f';
   const base = { channel: SaleChannel.LOCAL_POS, items: [{ productId: 10, quantity: 2 }], paymentMethod: SalePaymentMethod.CASH, amountPaid: 0 };
+  it('recognizes a committed replay only when the original cashier attribution matches', async () => {
+    const h = harness({ existing: { id: 5, createdByUserId: 9, cashierUserId: null } });
+    await expect(h.service.isCashierReplay(1, id, 9, { workspaceId: 42, delegated: false })).resolves.toBe(true);
+    await expect(h.service.isCashierReplay(1, id, 10, { workspaceId: 42, delegated: false })).resolves.toBe(false);
+    expect(h.dataSource.query).toHaveBeenCalledWith(
+      expect.stringContaining('COALESCE("cashierUserId", "createdByUserId")'),
+      expect.anything(),
+    );
+  });
+
+  it('fails closed when the client sale id is invalid or no committed sale exists', async () => {
+    const h = harness();
+    await expect(h.service.isCashierReplay(1, 'not-a-uuid', 9)).resolves.toBe(false);
+    await expect(h.service.isCashierReplay(1, id, 9)).resolves.toBe(false);
+  });
+
 
   it('a split payment: the sum is what was paid and the largest part is the method; all parts are kept', async () => {
     const h = harness();

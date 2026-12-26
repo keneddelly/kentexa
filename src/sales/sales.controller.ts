@@ -170,7 +170,14 @@ export class SalesController {
   async create(@Request() req, @Body() dto: CreateSaleDto, @CurrentRoleContext() ctx: RoleContext) {
     const sellerId = await this.sellerScope.resolve(req.user, 'canOperatePOS');
     const scope = await this.sellerScope.resolveScope(sellerId, req.user, ctx);
-    const cashier = await this.posCashiers.onDuty(sellerId, req.user.id, dto.cashierUserId, dto.cashierPinProof);
+    const requestedCashier = Number(dto.cashierUserId ?? req.user.id);
+    const isCommittedReplay = !!dto.clientSaleId &&
+      await this.service.isCashierReplay(sellerId, dto.clientSaleId, requestedCashier, scope);
+    // Only an already-committed sale with matching immutable cashier attribution
+    // can bypass a now-stale PIN. createSale still rejects changed replay payloads.
+    const cashier = isCommittedReplay
+      ? requestedCashier
+      : await this.posCashiers.onDuty(sellerId, req.user.id, dto.cashierUserId, dto.cashierPinProof);
     const sale = await this.service.createSale(sellerId, cashier, dto, scope);
     // Stamp the effective cashier even when it is the logged-in owner. The service only fills NULL,
     // so replaying an offline clientSaleId cannot overwrite the original cashier attribution.

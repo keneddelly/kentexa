@@ -135,6 +135,43 @@ export class SalesService {
     return sale;
   }
 
+  /**
+   * A lost-response retry may outlive the cashier PIN that authorized the original
+   * offline sale. Skip a fresh PIN challenge only when this exact clientSaleId is
+   * already committed in the same seller/workspace and its immutable cashier
+   * attribution matches the cashier named by the retry. createSale() still performs
+   * the complete payload comparison before returning the existing sale.
+   */
+  async isCashierReplay(
+    sellerId: number,
+    clientSaleId: unknown,
+    cashierId: number,
+    scope?: SellerScope,
+  ): Promise<boolean> {
+    if (typeof clientSaleId !== 'string' || !CLIENT_SALE_ID.test(clientSaleId) ||
+        !Number.isSafeInteger(cashierId) || cashierId <= 0 || !(await this.isPosReady())) return false;
+    const partition = this.saleWs(scope);
+    const workspaceScoped = Object.prototype.hasOwnProperty.call(partition, 'workspaceId');
+    try {
+      const [row] = await this.dataSource.query(
+        workspaceScoped
+          ? `SELECT COALESCE("cashierUserId", "createdByUserId") AS "cashierUserId"
+               FROM public.sale
+              WHERE "sellerId" = $1::int AND "clientSaleId" = $2
+                AND "workspaceId" IS NOT DISTINCT FROM $3::int`
+          : `SELECT COALESCE("cashierUserId", "createdByUserId") AS "cashierUserId"
+               FROM public.sale WHERE "sellerId" = $1::int AND "clientSaleId" = $2`,
+        workspaceScoped
+          ? [sellerId, clientSaleId.toLowerCase(), scope?.workspaceId ?? null]
+          : [sellerId, clientSaleId.toLowerCase()],
+      );
+      return Number(row?.cashierUserId) === cashierId;
+    } catch {
+      // Missing/old schema or lookup failure must never weaken PIN verification.
+      return false;
+    }
+  }
+
   /** Compare a replay against the persisted checkout, not merely its UUID. */
   private sameClientSalePayload(
     existing: Sale,
