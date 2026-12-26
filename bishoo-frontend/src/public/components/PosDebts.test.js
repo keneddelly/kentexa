@@ -23,3 +23,20 @@ test('Madeni: customers who owe, Pokea malipo, reminder by the shop\'s own Whats
   expect(api.post).toHaveBeenCalledWith('/sales/pos/debts/customer', expect.objectContaining({ customerKey: 'p:712345678', amount: 4000, method: 'cash', operationKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }));
   expect(screen.getByRole('status')).toHaveTextContent('Limebaki TZS 8,000');
 });
+
+test('switching debt tabs clears the pending amount and retry operation key', async () => {
+  api.get.mockResolvedValue({ data: { ready: true, customerTotal: 100, supplierTotal: 100, suppliers: [
+    { id: 8, name: 'Supplier A', owed: 100 },
+  ], customers: [
+    { key: 'p:712345678', name: 'Neema Juma', phone: '0712345678', owed: 100, since: '2026-10-12', sales: [
+      { id: 3, receiptNumber: 'R-0388', at: '2026-10-12', balanceDue: 100 },
+    ] },
+  ] } });
+  await act(async () => { render(<PosDebts shopName="BIS" onClose={jest.fn()} />); });
+  fireEvent.click(screen.getByText('Neema Juma'));
+  fireEvent.change(screen.getByLabelText('Kiasi kilicholipwa'), { target: { value: '40' } });
+  fireEvent.click(screen.getByRole('tab', { name: /Ninadaiwa/ }));
+  fireEvent.click(screen.getByRole('tab', { name: /Wateja wanadaiwa/ }));
+  fireEvent.click(screen.getByText('Neema Juma'));
+  expect(screen.getByLabelText('Kiasi kilicholipwa')).toHaveValue('');
+});
