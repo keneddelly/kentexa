@@ -196,6 +196,8 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const [onDuty, setOnDuty] = useState(() => loadOnDuty(saleLocationScopeKey));
   const [showSwitch, setShowSwitch] = useState(false);
   const [shiftWarn, setShiftWarn] = useState(false);
+  const [shiftCheckPending, setShiftCheckPending] = useState(false);
+  const [shiftCheckFailed, setShiftCheckFailed] = useState(false);
   const cashier = onDuty?.name || currentUser?.name || session?.cashier || '';
   const [online, setOnline] = useState(() => !offlineBoot && (typeof navigator === 'undefined' || navigator.onLine !== false));
   const [products, setProducts] = useState([]);
@@ -292,10 +294,22 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   }, [online, offlineBoot, saleLocationScopeKey]);
   const pickCashier = (c) => { setOnDuty(c); saveOnDuty(saleLocationScopeKey, c); setShowSwitch(false); setShiftWarn(false); };
   const openSwitch = () => {
-    setShowSwitch(true); setShiftWarn(false);
-    if (!online || offlineBoot) return;
+    setShowSwitch(true);
+    setShiftWarn(false);
+    setShiftCheckFailed(false);
+    if (!online || offlineBoot) {
+      setShiftCheckPending(false);
+      return;
+    }
+    setShiftCheckPending(true);
     Promise.resolve(api.get('/sales/pos/today', { params: onDuty?.userId ? { cashierUserId: onDuty.userId } : {}, headers: onDuty?.pinProof ? { 'x-pos-cashier-proof': onDuty.pinProof } : {} }))
-      .then((r) => setShiftWarn(Boolean(r?.data?.shift))).catch(() => {});
+      .then((r) => setShiftWarn(Boolean(r?.data?.shift)))
+      .catch(() => {
+        // Do not allow a cashier switch when the server could not confirm
+        // whether the current cashier still has an open drawer shift.
+        setShiftCheckFailed(true);
+      })
+      .finally(() => setShiftCheckPending(false));
   };
   const [history, setHistory] = useState(null);
   const syncing = useRef(false);
@@ -613,6 +627,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
       {showSwitch && (
         <PosCashierSwitch cashiers={cashiers} current={onDuty || (currentUser ? { userId: activeContext?.userId, name: currentUser.name } : null)}
           online={online && !offlineBoot} openShiftWarning={shiftWarn}
+          shiftCheckPending={shiftCheckPending} shiftCheckFailed={shiftCheckFailed}
           onCloseShiftFirst={() => { setShowSwitch(false); setShowToday(true); }}
           onPick={pickCashier} onClose={() => setShowSwitch(false)} onPinSet={refreshCashiers} />
       )}
