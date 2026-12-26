@@ -826,3 +826,23 @@ describe('SalesService — offline sale replay workspace isolation', () => {
     expect(findOne).toHaveBeenCalledWith({ where: { id: 91, workspaceId: 42 } });
   });
 });
+
+
+describe('POS split tender currency precision', () => {
+  it('rounds half-cent tender amounts consistently and sums integer cents', () => {
+    expect(normalizePayments([
+      { method: SalePaymentMethod.CASH, amount: 1.005 },
+      { method: SalePaymentMethod.MPESA, amount: 2.005 },
+    ])).toEqual([
+      { method: SalePaymentMethod.CASH, amount: 1.01, reference: null },
+      { method: SalePaymentMethod.MPESA, amount: 2.01, reference: null },
+    ]);
+  });
+
+  it('rejects a split tender whose rounded total exceeds the supported sale amount', () => {
+    expect(() => normalizePayments([
+      { method: SalePaymentMethod.CASH, amount: 9_999_999_999.99 },
+      { method: SalePaymentMethod.MPESA, amount: 0.01 },
+    ])).toThrow(BadRequestException);
+  });
+});
