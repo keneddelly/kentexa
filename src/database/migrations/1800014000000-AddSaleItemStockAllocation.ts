@@ -11,12 +11,14 @@ export class AddSaleItemStockAllocation1800014000000 implements MigrationInterfa
         ADD COLUMN IF NOT EXISTS "stockLocationId" integer NULL,
         ADD COLUMN IF NOT EXISTS "deductionMovementId" integer NULL,
         ADD COLUMN IF NOT EXISTS "reversalMovementId" integer NULL,
-        ADD COLUMN IF NOT EXISTS "stockReversedAt" timestamptz NULL
+        ADD COLUMN IF NOT EXISTS "stockReversedAt" timestamptz NULL,
+        ADD COLUMN IF NOT EXISTS "stockDeductedQuantity" integer NULL
     `);
     const constraints = [
       ['FK_sale_item_stock_location', `FOREIGN KEY ("stockLocationId") REFERENCES public.pos_stock_location(id) ON DELETE RESTRICT`],
       ['FK_sale_item_deduction_movement', `FOREIGN KEY ("deductionMovementId") REFERENCES public.inventory_movement(id) ON DELETE RESTRICT`],
       ['FK_sale_item_reversal_movement', `FOREIGN KEY ("reversalMovementId") REFERENCES public.inventory_movement(id) ON DELETE RESTRICT`],
+      ['CK_sale_item_stock_deducted_quantity', `CHECK ("stockDeductedQuantity" IS NULL OR "stockDeductedQuantity" >= 0)`],
       ['CK_sale_item_stock_mode', `CHECK ("stockMode" IN ('legacy_shared','location_managed'))`],
       ['CK_sale_item_stock_location_mode', `CHECK (("stockMode"='legacy_shared' AND "stockLocationId" IS NULL) OR ("stockMode"='location_managed' AND "stockLocationId" IS NOT NULL))`],
       ['CK_sale_item_stock_reversal_pair', `CHECK (("reversalMovementId" IS NULL AND "stockReversedAt" IS NULL) OR ("reversalMovementId" IS NOT NULL AND "stockReversedAt" IS NOT NULL))`],
