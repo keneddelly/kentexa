@@ -145,6 +145,7 @@ describe('OrderReturnsService safety gates', () => {
           providerStatus: 'verified',
         }])
         .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]),
     };
     dataSource.transaction.mockImplementationOnce((work: any) => work(manager));
@@ -163,6 +164,7 @@ describe('OrderReturnsService safety gates', () => {
       query: jest.fn()
         .mockResolvedValueOnce([{ id: 8, returnId: 7, status: 'accepted', providerId: 44, hubId: null, providerStatus: 'verified' }])
         .mockResolvedValueOnce([{ id: 7, status: 'approved', buyerId: 21 }])
+        .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]),
