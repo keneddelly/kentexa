@@ -12,6 +12,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
+import { OrderReturnsService } from './order-returns.service';
+import { OrderReturnDisposition } from './entities/order-return.entity';
 import { LipaReviewService } from './lipa-review.service';
 import { marketplacePaymentMode } from './direct-payment';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -40,6 +42,7 @@ export class OrdersController {
     private verification: VerificationService,
     private codCalculation: CodCalculationService,
     private lipaReview: LipaReviewService,
+    private readonly orderReturns: OrderReturnsService,
   ) {}
 
   // ── Lipa Namba payment review (owner 2026-10-23) ─────────────────────────
@@ -67,6 +70,163 @@ export class OrdersController {
   @Post(':id/lipa/proof')
   resendLipaProof(@Param('id', ParseIntPipe) id: number, @Body() body: { proofId?: string; reference?: string }, @Request() req) {
     return this.lipaReview.resend(req.user, id, body);
+  }
+
+
+  // ── Physical order returns: buyer request ────────────────────────────────
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.BUYER)
+  @Post(':id/returns')
+  requestOrderReturn(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req,
+    @Body() body: { requestKey: string; reason: string; quantity?: number },
+  ) {
+    return this.orderReturns.requestReturn(id, req.user.id, String(body?.requestKey || ''), String(body?.reason || ''), body?.quantity);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
+  @Get('returns/reverse-assignments')
+  getMyReverseCarrierAssignments(
+    @Query('status') status: string,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.getMyReverseCarrierAssignments(roleContext, status);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Get('returns/:returnId')
+  getOrderReturn(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.getReturnForActor(returnId, req.user.id, roleContext);
+  }
+
+  // Admin review is deliberately separate from order cancellation/refunds.
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Patch('returns/:returnId/review')
+  reviewOrderReturn(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @Body() body: { approve: boolean; note?: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    if (typeof body?.approve !== 'boolean') throw new BadRequestException('approve must be true or false.');
+    return this.orderReturns.reviewReturn(returnId, req.user.id, roleContext, body.approve, body.note);
+  }
+
+  // Reverse carrier assignment is a separate custody domain from outbound parcel assignments.
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.ADMIN, AccountRoleType.MANAGER)
+  @Post('returns/:returnId/reverse-carrier')
+  assignReverseCarrier(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @Body() body: { providerId: number; hubId?: number; note?: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.assignReverseCarrier(returnId, Number(body?.providerId), req.user.id, roleContext, body?.hubId, body?.note);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.ADMIN, AccountRoleType.MANAGER)
+  @Patch('returns/reverse-assignments/:assignmentId/cancel')
+  cancelReverseCarrier(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Request() req,
+    @Body() body: { note?: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.cancelReverseCarrierAssignment(assignmentId, req.user.id, roleContext, body?.note);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
+  @Patch('returns/reverse-assignments/:assignmentId/respond')
+  respondReverseCarrier(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Request() req,
+    @Body() body: { accept: boolean; note?: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    if (typeof body?.accept !== 'boolean') throw new BadRequestException('accept must be true or false.');
+    return this.orderReturns.respondReverseCarrierAssignment(assignmentId, req.user.id, roleContext, body.accept, body.note);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
+  @Patch('returns/reverse-assignments/:assignmentId/collect')
+  collectReverseReturn(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Request() req,
+    @Body() body: { evidenceRef: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.collectReverseReturn(assignmentId, req.user.id, roleContext, body?.evidenceRef);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.TRANSPORT_PROVIDER)
+  @Patch('returns/reverse-assignments/:assignmentId/deliver')
+  deliverReverseReturn(
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Request() req,
+    @Body() body: { evidenceRef: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.deliverReverseReturn(assignmentId, req.user.id, roleContext, body?.evidenceRef);
+  }
+
+  // A seller can confirm receipt only after the assigned carrier records delivery.
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Patch('returns/:returnId/seller-receipt')
+  async sellerConfirmOrderReturnReceipt(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
+    @Body() body: { evidenceRef?: string },
+  ) {
+    const sellerId = await this.sellerScope.resolve(req.user, 'canCreateOrders');
+    return this.orderReturns.confirmSellerReceipt(returnId, sellerId, req.user.id, body?.evidenceRef);
+  }
+
+  // Seller inspection records a disposition; sellable items are restocked through
+  // the same transaction that writes their location-aware RETURN movement.
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Patch('returns/:returnId/inspect')
+  async inspectOrderReturn(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
+    @Body() body: { disposition: OrderReturnDisposition; note?: string },
+  ) {
+    const sellerId = await this.sellerScope.resolve(req.user, 'canCreateOrders');
+    return this.orderReturns.inspectReturn(returnId, sellerId, req.user.id, body.disposition, body.note);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Patch('returns/:returnId/in-transit')
+  markOrderReturnInTransit(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
+    @Body() body: { evidenceRef?: string },
+  ) {
+    return this.orderReturns.markInTransit(returnId, req.user.id, roleContext, body?.evidenceRef);
+  }
+
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
+  @Patch('returns/:returnId/close')
+  closeOrderReturn(
+    @Param('returnId', ParseIntPipe) returnId: number,
+    @Request() req,
+    @Body() body: { note?: string },
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.orderReturns.closeReturn(returnId, req.user.id, roleContext, body?.note);
   }
 
   // ── Customer ──────────────────────────────────────────────────────────────

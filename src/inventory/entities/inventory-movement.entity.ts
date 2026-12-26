@@ -41,12 +41,12 @@ export class InventoryMovement {
   @Column({ type: 'enum', enum: InventoryMovementReason })
   reason: InventoryMovementReason;
 
-  // What caused this movement — an Order id, a Sale id, or null for a
+  // What caused this movement — an Order, Sale, or OrderReturn id, or null for a
   // freeform manual adjustment. Plain string+id pair (not a relation) since
   // the referenced table varies by reason, same pattern as
   // Classified/Product.commerceProfileId elsewhere in this codebase.
   @Column({ type: 'varchar', nullable: true })
-  referenceType: 'order' | 'sale' | null;
+  referenceType: 'order' | 'sale' | 'order_return' | null;
 
   @Column({ type: 'int', nullable: true })
   referenceId: number | null;
