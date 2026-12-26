@@ -20,7 +20,7 @@ test('Badilisha mhudumu: the cashier picks their name and types the PIN, also of
   fireEvent.click(screen.getByTestId('cashier-1'));
   for (const d of ['1', '2', '3', '4']) await act(async () => { fireEvent.click(screen.getByTestId(`pin-${d}`)); });
   expect(pinMatches).toHaveBeenCalledWith(cashiers[0], '1234');
-  expect(onPick).toHaveBeenCalledWith({ userId: 1, name: 'Asha' });
+  expect(onPick).toHaveBeenCalledWith({ userId: 1, name: 'Asha', pinProof: 'h' });
 });
 
 test('a wrong PIN is refused; a cashier without a PIN sets one online', async () => {

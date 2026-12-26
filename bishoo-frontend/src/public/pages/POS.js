@@ -192,8 +192,8 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   }, [posTeam?.sellerId, offlineBoot]); // eslint-disable-line react-hooks/exhaustive-deps
   const shopName = team?.businessName || activeContext?.displayName || currentUser?.storeName || currentUser?.name || session?.shopName || 'Duka';
   // "Badilisha mhudumu" (owner 2026-11-03): the cashier on duty, switched by PIN, also offline.
-  const [cashiers, setCashiers] = useState(() => loadCashiers());
-  const [onDuty, setOnDuty] = useState(() => loadOnDuty());
+  const [cashiers, setCashiers] = useState(() => loadCashiers(saleLocationScopeKey));
+  const [onDuty, setOnDuty] = useState(() => loadOnDuty(saleLocationScopeKey));
   const [showSwitch, setShowSwitch] = useState(false);
   const [shiftWarn, setShiftWarn] = useState(false);
   const cashier = onDuty?.name || currentUser?.name || session?.cashier || '';
@@ -235,13 +235,13 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
   const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
   const refreshCashiers = useCallback(() => Promise.resolve(api.get('/sales/pos/cashiers')).then((r) => {
     const incoming = Array.isArray(r?.data?.cashiers) ? r.data.cashiers : [];
-    const cached = loadCashiers();
+    const cached = loadCashiers(saleLocationScopeKey);
     const byId = new Map(cached.map((c) => [Number(c.userId), c]));
     const list = incoming.map((c) => {
       const prior = byId.get(Number(c.userId));
       return c.pinHash ? c : { ...c, salt: prior?.salt ?? null, pinHash: prior?.pinHash ?? null };
     });
-    setCashiers(list); saveCashiers(activeContext?.userId ?? null, list);
+    setCashiers(list); saveCashiers(saleLocationScopeKey, list);
     return list;
   }).catch(() => loadCashiers()), [activeContext?.userId]);
   // One click to the till (owner 2026-11-03): address /pos and the "KenteXa POS" install.
@@ -280,7 +280,7 @@ const POS = ({ onNavigate, currentUser, activeProfileId, activeContext, offlineB
       });
     return () => { live = false; };
   }, [online, offlineBoot, saleLocationScopeKey]);
-  const pickCashier = (c) => { setOnDuty(c); saveOnDuty(c); setShowSwitch(false); setShiftWarn(false); };
+  const pickCashier = (c) => { setOnDuty(c); saveOnDuty(saleLocationScopeKey, c); setShowSwitch(false); setShiftWarn(false); };
   const openSwitch = () => {
     setShowSwitch(true); setShiftWarn(false);
     if (!online || offlineBoot) return;
