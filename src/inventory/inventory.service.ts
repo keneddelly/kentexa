@@ -33,7 +33,7 @@ export class InventoryService {
     delta: number,
     reason: InventoryMovementReason,
     opts: {
-      referenceType?: 'order' | 'sale' | null;
+      referenceType?: 'order' | 'sale' | 'order_return' | null;
       referenceId?: number | null;
       note?: string | null;
       userId?: number | null;
@@ -47,7 +47,34 @@ export class InventoryService {
       floorAtZero?: boolean;
     } = {},
   ): Promise<Product> {
-    if (!delta) return this.dataSource.getRepository(Product).findOneOrFail({ where: { id: productId } });
+    const result = await this.adjustStockWithMovement(productId, delta, reason, opts);
+    return result.product;
+  }
+
+  /**
+   * Transaction-aware stock mutation that exposes the exact audit movement.
+   * Checkout can persist its allocation against this movement in the same
+   * transaction. When a caller supplies a manager, notification is deferred
+   * to the caller so it cannot escape before the surrounding transaction commits.
+   */
+  async adjustStockWithMovement(
+    productId: number,
+    delta: number,
+    reason: InventoryMovementReason,
+    opts: {
+      referenceType?: 'order' | 'sale' | 'order_return' | null;
+      referenceId?: number | null;
+      note?: string | null;
+      userId?: number | null;
+      manager?: EntityManager;
+      floorAtZero?: boolean;
+    } = {},
+  ): Promise<{ product: Product; movement: InventoryMovement | null; soldOut: boolean }> {
+    if (!delta) {
+      const product = await (opts.manager ?? this.dataSource.manager)
+        .getRepository(Product).findOneOrFail({ where: { id: productId } });
+      return { product, movement: null, soldOut: false };
+    }
 
     let soldOut = false;
     const run = async (manager: EntityManager) => {
@@ -72,18 +99,12 @@ export class InventoryService {
         );
       }
 
-      // Only the step from "in stock" to zero counts, so a product that stays
-      // at zero never sends a second restock notice.
       soldOut = product.stock > 0 && newStock <= 0;
       product.stock = newStock;
-      // Matches ProductsService.decreaseStock()'s existing behavior exactly —
-      // only ever flips isAvailable off at zero, never back on automatically
-      // (that's a separate, pre-existing gap, not something this change
-      // should silently start fixing).
       if (product.stock <= 0) product.isAvailable = false;
       await productRepo.save(product);
 
-      await manager.getRepository(InventoryMovement).save(
+      const movement = await manager.getRepository(InventoryMovement).save(
         manager.getRepository(InventoryMovement).create({
           productId,
           delta: newStock - before,
@@ -96,12 +117,20 @@ export class InventoryService {
         }),
       );
 
-      return product;
+      return { product, movement };
     };
 
     const result = await (opts.manager ? run(opts.manager) : this.dataSource.transaction(run));
-    if (soldOut) await this.sendRestockNotice(productId);
-    return result;
+    // An outer transaction owns its post-commit effects. Do not send a notice
+    // from inside it: a later rollback would otherwise notify about stock
+    // that was never committed.
+    if (!opts.manager && soldOut) await this.sendRestockNotice(productId);
+    return { ...result, soldOut };
+  }
+
+  /** Notify only after the transaction that depleted stock has committed. */
+  async notifyStockDepleted(productId: number): Promise<void> {
+    await this.sendRestockNotice(productId);
   }
 
   /** One in-app notice to the seller when a product's stock reaches zero. Never throws. */

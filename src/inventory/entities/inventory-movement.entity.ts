@@ -7,6 +7,7 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { Product } from '../../products/entities/products.entity';
+import { PosStockLocation } from './pos-stock-location.entity';
 
 // Why a product's stock changed, for the BIS "why did this drop from 10 to
 // 9" audit trail — every real stock mutation gets exactly one row here.
@@ -40,15 +41,27 @@ export class InventoryMovement {
   @Column({ type: 'enum', enum: InventoryMovementReason })
   reason: InventoryMovementReason;
 
-  // What caused this movement — an Order id, a Sale id, or null for a
+  // What caused this movement — an Order, Sale, or OrderReturn id, or null for a
   // freeform manual adjustment. Plain string+id pair (not a relation) since
   // the referenced table varies by reason, same pattern as
   // Classified/Product.commerceProfileId elsewhere in this codebase.
   @Column({ type: 'varchar', nullable: true })
-  referenceType: 'order' | 'sale' | null;
+  referenceType: 'order' | 'sale' | 'order_return' | 'pos_location_receipt' | 'pos_location_count' | 'pos_stock_transfer' | null;
 
   @Column({ type: 'int', nullable: true })
   referenceId: number | null;
+
+  // Optional physical stock location. NULL preserves historical and non-POS movements.
+  @ManyToOne(() => PosStockLocation, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'stockLocationId' })
+  stockLocation: PosStockLocation | null;
+
+  @Column({ type: 'int', nullable: true })
+  stockLocationId: number | null;
+
+  // Location-specific balance after this movement; NULL for legacy/global movements.
+  @Column({ type: 'int', nullable: true })
+  locationBalanceAfter: number | null;
 
   // Stock right after this movement was applied — lets the audit log show
   // "10 -> 9" without having to replay every prior movement.

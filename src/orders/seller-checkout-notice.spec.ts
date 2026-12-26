@@ -180,11 +180,68 @@ function setup(opts: { sellerPhone?: string | null; storeWhatsApp?: string | nul
     return [];
   });
   let nextId = 900;
-  const repo = {
-    create: jest.fn((v) => v), save: jest.fn(async (v) => ({ ...v, id: ++nextId })), update: jest.fn().mockResolvedValue(undefined),
-    manager: { query },
+  const savedOrders: any[] = [];
+  let requestRow: any = null;
+  const durableLines: any[] = [];
+  let movementId = 0;
+  const repo: any = {
+    create: jest.fn((v) => v),
+    save: jest.fn(async (v) => { const saved = { ...v, id: ++nextId }; savedOrders.push(saved); return saved; }),
+    findOne: jest.fn(async ({ where }: any) => savedOrders.find((order) => order.id === where.id) ?? null),
+    update: jest.fn().mockResolvedValue(undefined),
   };
-  const productsService = { findOne: jest.fn(async (id: number) => products[id]), decreaseStock: jest.fn().mockResolvedValue(undefined) };
+  const lineRepo: any = {
+    find: jest.fn(async () => durableLines.map((line) => ({ ...line }))),
+    update: jest.fn(async (where: any, values: any) => {
+      const line = durableLines.find((x) => x.id === where.id &&
+        (Array.isArray(where.status?._value) ? where.status._value.includes(x.status) : x.status === where.status) &&
+        (where.claimToken === undefined || x.claimToken === where.claimToken));
+      if (!line) return { affected: 0 };
+      Object.assign(line, values, { updatedAt: new Date() });
+      return { affected: 1 };
+    }),
+    count: jest.fn(async ({ where }: any) => {
+      const clauses = Array.isArray(where) ? where : [where];
+      return durableLines.filter((line) => clauses.some((clause) => line.checkoutRequestId === clause.checkoutRequestId &&
+        (Array.isArray(clause.status?._value) ? clause.status._value.includes(line.status) : line.status === clause.status))).length;
+    }),
+  };
+  const requestRepo: any = { update: jest.fn(async (_id: number, values: any) => { if (requestRow) Object.assign(requestRow, values); return { affected: 1 }; }) };
+  const manager: any = {
+    query: jest.fn(async (sql: string, params: any[]) => {
+      if (/INSERT INTO checkout_request \(/.test(sql)) {
+        if (!requestRow) requestRow = { id: 1, payloadHash: params[2], status: params[3] };
+        return [];
+      }
+      if (/SELECT id, "payloadHash", status FROM checkout_request/.test(sql)) return requestRow ? [{ ...requestRow }] : [];
+      if (/SELECT id FROM checkout_request_line/.test(sql)) {
+        const line = durableLines.find((x) => x.id === params[0] && x.status === params[1] && x.claimToken === params[2]);
+        return line ? [{ id: line.id }] : [];
+      }
+      if (/INSERT INTO checkout_request_line/.test(sql)) {
+        if (!durableLines.some((line) => line.checkoutRequestId === params[0] && line.lineIndex === params[1])) {
+          durableLines.push({ id: durableLines.length + 1, checkoutRequestId: params[0], lineIndex: params[1], lineHash: params[2], status: params[3], claimToken: null, orderId: null, errorCode: null });
+        }
+        return [];
+      }
+      return query(sql, params);
+    }),
+    transaction: jest.fn(async (callback: any) => callback(manager)),
+    getRepository: (entity: any) => {
+      if (entity.name === 'Order') return { save: repo.save, update: repo.update };
+      if (entity.name === 'PosStockAllocation') return { create: (v: any) => v, save: jest.fn(async (v: any) => v) };
+      if (entity.name === 'CheckoutRequestLine') return lineRepo;
+      if (entity.name === 'CheckoutRequest') return requestRepo;
+      return {};
+    },
+  };
+  repo.manager = manager;
+  const productsService = {
+    findOne: jest.fn(async (id: number) => products[id]),
+    decreaseStock: jest.fn().mockResolvedValue(undefined),
+    decreaseStockWithMovement: jest.fn(async (id: number) => ({ product: products[id], movement: { id: ++movementId }, soldOut: false })),
+    notifyStockDepleted: jest.fn().mockResolvedValue(undefined),
+  };
   const smsService = { sendSms: jest.fn().mockResolvedValue(true) };
   const activityEvents = { record: jest.fn() };
   const svc = build<OrdersService>({ repo, productsService, smsService, activityEvents, inAppNotif, invoicesService: { createForOrder: jest.fn() }, payoutRepo: { save: jest.fn(), create: jest.fn((v) => v) } });
@@ -295,13 +352,12 @@ describe('OrdersService.createCheckout() — one seller notice per checkout', ()
     }
   });
 
-  it('the same checkoutKey twice (double tap): one set of orders, one notice', async () => {
+  it('a completed checkoutKey replay returns the same orders without creating duplicates or resending notices', async () => {
     const { svc, smsService, repo } = setup();
-    const [a, b] = await Promise.all([
-      checkout(svc, 'lipa_namba', { checkoutKey: 'k-1' }),
-      checkout(svc, 'lipa_namba', { checkoutKey: 'k-1' }),
-    ]);
-    expect(a).toBe(b);
+    const first = await checkout(svc, 'lipa_namba', { checkoutKey: 'k-1' });
+    const replay = await checkout(svc, 'lipa_namba', { checkoutKey: 'k-1' });
+    expect(first.orders.map((o: any) => o.id)).toEqual([901, 902]);
+    expect(replay.orders.map((o: any) => o.id)).toEqual([901, 902]);
     expect(repo.save).toHaveBeenCalledTimes(2);
     expect(sellerSms(smsService.sendSms)).toHaveLength(1);
   });
