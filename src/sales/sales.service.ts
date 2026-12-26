@@ -121,17 +121,23 @@ export class SalesService {
   private async findClientSale(sellerId: number, clientSaleId: string, scope?: SellerScope): Promise<Sale | null> {
     const partition = this.saleWs(scope);
     const workspaceScoped = Object.prototype.hasOwnProperty.call(partition, 'workspaceId');
+    const toShipReady = await this.isToShipReady();
+    const toShipSelect = toShipReady ? ', "toShip"' : ', false AS "toShip"';
     const [row] = await this.dataSource.query(
       workspaceScoped
-        ? `SELECT id, "creditSale" FROM public.sale
+        ? `SELECT id, "creditSale"${toShipSelect} FROM public.sale
              WHERE "sellerId" = $1 AND "clientSaleId" = $2
                AND "workspaceId" IS NOT DISTINCT FROM $3::int`
-        : `SELECT id, "creditSale" FROM public.sale WHERE "sellerId" = $1 AND "clientSaleId" = $2`,
+        : `SELECT id, "creditSale"${toShipSelect} FROM public.sale WHERE "sellerId" = $1 AND "clientSaleId" = $2`,
       workspaceScoped ? [sellerId, clientSaleId, scope?.workspaceId ?? null] : [sellerId, clientSaleId],
     );
     if (!row) return null;
     const sale = await this.saleRepo.findOne({ where: { id: Number(row.id), ...partition } });
-    if (sale) (sale as any).creditSale = Boolean(row.creditSale);
+    if (sale) {
+      (sale as any).creditSale = Boolean(row.creditSale);
+      (sale as any).toShip = Boolean(row.toShip);
+      (sale as any).__toShipReady = toShipReady;
+    }
     return sale;
   }
 
@@ -244,7 +250,26 @@ export class SalesService {
       String(existing.customerName || '') === String(dto.customerName || '') &&
       String(existing.customerPhone || '') === String(dto.customerPhone || '') &&
       locationMatches &&
-      JSON.stringify(persistedPayments) === JSON.stringify(requestedPayments);
+      JSON.stringify(persistedPayments) === JSON.stringify(requestedPayments) &&
+      // The shipping intent is monotonic: a retry may complete a previously
+      // interrupted false→true mark, but may not silently erase an existing mark.
+      (!(existing as any).__toShipReady ||
+        !Boolean((existing as any).toShip) || Boolean(dto.toShip && !dto.isCod));
+  }
+
+  /** Complete the optional POS shipping mark on replay as well as first commit. */
+  private async ensureToShipMarked(sale: Sale, dto: CreateSaleDto): Promise<void> {
+    if (!dto.toShip || sale.isCod || !(await this.isToShipReady())) return;
+    try {
+      await this.dataSource.query(
+        `UPDATE public.sale SET "toShip" = true
+          WHERE id = $1::int AND "toShip" IS DISTINCT FROM true`,
+        [sale.id],
+      );
+      (sale as any).toShip = true;
+    } catch {
+      // A later idempotent retry can safely complete this one-way side effect.
+    }
   }
 
   async createSale(
@@ -292,6 +317,7 @@ export class SalesService {
         if (!this.sameClientSalePayload(existing, dto, payments, soldAt, credit)) {
           throw new BadRequestException('Kitambulisho hiki cha mauzo ya POS tayari kimetumika kwa maudhui tofauti.');
         }
+        await this.ensureToShipMarked(existing, dto);
         return existing;
       }
     }
@@ -568,6 +594,7 @@ export class SalesService {
           if (!this.sameClientSalePayload(existing, dto, payments, soldAt, credit)) {
             throw new BadRequestException('Kitambulisho hiki cha mauzo ya POS tayari kimetumika kwa maudhui tofauti.');
           }
+          await this.ensureToShipMarked(existing, dto);
           return existing;
         }
       }
@@ -594,12 +621,8 @@ export class SalesService {
       );
     }
 
-    // "Itatumwa kwa mteja" (owner 2026-11-02): kept so the sale shows as waiting to be sent.
-    if (dto.toShip && !saved.isCod && (await this.isToShipReady())) {
-      await this.dataSource.query(`UPDATE public.sale SET "toShip" = true WHERE id = $1`, [saved.id]).catch(() => undefined);
-      (saved as any).toShip = true;
-    }
-
+    // "Itatumwa kwa mteja": apply the one-way mark after the durable sale commit.
+    await this.ensureToShipMarked(saved, dto);
     return saved;
   }
 

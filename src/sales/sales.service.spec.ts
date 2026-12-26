@@ -893,6 +893,34 @@ describe('POS split payment normalization', () => {
 });
 
 
+describe('SalesService — POS to-ship replay recovery', () => {
+  it('allows a replay to complete a missing to-ship mark but rejects removing an existing mark', () => {
+    const service: any = Object.create(SalesService.prototype);
+    const existing = {
+      channel: SaleChannel.LOCAL_POS, soldAt: null, amountPaid: 0,
+      paymentMethod: SalePaymentMethod.CASH, subtotal: 10000, discountAmount: 0, total: 10000,
+      isCod: false, creditSale: false, customerId: null, customerName: null, customerPhone: null,
+      items: [{ productId: 10, quantity: 2, unitPrice: 5000, lineDiscount: 0, stockLocationId: null }],
+      payments: null, __toShipReady: true, toShip: false,
+    };
+    const dto: any = { channel: SaleChannel.LOCAL_POS, items: [{ productId: 10, quantity: 2 }], paymentMethod: SalePaymentMethod.CASH, amountPaid: 0, toShip: true };
+    expect(service.sameClientSalePayload(existing, dto, null, null, false)).toBe(true);
+    expect(service.sameClientSalePayload({ ...existing, toShip: true }, { ...dto, toShip: false }, null, null, false)).toBe(false);
+  });
+
+  it('retries the one-way shipping mark without creating another sale', async () => {
+    const service: any = Object.assign(Object.create(SalesService.prototype), {
+      toShipReady: true,
+      dataSource: { query: jest.fn(async () => []) },
+    });
+    await service.ensureToShipMarked({ id: 44, isCod: false } as any, { toShip: true } as any);
+    expect(service.dataSource.query).toHaveBeenCalledWith(
+      expect.stringContaining('UPDATE public.sale SET "toShip" = true'),
+      [44],
+    );
+  });
+});
+
 describe('SalesService — offline sale replay workspace isolation', () => {
   it('does not find or return a replay from another workspace', async () => {
     const query = jest.fn(async () => []);
