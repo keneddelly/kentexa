@@ -8,7 +8,6 @@
     "scheme": "kentexapos",
     "android": {
       "package": "com.kentexa.pos",
-      "minSdkVersion": 24,
       "permissions": []
     },
     "plugins": [
