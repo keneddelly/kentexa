@@ -29,8 +29,9 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
   const body = record?.body && typeof record.body === "object" && !Array.isArray(record.body)
     ? record.body as Record<string, unknown>
     : null;
-  const itemsValid = Array.isArray(body?.items) && body.items.length > 0 &&
-    body.items.every((item) => {
+  const rawItems = body && Array.isArray(body.items) ? body.items : null;
+  const itemsValid = !!rawItems && rawItems.length > 0 &&
+    rawItems.every((item) => {
       if (!item || typeof item !== "object" || Array.isArray(item)) return false;
       const line = item as Record<string, unknown>;
       return Number.isSafeInteger(line.productId) && Number(line.productId) > 0 &&
