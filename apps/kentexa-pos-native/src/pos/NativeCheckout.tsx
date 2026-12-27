@@ -91,7 +91,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
   const closeCashierShift = async () => {
     if (!cashierUserId || !cashierPinProof || !shift || shiftBusy) return;
     const amount = Number(countedCash);
-    if (!/^\\d+$/.test(countedCash) || !Number.isSafeInteger(amount)) { setShiftStatus("Enter the counted cash amount in TZS."); return; }
+    if (!/^\d+$/.test(countedCash) || !Number.isSafeInteger(amount)) { setShiftStatus("Enter the counted cash amount in TZS."); return; }
     setShiftBusy(true);
     try {
       const result = await nativeApi.post<{expected: number; counted: number; difference: number}>("/sales/pos/shifts/close", { countedCash: amount, cashierUserId, cashierPinProof });
