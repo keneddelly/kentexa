@@ -72,7 +72,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
     setShift(null);
     setShiftStatus("Checking cashier shift…");
     if (!cashierUserId || !cashierPinProof) { setShiftStatus("Select and verify the cashier to manage their shift."); return () => { active = false; }; }
-    nativeApi.get<{shift?: {id: number; openingFloat: number; expected: number} | null}>("/sales/pos/today?cashierUserId=" + cashierUserId, { headers: { "x-pos-cashier-proof": cashierPinProof } })
+    nativeApi.request<{shift?: {id: number; openingFloat: number; expected: number} | null}>("/sales/pos/today?cashierUserId=" + cashierUserId, { headers: { "x-pos-cashier-proof": cashierPinProof } })
       .then((result) => { if (active) { setShift(result.shift || null); setShiftStatus(result.shift ? "Cashier shift is open." : "No open shift for this cashier."); } })
       .catch((error) => { if (active) setShiftStatus(error instanceof Error ? error.message : "Unable to check shift."); });
     return () => { active = false; };
