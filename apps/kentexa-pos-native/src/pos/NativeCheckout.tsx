@@ -17,12 +17,20 @@ export function NativeCheckout({ products, onSaleAccepted }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const subtotal = cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
-  const discountValue = Math.max(0, Number(discount) || 0);
-  const total = Math.max(0, subtotal - discountValue);
+  const discountValue = Number(discount);
+  const validDiscount = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= subtotal;
+  const total = Math.max(0, subtotal - (validDiscount ? discountValue : 0));
   const payment = useMemo(() => calculatePayment(total, total ? [{ method, amount: total }] : []), [total, method]);
   const add = (product: PosProduct) => { try { setCart((old) => addCartLine(product, 1, old)); setNotice(""); } catch (e) { setNotice(e instanceof Error ? e.message : "Cannot add item"); } };
+  const changeQuantity = (line: CartLine, delta: number) => {
+    const quantity = line.quantity + delta;
+    if (quantity <= 0) { setCart((old) => old.filter((item) => item.productId !== line.productId)); return; }
+    if (quantity > line.stock) { setNotice("POS_INSUFFICIENT_STOCK"); return; }
+    setCart((old) => old.map((item) => item.productId === line.productId ? { ...item, quantity } : item));
+    setNotice("");
+  };
   const submit = async () => {
-    if (busy || !cart.length) return;
+    if (busy || !cart.length || !validDiscount) return;
     setBusy(true); setNotice("Sending sale to Kentexa…");
     try {
       const payload = buildSalePayload({ clientSaleId: saleId(), cart, discountAmount: discountValue, payments: [{ method, amount: total }], customerName, customerPhone });
@@ -39,18 +47,22 @@ export function NativeCheckout({ products, onSaleAccepted }: Props) {
     {products.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || p.stock < 1} onPress={() => add(p)}>
       <View style={styles.flex}><Text style={styles.name}>{p.name}</Text><Text style={styles.meta}>Stock {p.stock} · {p.sku || "No SKU"}</Text></View><Text style={styles.price}>TZS {p.price.toLocaleString("en-US")}  +</Text>
     </TouchableOpacity>)}
-    <View style={styles.panel}><Text style={styles.heading}>Cart ({cart.length})</Text>
-      {cart.map((line) => <View key={line.productId} style={styles.line}><Text style={styles.name}>{line.name} × {line.quantity}</Text><Text style={styles.meta}>TZS {(line.unitPrice * line.quantity).toLocaleString("en-US")}</Text></View>)}
-      <TextInput style={styles.input} keyboardType="numeric" value={discount} onChangeText={setDiscount} placeholder="Discount amount (TZS)" />
+    <View style={styles.panel}><Text style={styles.heading}>Cart ({cart.reduce((sum, line) => sum + line.quantity, 0)} items)</Text>
+      {cart.map((line) => <View key={line.productId} style={styles.line}>
+        <View style={styles.flex}><Text style={styles.name}>{line.name}</Text><Text style={styles.meta}>TZS {(line.unitPrice * line.quantity).toLocaleString("en-US")}</Text></View>
+        <View style={styles.quantity}><TouchableOpacity accessibilityLabel={"Decrease " + line.name} style={styles.qtyButton} onPress={() => changeQuantity(line, -1)}><Text style={styles.qtyText}>−</Text></TouchableOpacity><Text style={styles.qtyValue}>{line.quantity}</Text><TouchableOpacity accessibilityLabel={"Increase " + line.name} disabled={line.quantity >= line.stock || busy} style={styles.qtyButton} onPress={() => changeQuantity(line, 1)}><Text style={styles.qtyText}>+</Text></TouchableOpacity></View>
+      </View>)}
+      <TextInput style={styles.input} keyboardType="decimal-pad" value={discount} onChangeText={setDiscount} placeholder="Discount amount (TZS)" />
+      {!validDiscount && <Text style={styles.error}>Enter a valid discount not greater than the subtotal.</Text>}
       <TextInput style={styles.input} value={customerName} onChangeText={setCustomerName} placeholder="Customer name (optional)" />
       <TextInput style={styles.input} value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" placeholder="Customer phone (optional)" />
       <Text style={styles.total}>Total TZS {total.toLocaleString("en-US")}</Text>
       <Text style={styles.meta}>Payment method</Text><View style={styles.methods}>{methods.map((m) => <TouchableOpacity key={m} onPress={() => setMethod(m)} style={[styles.chip, method === m && styles.chipActive]}><Text style={[styles.chipText, method === m && styles.chipTextActive]}>{m.replace(/_/g, " ")}</Text></TouchableOpacity>)}</View>
       <Text style={styles.meta}>Amount due TZS {payment.balance.toLocaleString("en-US")}</Text>
-      <TouchableOpacity disabled={busy || !cart.length || discountValue > subtotal} onPress={submit} style={[styles.submit, (!cart.length || busy || discountValue > subtotal) && styles.disabled]}><Text style={styles.submitText}>{busy ? "Processing…" : "Complete sale"}</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy || !cart.length || !validDiscount} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount) && styles.disabled]}><Text style={styles.submitText}>{busy ? "Processing…" : "Complete sale"}</Text></TouchableOpacity>
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
     </View>
   </ScrollView>;
 }
 
-const styles = StyleSheet.create({ wrap: { flex: 1 }, content: { paddingBottom: 30 }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, product: { minHeight: 58, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: "#e8edf3", paddingVertical: 8, gap: 8 }, flex: { flex: 1 }, name: { color: "#111827", fontSize: 14, fontWeight: "600" }, meta: { color: "#8290a3", fontSize: 12, marginTop: 4 }, price: { color: "#1769e0", fontSize: 13, fontWeight: "800" }, panel: { backgroundColor: "#fff", borderRadius: 14, borderWidth: 1, borderColor: "#dce3ec", padding: 14, marginTop: 16 }, line: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 7, borderBottomWidth: 1, borderColor: "#eef1f5" }, input: { backgroundColor: "#f7f9fc", borderRadius: 9, padding: 12, color: "#111827", marginTop: 10, fontSize: 15 }, total: { color: "#111827", fontSize: 20, fontWeight: "900", marginTop: 14 }, methods: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginVertical: 8 }, chip: { borderWidth: 1, borderColor: "#dce3ec", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 }, chipActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" }, chipText: { color: "#526174", fontSize: 12, textTransform: "capitalize" }, chipTextActive: { color: "#fff" }, submit: { backgroundColor: "#1769e0", minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 10, marginTop: 14 }, submitText: { color: "#fff", fontSize: 15, fontWeight: "800" }, disabled: { opacity: 0.45 }, notice: { color: "#526174", fontSize: 13, marginTop: 10 } });
+const styles = StyleSheet.create({ wrap: { flex: 1 }, content: { paddingBottom: 30 }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, product: { minHeight: 58, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: "#e8edf3", paddingVertical: 8, gap: 8 }, flex: { flex: 1 }, name: { color: "#111827", fontSize: 14, fontWeight: "600" }, meta: { color: "#8290a3", fontSize: 12, marginTop: 4 }, price: { color: "#1769e0", fontSize: 13, fontWeight: "800" }, panel: { backgroundColor: "#fff", borderRadius: 14, borderWidth: 1, borderColor: "#dce3ec", padding: 14, marginTop: 16 }, line: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7, borderBottomWidth: 1, borderColor: "#eef1f5" }, quantity: { flexDirection: "row", alignItems: "center", gap: 8 }, qtyButton: { width: 32, height: 32, borderRadius: 8, backgroundColor: "#edf3fb", alignItems: "center", justifyContent: "center" }, qtyText: { color: "#1769e0", fontSize: 20, fontWeight: "700" }, qtyValue: { minWidth: 18, textAlign: "center", color: "#111827", fontWeight: "700" }, input: { backgroundColor: "#f7f9fc", borderRadius: 9, padding: 12, color: "#111827", marginTop: 10, fontSize: 15 }, error: { color: "#b42318", fontSize: 12, marginTop: 5 }, total: { color: "#111827", fontSize: 20, fontWeight: "900", marginTop: 14 }, methods: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginVertical: 8 }, chip: { borderWidth: 1, borderColor: "#dce3ec", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 }, chipActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" }, chipText: { color: "#526174", fontSize: 12, textTransform: "capitalize" }, chipTextActive: { color: "#fff" }, submit: { backgroundColor: "#1769e0", minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 10, marginTop: 14 }, submitText: { color: "#fff", fontSize: 15, fontWeight: "800" }, disabled: { opacity: 0.45 }, notice: { color: "#526174", fontSize: 13, marginTop: 10 } });
