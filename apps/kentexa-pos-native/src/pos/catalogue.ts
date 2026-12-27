@@ -20,7 +20,9 @@ function money(value: unknown): number {
 
 export function mapTillProducts(rows: unknown): PosProduct[] {
   if (!Array.isArray(rows)) return [];
-  return rows.filter((item) => item && typeof item === "object").map((raw) => {
+  return rows.filter((item) => item && typeof item === "object" &&
+    (item as Record<string, unknown>).isActive !== false &&
+    (item as Record<string, unknown>).availableInStore !== false).map((raw) => {
     const p = raw as Record<string, unknown>;
     const images = Array.isArray(p.images) ? p.images : [];
     const id = Number(p.id);
