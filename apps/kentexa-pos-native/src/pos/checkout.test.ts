@@ -42,3 +42,9 @@ test("cashier attribution requires a 64-character PIN proof", () => {
   assert.equal(payload.cashierUserId, 42);
   assert.equal(payload.cashierPinProof, "a".repeat(64));
 });
+
+test("fractional TZS prices, discounts and payment amounts are rejected before submission", () => {
+  assert.equal(validateCart([{ ...cart[0], unitPrice: 1000.5 }]), "POS_INVALID_CART_LINE");
+  assert.throws(() => buildSalePayload({ clientSaleId: id, cart, payments: [{ method: "cash", amount: 2000.5 }] }), /POS_INVALID_PAYMENT_PART/);
+  assert.throws(() => buildSalePayload({ clientSaleId: id, cart, payments: [{ method: "cash", amount: 2000 }], discountAmount: 0.5 }), /POS_INVALID_DISCOUNT_AMOUNT/);
+});
