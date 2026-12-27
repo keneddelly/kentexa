@@ -89,7 +89,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
     setDebtBusy(true);
     try {
       const result = await nativeApi.get<{ready?:boolean;customers?:Array<{key:string;name:string;phone?:string|null;owed:number;sales?:Array<{id:number;receiptNumber?:string;balanceDue:number}>}>}>("/sales/pos/debts");
-      setDebts(Array.isArray(result.customers) ? result.customers : []);
+      setDebts(Array.isArray(result.customers) ? result.customers.map((item) => ({ ...item, sales: Array.isArray(item.sales) ? item.sales : [] })) : []);
       setDebtStatus(result.ready === false ? "Customer debt service is not enabled." : "Outstanding customer credit balances.");
     } catch (error) { setDebtStatus(error instanceof Error ? error.message : "Unable to load customer debts."); }
     finally { setDebtBusy(false); }
@@ -187,7 +187,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
       const result = await nativeApi.post<Record<string, unknown>>("/sales", sale.body);
       await acknowledgeSale(scopeKey, sale.clientSaleId);
       setPendingSale(null);
-      setCart([]); setCustomerName(""); setCustomerPhone(""); setDiscount("0"); setPaymentParts([]); setPaymentAmount("");
+      setCart([]); setCustomerName(""); setCustomerPhone(""); setDiscount("0"); setPaymentParts([]); setPaymentAmount(""); setSaleType("paid");
       setNotice("Sale accepted. Receipt " + String(result.receiptNumber || result.id || "recorded") + ".");
       onSaleAccepted();
     } catch (e) {
