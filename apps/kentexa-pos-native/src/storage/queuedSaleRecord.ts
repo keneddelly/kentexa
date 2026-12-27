@@ -37,8 +37,10 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
       return Number.isSafeInteger(line.productId) && Number(line.productId) > 0 &&
         Number.isSafeInteger(line.quantity) && Number(line.quantity) > 0 &&
         Number.isSafeInteger(line.unitPrice) && Number(line.unitPrice) >= 0 &&
+        Number.isSafeInteger(Number(line.quantity) * Number(line.unitPrice)) &&
         (line.lineDiscount === undefined ||
-          (Number.isSafeInteger(line.lineDiscount) && Number(line.lineDiscount) >= 0));
+          (Number.isSafeInteger(line.lineDiscount) && Number(line.lineDiscount) >= 0 &&
+            Number(line.lineDiscount) <= Number(line.quantity) * Number(line.unitPrice)));
     });
   const validPaymentMethods = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
   const rawPayments = body && body.payments !== undefined ? body.payments : [];
