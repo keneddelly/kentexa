@@ -59,12 +59,10 @@ export const authService = {
     const logoutRefreshToken = await secureCredentials.getRefreshToken();
     try { await nativeApi.post("/auth/logout"); }
     finally {
-      if (logoutRefreshToken) {
-        await secureCredentials.clearSessionIfCurrent(
-          logoutRefreshToken,
-          () => nativeApi.isSessionCurrent(logoutGeneration),
-        );
-      }
+      await secureCredentials.clearSessionIfCurrent(
+        logoutRefreshToken,
+        () => nativeApi.isSessionCurrent(logoutGeneration),
+      );
     }
   },
 };
