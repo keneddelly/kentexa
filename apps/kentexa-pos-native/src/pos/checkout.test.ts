@@ -164,7 +164,7 @@ test("offline queue decoder accepts only internally consistent records", () => {
 test("offline queue decoder rejects timestamps that disagree with the SQLite row", () => {
   const payload = {
     clientSaleId: id, scopeKey: "scope-a",
-    body: { clientSaleId: id, channel: "local_pos", items: [{ productId: 12, quantity: 1 }] },
+    body: { clientSaleId: id, channel: "local_pos", items: [{ productId: 12, quantity: 1, unitPrice: 1000, lineDiscount: 0 }] },
     createdAt: "2026-12-27T10:00:00.000Z", status: "waiting", error: null,
   };
   const decoded = decodeQueuedSaleRow({
