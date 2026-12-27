@@ -1,5 +1,9 @@
 name: Kentexa POS Native CI
 
+concurrency:
+  group: pos-native-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 on:
   pull_request:
     paths:
