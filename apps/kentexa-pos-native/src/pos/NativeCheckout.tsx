@@ -6,13 +6,13 @@ import type { PosProduct } from "./catalogue";
 import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markSaleFailed, setScopedMetadata } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 
-type Props = { products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void };
+type Props = { products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void };
 type StockLocation = { id: number; label: string };
 type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
 function saleId() { return Crypto.randomUUID(); }
 
-export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccepted }: Props) {
+export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange }: Props) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [method, setMethod] = useState<PaymentPart["method"]>("cash");
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -35,6 +35,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
   const [cashierUserId, setCashierUserId] = useState<number | null>(null);
   const [cashierPinProof, setCashierPinProof] = useState<string | null>(null);
   const [cashierStatus, setCashierStatus] = useState("Loading cashiers…");
+  useEffect(() => { onCashierDutyChange?.(cashierUserId, cashierPinProof); }, [cashierUserId, cashierPinProof, onCashierDutyChange]);
   const [shift, setShift] = useState<{id: number; openingFloat: number; expected: number} | null>(null);
   const [shiftFloat, setShiftFloat] = useState("0");
   const [countedCash, setCountedCash] = useState("");
