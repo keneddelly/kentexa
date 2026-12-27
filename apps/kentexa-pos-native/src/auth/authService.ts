@@ -52,6 +52,9 @@ export const authService = {
   },
 
   async logout(): Promise<void> {
+    // Invalidate refreshes and late response-header writes before contacting
+    // the server. The logout request itself must never refresh the session.
+    nativeApi.invalidateSession();
     try { await nativeApi.post("/auth/logout"); }
     finally { await secureCredentials.clearSession(); }
   },
