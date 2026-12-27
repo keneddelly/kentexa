@@ -44,7 +44,8 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
     });
   const validPaymentMethods = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
   const rawPayments = body && body.payments !== undefined ? body.payments : [];
-  const paymentsValid = Array.isArray(rawPayments) && rawPayments.every((payment) => {
+  const paymentList: unknown[] = Array.isArray(rawPayments) ? rawPayments : [];
+  const paymentsValid = Array.isArray(rawPayments) && paymentList.every((payment) => {
     if (!payment || typeof payment !== "object" || Array.isArray(payment)) return false;
     const part = payment as Record<string, unknown>;
     return typeof part.method === "string" && validPaymentMethods.includes(part.method) &&
@@ -61,7 +62,7 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
   const saleDiscount = Number(body?.discountAmount ?? 0);
   const saleTotal = lineSubtotal - saleDiscount;
   const paymentSum = paymentsValid
-    ? rawPayments.reduce((sum, payment) => sum + Number((payment as Record<string, unknown>).amount), 0)
+    ? paymentList.reduce((sum, payment) => sum + Number((payment as Record<string, unknown>).amount), 0)
     : NaN;
   const paymentRelationshipsValid = Number.isSafeInteger(lineSubtotal) && lineSubtotal >= 0 &&
     Number.isSafeInteger(saleDiscount) && saleDiscount >= 0 && saleDiscount <= lineSubtotal &&
@@ -71,8 +72,8 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
       (Number(body.amountPaid) === Math.min(paymentSum, saleTotal) &&
         (body.credit === true || body.isCod === true || Number(body.amountPaid) === saleTotal))) &&
     (body?.paymentMethod === undefined ||
-      body.paymentMethod === (rawPayments[0]
-        ? (rawPayments[0] as Record<string, unknown>).method
+      body.paymentMethod === (paymentList[0]
+        ? (paymentList[0] as Record<string, unknown>).method
         : "cash"));
   const cashierValid = body && body.cashierUserId !== undefined
     ? Number.isSafeInteger(body.cashierUserId) && Number(body.cashierUserId) > 0 &&
