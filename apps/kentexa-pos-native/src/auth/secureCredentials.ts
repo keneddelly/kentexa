@@ -4,6 +4,7 @@ import * as Crypto from "expo-crypto";
 const ACCESS_TOKEN_KEY = "kx.pos.access-token";
 const REFRESH_TOKEN_KEY = "kx.pos.refresh-token";
 const DEVICE_ID_KEY = "kx.pos.device-id";
+let deviceIdPromise: Promise<string> | null = null;
 
 const options: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
@@ -15,11 +16,21 @@ export const secureCredentials = {
   getRefreshToken: () => SecureStore.getItemAsync(REFRESH_TOKEN_KEY, options),
   setRefreshToken: (value: string) => SecureStore.setItemAsync(REFRESH_TOKEN_KEY, value, options),
   getDeviceId: async (): Promise<string> => {
-    const existing = await SecureStore.getItemAsync(DEVICE_ID_KEY, options);
-    if (existing) return existing;
-    const created = createDeviceId();
-    await SecureStore.setItemAsync(DEVICE_ID_KEY, created, options);
-    return created;
+    // Share one in-flight read/create/write across concurrent login requests.
+    // This prevents two callers from registering different device IDs on one install.
+    if (!deviceIdPromise) {
+      deviceIdPromise = (async () => {
+        const existing = await SecureStore.getItemAsync(DEVICE_ID_KEY, options);
+        if (existing) return existing;
+        const created = createDeviceId();
+        await SecureStore.setItemAsync(DEVICE_ID_KEY, created, options);
+        return created;
+      })().catch((error) => {
+        deviceIdPromise = null;
+        throw error;
+      });
+    }
+    return deviceIdPromise;
   },
 
   getCashierVerifier: async (scopeKey: string, userId: number): Promise<{ salt: string; pinHash: string } | null> => {
