@@ -287,9 +287,16 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
     try {
       const result = await nativeApi.post<Record<string, unknown>>("/sales", sale.body);
       await acknowledgeSale(scopeKey, sale.clientSaleId);
-      setPendingSale(null);
+      const remaining = await listQueuedSales(scopeKey);
+      const failed = remaining.filter((entry) => entry.status === "failed");
+      const nextWaiting = remaining.find((entry) => entry.status === "waiting");
+      setFailedQueuedSales(failed);
+      setFailedQueueCount(failed.length);
+      setPendingSale(nextWaiting ? { clientSaleId: nextWaiting.clientSaleId, body: nextWaiting.body } : null);
       setCart([]); setCustomerName(""); setCustomerPhone(""); setDiscount("0"); setPaymentParts([]); setPaymentAmount(""); setSaleType("paid");
-      setNotice("Sale accepted. Receipt " + String(result.receiptNumber || result.id || "recorded") + ".");
+      setNotice(nextWaiting
+        ? "Sale accepted. Receipt " + String(result.receiptNumber || result.id || "recorded") + ". Another saved sale is waiting for review and retry."
+        : "Sale accepted. Receipt " + String(result.receiptNumber || result.id || "recorded") + ".");
       onSaleAccepted();
     } catch (e) {
       const status = typeof e === "object" && e !== null && "status" in e ? Number((e as { status?: unknown }).status) : 0;
