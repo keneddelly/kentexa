@@ -22,6 +22,10 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   headers.set("Content-Type", "application/json");
   headers.set(CLIENT_HEADER, "app");
   if (accessToken && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${accessToken}`);
+  if (path === "/auth/logout") {
+    const refreshToken = await secureCredentials.getRefreshToken();
+    if (refreshToken) headers.set(REFRESH_HEADER, refreshToken);
+  }
 
   const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   const body = await parseBody(response);
