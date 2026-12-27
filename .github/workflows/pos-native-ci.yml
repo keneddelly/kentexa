@@ -1,0 +1,35 @@
+name: Kentexa POS Native CI
+
+on:
+  pull_request:
+    paths:
+      - "apps/kentexa-pos-native/**"
+      - ".github/workflows/pos-native-ci.yml"
+  push:
+    branches:
+      - "feature/kentexa-pos-native-foundation"
+    paths:
+      - "apps/kentexa-pos-native/**"
+      - ".github/workflows/pos-native-ci.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/kentexa-pos-native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/kentexa-pos-native/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify Expo SDK package compatibility
+        run: npx expo install --check
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+      - name: Expo project diagnostics
+        run: npx expo-doctor
