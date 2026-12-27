@@ -1,5 +1,5 @@
 import * as SQLite from "expo-sqlite";
-import { DAMAGED_QUEUED_SALE_MESSAGE, decodeQueuedSaleRow } from "./queuedSaleRecord";
+import { DAMAGED_QUEUED_SALE_MESSAGE, decodeQueuedSaleRow, normalizeQueuedSaleCreatedAt } from "./queuedSaleRecord";
 
 const DATABASE_NAME = "kentexa-pos.db";
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -100,10 +100,7 @@ export async function enqueueSale(entry: QueuedSale): Promise<void> {
   const bodyId = String(entry.body?.clientSaleId || "").toLowerCase();
   if (!SALE_ID.test(id) || bodyId !== id) throw new Error("POS_INVALID_CLIENT_SALE_ID");
   const stamp = now();
-  const createdAt = entry.createdAt || stamp;
-  if (typeof createdAt !== "string" || !Number.isFinite(Date.parse(createdAt))) {
-    throw new Error("POS_INVALID_QUEUED_SALE_TIMESTAMP");
-  }
+  const createdAt = normalizeQueuedSaleCreatedAt(entry.createdAt, stamp);
   const db = await database();
   // Keep the payload timestamp identical to the indexed SQLite column.
   const payload = JSON.stringify({ ...entry, clientSaleId: id, createdAt });
