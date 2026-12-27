@@ -136,6 +136,13 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
   };
   const sendPending = async (sale: { clientSaleId: string; body: Record<string, unknown> }) => {
     if (busy) return;
+    // Reject malformed local rows before any network request.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sale.clientSaleId) ||
+        typeof sale.body.clientSaleId !== "string" ||
+        sale.body.clientSaleId.toLowerCase() !== sale.clientSaleId.toLowerCase()) {
+      setNotice("Saved sale failed its local identity check. It was not sent.");
+      return;
+    }
     setBusy(true); setNotice("Sending saved sale to Kentexa…");
     try {
       const result = await nativeApi.post<Record<string, unknown>>("/sales", sale.body);
