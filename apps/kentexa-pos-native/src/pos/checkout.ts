@@ -29,7 +29,8 @@ export type CheckoutInput = {
 export function calculatePayment(total: number, parts: PaymentPart[]) {
   const safeTotal = Math.max(0, Number(total) || 0);
   const paid = parts.reduce((sum, part) => sum + Math.max(0, Number(part.amount) || 0), 0);
-  const cash = parts.filter((part) => part.method === "cash").reduce((sum, part) => sum + Math.max(0, Number(part.amount) || 0), 0);\n  const nonCash = paid - cash;
+  const cash = parts.filter((part) => part.method === "cash").reduce((sum, part) => sum + Math.max(0, Number(part.amount) || 0), 0);
+  const nonCash = paid - cash;
   return { paid, cash, balance: Math.max(0, safeTotal - paid), change: Math.max(0, paid - safeTotal), overNonCash: Math.max(0, nonCash - Math.max(0, safeTotal - cash)) };
 }
 
@@ -48,7 +49,11 @@ export function buildSalePayload(input: CheckoutInput): Record<string, unknown> 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.clientSaleId)) throw new Error("POS_INVALID_CLIENT_SALE_ID");
   const error = validateCart(input.cart);
   if (error) throw new Error(error);
-  const validMethods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];\n  if (!Array.isArray(input.payments) || input.payments.some((part) =>\n    !part || !validMethods.includes(part.method) || !Number.isFinite(part.amount) || part.amount <= 0\n  )) throw new Error("POS_INVALID_PAYMENT_PART");\n  const subtotal = input.cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+  const validMethods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
+  if (!Array.isArray(input.payments) || input.payments.some((part) =>
+    !part || !validMethods.includes(part.method) || !Number.isFinite(part.amount) || part.amount <= 0
+  )) throw new Error("POS_INVALID_PAYMENT_PART");
+  const subtotal = input.cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const discountAmount = Math.max(0, Number(input.discountAmount) || 0);
   if (discountAmount > subtotal) throw new Error("POS_DISCOUNT_EXCEEDS_SUBTOTAL");
   const total = subtotal - discountAmount;
