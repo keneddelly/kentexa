@@ -301,6 +301,20 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
         <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={collectCustomerDebt}><Text style={styles.submitText}>{debtBusy ? "Processing…" : pendingDebtPayment ? "Retry same customer payment" : "Record customer payment"}</Text></TouchableOpacity>
       </>}
     </View>
+    <View style={styles.panel}>
+      <Text style={styles.name}>Supplier debt payment</Text>
+      <Text style={styles.meta}>{supplierStatus}</Text>
+      {suppliers.map((supplier) => <TouchableOpacity key={supplier.id} disabled={debtBusy || !!pendingSupplierPayment} onPress={() => { setSupplierId(supplier.id); setSupplierAmount(String(supplier.owed)); }} style={[styles.line, supplierId === supplier.id && styles.chipActive]}>
+        <View style={styles.flex}><Text style={styles.name}>{supplier.name}</Text><Text style={styles.meta}>{supplier.phone || "No phone"}</Text></View>
+        <Text style={styles.price}>TZS {Number(supplier.owed).toLocaleString("en-US")}</Text>
+      </TouchableOpacity>)}
+      {supplierId !== null && <>
+        <TextInput style={styles.input} value={supplierAmount} onChangeText={setSupplierAmount} keyboardType="number-pad" placeholder="Amount paid (TZS)" editable={!debtBusy && !pendingSupplierPayment}/>
+        <View style={styles.methods}>{methods.map((item) => <TouchableOpacity key={item} disabled={debtBusy || !!pendingSupplierPayment} onPress={() => setSupplierMethod(item)} style={[styles.chip, supplierMethod === item && styles.chipActive]}><Text style={[styles.chipText, supplierMethod === item && styles.chipTextActive]}>{item.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
+        <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={paySupplierDebt}><Text style={styles.submitText}>{debtBusy ? "Processing…" : pendingSupplierPayment ? "Retry same supplier payment" : "Record supplier payment"}</Text></TouchableOpacity>
+      </>}
+      {!suppliers.length && <Text style={styles.meta}>No outstanding supplier balances were returned. Refresh customer debts to update both lists.</Text>}
+    </View>
     {products.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
       <View style={styles.flex}><Text style={styles.name}>{p.name}</Text><Text style={styles.meta}>Stock {p.stock} · {p.sku || "No SKU"}</Text></View><Text style={styles.price}>TZS {p.price.toLocaleString("en-US")}  +</Text>
     </TouchableOpacity>)}
