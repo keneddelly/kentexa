@@ -54,11 +54,18 @@ export function buildSalePayload(input: CheckoutInput): Record<string, unknown> 
     !part || !validMethods.includes(part.method) || !Number.isSafeInteger(part.amount) || part.amount <= 0
   )) throw new Error("POS_INVALID_PAYMENT_PART");
   const subtotal = input.cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+  if (!Number.isSafeInteger(subtotal) || subtotal < 0) throw new Error("POS_TOTAL_OUT_OF_RANGE");
+  const paymentTotal = input.payments.reduce((sum, part) => sum + part.amount, 0);
+  if (!Number.isSafeInteger(paymentTotal)) throw new Error("POS_PAYMENT_TOTAL_OUT_OF_RANGE");
   const discountAmount = Number(input.discountAmount ?? 0);
   if (!Number.isSafeInteger(discountAmount) || discountAmount < 0) throw new Error("POS_INVALID_DISCOUNT_AMOUNT");
   if (discountAmount > subtotal) throw new Error("POS_DISCOUNT_EXCEEDS_SUBTOTAL");
   const total = subtotal - discountAmount;
+  if (!Number.isSafeInteger(total) || total < 0) throw new Error("POS_TOTAL_OUT_OF_RANGE");
   const totals = calculatePayment(total, input.payments);
+  if (![totals.paid, totals.cash, totals.balance, totals.change, totals.overNonCash].every(Number.isSafeInteger)) {
+    throw new Error("POS_PAYMENT_TOTAL_OUT_OF_RANGE");
+  }
   if (totals.overNonCash > 0) throw new Error("POS_NON_CASH_OVERPAYMENT");
   if (!input.credit && !input.cod && totals.balance > 0) throw new Error("POS_PAYMENT_INCOMPLETE");
   if (input.requiresStockLocation && !(Number(input.stockLocationId) > 0)) throw new Error("POS_STOCK_LOCATION_REQUIRED");
