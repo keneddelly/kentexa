@@ -10,7 +10,7 @@ type Props = { products: PosProduct[]; scopeKey: string; currentUserId: number; 
 type StockLocation = { id: number; label: string };
 type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
-function saleId() { return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const n = Math.floor(Math.random() * 16); return (c === "x" ? n : (n & 3) | 8).toString(16); }); }
+function saleId() { return Crypto.randomUUID(); }
 
 export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccepted }: Props) {
   const [cart, setCart] = useState<CartLine[]>([]);
