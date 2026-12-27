@@ -52,7 +52,7 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
       Number.isSafeInteger(part.amount) && Number(part.amount) > 0;
   });
   const lineSubtotal = itemsValid && rawItems
-    ? rawItems.reduce((sum, item) => {
+    ? rawItems.reduce<number>((sum, item) => {
         const line = item as Record<string, unknown>;
         const gross = Number(line.quantity) * Number(line.unitPrice);
         const discount = Number(line.lineDiscount ?? 0);
@@ -62,7 +62,7 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
   const saleDiscount = Number(body?.discountAmount ?? 0);
   const saleTotal = lineSubtotal - saleDiscount;
   const paymentSum = paymentsValid
-    ? paymentList.reduce((sum, payment) => sum + Number((payment as Record<string, unknown>).amount), 0)
+    ? paymentList.reduce<number>((sum, payment) => sum + Number((payment as Record<string, unknown>).amount), 0)
     : NaN;
   const paymentRelationshipsValid = Number.isSafeInteger(lineSubtotal) && lineSubtotal >= 0 &&
     Number.isSafeInteger(saleDiscount) && saleDiscount >= 0 && saleDiscount <= lineSubtotal &&
