@@ -6,13 +6,13 @@ import type { PosProduct } from "./catalogue";
 import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markSaleFailed, setScopedMetadata } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 
-type Props = { products: PosProduct[]; scopeKey: string; onSaleAccepted: () => void };
+type Props = { products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void };
 type StockLocation = { id: number; label: string };
 type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
 function saleId() { return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const n = Math.floor(Math.random() * 16); return (c === "x" ? n : (n & 3) | 8).toString(16); }); }
 
-export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
+export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccepted }: Props) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [method, setMethod] = useState<PaymentPart["method"]>("cash");
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -63,8 +63,23 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
     return () => { active = false; };
   }, [scopeKey]);
   const verifyCashierPin = async () => {
-    if (!selectedCashier || !/^\\d{4}$/.test(cashierPin)) { setCashierStatus("Enter a four-digit PIN."); return; }
-    if (!selectedCashier.salt || !selectedCashier.pinHash) { setCashierStatus("PIN verifier unavailable. Refresh the cashier list online."); return; }
+    if (!selectedCashier || !/^\d{4}$/.test(cashierPin)) { setCashierStatus("Enter a four-digit PIN."); return; }
+    if (!selectedCashier.salt || !selectedCashier.pinHash) {
+      if (Number(selectedCashier.userId) !== Number(currentUserId)) { setCashierStatus("This cashier must set their own PIN before you can verify them."); return; }
+      try {
+        const response = await nativeApi.post<{ salt?: string; pinHash?: string }>(`/sales/pos/cashiers/${selectedCashier.userId}/pin`, { pin: cashierPin });
+        if (!response.salt || !response.pinHash) { setCashierStatus("Server did not return a usable PIN verifier."); return; }
+        const updated = { ...selectedCashier, hasPin: true, salt: response.salt, pinHash: response.pinHash };
+        const next = cashiers.map((item) => item.userId === updated.userId ? updated : item);
+        setCashiers(next);
+        await setScopedMetadata(scopeKey, "cashiers", next);
+        setCashierUserId(updated.userId);
+        setCashierPinProof(response.pinHash);
+        setCashierStatus(updated.name + " PIN saved. Cashier is on duty.");
+        setSelectedCashier(null); setCashierPin("");
+      } catch (error) { setCashierStatus(error instanceof Error ? error.message : "Unable to save cashier PIN."); }
+      return;
+    }
     const proof = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, selectedCashier.salt + cashierPin);
     if (proof.toLowerCase() !== selectedCashier.pinHash.toLowerCase()) { setCashierPin(""); setCashierStatus("Incorrect PIN."); return; }
     setCashierUserId(selectedCashier.userId);
@@ -116,7 +131,7 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
     <Text style={styles.heading}>New sale</Text>
     <Text style={styles.sub}>Tap a product to add it to the cart.</Text>
     <Text style={styles.meta}>{locationStatus}</Text>
-    <View style={styles.panel}><Text style={styles.name}>Cashier on duty</Text><Text style={styles.meta}>{cashierStatus}</Text>{!cashierPinProof && cashiers.map((item) => <TouchableOpacity key={item.userId} disabled={busy || !!pendingSale || !item.hasPin || !item.salt || !item.pinHash} style={styles.line} onPress={() => { setSelectedCashier(item); setCashierPin(""); }}><Text style={styles.name}>{item.name}{item.owner ? " · Owner" : ""}</Text><Text style={styles.meta}>{item.hasPin ? "Select" : "PIN not set"}</Text></TouchableOpacity>)}{selectedCashier && <><Text style={styles.meta}>PIN for {selectedCashier.name}</Text><TextInput style={styles.input} value={cashierPin} onChangeText={(value) => setCashierPin(value.replace(/\\D/g, "").slice(0, 4))} keyboardType="number-pad" secureTextEntry maxLength={4} placeholder="4-digit PIN"/><TouchableOpacity style={styles.addPayment} disabled={busy || cashierPin.length !== 4} onPress={verifyCashierPin}><Text style={styles.addPaymentText}>Verify cashier</Text></TouchableOpacity></>}{cashierPinProof && <TouchableOpacity onPress={() => { setCashierUserId(null); setCashierPinProof(null); setCashierStatus("Choose the cashier on duty."); }}><Text style={styles.removeText}>Change cashier</Text></TouchableOpacity>}</View>
+    <View style={styles.panel}><Text style={styles.name}>Cashier on duty</Text><Text style={styles.meta}>{cashierStatus}</Text>{!cashierPinProof && cashiers.map((item) => <TouchableOpacity key={item.userId} disabled={busy || !!pendingSale || !item.hasPin || !item.salt || !item.pinHash} style={styles.line} onPress={() => { setSelectedCashier(item); setCashierPin(""); }}><Text style={styles.name}>{item.name}{item.owner ? " · Owner" : ""}</Text><Text style={styles.meta}>{item.hasPin ? "Select" : "PIN not set"}</Text></TouchableOpacity>)}{selectedCashier && <><Text style={styles.meta}>PIN for {selectedCashier.name}</Text><TextInput style={styles.input} value={cashierPin} onChangeText={(value) => setCashierPin(value.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" secureTextEntry maxLength={4} placeholder="4-digit PIN"/><TouchableOpacity style={styles.addPayment} disabled={busy || cashierPin.length !== 4} onPress={verifyCashierPin}><Text style={styles.addPaymentText}>Verify cashier</Text></TouchableOpacity></>}{cashierPinProof && <TouchableOpacity onPress={() => { setCashierUserId(null); setCashierPinProof(null); setCashierStatus("Choose the cashier on duty."); }}><Text style={styles.removeText}>Change cashier</Text></TouchableOpacity>}</View>
     {products.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
       <View style={styles.flex}><Text style={styles.name}>{p.name}</Text><Text style={styles.meta}>Stock {p.stock} · {p.sku || "No SKU"}</Text></View><Text style={styles.price}>TZS {p.price.toLocaleString("en-US")}  +</Text>
     </TouchableOpacity>)}
