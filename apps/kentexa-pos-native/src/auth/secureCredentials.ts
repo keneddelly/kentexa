@@ -75,7 +75,7 @@ export const secureCredentials = {
       SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY, options),
     ]);
   }),
-  clearSessionIfCurrent: (expectedRefreshToken: string, isCurrent: () => boolean): Promise<boolean> => withSessionMutation(async () => {
+  clearSessionIfCurrent: (expectedRefreshToken: string | null, isCurrent: () => boolean): Promise<boolean> => withSessionMutation(async () => {
     if (!isCurrent()) return false;
     const savedRefreshToken = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY, options);
     if (!isCurrent() || savedRefreshToken !== expectedRefreshToken) return false;
