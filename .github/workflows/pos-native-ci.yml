@@ -29,5 +29,7 @@ jobs:
         run: npx expo install --check
       - name: TypeScript validation
         run: npx tsc --noEmit
+      - name: Native POS regression tests
+        run: npm test
       - name: Expo project diagnostics
         run: npx expo-doctor
