@@ -22,7 +22,7 @@ async function persistAuth(payload: unknown): Promise<AuthPayload> {
 export const authService = {
   async login(identifier: string, password: string): Promise<AuthPayload> {
     const deviceId = await secureCredentials.getDeviceId();
-    return persistAuth(await nativeApi.post(" /auth/login".trim(), { identifier, password, deviceId }));
+    return persistAuth(await nativeApi.post("/auth/login", { identifier, password, deviceId }));
   },
 
   async verifyOtp(identifier: string, otp: string): Promise<AuthPayload> {
