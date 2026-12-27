@@ -138,14 +138,17 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
   const paySupplierDebt = async () => {
     const amount = Number(supplierAmount);
     if (!supplierId || !Number.isSafeInteger(amount) || amount <= 0 || debtBusy) { setSupplierStatus("Choose a supplier and enter a valid whole TZS amount."); return; }
-    const supplier = suppliers.find((item) => item.id === supplierId);
-    if (!supplier || amount > supplier.owed) { setSupplierStatus("Payment cannot exceed this supplier's outstanding balance."); return; }
-    setDebtBusy(true);
-    try {
-      if (pendingSupplierPayment && (pendingSupplierPayment.supplierId !== supplierId || pendingSupplierPayment.amount !== amount || pendingSupplierPayment.method !== supplierMethod)) {
+    if (pendingSupplierPayment) {
+      if (pendingSupplierPayment.supplierId !== supplierId || pendingSupplierPayment.amount !== amount || pendingSupplierPayment.method !== supplierMethod) {
         setSupplierStatus("A previous supplier payment is unresolved. Retry its exact details before starting another payment.");
         return;
       }
+    } else {
+      const supplier = suppliers.find((item) => item.id === supplierId);
+      if (!supplier || amount > supplier.owed) { setSupplierStatus("Payment cannot exceed this supplier's outstanding balance."); return; }
+    }
+    setDebtBusy(true);
+    try {
       const operation = pendingSupplierPayment || { operationKey: Crypto.randomUUID(), supplierId, amount, method: supplierMethod };
       setPendingSupplierPayment(operation);
       await setScopedMetadata(scopeKey, "pending-supplier-debt-payment", operation);
@@ -163,14 +166,17 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
   const collectCustomerDebt = async () => {
     const amount = Number(debtAmount);
     if (!debtCustomerKey || !Number.isSafeInteger(amount) || amount <= 0 || debtBusy) { setDebtStatus("Enter a valid whole TZS amount and select a customer."); return; }
-    const customer = debts.find((item) => item.key === debtCustomerKey);
-    if (!customer || amount > customer.owed) { setDebtStatus("Payment cannot exceed this customer's outstanding balance."); return; }
-    setDebtBusy(true);
-    try {
-      if (pendingDebtPayment && (pendingDebtPayment.customerKey !== debtCustomerKey || pendingDebtPayment.amount !== amount || pendingDebtPayment.method !== debtMethod)) {
+    if (pendingDebtPayment) {
+      if (pendingDebtPayment.customerKey !== debtCustomerKey || pendingDebtPayment.amount !== amount || pendingDebtPayment.method !== debtMethod) {
         setDebtStatus("A previous customer payment is unresolved. Retry its exact details before starting another payment.");
         return;
       }
+    } else {
+      const customer = debts.find((item) => item.key === debtCustomerKey);
+      if (!customer || amount > customer.owed) { setDebtStatus("Payment cannot exceed this customer's outstanding balance."); return; }
+    }
+    setDebtBusy(true);
+    try {
       const operation = pendingDebtPayment || { operationKey: Crypto.randomUUID(), customerKey: debtCustomerKey, amount, method: debtMethod };
       setPendingDebtPayment(operation);
       // Persist before the network request: a timeout or process death must replay
