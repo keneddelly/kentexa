@@ -46,16 +46,22 @@ async function refreshSession(): Promise<boolean> {
       const headers = new Headers({ [CLIENT_HEADER]: "app", [REFRESH_HEADER]: refreshToken, Accept: "application/json" });
       const response = await fetch(`${API_BASE_URL}/auth/refresh`, { method: "POST", headers });
       const body = await parseBody(response);
-      if (!response.ok || !isRecord(body) || typeof body.accessToken !== "string") {
-        await secureCredentials.clearSession();
+      if (!response.ok) {
+        // Only an explicit rejected/expired refresh credential revokes the local session.
+        // Server errors and rate limits are transient; retain credentials for a later retry.
+        if (response.status === 401 || response.status === 403) await secureCredentials.clearSession();
+        return false;
+      }
+      if (!isRecord(body) || typeof body.accessToken !== "string") {
+        // A malformed successful response is not proof that the saved credential is revoked.
         return false;
       }
       const rotated = response.headers.get(REFRESH_HEADER);
       if (rotated) await secureCredentials.setRefreshToken(rotated);
       await secureCredentials.setAccessToken(body.accessToken);
       return true;
-    })().catch(async () => {
-      await secureCredentials.clearSession();
+    })().catch(() => {
+      // Network failures must not destroy a still-valid offline session.
       return false;
     }).finally(() => { refreshInFlight = null; });
   }
