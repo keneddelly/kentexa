@@ -44,7 +44,9 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   }
   if (!response.ok) throw new NativeApiError(messageFrom(body, response.status), response.status);
   const rotatedRefresh = response.headers.get(REFRESH_HEADER);
-  if (rotatedRefresh && requestGeneration === sessionGeneration) await secureCredentials.setRefreshToken(rotatedRefresh);
+  if (rotatedRefresh && requestGeneration === sessionGeneration) {
+    await secureCredentials.setRefreshTokenIfCurrent(rotatedRefresh, () => requestGeneration === sessionGeneration);
+  }
   return body as T;
 }
 
@@ -65,7 +67,9 @@ async function refreshSession(): Promise<boolean> {
     if (!response.ok) {
       // Only an explicit rejected/expired refresh credential revokes the local session.
       // Server errors and rate limits are transient; retain credentials for a later retry.
-      if ((response.status === 401 || response.status === 403) && refreshGeneration === sessionGeneration) await secureCredentials.clearSession();
+      if (response.status === 401 || response.status === 403) {
+        await secureCredentials.clearSessionIfCurrent(refreshToken, () => refreshGeneration === sessionGeneration);
+      }
       return false;
     }
     if (!isRecord(body) || typeof body.accessToken !== "string") {
@@ -74,21 +78,17 @@ async function refreshSession(): Promise<boolean> {
     }
     const rotated = response.headers.get(REFRESH_HEADER);
     if (refreshGeneration !== sessionGeneration) return false;
-    await secureCredentials.setAccessToken(body.accessToken);
-    if (refreshGeneration !== sessionGeneration) {
-      // Do not clear a newer login: only remove this refresh result if its
-      // access token is still the one we just wrote.
-      if (await secureCredentials.getAccessToken() === body.accessToken) {
-        await secureCredentials.clearSession();
-      }
-      return false;
-    }
-    if (rotated) await secureCredentials.setRefreshToken(rotated);
-    if (refreshGeneration !== sessionGeneration) {
-      if (await secureCredentials.getAccessToken() === body.accessToken) {
-        await secureCredentials.clearSession();
-      }
-      return false;
+    const accessSaved = await secureCredentials.setAccessTokenIfCurrent(
+      body.accessToken,
+      () => refreshGeneration === sessionGeneration,
+    );
+    if (!accessSaved || refreshGeneration !== sessionGeneration) return false;
+    if (rotated) {
+      const refreshSaved = await secureCredentials.setRefreshTokenIfCurrent(
+        rotated,
+        () => refreshGeneration === sessionGeneration,
+      );
+      if (!refreshSaved || refreshGeneration !== sessionGeneration) return false;
     }
     return true;
   })();
