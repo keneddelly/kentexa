@@ -33,7 +33,11 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
     String(record.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
     String(record.scopeKey ?? "") === row.scope_key &&
     String(body.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
-    typeof record.createdAt === "string" && Number.isFinite(Date.parse(record.createdAt));
+    body.channel === "local_pos" &&
+    Array.isArray(body.items) && body.items.length > 0 &&
+    typeof record.createdAt === "string" &&
+    Number.isFinite(Date.parse(record.createdAt)) &&
+    record.createdAt === row.created_at;
   if (!valid) {
     return {
       damaged: true,
