@@ -1,0 +1,65 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { nativeApi } from "../auth/nativeApi";
+
+type SaleItem = { productName?: string; quantity?: number; unitPrice?: number; lineTotal?: number };
+type Sale = {
+  id: number; receiptNumber?: string; total?: number; amountPaid?: number; balanceDue?: number;
+  status?: string; createdAt?: string; customerName?: string | null; items?: SaleItem[];
+  paymentMethod?: string; payments?: Array<{method?: string; amount?: number; kind?: string}>;
+};
+const money = (value: unknown) => Number(value || 0).toLocaleString("en-US");
+const dateLabel = (value?: string) => value ? new Date(value).toLocaleString() : "Date unavailable";
+
+export function SaleHistory() {
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [selected, setSelected] = useState<Sale | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("Load recent POS transactions.");
+  const load = useCallback(async () => {
+    setBusy(true); setMessage("Loading sales history…");
+    try {
+      const rows = await nativeApi.get<Sale[]>("/sales?channel=local_pos&limit=50");
+      setSales(Array.isArray(rows) ? rows : []);
+      setMessage(Array.isArray(rows) && rows.length ? "Latest 50 POS transactions." : "No POS sales found.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to load sales history."); }
+    finally { setBusy(false); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const openSale = async (sale: Sale) => {
+    setBusy(true);
+    try {
+      const detail = await nativeApi.get<Sale>("/sales/" + sale.id);
+      setSelected(detail);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to load receipt details."); }
+    finally { setBusy(false); }
+  };
+  return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
+    <View style={styles.header}><Text style={styles.heading}>{selected ? "Receipt details" : "Sales history"}</Text><TouchableOpacity disabled={busy} onPress={() => selected ? setSelected(null) : load()}><Text style={styles.action}>{selected ? "Back" : "Refresh"}</Text></TouchableOpacity></View>
+    <Text style={styles.meta}>{message}</Text>
+    {selected ? <>
+      <View style={styles.card}>
+        <Text style={styles.receipt}>{selected.receiptNumber || "Receipt #" + selected.id}</Text>
+        <Text style={styles.meta}>{dateLabel(selected.createdAt)}</Text>
+        <Text style={styles.meta}>Customer: {selected.customerName || "Walk-in customer"}</Text>
+        <Text style={styles.meta}>Status: {selected.status || "—"}</Text>
+        {(selected.items || []).map((item, index) => <View key={index} style={styles.line}><View style={{flex:1}}><Text style={styles.name}>{item.productName || "Item"}</Text><Text style={styles.meta}>{item.quantity || 0} × TZS {money(item.unitPrice)}</Text></View><Text style={styles.name}>TZS {money(item.lineTotal)}</Text></View>)}
+        <View style={styles.totalLine}><Text style={styles.name}>Total</Text><Text style={styles.total}>TZS {money(selected.total)}</Text></View>
+        <Text style={styles.meta}>Paid: TZS {money(selected.amountPaid)} · Balance: TZS {money(selected.balanceDue)}</Text>
+        <Text style={styles.meta}>Payment: {(selected.payments || []).map(p => (p.method || "—") + " TZS " + money(p.amount)).join(" · ") || selected.paymentMethod || "—"}</Text>
+      </View>
+    </> : sales.map((sale) => <TouchableOpacity key={sale.id} style={styles.card} disabled={busy} onPress={() => openSale(sale)}>
+      <View style={styles.header}><Text style={styles.receipt}>{sale.receiptNumber || "Receipt #" + sale.id}</Text><Text style={styles.name}>TZS {money(sale.total)}</Text></View>
+      <Text style={styles.meta}>{dateLabel(sale.createdAt)} · {sale.status || "—"}</Text>
+      <Text style={styles.meta}>{sale.customerName || "Walk-in customer"} · {sale.items?.length || 0} item line(s)</Text>
+    </TouchableOpacity>)}
+  </ScrollView>;
+}
+const styles = StyleSheet.create({
+  wrap:{flex:1},content:{paddingBottom:30},header:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:8},
+  heading:{fontSize:20,fontWeight:"800",color:"#111827"},action:{color:"#1769e0",fontSize:14,fontWeight:"700"},
+  meta:{color:"#8290a3",fontSize:12,marginTop:5},card:{backgroundColor:"#fff",borderWidth:1,borderColor:"#dce3ec",borderRadius:12,padding:14,marginTop:10},
+  receipt:{color:"#1769e0",fontSize:15,fontWeight:"800"},name:{color:"#111827",fontSize:13,fontWeight:"600"},
+  line:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:10,paddingVertical:9,borderBottomWidth:1,borderColor:"#eef1f5"},
+  totalLine:{flexDirection:"row",justifyContent:"space-between",marginTop:14},total:{fontSize:18,fontWeight:"900",color:"#111827"}
+});
