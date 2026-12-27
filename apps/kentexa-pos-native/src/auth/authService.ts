@@ -21,6 +21,7 @@ async function persistAuth(payload: unknown, expectedRoleId?: number): Promise<A
   if (expectedRoleId !== undefined && parsed.activeContext.accountRoleId !== expectedRoleId) {
     throw new Error("SWITCH_CONTEXT_MISMATCH");
   }
+  nativeApi.invalidateSession();
   await secureCredentials.setAccessToken(raw.accessToken);
   return { ...raw, ...parsed, accessToken: raw.accessToken } as AuthPayload;
 }
@@ -53,9 +54,17 @@ export const authService = {
 
   async logout(): Promise<void> {
     // Invalidate refreshes and late response-header writes before contacting
-    // the server. The logout request itself must never refresh the session.
-    nativeApi.invalidateSession();
+    // the server. A newer login that starts while logout is pending must survive.
+    const logoutGeneration = nativeApi.invalidateSession();
+    const logoutRefreshToken = await secureCredentials.getRefreshToken();
     try { await nativeApi.post("/auth/logout"); }
-    finally { await secureCredentials.clearSession(); }
+    finally {
+      if (logoutRefreshToken) {
+        await secureCredentials.clearSessionIfCurrent(
+          logoutRefreshToken,
+          () => nativeApi.isSessionCurrent(logoutGeneration),
+        );
+      }
+    }
   },
 };
