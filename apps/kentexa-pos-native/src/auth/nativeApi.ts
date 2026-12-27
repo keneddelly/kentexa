@@ -66,13 +66,20 @@ async function refreshSession(): Promise<boolean> {
       }
       const rotated = response.headers.get(REFRESH_HEADER);
       if (refreshGeneration !== sessionGeneration) return false;
-      if (rotated) await secureCredentials.setRefreshToken(rotated);
-      if (refreshGeneration !== sessionGeneration) return false;
       await secureCredentials.setAccessToken(body.accessToken);
-      // SecureStore writes are asynchronous: logout may occur while the write
-      // is pending, so perform a final generation check and clear late writes.
       if (refreshGeneration !== sessionGeneration) {
-        await secureCredentials.clearSession();
+        // Do not clear a newer login: only remove this refresh result if its
+        // access token is still the one we just wrote.
+        if (await secureCredentials.getAccessToken() === body.accessToken) {
+          await secureCredentials.clearSession();
+        }
+        return false;
+      }
+      if (rotated) await secureCredentials.setRefreshToken(rotated);
+      if (refreshGeneration !== sessionGeneration) {
+        if (await secureCredentials.getAccessToken() === body.accessToken) {
+          await secureCredentials.clearSession();
+        }
         return false;
       }
       return true;
