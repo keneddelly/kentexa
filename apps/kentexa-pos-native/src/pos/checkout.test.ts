@@ -187,3 +187,16 @@ test("offline queue decoder rejects records without a local POS item payload", (
   });
   assert.equal(decoded.damaged, true);
 });
+
+test("offline queue decoder rejects invalid line quantities and fractional TZS", () => {
+  const payload = {
+    clientSaleId: id, scopeKey: "scope-a",
+    body: { clientSaleId: id, channel: "local_pos", items: [{ productId: 12, quantity: 1.5, unitPrice: 1000 }] },
+    createdAt: "2026-12-27T10:00:00.000Z", status: "waiting", error: null,
+  };
+  const decoded = decodeQueuedSaleRow({
+    client_sale_id: id, scope_key: "scope-a", payload_json: JSON.stringify(payload),
+    status: "waiting", error_message: null, created_at: payload.createdAt,
+  });
+  assert.equal(decoded.damaged, true);
+});
