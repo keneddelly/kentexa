@@ -286,7 +286,19 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
     setBusy(true); setNotice("Sending saved sale to Kentexa…");
     try {
       const result = await nativeApi.post<Record<string, unknown>>("/sales", sale.body);
-      await acknowledgeSale(scopeKey, sale.clientSaleId);
+      const acknowledged = await acknowledgeSale(scopeKey, sale.clientSaleId);
+      if (!acknowledged) {
+        // The server accepted the idempotent sale, but local queue removal did not
+        // confirm exactly one deleted row. Keep the original ID for safe replay.
+        const remaining = await listQueuedSales(scopeKey);
+        const failed = remaining.filter((entry) => entry.status === "failed");
+        setFailedQueuedSales(failed);
+        setFailedQueueCount(failed.length);
+        setPendingSale(sale);
+        setNotice("Kentexa accepted the sale, but this till could not confirm local queue cleanup. Retry this saved sale to reconcile; do not create a replacement sale.");
+        onSaleAccepted();
+        return;
+      }
       const remaining = await listQueuedSales(scopeKey);
       const failed = remaining.filter((entry) => entry.status === "failed");
       const nextWaiting = remaining.find((entry) => entry.status === "waiting");
