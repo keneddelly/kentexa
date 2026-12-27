@@ -23,7 +23,7 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
   const validDiscount = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= subtotal;
   const total = Math.max(0, subtotal - (validDiscount ? discountValue : 0));
   const payment = useMemo(() => calculatePayment(total, total ? [{ method, amount: total }] : []), [total, method]);
-  React.useEffect(() => { let active = true; listQueuedSales(scopeKey).then((entries) => { if (active && entries.length) { const first = entries.find((entry) => entry.status === "waiting"); if (first) setPendingSale({ clientSaleId: first.clientSaleId, body: first.body }); } }).catch(() => {}); return () => { active = false; }; }, [scopeKey]);
+  React.useEffect(() => { let active = true; setPendingSale(null); listQueuedSales(scopeKey).then((entries) => { if (active && entries.length) { const first = entries.find((entry) => entry.status === "waiting"); if (first) setPendingSale({ clientSaleId: first.clientSaleId, body: first.body }); } }).catch(() => {}); return () => { active = false; }; }, [scopeKey]);
   const add = (product: PosProduct) => { try { setCart((old) => addCartLine(product, 1, old)); setNotice(""); } catch (e) { setNotice(e instanceof Error ? e.message : "Cannot add item"); } };
   const changeQuantity = (line: CartLine, delta: number) => {
     const quantity = line.quantity + delta;
