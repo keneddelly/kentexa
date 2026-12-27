@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { authService } from "./src/auth/authService";
 import { canSwitchToRole, createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
@@ -16,6 +16,7 @@ export default function App() {
   const [catalogueMessage, setCatalogueMessage] = useState("Loading catalogue…");
   const [activeScreen, setActiveScreen] = useState<"checkout" | "history">("checkout");
   const [dutyCashier, setDutyCashier] = useState<{userId:number|null; proof:string|null}>({userId:null,proof:null});
+  const reportCashierDuty = useCallback((userId: number | null, proof: string | null) => setDutyCashier({ userId, proof }), []);
 
   useEffect(() => {
     let active = true;
@@ -104,7 +105,7 @@ export default function App() {
         <TouchableOpacity onPress={() => setActiveScreen("checkout")} style={[styles.screenTab, activeScreen === "checkout" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "checkout" && styles.screenTabTextActive]}>New sale</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setActiveScreen("history")} style={[styles.screenTab, activeScreen === "history" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "history" && styles.screenTabTextActive]}>Sales history</Text></TouchableOpacity>
       </View>
-      {activeScreen === "checkout" ? <NativeCheckout products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={(userId, proof) => setDutyCashier({userId, proof})} onSaleAccepted={() => {
+      {activeScreen === "checkout" ? <NativeCheckout products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onSaleAccepted={() => {
         if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
       }} /> : <SaleHistory currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> }
       <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
