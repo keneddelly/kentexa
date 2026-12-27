@@ -122,15 +122,61 @@ export async function enqueueSale(entry: QueuedSale): Promise<void> {
 export async function listQueuedSales(scopeKey: string): Promise<QueuedSale[]> {
   assertScope(scopeKey);
   const db = await database();
-  const rows = await db.getAllAsync<{ payload_json: string; status: "waiting" | "failed"; error_message: string | null }>(
-    "SELECT payload_json, status, error_message FROM pos_sale_queue WHERE scope_key = ? ORDER BY created_at ASC",
+  const rows = await db.getAllAsync<{
+    client_sale_id: string;
+    scope_key: string;
+    payload_json: string;
+    status: "waiting" | "failed";
+    error_message: string | null;
+    created_at: string;
+  }>(
+    "SELECT client_sale_id, scope_key, payload_json, status, error_message, created_at FROM pos_sale_queue WHERE scope_key = ? ORDER BY created_at ASC",
     scopeKey,
   );
-  return rows.map((row) => ({
-    ...parseJson<QueuedSale>(row.payload_json),
-    status: row.status,
-    error: row.error_message,
-  }));
+  const entries: QueuedSale[] = [];
+  for (const row of rows) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(row.payload_json);
+    } catch {
+      parsed = null;
+    }
+    const record = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : null;
+    const body = record?.body && typeof record.body === "object" && !Array.isArray(record.body)
+      ? record.body as Record<string, unknown>
+      : null;
+    const valid = !!record && !!body &&
+      String(record.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
+      String(record.scopeKey ?? "") === row.scope_key &&
+      String(body.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
+      typeof record.createdAt === "string";
+    if (!valid) {
+      const error = "Saved sale record is damaged or inconsistent. It was held for manual review and will not be sent.";
+      if (row.status !== "failed" || row.error_message !== error) {
+        await db.runAsync(
+          "UPDATE pos_sale_queue SET status = 'failed', error_message = ?, updated_at = ? WHERE scope_key = ? AND client_sale_id = ?",
+          error, now(), scopeKey, row.client_sale_id,
+        );
+      }
+      entries.push({
+        clientSaleId: row.client_sale_id,
+        scopeKey: row.scope_key,
+        body: { clientSaleId: row.client_sale_id },
+        createdAt: row.created_at,
+        status: "failed",
+        error,
+      });
+      continue;
+    }
+    entries.push({
+      ...(record as unknown as QueuedSale),
+      status: row.status,
+      error: row.error_message,
+    });
+  }
+  return entries;
 }
 
 export async function markSaleFailed(scopeKey: string, clientSaleId: string, error: string): Promise<boolean> {
