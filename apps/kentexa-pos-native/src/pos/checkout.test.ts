@@ -35,3 +35,10 @@ test("adding products respects stock and merges same product quantities", () => 
   assert.equal(addCartLine(product, 2, cart)[0].quantity, 4);
   assert.throws(() => addCartLine(product, 4, cart), /POS_INSUFFICIENT_STOCK/);
 });
+
+test("cashier attribution requires a 64-character PIN proof", () => {
+  assert.throws(() => buildSalePayload({ clientSaleId: id, cart, payments: [{ method: "cash", amount: 2000 }], cashierUserId: 42 }), /POS_CASHIER_PROOF_REQUIRED/);
+  const payload = buildSalePayload({ clientSaleId: id, cart, payments: [{ method: "cash", amount: 2000 }], cashierUserId: 42, cashierPinProof: "a".repeat(64) });
+  assert.equal(payload.cashierUserId, 42);
+  assert.equal(payload.cashierPinProof, "a".repeat(64));
+});
