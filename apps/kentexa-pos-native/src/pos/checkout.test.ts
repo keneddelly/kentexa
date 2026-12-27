@@ -210,3 +210,25 @@ test("queued sale timestamp normalization uses the same fallback for payload and
 test("queued sale timestamp normalization rejects invalid supplied timestamps", () => {
   assert.throws(() => normalizeQueuedSaleCreatedAt("not-a-date", "2026-12-27T12:00:00.000Z"), /POS_INVALID_QUEUED_SALE_TIMESTAMP/);
 });
+
+test("offline queue decoder rejects malformed payment parts and cashier proofs", () => {
+  const base = {
+    clientSaleId: id, scopeKey: "scope-a",
+    body: {
+      clientSaleId: id, channel: "local_pos",
+      items: [{ productId: 12, quantity: 1, unitPrice: 1000, lineDiscount: 0 }],
+      amountPaid: 1000, paymentMethod: "cash",
+      payments: [{ method: "cash", amount: 1000 }],
+    },
+    createdAt: "2026-12-27T10:00:00.000Z", status: "waiting", error: null,
+  };
+  const row = (body: Record<string, unknown>) => ({
+    client_sale_id: id, scope_key: "scope-a",
+    payload_json: JSON.stringify({ ...base, body }),
+    status: "waiting" as const, error_message: null, created_at: base.createdAt,
+  });
+  assert.equal(decodeQueuedSaleRow(row({ ...base.body, payments: [{ method: "cash", amount: 10.5 }] })).damaged, true);
+  assert.equal(decodeQueuedSaleRow(row({ ...base.body, cashierUserId: 42, cashierPinProof: "1234" })).damaged, true);
+  assert.equal(decodeQueuedSaleRow(row({ ...base.body, payments: "cash" })).damaged, true);
+  assert.equal(decodeQueuedSaleRow(row({ ...base.body, stockLocationId: 0 })).damaged, true);
+});
