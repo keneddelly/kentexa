@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { calculatePayment, validateCart, buildSalePayload, addCartLine } from "./checkout";
 import type { PosProduct } from "./catalogue";
+import { canSwitchToRole, createPosScopeKey, parseNativeAuthContext, type NativeActiveContext } from "../auth/roleContext";
 
 const cart = [{ productId: 12, name: "Test item", quantity: 2, unitPrice: 1000, stock: 5 }];
 const id = "123e4567-e89b-42d3-a456-426614174000";
@@ -62,4 +63,40 @@ test("unsafe integer totals and payment sums are rejected", () => {
     payments: [{ method: "cash", amount: Number.MAX_SAFE_INTEGER }, { method: "cash", amount: 1 }],
     credit: true,
   }), /POS_PAYMENT_TOTAL_OUT_OF_RANGE/);
+});
+
+
+test("POS scope key isolates users, roles, context versions and business scopes", () => {
+  const context = (overrides: Partial<NativeActiveContext> = {}): NativeActiveContext => ({
+    userId: 7, accountRoleId: 12, roleType: "seller", contextVersion: 3,
+    workspaceId: 20, sellerId: 30, commerceProfileId: 40, ...overrides,
+  });
+  const base = createPosScopeKey(context());
+  assert.notEqual(createPosScopeKey(context({ userId: 8 })), base);
+  assert.notEqual(createPosScopeKey(context({ accountRoleId: 13 })), base);
+  assert.notEqual(createPosScopeKey(context({ contextVersion: 4 })), base);
+  assert.notEqual(createPosScopeKey(context({ workspaceId: 21 })), base);
+  assert.notEqual(createPosScopeKey(context({ sellerId: 31 })), base);
+  assert.notEqual(createPosScopeKey(context({ commerceProfileId: 41 })), base);
+  assert.equal(createPosScopeKey(context({ workspaceId: null, sellerId: null, commerceProfileId: null })), "7:12:3:0:0:0");
+});
+
+test("auth context rejects an active role absent from available roles", () => {
+  assert.throws(() => parseNativeAuthContext({
+    user: {},
+    activeContext: { userId: 7, accountRoleId: 99, roleType: "seller", contextVersion: 3 },
+    availableRoles: [{ accountRoleId: 12, roleType: "seller", status: "active", switchable: true }],
+  }), /ACTIVE_ROLE_NOT_IN_AVAILABLE_ROLES/);
+});
+
+test("role switching requires an active, explicitly switchable target", () => {
+  const roles = [
+    { accountRoleId: 12, roleType: "seller", status: "active", switchable: true },
+    { accountRoleId: 13, roleType: "buyer", status: "active", switchable: false },
+    { accountRoleId: 14, roleType: "agent", status: "suspended", switchable: true },
+  ];
+  assert.equal(canSwitchToRole(roles, 12), true);
+  assert.equal(canSwitchToRole(roles, 13), false);
+  assert.equal(canSwitchToRole(roles, 14), false);
+  assert.equal(canSwitchToRole(roles, 15), false);
 });
