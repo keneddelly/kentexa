@@ -54,6 +54,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   const rotatedRefresh = response.headers.get(REFRESH_HEADER);
   if (rotatedRefresh && requestGeneration === sessionGeneration) {
     await secureCredentials.setRefreshTokenIfCurrent(rotatedRefresh, () => requestGeneration === sessionGeneration);
+    if (requestGeneration !== sessionGeneration) throw new NativeApiError("SESSION_CHANGED", 401);
   }
   return body as T;
 }
