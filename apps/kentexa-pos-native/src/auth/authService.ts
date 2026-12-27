@@ -1,31 +1,54 @@
 import { nativeApi } from "./nativeApi";
 import { secureCredentials } from "./secureCredentials";
+import { parseNativeAuthContext, type NativeAuthContext } from "./roleContext";
 
-type AuthPayload = { accessToken?: string; activeContext?: unknown; availableRoles?: unknown[]; user?: unknown; [key: string]: unknown };
+type AuthPayload = NativeAuthContext & {
+  accessToken: string;
+  [key: string]: unknown;
+};
 
-async function persistAuth(payload: AuthPayload): Promise<AuthPayload> {
-  if (typeof payload.accessToken !== "string" || !payload.accessToken) throw new Error("Authentication response did not include an access token.");
-  await secureCredentials.setAccessToken(payload.accessToken);
-  return payload;
+async function persistAuth(payload: unknown): Promise<AuthPayload> {
+  if (!payload || typeof payload !== "object") throw new Error("INVALID_AUTH_RESPONSE");
+  const raw = payload as Record<string, unknown>;
+  if (typeof raw.accessToken !== "string" || !raw.accessToken) {
+    throw new Error("AUTH_RESPONSE_MISSING_ACCESS_TOKEN");
+  }
+  // Validate context before making the new bearer token authoritative.
+  const parsed = parseNativeAuthContext(raw);
+  await secureCredentials.setAccessToken(raw.accessToken);
+  return { ...raw, ...parsed, accessToken: raw.accessToken } as AuthPayload;
 }
 
 export const authService = {
   async login(identifier: string, password: string): Promise<AuthPayload> {
     const deviceId = await secureCredentials.getDeviceId();
-    return persistAuth(await nativeApi.post<AuthPayload>("/auth/login", { identifier, password, deviceId }));
+    return persistAuth(await nativeApi.post(" /auth/login".trim(), { identifier, password, deviceId }));
   },
+
   async verifyOtp(identifier: string, otp: string): Promise<AuthPayload> {
-    return persistAuth(await nativeApi.post<AuthPayload>("/auth/verify-otp", { identifier, otp }));
+    return persistAuth(await nativeApi.post("/auth/verify-otp", { identifier, otp }));
   },
-  async restore(): Promise<{ me: unknown; roles: unknown }> {
-    if (!(await secureCredentials.getAccessToken())) throw new Error("No saved session.");
-    const [me, roles] = await Promise.all([nativeApi.get("/auth/me"), nativeApi.get("/auth/roles")]);
-    return { me, roles };
+
+  async restore(): Promise<NativeAuthContext> {
+    if (!(await secureCredentials.getAccessToken())) throw new Error("NO_SAVED_SESSION");
+    const me = await nativeApi.get<Record<string, unknown>>("/auth/me");
+    const roles = await nativeApi.get<Record<string, unknown>>("/auth/roles");
+    return parseNativeAuthContext({
+      user: me.user,
+      activeContext: me.activeContext,
+      availableRoles: roles.availableRoles,
+    });
   },
+
   async switchRole(accountRoleId: number): Promise<AuthPayload> {
     const deviceId = await secureCredentials.getDeviceId();
-    return persistAuth(await nativeApi.post<AuthPayload>("/auth/switch-role", { accountRoleId, deviceId }));
+    const payload = await persistAuth(await nativeApi.post("/auth/switch-role", { accountRoleId, deviceId }));
+    if (payload.activeContext.accountRoleId !== accountRoleId) {
+      throw new Error("SWITCH_CONTEXT_MISMATCH");
+    }
+    return payload;
   },
+
   async logout(): Promise<void> {
     try { await nativeApi.post("/auth/logout"); }
     finally { await secureCredentials.clearSession(); }
