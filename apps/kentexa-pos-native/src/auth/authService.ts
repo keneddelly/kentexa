@@ -57,7 +57,7 @@ export const authService = {
     // the server. A newer login that starts while logout is pending must survive.
     const logoutGeneration = nativeApi.invalidateSession();
     const logoutRefreshToken = await secureCredentials.getRefreshToken();
-    try { await nativeApi.post("/auth/logout"); }
+    try { await nativeApi.postForGeneration("/auth/logout", undefined, logoutGeneration); }
     finally {
       await secureCredentials.clearSessionIfCurrent(
         logoutRefreshToken,
