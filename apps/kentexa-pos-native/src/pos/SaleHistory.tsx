@@ -45,7 +45,22 @@ export function SaleHistory({ currentUserId, cashierUserId, cashierPinProof }: {
       setSelected(updated);
       await load();
       setMessage("Outstanding balance recorded successfully.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to record balance payment."); }
+    } catch (error) {
+      // The server may have committed the collection while the response was lost.
+      // Re-read the authoritative sale before telling the cashier to retry.
+      try {
+        const latest = await nativeApi.get<Sale>("/sales/" + selected.id);
+        if (latest.status === "completed" && Number(latest.balanceDue || 0) <= 0) {
+          setSelected(latest);
+          await load();
+          setMessage("The balance was already recorded by Kentexa. Receipt details are up to date.");
+          return;
+        }
+      } catch {
+        // Keep the original request error; the server state could not be verified.
+      }
+      setMessage(error instanceof Error ? error.message : "Unable to verify balance payment. Refresh the receipt before retrying.");
+    }
     finally { setBusy(false); }
   };
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
