@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import * as Crypto from "expo-crypto";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
+import { secureCredentials } from "../auth/secureCredentials";
 import type { PosProduct } from "./catalogue";
 import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markSaleFailed, setScopedMetadata } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
@@ -67,18 +68,25 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
     setSelectedCashier(null); setCashierPin(""); setCashierUserId(null); setCashierPinProof(null);
     (async () => {
       const cached = await getScopedMetadata<Cashier[]>(scopeKey, "cashiers").catch(() => null);
-      if (active && cached) setCashiers(cached);
+      const cachedCashiers = await Promise.all((cached || []).map(async (item) => ({
+        ...item,
+        ...(await secureCredentials.getCashierVerifier(scopeKey, Number(item.userId)).catch(() => null) || { salt: null, pinHash: null }),
+      })));
+      if (active && cachedCashiers.length) setCashiers(cachedCashiers);
       try {
         const response = await nativeApi.get<{ ready?: boolean; cashiers?: Cashier[] }>("/sales/pos/cashiers");
         const incoming = Array.isArray(response.cashiers) ? response.cashiers : [];
-        const prior = new Map((cached || []).map((item) => [Number(item.userId), item]));
-        const merged = incoming.map((item) => {
-          const old = prior.get(Number(item.userId));
-          return item.pinHash ? item : { ...item, salt: old?.salt ?? null, pinHash: old?.pinHash ?? null };
-        });
+        const merged = await Promise.all(incoming.map(async (item) => {
+          if (item.salt && item.pinHash) {
+            await secureCredentials.setCashierVerifier(scopeKey, Number(item.userId), { salt: item.salt, pinHash: item.pinHash });
+            return item;
+          }
+          const verifier = await secureCredentials.getCashierVerifier(scopeKey, Number(item.userId)).catch(() => null);
+          return { ...item, salt: verifier?.salt ?? null, pinHash: verifier?.pinHash ?? null };
+        }));
         if (active) { setCashiers(merged); setCashierStatus(response.ready === false ? "Cashier PIN service is not enabled." : "Choose the cashier on duty."); }
-        await setScopedMetadata(scopeKey, "cashiers", merged);
-      } catch { if (active) setCashierStatus(cached?.length ? "Offline · using saved cashier list." : "Cashier list unavailable. Connect to refresh."); }
+        await setScopedMetadata(scopeKey, "cashiers", merged.map(({ salt: _salt, pinHash: _pinHash, ...item }) => item));
+      } catch { if (active) setCashierStatus(cachedCashiers.length ? "Offline · using saved cashier list." : "Cashier list unavailable. Connect to refresh."); }
     })();
     return () => { active = false; };
   }, [scopeKey]);
@@ -209,9 +217,10 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
         const response = await nativeApi.post<{ salt?: string; pinHash?: string }>(`/sales/pos/cashiers/${selectedCashier.userId}/pin`, { pin: cashierPin });
         if (!response.salt || !response.pinHash) { setCashierStatus("Server did not return a usable PIN verifier."); return; }
         const updated = { ...selectedCashier, hasPin: true, salt: response.salt, pinHash: response.pinHash };
+        await secureCredentials.setCashierVerifier(scopeKey, updated.userId, { salt: response.salt, pinHash: response.pinHash });
         const next = cashiers.map((item) => item.userId === updated.userId ? updated : item);
         setCashiers(next);
-        await setScopedMetadata(scopeKey, "cashiers", next);
+        await setScopedMetadata(scopeKey, "cashiers", next.map(({ salt: _salt, pinHash: _pinHash, ...item }) => item));
         setCashierUserId(updated.userId);
         setCashierPinProof(response.pinHash);
         setCashierStatus(updated.name + " PIN saved. Cashier is on duty.");
