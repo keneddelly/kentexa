@@ -76,7 +76,7 @@ jobs:
                   if quote:
                       if escaped:
                           escaped = False
-                      elif ch == "\\\\":
+                      elif ch == "\\":
                           escaped = True
                       elif ch == quote:
                           quote = None
@@ -93,7 +93,7 @@ jobs:
 
           def find_named_block(source, name, start=0):
               import re
-              m = re.search(r"\\b" + re.escape(name) + r"\\s*\\{", source[start:])
+              m = re.search(r"\b" + re.escape(name) + r"\s*\{", source[start:])
               if not m:
                   raise SystemExit(f"Could not find Gradle {name} block")
               opening = start + m.end() - 1
@@ -121,12 +121,12 @@ jobs:
           body = s[release_open + 1:release_end]
           import re
           body, count = re.subn(
-              r"signingConfig\\s+signingConfigs\\.\\w+",
+              r"signingConfig\s+signingConfigs\.\w+",
               "signingConfig signingConfigs.release",
               body
           )
           if count == 0:
-              body = "\\n            signingConfig signingConfigs.release\\n" + body
+              body = "\n            signingConfig signingConfigs.release\n" + body
           s = s[:release_open + 1] + body + s[release_end:]
           p.write_text(s)
           PY
