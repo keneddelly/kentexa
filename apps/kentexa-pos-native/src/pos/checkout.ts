@@ -29,8 +29,8 @@ export type CheckoutInput = {
 export function calculatePayment(total: number, parts: PaymentPart[]) {
   const safeTotal = Math.max(0, Number(total) || 0);
   const paid = parts.reduce((sum, part) => sum + Math.max(0, Number(part.amount) || 0), 0);
-  const cash = parts.filter((part) => part.method === "cash").reduce((sum, part) => sum + Math.max(0, Number(part.amount) || 0), 0);
-  return { paid, cash, balance: Math.max(0, safeTotal - paid), change: Math.max(0, paid - safeTotal), overNonCash: Math.max(0, paid - safeTotal - cash) };
+  const cash = parts.filter((part) => part.method === "cash").reduce((sum, part) => sum + Math.max(0, Number(part.amount) || 0), 0);\n  const nonCash = paid - cash;
+  return { paid, cash, balance: Math.max(0, safeTotal - paid), change: Math.max(0, paid - safeTotal), overNonCash: Math.max(0, nonCash - Math.max(0, safeTotal - cash)) };
 }
 
 export function validateCart(cart: CartLine[]): string | null {
