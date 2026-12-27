@@ -11,7 +11,7 @@ type Sale = {
 const money = (value: unknown) => Number(value || 0).toLocaleString("en-US");
 const dateLabel = (value?: string) => value ? new Date(value).toLocaleString() : "Date unavailable";
 
-export function SaleHistory() {
+export function SaleHistory({ currentUserId, cashierUserId, cashierPinProof }: { currentUserId: number; cashierUserId: number | null; cashierPinProof: string | null }) {
   const [sales, setSales] = useState<Sale[]>([]);
   const [selected, setSelected] = useState<Sale | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +39,9 @@ export function SaleHistory() {
     if (!selected || Number(selected.balanceDue || 0) <= 0 || busy) return;
     setBusy(true);
     try {
-      const updated = await nativeApi.post<Sale>("/sales/" + selected.id + "/collect-cod-balance", { paymentMethod: collectMethod });
+      if (cashierUserId !== null && cashierUserId !== currentUserId && !/^[a-f0-9]{64}$/i.test(cashierPinProof || "")) { setMessage("Verify the on-duty cashier before collecting this balance."); setBusy(false); return; }
+      const payload = { paymentMethod: collectMethod, ...(cashierUserId !== null && cashierUserId !== currentUserId ? { cashierUserId, cashierPinProof } : {}) };
+      const updated = await nativeApi.post<Sale>("/sales/" + selected.id + "/collect-cod-balance", payload);
       setSelected(updated);
       await load();
       setMessage("Outstanding balance recorded successfully.");
