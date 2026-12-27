@@ -99,9 +99,14 @@ export async function enqueueSale(entry: QueuedSale): Promise<void> {
   const id = String(entry.clientSaleId || "").toLowerCase();
   const bodyId = String(entry.body?.clientSaleId || "").toLowerCase();
   if (!SALE_ID.test(id) || bodyId !== id) throw new Error("POS_INVALID_CLIENT_SALE_ID");
-  const db = await database();
-  const payload = JSON.stringify({ ...entry, clientSaleId: id });
   const stamp = now();
+  const createdAt = entry.createdAt || stamp;
+  if (typeof createdAt !== "string" || !Number.isFinite(Date.parse(createdAt))) {
+    throw new Error("POS_INVALID_QUEUED_SALE_TIMESTAMP");
+  }
+  const db = await database();
+  // Keep the payload timestamp identical to the indexed SQLite column.
+  const payload = JSON.stringify({ ...entry, clientSaleId: id, createdAt });
   // Let SQLite's primary-key constraint arbitrate concurrent enqueue attempts.
   // A losing insert is then compared against the winner's exact scope and payload.
   await db.runAsync(
@@ -109,7 +114,7 @@ export async function enqueueSale(entry: QueuedSale): Promise<void> {
        client_sale_id, scope_key, payload_json, status, error_message, created_at, updated_at
      ) VALUES (?, ?, ?, 'waiting', NULL, ?, ?)
      ON CONFLICT(client_sale_id) DO NOTHING`,
-    id, entry.scopeKey, payload, entry.createdAt || stamp, stamp,
+    id, entry.scopeKey, payload, createdAt, stamp,
   );
   const stored = await db.getFirstAsync<{ scope_key: string; payload_json: string }>(
     "SELECT scope_key, payload_json FROM pos_sale_queue WHERE client_sale_id = ?",
