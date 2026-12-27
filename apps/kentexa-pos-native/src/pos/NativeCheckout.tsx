@@ -94,6 +94,12 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
           const verifier = await secureCredentials.getCashierVerifier(scopeKey, Number(item.userId)).catch(() => null);
           return { ...item, salt: verifier?.salt ?? null, pinHash: verifier?.pinHash ?? null };
         }));
+        // A fresh server list is authoritative for who may operate this till.
+        // Remove offline PIN verifiers for users who were deactivated or lost POS access.
+        const authorizedIds = new Set(incoming.map((item) => Number(item.userId)));
+        await Promise.all(cachedCashiers
+          .filter((item) => !authorizedIds.has(Number(item.userId)))
+          .map((item) => secureCredentials.clearCashierVerifier(scopeKey, Number(item.userId)).catch(() => {})));
         if (active) { setCashiers(merged); setCashierStatus(response.ready === false ? "Cashier PIN service is not enabled." : "Choose the cashier on duty."); }
         await setScopedMetadata(scopeKey, "cashiers", merged.map(({ salt: _salt, pinHash: _pinHash, ...item }) => item));
       } catch { if (active) setCashierStatus(cachedCashiers.length ? "Offline · using saved cashier list." : "Cashier list unavailable. Connect to refresh."); }
