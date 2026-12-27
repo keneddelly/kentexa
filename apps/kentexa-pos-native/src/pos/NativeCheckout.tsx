@@ -20,13 +20,14 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [pendingSale, setPendingSale] = useState<{ clientSaleId: string; body: Record<string, unknown> } | null>(null);
+  const [failedQueueCount, setFailedQueueCount] = useState(0);
   const subtotal = cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const discountValue = Number(discount);
   const validDiscount = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= subtotal;
   const total = Math.max(0, subtotal - (validDiscount ? discountValue : 0));
   const payment = useMemo(() => calculatePayment(total, paymentParts), [total, paymentParts]);
   const addPaymentPart = () => { const amount = Number(paymentAmount); if (!Number.isFinite(amount) || amount <= 0) { setNotice("Enter a valid payment amount."); return; } if (amount > payment.balance + payment.change) { setNotice("Payment amount is greater than the remaining balance."); return; } setPaymentParts((old) => [...old, { method, amount }]); setPaymentAmount(""); setNotice(""); };
-  React.useEffect(() => { let active = true; setPendingSale(null); listQueuedSales(scopeKey).then((entries) => { if (active && entries.length) { const first = entries.find((entry) => entry.status === "waiting"); if (first) setPendingSale({ clientSaleId: first.clientSaleId, body: first.body }); } }).catch(() => {}); return () => { active = false; }; }, [scopeKey]);
+  React.useEffect(() => { let active = true; setPendingSale(null); listQueuedSales(scopeKey).then((entries) => { if (active) { setFailedQueueCount(entries.filter((entry) => entry.status === "failed").length); const first = entries.find((entry) => entry.status === "waiting"); if (first) setPendingSale({ clientSaleId: first.clientSaleId, body: first.body }); } }).catch(() => {}); return () => { active = false; }; }, [scopeKey]);
   const add = (product: PosProduct) => { try { setCart((old) => addCartLine(product, 1, old)); setNotice(""); } catch (e) { setNotice(e instanceof Error ? e.message : "Cannot add item"); } };
   const changeQuantity = (line: CartLine, delta: number) => {
     const quantity = line.quantity + delta;
@@ -68,24 +69,25 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
     <Text style={styles.heading}>New sale</Text>
     <Text style={styles.sub}>Tap a product to add it to the cart.</Text>
-    {products.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || p.stock < 1} onPress={() => add(p)}>
+    {products.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
       <View style={styles.flex}><Text style={styles.name}>{p.name}</Text><Text style={styles.meta}>Stock {p.stock} · {p.sku || "No SKU"}</Text></View><Text style={styles.price}>TZS {p.price.toLocaleString("en-US")}  +</Text>
     </TouchableOpacity>)}
+    {failedQueueCount > 0 && <Text style={styles.notice}>{failedQueueCount} previously rejected sale(s) need review. They have been retained locally and will not be replayed automatically.</Text>}
     <View style={styles.panel}><Text style={styles.heading}>Cart ({cart.reduce((sum, line) => sum + line.quantity, 0)} items)</Text>
       {cart.map((line) => <View key={line.productId} style={styles.line}>
         <View style={styles.flex}><Text style={styles.name}>{line.name}</Text><Text style={styles.meta}>TZS {(line.unitPrice * line.quantity).toLocaleString("en-US")}</Text></View>
-        <View style={styles.quantity}><TouchableOpacity accessibilityLabel={"Decrease " + line.name} style={styles.qtyButton} onPress={() => changeQuantity(line, -1)}><Text style={styles.qtyText}>−</Text></TouchableOpacity><Text style={styles.qtyValue}>{line.quantity}</Text><TouchableOpacity accessibilityLabel={"Increase " + line.name} disabled={line.quantity >= line.stock || busy} style={styles.qtyButton} onPress={() => changeQuantity(line, 1)}><Text style={styles.qtyText}>+</Text></TouchableOpacity></View>
+        <View style={styles.quantity}><TouchableOpacity accessibilityLabel={"Decrease " + line.name} style={styles.qtyButton} disabled={busy || !!pendingSale} onPress={() => changeQuantity(line, -1)}><Text style={styles.qtyText}>−</Text></TouchableOpacity><Text style={styles.qtyValue}>{line.quantity}</Text><TouchableOpacity accessibilityLabel={"Increase " + line.name} disabled={line.quantity >= line.stock || busy || !!pendingSale} style={styles.qtyButton} onPress={() => changeQuantity(line, 1)}><Text style={styles.qtyText}>+</Text></TouchableOpacity></View>
       </View>)}
-      <TextInput style={styles.input} keyboardType="decimal-pad" value={discount} onChangeText={setDiscount} placeholder="Discount amount (TZS)" />
+      <TextInput style={styles.input} editable={!busy && !pendingSale} keyboardType="decimal-pad" value={discount} onChangeText={setDiscount} placeholder="Discount amount (TZS)" />
       {!validDiscount && <Text style={styles.error}>Enter a valid discount not greater than the subtotal.</Text>}
-      <TextInput style={styles.input} value={customerName} onChangeText={setCustomerName} placeholder="Customer name (optional)" />
-      <TextInput style={styles.input} value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" placeholder="Customer phone (optional)" />
+      <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerName} onChangeText={setCustomerName} placeholder="Customer name (optional)" />
+      <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" placeholder="Customer phone (optional)" />
       {pendingSale && <TouchableOpacity disabled={busy} onPress={() => sendPending(pendingSale)} style={styles.retry}><Text style={styles.retryText}>{busy ? "Processing…" : "Retry saved sale"}</Text></TouchableOpacity>}
       <Text style={styles.total}>Total TZS {total.toLocaleString("en-US")}</Text>
-      <Text style={styles.meta}>Payment method</Text><View style={styles.methods}>{methods.map((m) => <TouchableOpacity key={m} onPress={() => setMethod(m)} style={[styles.chip, method === m && styles.chipActive]}><Text style={[styles.chipText, method === m && styles.chipTextActive]}>{m.replace(/_/g, " ")}</Text></TouchableOpacity>)}</View>
-      <TextInput style={styles.input} keyboardType="decimal-pad" value={paymentAmount} onChangeText={setPaymentAmount} placeholder={"Amount for " + method.replace(/_/g, " ") + " (TZS)"} />
-      <TouchableOpacity style={styles.addPayment} onPress={addPaymentPart} disabled={busy || payment.balance <= 0}><Text style={styles.addPaymentText}>Add payment part</Text></TouchableOpacity>
-      {paymentParts.map((part, index) => <View key={index} style={styles.line}><Text style={styles.name}>{part.method.replace(/_/g, " ")}</Text><Text style={styles.meta}>TZS {part.amount.toLocaleString("en-US")}</Text><TouchableOpacity onPress={() => setPaymentParts((old) => old.filter((_, i) => i !== index))}><Text style={styles.removeText}>Remove</Text></TouchableOpacity></View>)}
+      <Text style={styles.meta}>Payment method</Text><View style={styles.methods}>{methods.map((m) => <TouchableOpacity key={m} disabled={busy || !!pendingSale} onPress={() => setMethod(m)} style={[styles.chip, method === m && styles.chipActive]}><Text style={[styles.chipText, method === m && styles.chipTextActive]}>{m.replace(/_/g, " ")}</Text></TouchableOpacity>)}</View>
+      <TextInput style={styles.input} editable={!busy && !pendingSale} keyboardType="decimal-pad" value={paymentAmount} onChangeText={setPaymentAmount} placeholder={"Amount for " + method.replace(/_/g, " ") + " (TZS)"} />
+      <TouchableOpacity style={styles.addPayment} onPress={addPaymentPart} disabled={busy || !!pendingSale || payment.balance <= 0}><Text style={styles.addPaymentText}>Add payment part</Text></TouchableOpacity>
+      {paymentParts.map((part, index) => <View key={index} style={styles.line}><Text style={styles.name}>{part.method.replace(/_/g, " ")}</Text><Text style={styles.meta}>TZS {part.amount.toLocaleString("en-US")}</Text><TouchableOpacity disabled={busy || !!pendingSale} onPress={() => setPaymentParts((old) => old.filter((_, i) => i !== index))}><Text style={styles.removeText}>Remove</Text></TouchableOpacity></View>)}
       <Text style={styles.meta}>Paid TZS {payment.paid.toLocaleString("en-US")} · Balance TZS {payment.balance.toLocaleString("en-US")} · Change TZS {payment.change.toLocaleString("en-US")}</Text>
       <TouchableOpacity disabled={busy || !cart.length || !validDiscount || !!pendingSale || payment.balance > 0 || payment.overNonCash > 0} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount || !!pendingSale || payment.balance > 0 || payment.overNonCash > 0) && styles.disabled]}><Text style={styles.submitText}>{busy ? "Processing…" : "Complete sale"}</Text></TouchableOpacity>
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
