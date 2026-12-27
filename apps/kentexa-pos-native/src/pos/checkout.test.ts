@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { calculatePayment, validateCart, buildSalePayload, addCartLine } from "./checkout";
 import type { PosProduct } from "./catalogue";
 import { canSwitchToRole, createPosScopeKey, parseNativeAuthContext, type NativeActiveContext } from "../auth/roleContext";
+import { DAMAGED_QUEUED_SALE_MESSAGE, decodeQueuedSaleRow } from "../storage/queuedSaleRecord";
 
 const cart = [{ productId: 12, name: "Test item", quantity: 2, unitPrice: 1000, stock: 5 }];
 const id = "123e4567-e89b-42d3-a456-426614174000";
@@ -99,4 +100,63 @@ test("role switching requires an active, explicitly switchable target", () => {
   assert.equal(canSwitchToRole(roles, 13), false);
   assert.equal(canSwitchToRole(roles, 14), false);
   assert.equal(canSwitchToRole(roles, 15), false);
+});
+
+
+test("offline queue decoder quarantines malformed JSON without throwing", () => {
+  const decoded = decodeQueuedSaleRow({
+    client_sale_id: id,
+    scope_key: "scope-a",
+    payload_json: "{not-json",
+    status: "waiting",
+    error_message: null,
+    created_at: "2026-12-27T10:00:00.000Z",
+  });
+  assert.equal(decoded.damaged, true);
+  assert.equal(decoded.entry.status, "failed");
+  assert.equal(decoded.entry.error, DAMAGED_QUEUED_SALE_MESSAGE);
+  assert.equal(decoded.entry.body.clientSaleId, id);
+});
+
+test("offline queue decoder rejects mismatched scope and client sale identity", () => {
+  const payload = {
+    clientSaleId: id,
+    scopeKey: "scope-b",
+    body: { clientSaleId: id },
+    createdAt: "2026-12-27T10:00:00.000Z",
+    status: "waiting",
+    error: null,
+  };
+  const decoded = decodeQueuedSaleRow({
+    client_sale_id: id,
+    scope_key: "scope-a",
+    payload_json: JSON.stringify(payload),
+    status: "waiting",
+    error_message: null,
+    created_at: payload.createdAt,
+  });
+  assert.equal(decoded.damaged, true);
+  assert.equal(decoded.entry.status, "failed");
+});
+
+test("offline queue decoder accepts only internally consistent records", () => {
+  const payload = {
+    clientSaleId: id,
+    scopeKey: "scope-a",
+    body: { clientSaleId: id, items: [{ productId: 12, quantity: 1 }] },
+    createdAt: "2026-12-27T10:00:00.000Z",
+    status: "waiting",
+    error: null,
+  };
+  const decoded = decodeQueuedSaleRow({
+    client_sale_id: id,
+    scope_key: "scope-a",
+    payload_json: JSON.stringify(payload),
+    status: "waiting",
+    error_message: null,
+    created_at: payload.createdAt,
+  });
+  assert.equal(decoded.damaged, false);
+  assert.equal(decoded.entry.status, "waiting");
+  assert.deepEqual(decoded.entry.body.items, [{ productId: 12, quantity: 1 }]);
 });
