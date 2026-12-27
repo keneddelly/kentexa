@@ -3,6 +3,7 @@ import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TextInput, Touchable
 import { authService } from "./src/auth/authService";
 import { canSwitchToRole, createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
 import { readTillCatalogue, refreshTillCatalogue, type PosProduct } from "./src/pos/catalogue";
+import { NativeCheckout } from "./src/pos/NativeCheckout";
 
 export default function App() {
   const [identifier, setIdentifier] = useState("");
@@ -96,18 +97,9 @@ export default function App() {
           <Text style={styles.roleOptionMeta}>{role.accountRoleId === session.activeContext.accountRoleId ? "Active" : role.switchable && role.status === "active" ? "Switch" : "Unavailable"}</Text>
         </TouchableOpacity>)}
       </View>
-      <View style={styles.catalogueCard}>
-        <Text style={styles.catalogueHeading}>PRODUCT CATALOGUE</Text>
-        <Text style={styles.catalogueStatus}>{catalogueMessage}</Text>
-        {products.length === 0 ? <Text style={styles.emptyText}>Products will appear here when this account has POS catalogue access.</Text> :
-          products.slice(0, 12).map((product) => <View key={product.id} style={styles.productRow}>
-            <View style={styles.productInfo}>
-              <Text style={styles.productName}>{product.name}</Text>
-              <Text style={styles.productMeta}>{product.sku || product.barcode || "No SKU"} · Stock {product.stock}</Text>
-            </View>
-            <Text style={styles.productPrice}>TZS {Math.round(product.price).toLocaleString("en-US")}</Text>
-          </View>)}
-      </View>
+      <NativeCheckout products={products} onSaleAccepted={() => {
+        if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
+      }} />
       <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
         <Text style={styles.secondaryButtonText}>Sign out</Text>
       </TouchableOpacity>
