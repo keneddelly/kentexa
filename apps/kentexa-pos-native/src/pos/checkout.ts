@@ -39,7 +39,7 @@ export function validateCart(cart: CartLine[]): string | null {
   for (const line of cart) {
     if (!Number.isSafeInteger(line.productId) || line.productId <= 0 ||
         !Number.isSafeInteger(line.quantity) || line.quantity <= 0 ||
-        !Number.isFinite(line.unitPrice) || line.unitPrice < 0) return "POS_INVALID_CART_LINE";
+        !Number.isSafeInteger(line.unitPrice) || line.unitPrice < 0) return "POS_INVALID_CART_LINE";
     if (line.quantity > line.stock) return "POS_INSUFFICIENT_STOCK";
   }
   return null;
@@ -51,10 +51,11 @@ export function buildSalePayload(input: CheckoutInput): Record<string, unknown> 
   if (error) throw new Error(error);
   const validMethods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
   if (!Array.isArray(input.payments) || input.payments.some((part) =>
-    !part || !validMethods.includes(part.method) || !Number.isFinite(part.amount) || part.amount <= 0
+    !part || !validMethods.includes(part.method) || !Number.isSafeInteger(part.amount) || part.amount <= 0
   )) throw new Error("POS_INVALID_PAYMENT_PART");
   const subtotal = input.cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
-  const discountAmount = Math.max(0, Number(input.discountAmount) || 0);
+  const discountAmount = Number(input.discountAmount ?? 0);
+  if (!Number.isSafeInteger(discountAmount) || discountAmount < 0) throw new Error("POS_INVALID_DISCOUNT_AMOUNT");
   if (discountAmount > subtotal) throw new Error("POS_DISCOUNT_EXCEEDS_SUBTOTAL");
   const total = subtotal - discountAmount;
   const totals = calculatePayment(total, input.payments);
