@@ -7,7 +7,7 @@ type AuthPayload = NativeAuthContext & {
   [key: string]: unknown;
 };
 
-async function persistAuth(payload: unknown): Promise<AuthPayload> {
+async function persistAuth(payload: unknown, expectedRoleId?: number): Promise<AuthPayload> {
   if (!payload || typeof payload !== "object") throw new Error("INVALID_AUTH_RESPONSE");
   const raw = payload as Record<string, unknown>;
   if (typeof raw.accessToken !== "string" || !raw.accessToken) {
@@ -15,6 +15,12 @@ async function persistAuth(payload: unknown): Promise<AuthPayload> {
   }
   // Validate context before making the new bearer token authoritative.
   const parsed = parseNativeAuthContext(raw);
+  // Never persist a token for a role switch until the server confirms the
+  // requested role. A malformed/mismatched response must not replace the
+  // previously valid session credential.
+  if (expectedRoleId !== undefined && parsed.activeContext.accountRoleId !== expectedRoleId) {
+    throw new Error("SWITCH_CONTEXT_MISMATCH");
+  }
   await secureCredentials.setAccessToken(raw.accessToken);
   return { ...raw, ...parsed, accessToken: raw.accessToken } as AuthPayload;
 }
@@ -42,11 +48,7 @@ export const authService = {
 
   async switchRole(accountRoleId: number): Promise<AuthPayload> {
     const deviceId = await secureCredentials.getDeviceId();
-    const payload = await persistAuth(await nativeApi.post("/auth/switch-role", { accountRoleId, deviceId }));
-    if (payload.activeContext.accountRoleId !== accountRoleId) {
-      throw new Error("SWITCH_CONTEXT_MISMATCH");
-    }
-    return payload;
+    return persistAuth(await nativeApi.post("/auth/switch-role", { accountRoleId, deviceId }), accountRoleId);
   },
 
   async logout(): Promise<void> {
