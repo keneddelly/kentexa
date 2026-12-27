@@ -48,3 +48,18 @@ test("fractional TZS prices, discounts and payment amounts are rejected before s
   assert.throws(() => buildSalePayload({ clientSaleId: id, cart, payments: [{ method: "cash", amount: 2000.5 }] }), /POS_INVALID_PAYMENT_PART/);
   assert.throws(() => buildSalePayload({ clientSaleId: id, cart, payments: [{ method: "cash", amount: 2000 }], discountAmount: 0.5 }), /POS_INVALID_DISCOUNT_AMOUNT/);
 });
+
+test("unsafe integer totals and payment sums are rejected", () => {
+  assert.throws(() => buildSalePayload({
+    clientSaleId: id,
+    cart: [{ productId: 12, name: "Large item", quantity: 2, unitPrice: Number.MAX_SAFE_INTEGER, stock: 5 }],
+    payments: [],
+    credit: true,
+  }), /POS_TOTAL_OUT_OF_RANGE/);
+  assert.throws(() => buildSalePayload({
+    clientSaleId: id,
+    cart,
+    payments: [{ method: "cash", amount: Number.MAX_SAFE_INTEGER }, { method: "cash", amount: 1 }],
+    credit: true,
+  }), /POS_PAYMENT_TOTAL_OUT_OF_RANGE/);
+});
