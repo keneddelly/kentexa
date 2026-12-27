@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { calculatePayment, validateCart, buildSalePayload, addCartLine } from "./checkout";
 import type { PosProduct } from "./catalogue";
 import { canSwitchToRole, createPosScopeKey, parseNativeAuthContext, type NativeActiveContext } from "../auth/roleContext";
-import { DAMAGED_QUEUED_SALE_MESSAGE, decodeQueuedSaleRow } from "../storage/queuedSaleRecord";
+import { DAMAGED_QUEUED_SALE_MESSAGE, decodeQueuedSaleRow, normalizeQueuedSaleCreatedAt } from "../storage/queuedSaleRecord";
 
 const cart = [{ productId: 12, name: "Test item", quantity: 2, unitPrice: 1000, stock: 5 }];
 const id = "123e4567-e89b-42d3-a456-426614174000";
@@ -199,4 +199,14 @@ test("offline queue decoder rejects invalid line quantities and fractional TZS",
     status: "waiting", error_message: null, created_at: payload.createdAt,
   });
   assert.equal(decoded.damaged, true);
+});
+
+test("queued sale timestamp normalization uses the same fallback for payload and row", () => {
+  const fallback = "2026-12-27T12:00:00.000Z";
+  assert.equal(normalizeQueuedSaleCreatedAt("", fallback), fallback);
+  assert.equal(normalizeQueuedSaleCreatedAt(undefined, fallback), fallback);
+});
+
+test("queued sale timestamp normalization rejects invalid supplied timestamps", () => {
+  assert.throws(() => normalizeQueuedSaleCreatedAt("not-a-date", "2026-12-27T12:00:00.000Z"), /POS_INVALID_QUEUED_SALE_TIMESTAMP/);
 });
