@@ -99,22 +99,24 @@ export async function enqueueSale(entry: QueuedSale): Promise<void> {
   const bodyId = String(entry.body?.clientSaleId || "").toLowerCase();
   if (!SALE_ID.test(id) || bodyId !== id) throw new Error("POS_INVALID_CLIENT_SALE_ID");
   const db = await database();
-  const existing = await db.getFirstAsync<{ scope_key: string; payload_json: string }>(
+  const payload = JSON.stringify({ ...entry, clientSaleId: id });
+  const stamp = now();
+  // Let SQLite's primary-key constraint arbitrate concurrent enqueue attempts.
+  // A losing insert is then compared against the winner's exact scope and payload.
+  await db.runAsync(
+    `INSERT INTO pos_sale_queue(
+       client_sale_id, scope_key, payload_json, status, error_message, created_at, updated_at
+     ) VALUES (?, ?, ?, 'waiting', NULL, ?, ?)
+     ON CONFLICT(client_sale_id) DO NOTHING`,
+    id, entry.scopeKey, payload, entry.createdAt || stamp, stamp,
+  );
+  const stored = await db.getFirstAsync<{ scope_key: string; payload_json: string }>(
     "SELECT scope_key, payload_json FROM pos_sale_queue WHERE client_sale_id = ?",
     id,
   );
-  const payload = JSON.stringify({ ...entry, clientSaleId: id });
-  if (existing) {
-    if (existing.scope_key !== entry.scopeKey || existing.payload_json !== payload) {
-      throw new Error("POS_CLIENT_SALE_ID_CONFLICT");
-    }
-    return;
+  if (!stored || stored.scope_key !== entry.scopeKey || stored.payload_json !== payload) {
+    throw new Error("POS_CLIENT_SALE_ID_CONFLICT");
   }
-  const stamp = now();
-  await db.runAsync(
-    "INSERT INTO pos_sale_queue(client_sale_id, scope_key, payload_json, status, error_message, created_at, updated_at) VALUES (?, ?, ?, 'waiting', NULL, ?, ?)",
-    id, entry.scopeKey, payload, entry.createdAt || stamp, stamp,
-  );
 }
 
 export async function listQueuedSales(scopeKey: string): Promise<QueuedSale[]> {
