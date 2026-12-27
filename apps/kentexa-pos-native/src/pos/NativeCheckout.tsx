@@ -81,6 +81,12 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
         const response = await nativeApi.get<{ ready?: boolean; cashiers?: Cashier[] }>("/sales/pos/cashiers");
         const incoming = Array.isArray(response.cashiers) ? response.cashiers : [];
         const merged = await Promise.all(incoming.map(async (item) => {
+          // A fresh server response with hasPin=false is authoritative: remove any
+          // verifier retained from an earlier PIN instead of reviving stale offline credentials.
+          if (!item.hasPin) {
+            await secureCredentials.clearCashierVerifier(scopeKey, Number(item.userId)).catch(() => {});
+            return { ...item, salt: null, pinHash: null };
+          }
           if (item.salt && item.pinHash) {
             await secureCredentials.setCashierVerifier(scopeKey, Number(item.userId), { salt: item.salt, pinHash: item.pinHash });
             return item;
