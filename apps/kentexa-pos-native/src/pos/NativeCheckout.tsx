@@ -85,6 +85,17 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
       .catch((error) => { if (active) setShiftStatus(error instanceof Error ? error.message : "Unable to check shift."); });
     return () => { active = false; };
   }, [cashierUserId, cashierPinProof, scopeKey]);
+  useEffect(() => {
+    let active = true;
+    setPendingDebtPayment(null); setDebtCustomerKey(null); setDebtAmount("");
+    getScopedMetadata<{operationKey:string;customerKey:string;amount:number;method:PaymentPart["method"]}>(scopeKey, "pending-customer-debt-payment")
+      .then((saved) => {
+        if (!active || !saved || !saved.operationKey || !saved.customerKey || !Number.isSafeInteger(saved.amount) || saved.amount <= 0 || !methods.includes(saved.method)) return;
+        setPendingDebtPayment(saved); setDebtCustomerKey(saved.customerKey); setDebtAmount(String(saved.amount));
+        setDebtMethod(saved.method); setDebtStatus("A customer payment is awaiting confirmation. Retry the exact same payment; do not change its details.");
+      }).catch(() => {});
+    return () => { active = false; };
+  }, [scopeKey]);
   const loadCustomerDebts = async () => {
     setDebtBusy(true);
     try {
@@ -235,14 +246,14 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
       <Text style={styles.name}>Customer debt collection</Text>
       <Text style={styles.meta}>{debtStatus}</Text>
       <TouchableOpacity style={styles.addPayment} disabled={debtBusy} onPress={loadCustomerDebts}><Text style={styles.addPaymentText}>{debtBusy ? "Please wait…" : "Refresh customer debts"}</Text></TouchableOpacity>
-      {debts.map((customer) => <TouchableOpacity key={customer.key} disabled={debtBusy} onPress={() => { setDebtCustomerKey(customer.key); setDebtAmount(String(customer.owed)); }} style={[styles.line, debtCustomerKey === customer.key && styles.chipActive]}>
+      {debts.map((customer) => <TouchableOpacity key={customer.key} disabled={debtBusy || !!pendingDebtPayment} onPress={() => { setDebtCustomerKey(customer.key); setDebtAmount(String(customer.owed)); }} style={[styles.line, debtCustomerKey === customer.key && styles.chipActive]}>
         <View style={styles.flex}><Text style={styles.name}>{customer.name}</Text><Text style={styles.meta}>{customer.phone || "No phone"} · {customer.sales?.length || 0} unpaid receipt(s)</Text></View>
         <Text style={styles.price}>TZS {Number(customer.owed).toLocaleString("en-US")}</Text>
       </TouchableOpacity>)}
       {debtCustomerKey && <>
         <TextInput style={styles.input} value={debtAmount} onChangeText={setDebtAmount} keyboardType="number-pad" placeholder="Amount received (TZS)" editable={!debtBusy}/>
         <View style={styles.methods}>{methods.map((item) => <TouchableOpacity key={item} disabled={debtBusy} onPress={() => setDebtMethod(item)} style={[styles.chip, debtMethod === item && styles.chipActive]}><Text style={[styles.chipText, debtMethod === item && styles.chipTextActive]}>{item.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
-        <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={collectCustomerDebt}><Text style={styles.submitText}>{debtBusy ? "Processing…" : "Record customer payment"}</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={collectCustomerDebt}><Text style={styles.submitText}>{debtBusy ? "Processing…" : pendingDebtPayment ? "Retry same customer payment" : "Record customer payment"}</Text></TouchableOpacity>
       </>}
     </View>
     {products.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
