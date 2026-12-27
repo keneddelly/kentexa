@@ -17,11 +17,12 @@ let refreshInFlight: { generation: number; promise: Promise<boolean> } | null = 
 let sessionGeneration = 0;
 
 /** Invalidates credentials writes from requests started before logout or a new login. */
-function invalidateSession(): void {
+function invalidateSession(): number {
   sessionGeneration += 1;
   // A new session must not wait for a refresh started under the old identity.
   // The old flight may finish, but its generation checks prevent credential writes.
   refreshInFlight = null;
+  return sessionGeneration;
 }
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
@@ -123,4 +124,5 @@ export const nativeApi = {
   post: <T>(path: string, payload?: Json) => request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }),
   request,
   invalidateSession,
+  isSessionCurrent: (generation: number) => generation === sessionGeneration,
 };
