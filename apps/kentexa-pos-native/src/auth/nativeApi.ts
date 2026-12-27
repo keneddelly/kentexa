@@ -25,8 +25,9 @@ function invalidateSession(): number {
   return sessionGeneration;
 }
 
-async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
-  const requestGeneration = sessionGeneration;
+async function request<T>(path: string, init: RequestInit = {}, retry = true, expectedGeneration?: number): Promise<T> {
+  const requestGeneration = expectedGeneration ?? sessionGeneration;
+  if (requestGeneration !== sessionGeneration) throw new NativeApiError("SESSION_CHANGED", 401);
   const accessToken = await secureCredentials.getAccessToken();
   if (requestGeneration !== sessionGeneration) throw new NativeApiError("SESSION_CHANGED", 401);
   const headers = new Headers(init.headers);
@@ -46,7 +47,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   if (response.status === 401 && retry && path !== "/auth/refresh" && path !== "/auth/login" && path !== "/auth/verify-otp" && path !== "/auth/logout") {
     if (requestGeneration === sessionGeneration) {
       const refreshed = await refreshSession();
-      if (refreshed && requestGeneration === sessionGeneration) return request<T>(path, init, false);
+      if (refreshed && requestGeneration === sessionGeneration) return request<T>(path, init, false, requestGeneration);
       if (requestGeneration !== sessionGeneration) throw new NativeApiError("SESSION_CHANGED", 401);
     }
   }
@@ -130,6 +131,8 @@ function messageFrom(body: unknown, status: number): string {
 export const nativeApi = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, payload?: Json) => request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }),
+  postForGeneration: <T>(path: string, payload: Json | undefined, generation: number) =>
+    request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }, true, generation),
   request,
   invalidateSession,
   isSessionCurrent: (generation: number) => generation === sessionGeneration,
