@@ -74,3 +74,11 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
     },
   };
 }
+
+export function normalizeQueuedSaleCreatedAt(createdAt: string | null | undefined, fallback: string): string {
+  const value = createdAt || fallback;
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) {
+    throw new Error("POS_INVALID_QUEUED_SALE_TIMESTAMP");
+  }
+  return value;
+}
