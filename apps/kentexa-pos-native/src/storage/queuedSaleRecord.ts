@@ -48,6 +48,30 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
     return typeof part.method === "string" && validPaymentMethods.includes(part.method) &&
       Number.isSafeInteger(part.amount) && Number(part.amount) > 0;
   });
+  const lineSubtotal = itemsValid && rawItems
+    ? rawItems.reduce((sum, item) => {
+        const line = item as Record<string, unknown>;
+        const gross = Number(line.quantity) * Number(line.unitPrice);
+        const discount = Number(line.lineDiscount ?? 0);
+        return sum + gross - discount;
+      }, 0)
+    : NaN;
+  const saleDiscount = Number(body?.discountAmount ?? 0);
+  const saleTotal = lineSubtotal - saleDiscount;
+  const paymentSum = paymentsValid
+    ? rawPayments.reduce((sum, payment) => sum + Number((payment as Record<string, unknown>).amount), 0)
+    : NaN;
+  const paymentRelationshipsValid = Number.isSafeInteger(lineSubtotal) && lineSubtotal >= 0 &&
+    Number.isSafeInteger(saleDiscount) && saleDiscount >= 0 && saleDiscount <= lineSubtotal &&
+    Number.isSafeInteger(saleTotal) && saleTotal >= 0 &&
+    Number.isSafeInteger(paymentSum) &&
+    (body?.amountPaid === undefined ||
+      (Number(body.amountPaid) === Math.min(paymentSum, saleTotal) &&
+        (body.credit === true || body.isCod === true || Number(body.amountPaid) === saleTotal))) &&
+    (body?.paymentMethod === undefined ||
+      body.paymentMethod === (rawPayments[0]
+        ? (rawPayments[0] as Record<string, unknown>).method
+        : "cash"));
   const cashierValid = body && body.cashierUserId !== undefined
     ? Number.isSafeInteger(body.cashierUserId) && Number(body.cashierUserId) > 0 &&
       typeof body.cashierPinProof === "string" && /^[a-f0-9]{64}$/i.test(body.cashierPinProof)
@@ -56,7 +80,7 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
     String(record.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
     String(record.scopeKey ?? "") === row.scope_key &&
     String(body.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
-    body.channel === "local_pos" && itemsValid && paymentsValid && cashierValid &&
+    body.channel === "local_pos" && itemsValid && paymentsValid && paymentRelationshipsValid && cashierValid &&
     (body.paymentMethod === undefined ||
       (typeof body.paymentMethod === "string" && validPaymentMethods.includes(body.paymentMethod))) &&
     (body.credit === undefined || typeof body.credit === "boolean") &&
