@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
 import type { PosProduct } from "./catalogue";
-import { acknowledgeSale, enqueueSale, listQueuedSales } from "../storage/posDatabase";
+import { acknowledgeSale, enqueueSale, listQueuedSales, markSaleFailed } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 
 type Props = { products: PosProduct[]; scopeKey: string; onSaleAccepted: () => void };
@@ -42,7 +42,7 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
       setCart([]); setCustomerName(""); setCustomerPhone(""); setDiscount("0");
       setNotice("Sale accepted. Receipt " + String(result.receiptNumber || result.id || "recorded") + ".");
       onSaleAccepted();
-    } catch (e) { setPendingSale(sale); setNotice("Sale remains safely saved on this till. Retry when connected. " + (e instanceof Error ? e.message : "")); }
+    } catch (e) {\n      const status = typeof e === "object" && e !== null && "status" in e ? Number((e as { status?: unknown }).status) : 0;\n      if (status >= 400 && status < 500 && status !== 408 && status !== 409 && status !== 429) {\n        await markSaleFailed(scopeKey, sale.clientSaleId, e instanceof Error ? e.message : "Sale rejected by server");\n        setPendingSale(null);\n        setNotice("Kentexa rejected this sale. Review the cart and correct the issue before submitting again.");\n      } else { setPendingSale(sale); setNotice("Sale remains safely saved on this till. Retry when connected. " + (e instanceof Error ? e.message : "")); }\n    }
     finally { setBusy(false); }
   };
   const submit = async () => {
