@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { authService } from "./src/auth/authService";
-import { createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
+import { canSwitchToRole, createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
 
 export default function App() {
   const [identifier, setIdentifier] = useState("");
@@ -50,6 +50,16 @@ export default function App() {
   };
 
   const scopeKey = session ? createPosScopeKey(session.activeContext) : null;
+  const switchRole = async (accountRoleId: number) => {
+    if (!session || busy || !canSwitchToRole(session.availableRoles, accountRoleId)) return;
+    setBusy(true); setMessage("Switching account role…");
+    try {
+      const next = await authService.switchRole(accountRoleId);
+      setSession({ user: next.user, activeContext: next.activeContext, availableRoles: next.availableRoles });
+      setMessage("Active account role changed. Till scope refreshed.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to switch role."); }
+    finally { setBusy(false); }
+  };
 
   return <SafeAreaView style={styles.safe}><View style={styles.container}>
     <Text style={styles.brand}>KENTEXA</Text><Text style={styles.heading}>POS</Text>
@@ -61,6 +71,11 @@ export default function App() {
         <Text style={styles.contextDetail}>Account role #{session.activeContext.accountRoleId}</Text>
         <Text style={styles.contextDetail}>User #{session.activeContext.userId}</Text>
         <Text style={styles.contextDetail}>Till data scope verified</Text>
+        <Text style={styles.roleHeading}>YOUR AVAILABLE ROLES</Text>
+        {session.availableRoles.map((role) => <TouchableOpacity key={role.accountRoleId} onPress={() => switchRole(role.accountRoleId)} disabled={busy || role.accountRoleId === session.activeContext.accountRoleId || !canSwitchToRole(session.availableRoles, role.accountRoleId)} style={[styles.roleOption, role.accountRoleId === session.activeContext.accountRoleId && styles.roleOptionActive]}>
+          <Text style={styles.roleOptionText}>{role.roleType.replace(/_/g, " ")}</Text>
+          <Text style={styles.roleOptionMeta}>{role.accountRoleId === session.activeContext.accountRoleId ? "Active" : role.switchable && role.status === "active" ? "Switch" : "Unavailable"}</Text>
+        </TouchableOpacity>)}
       </View>
       <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
         <Text style={styles.secondaryButtonText}>Sign out</Text>
@@ -88,6 +103,11 @@ const styles = StyleSheet.create({
   contextLabel: { color: "#8290a3", fontSize: 11, fontWeight: "800", letterSpacing: 1.2 },
   contextRole: { color: "#111827", fontSize: 24, fontWeight: "800", textTransform: "capitalize", marginTop: 8 },
   contextDetail: { color: "#526174", fontSize: 14, marginTop: 6 },
+  roleHeading: { color: "#8290a3", fontSize: 11, fontWeight: "800", letterSpacing: 1, marginTop: 20, marginBottom: 8 },
+  roleOption: { minHeight: 42, borderTopWidth: 1, borderTopColor: "#eef1f5", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  roleOptionActive: { opacity: 0.65 },
+  roleOptionText: { color: "#111827", fontSize: 14, textTransform: "capitalize" },
+  roleOptionMeta: { color: "#1769e0", fontSize: 12, fontWeight: "700" },
   secondaryButton: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: "#dce3ec", alignItems: "center", justifyContent: "center", marginTop: 14 },
   secondaryButtonText: { color: "#111827", fontSize: 15, fontWeight: "700" },
   footer: { color: "#8290a3", fontSize: 12, textAlign: "center", marginTop: 30 }
