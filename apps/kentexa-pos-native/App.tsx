@@ -15,6 +15,7 @@ export default function App() {
   const [products, setProducts] = useState<PosProduct[]>([]);
   const [catalogueMessage, setCatalogueMessage] = useState("Loading catalogue…");
   const [activeScreen, setActiveScreen] = useState<"checkout" | "history">("checkout");
+  const [dutyCashier, setDutyCashier] = useState<{userId:number|null; proof:string|null}>({userId:null,proof:null});
 
   useEffect(() => {
     let active = true;
@@ -103,9 +104,9 @@ export default function App() {
         <TouchableOpacity onPress={() => setActiveScreen("checkout")} style={[styles.screenTab, activeScreen === "checkout" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "checkout" && styles.screenTabTextActive]}>New sale</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setActiveScreen("history")} style={[styles.screenTab, activeScreen === "history" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "history" && styles.screenTabTextActive]}>Sales history</Text></TouchableOpacity>
       </View>
-      {activeScreen === "checkout" ? <NativeCheckout products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onSaleAccepted={() => {
+      {activeScreen === "checkout" ? <NativeCheckout products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={(userId, proof) => setDutyCashier({userId, proof})} onSaleAccepted={() => {
         if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
-      }} /> : <SaleHistory />}
+      }} /> : <SaleHistory currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> }
       <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
         <Text style={styles.secondaryButtonText}>Sign out</Text>
       </TouchableOpacity>
