@@ -45,7 +45,14 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
       setCart([]); setCustomerName(""); setCustomerPhone(""); setDiscount("0"); setPaymentParts([]); setPaymentAmount("");
       setNotice("Sale accepted. Receipt " + String(result.receiptNumber || result.id || "recorded") + ".");
       onSaleAccepted();
-    } catch (e) {\n      const status = typeof e === "object" && e !== null && "status" in e ? Number((e as { status?: unknown }).status) : 0;\n      if (status >= 400 && status < 500 && status !== 408 && status !== 409 && status !== 429) {\n        await markSaleFailed(scopeKey, sale.clientSaleId, e instanceof Error ? e.message : "Sale rejected by server");\n        setPendingSale(null);\n        setNotice("Kentexa rejected this sale. Review the cart and correct the issue before submitting again.");\n      } else { setPendingSale(sale); setNotice("Sale remains safely saved on this till. Retry when connected. " + (e instanceof Error ? e.message : "")); }\n    }
+    } catch (e) {
+      const status = typeof e === "object" && e !== null && "status" in e ? Number((e as { status?: unknown }).status) : 0;
+      if (status >= 400 && status < 500 && status !== 408 && status !== 409 && status !== 429) {
+        await markSaleFailed(scopeKey, sale.clientSaleId, e instanceof Error ? e.message : "Sale rejected by server");
+        setPendingSale(null);
+        setNotice("Kentexa rejected this sale. Review the cart and correct the issue before submitting again.");
+      } else { setPendingSale(sale); setNotice("Sale remains safely saved on this till. Retry when connected. " + (e instanceof Error ? e.message : "")); }
+    }
     finally { setBusy(false); }
   };
   const submit = async () => {
