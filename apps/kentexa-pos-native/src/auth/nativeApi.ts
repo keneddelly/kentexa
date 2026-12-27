@@ -38,6 +38,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
     const refreshToken = await secureCredentials.getRefreshToken();
     if (refreshToken) headers.set(REFRESH_HEADER, refreshToken);
   }
+  if (requestGeneration !== sessionGeneration) throw new NativeApiError("SESSION_CHANGED", 401);
 
   const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   const body = await parseBody(response);
