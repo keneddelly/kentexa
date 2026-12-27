@@ -28,6 +28,7 @@ function invalidateSession(): number {
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const requestGeneration = sessionGeneration;
   const accessToken = await secureCredentials.getAccessToken();
+  if (requestGeneration !== sessionGeneration) throw new NativeApiError("SESSION_CHANGED", 401);
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   headers.set("Content-Type", "application/json");
@@ -40,8 +41,13 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 
   const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   const body = await parseBody(response);
+  if (requestGeneration !== sessionGeneration) throw new NativeApiError("SESSION_CHANGED", 401);
   if (response.status === 401 && retry && path !== "/auth/refresh" && path !== "/auth/login" && path !== "/auth/verify-otp" && path !== "/auth/logout") {
-    if (requestGeneration === sessionGeneration && await refreshSession()) return request<T>(path, init, false);
+    if (requestGeneration === sessionGeneration) {
+      const refreshed = await refreshSession();
+      if (refreshed && requestGeneration === sessionGeneration) return request<T>(path, init, false);
+      if (requestGeneration !== sessionGeneration) throw new NativeApiError("SESSION_CHANGED", 401);
+    }
   }
   if (!response.ok) throw new NativeApiError(messageFrom(body, response.status), response.status);
   const rotatedRefresh = response.headers.get(REFRESH_HEADER);
