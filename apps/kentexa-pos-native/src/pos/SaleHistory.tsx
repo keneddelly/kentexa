@@ -6,7 +6,7 @@ type SaleItem = { productName?: string; quantity?: number; unitPrice?: number; l
 type Sale = {
   id: number; receiptNumber?: string; total?: number; amountPaid?: number; balanceDue?: number;
   status?: string; createdAt?: string; customerName?: string | null; items?: SaleItem[];
-  paymentMethod?: string; payments?: Array<{method?: string; amount?: number; kind?: string}>;
+  paymentMethod?: string; isCod?: boolean; payments?: Array<{method?: string; amount?: number; kind?: string}>;
 };
 const money = (value: unknown) => Number(value || 0).toLocaleString("en-US");
 const dateLabel = (value?: string) => value ? new Date(value).toLocaleString() : "Date unavailable";
@@ -16,6 +16,7 @@ export function SaleHistory() {
   const [selected, setSelected] = useState<Sale | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Load recent POS transactions.");
+  const [collectMethod, setCollectMethod] = useState("cash");
   const load = useCallback(async () => {
     setBusy(true); setMessage("Loading sales history…");
     try {
@@ -34,6 +35,17 @@ export function SaleHistory() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to load receipt details."); }
     finally { setBusy(false); }
   };
+  const collectBalance = async () => {
+    if (!selected || Number(selected.balanceDue || 0) <= 0 || busy) return;
+    setBusy(true);
+    try {
+      const updated = await nativeApi.post<Sale>("/sales/" + selected.id + "/collect-cod-balance", { paymentMethod: collectMethod });
+      setSelected(updated);
+      setMessage("Outstanding balance recorded successfully.");
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to record balance payment."); }
+    finally { setBusy(false); }
+  };
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
     <View style={styles.header}><Text style={styles.heading}>{selected ? "Receipt details" : "Sales history"}</Text><TouchableOpacity disabled={busy} onPress={() => selected ? setSelected(null) : load()}><Text style={styles.action}>{selected ? "Back" : "Refresh"}</Text></TouchableOpacity></View>
     <Text style={styles.meta}>{message}</Text>
@@ -47,6 +59,11 @@ export function SaleHistory() {
         <View style={styles.totalLine}><Text style={styles.name}>Total</Text><Text style={styles.total}>TZS {money(selected.total)}</Text></View>
         <Text style={styles.meta}>Paid: TZS {money(selected.amountPaid)} · Balance: TZS {money(selected.balanceDue)}</Text>
         <Text style={styles.meta}>Payment: {(selected.payments || []).map(p => (p.method || "—") + " TZS " + money(p.amount)).join(" · ") || selected.paymentMethod || "—"}</Text>
+        {Number(selected.balanceDue || 0) > 0 && <>
+          <Text style={styles.meta}>Record collection of outstanding balance</Text>
+          <View style={styles.methods}>{["cash","mpesa","airtel_money","tigo_pesa","halopesa","bank"].map(method => <TouchableOpacity key={method} disabled={busy} onPress={() => setCollectMethod(method)} style={[styles.method, collectMethod === method && styles.methodActive]}><Text style={[styles.methodText, collectMethod === method && styles.methodTextActive]}>{method.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
+          <TouchableOpacity disabled={busy} onPress={collectBalance} style={styles.collect}><Text style={styles.collectText}>{busy ? "Processing…" : "Confirm balance received"}</Text></TouchableOpacity>
+        </>}
       </View>
     </> : sales.map((sale) => <TouchableOpacity key={sale.id} style={styles.card} disabled={busy} onPress={() => openSale(sale)}>
       <View style={styles.header}><Text style={styles.receipt}>{sale.receiptNumber || "Receipt #" + sale.id}</Text><Text style={styles.name}>TZS {money(sale.total)}</Text></View>
@@ -60,6 +77,7 @@ const styles = StyleSheet.create({
   heading:{fontSize:20,fontWeight:"800",color:"#111827"},action:{color:"#1769e0",fontSize:14,fontWeight:"700"},
   meta:{color:"#8290a3",fontSize:12,marginTop:5},card:{backgroundColor:"#fff",borderWidth:1,borderColor:"#dce3ec",borderRadius:12,padding:14,marginTop:10},
   receipt:{color:"#1769e0",fontSize:15,fontWeight:"800"},name:{color:"#111827",fontSize:13,fontWeight:"600"},
+  methods:{flexDirection:"row",flexWrap:"wrap",gap:6,marginTop:8},method:{padding:8,borderWidth:1,borderColor:"#dce3ec",borderRadius:8},methodActive:{backgroundColor:"#1769e0",borderColor:"#1769e0"},methodText:{color:"#526174",fontSize:11},methodTextActive:{color:"#fff"},collect:{backgroundColor:"#1769e0",borderRadius:9,minHeight:44,alignItems:"center",justifyContent:"center",marginTop:10},collectText:{color:"#fff",fontWeight:"700"},
   line:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:10,paddingVertical:9,borderBottomWidth:1,borderColor:"#eef1f5"},
   totalLine:{flexDirection:"row",justifyContent:"space-between",marginTop:14},total:{fontSize:18,fontWeight:"900",color:"#111827"}
 });
