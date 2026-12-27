@@ -16,6 +16,7 @@ export default function App() {
   const [catalogueMessage, setCatalogueMessage] = useState("Loading catalogue…");
   const [activeScreen, setActiveScreen] = useState<"checkout" | "history">("checkout");
   const [dutyCashier, setDutyCashier] = useState<{userId:number|null; proof:string|null}>({userId:null,proof:null});
+  const [roleSwitchLocked, setRoleSwitchLocked] = useState(false);
   const reportCashierDuty = useCallback((userId: number | null, proof: string | null) => setDutyCashier({ userId, proof }), []);
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export default function App() {
     finally {
       setSession(null);
       setDutyCashier({userId:null,proof:null});
+      setRoleSwitchLocked(false);
       setPassword("");
       setBusy(false);
       setMessage("You have signed out.");
@@ -76,11 +78,12 @@ export default function App() {
     return () => { active = false; };
   }, [session?.activeContext.accountRoleId, session?.activeContext.contextVersion, scopeKey]);
   const switchRole = async (accountRoleId: number) => {
-    if (!session || busy || !canSwitchToRole(session.availableRoles, accountRoleId)) return;
+    if (!session || busy || roleSwitchLocked || !canSwitchToRole(session.availableRoles, accountRoleId)) return;
     setBusy(true); setMessage("Switching account role…");
     try {
       const next = await authService.switchRole(accountRoleId);
       setDutyCashier({userId:null,proof:null});
+      setRoleSwitchLocked(false);
       setActiveScreen("checkout");
       setSession({ user: next.user, activeContext: next.activeContext, availableRoles: next.availableRoles });
       setMessage("Active account role changed. Till scope refreshed.");
@@ -99,7 +102,7 @@ export default function App() {
         <Text style={styles.contextDetail}>User #{session.activeContext.userId}</Text>
         <Text style={styles.contextDetail}>Till data scope verified</Text>
         <Text style={styles.roleHeading}>YOUR AVAILABLE ROLES</Text>
-        {session.availableRoles.map((role) => <TouchableOpacity key={role.accountRoleId} onPress={() => switchRole(role.accountRoleId)} disabled={busy || role.accountRoleId === session.activeContext.accountRoleId || !canSwitchToRole(session.availableRoles, role.accountRoleId)} style={[styles.roleOption, role.accountRoleId === session.activeContext.accountRoleId && styles.roleOptionActive]}>
+        {session.availableRoles.map((role) => <TouchableOpacity key={role.accountRoleId} onPress={() => switchRole(role.accountRoleId)} disabled={busy || roleSwitchLocked || role.accountRoleId === session.activeContext.accountRoleId || !canSwitchToRole(session.availableRoles, role.accountRoleId)} style={[styles.roleOption, role.accountRoleId === session.activeContext.accountRoleId && styles.roleOptionActive]}>
           <Text style={styles.roleOptionText}>{role.roleType.replace(/_/g, " ")}</Text>
           <Text style={styles.roleOptionMeta}>{role.accountRoleId === session.activeContext.accountRoleId ? "Active" : role.switchable && role.status === "active" ? "Switch" : "Unavailable"}</Text>
         </TouchableOpacity>)}
@@ -108,7 +111,7 @@ export default function App() {
         <TouchableOpacity onPress={() => setActiveScreen("checkout")} style={[styles.screenTab, activeScreen === "checkout" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "checkout" && styles.screenTabTextActive]}>New sale</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setActiveScreen("history")} style={[styles.screenTab, activeScreen === "history" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "history" && styles.screenTabTextActive]}>Sales history</Text></TouchableOpacity>
       </View>
-      {activeScreen === "checkout" ? <NativeCheckout key={scopeKey || "no-scope"} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onSaleAccepted={() => {
+      {activeScreen === "checkout" ? <NativeCheckout key={scopeKey || "no-scope"} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onSaleAccepted={() => {
         if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
       }} /> : <SaleHistory key={scopeKey || "no-scope"} currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> }
       <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
