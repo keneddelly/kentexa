@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
 import type { PosProduct } from "./catalogue";
-import { acknowledgeSale, enqueueSale, listQueuedSales, markSaleFailed } from "../storage/posDatabase";
+import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markSaleFailed, setScopedMetadata } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 
 type Props = { products: PosProduct[]; scopeKey: string; onSaleAccepted: () => void };
+type StockLocation = { id: number; label: string };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
 function saleId() { return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const n = Math.floor(Math.random() * 16); return (c === "x" ? n : (n & 3) | 8).toString(16); }); }
 
@@ -21,12 +22,18 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
   const [notice, setNotice] = useState("");
   const [pendingSale, setPendingSale] = useState<{ clientSaleId: string; body: Record<string, unknown> } | null>(null);
   const [failedQueueCount, setFailedQueueCount] = useState(0);
+  const [stockLocations, setStockLocations] = useState<StockLocation[]>([]);
+  const [managedProductIds, setManagedProductIds] = useState<number[]>([]);
+  const [stockLocationId, setStockLocationId] = useState<number | null>(null);
+  const [locationStatus, setLocationStatus] = useState("Loading stock locations…");
   const subtotal = cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const discountValue = Number(discount);
   const validDiscount = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= subtotal;
   const total = Math.max(0, subtotal - (validDiscount ? discountValue : 0));
   const payment = useMemo(() => calculatePayment(total, paymentParts), [total, paymentParts]);
   const addPaymentPart = () => { const amount = Number(paymentAmount); if (!Number.isFinite(amount) || amount <= 0) { setNotice("Enter a valid payment amount."); return; } if (amount > payment.balance + payment.change) { setNotice("Payment amount is greater than the remaining balance."); return; } setPaymentParts((old) => [...old, { method, amount }]); setPaymentAmount(""); setNotice(""); };
+  useEffect(() => { let active = true; (async () => { const cached = await getScopedMetadata<{locations: StockLocation[]; managedProductIds: number[]}>(scopeKey, "stock-location-options").catch(() => null); if (active && cached) { setStockLocations(cached.locations || []); setManagedProductIds(cached.managedProductIds || []); setLocationStatus("Using saved stock-location options."); } try { const response = await nativeApi.get<{locations?: StockLocation[]; managedProductIds?: number[]}>("/sales/pos/stock/location/sale-options"); const next = { locations: Array.isArray(response.locations) ? response.locations : [], managedProductIds: Array.isArray(response.managedProductIds) ? response.managedProductIds.map(Number) : [] }; if (active) { setStockLocations(next.locations); setManagedProductIds(next.managedProductIds); setStockLocationId((current) => current && next.locations.some((item) => item.id === current) ? current : null); setLocationStatus("Stock locations refreshed."); } await setScopedMetadata(scopeKey, "stock-location-options", next); } catch { if (active) setLocationStatus(cached ? "Offline · using saved stock-location options." : "Stock locations unavailable. Connect before selling location-managed products."); } })(); return () => { active = false; }; }, [scopeKey]);
+  const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
   React.useEffect(() => { let active = true; setPendingSale(null); listQueuedSales(scopeKey).then((entries) => { if (active) { setFailedQueueCount(entries.filter((entry) => entry.status === "failed").length); const first = entries.find((entry) => entry.status === "waiting"); if (first) setPendingSale({ clientSaleId: first.clientSaleId, body: first.body }); } }).catch(() => {}); return () => { active = false; }; }, [scopeKey]);
   const add = (product: PosProduct) => { try { setCart((old) => addCartLine(product, 1, old)); setNotice(""); } catch (e) { setNotice(e instanceof Error ? e.message : "Cannot add item"); } };
   const changeQuantity = (line: CartLine, delta: number) => {
@@ -59,7 +66,8 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
   const submit = async () => {
     if (busy || !cart.length || !validDiscount || pendingSale) return;
     try {
-      const payload = buildSalePayload({ clientSaleId: saleId(), cart, discountAmount: discountValue, payments: paymentParts, customerName, customerPhone });
+      if (requiresStockLocation && (!stockLocationId || !stockLocations.some((location) => location.id === stockLocationId))) { setNotice("Choose an active stock location before completing this sale."); return; }
+      const payload = buildSalePayload({ clientSaleId: saleId(), cart, discountAmount: discountValue, payments: paymentParts, customerName, customerPhone, ...(requiresStockLocation ? { stockLocationId, requiresStockLocation: true } : {}) });
       const sale = { clientSaleId: String(payload.clientSaleId), body: payload };
       await enqueueSale({ clientSaleId: sale.clientSaleId, scopeKey, body: payload as Record<string, unknown> & { clientSaleId: string }, createdAt: new Date().toISOString(), status: "waiting", error: null });
       setPendingSale(sale);
@@ -69,6 +77,7 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
     <Text style={styles.heading}>New sale</Text>
     <Text style={styles.sub}>Tap a product to add it to the cart.</Text>
+    <Text style={styles.meta}>{locationStatus}</Text>
     {products.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
       <View style={styles.flex}><Text style={styles.name}>{p.name}</Text><Text style={styles.meta}>Stock {p.stock} · {p.sku || "No SKU"}</Text></View><Text style={styles.price}>TZS {p.price.toLocaleString("en-US")}  +</Text>
     </TouchableOpacity>)}
@@ -83,6 +92,7 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
       <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerName} onChangeText={setCustomerName} placeholder="Customer name (optional)" />
       <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" placeholder="Customer phone (optional)" />
       {pendingSale && <TouchableOpacity disabled={busy} onPress={() => sendPending(pendingSale)} style={styles.retry}><Text style={styles.retryText}>{busy ? "Processing…" : "Retry saved sale"}</Text></TouchableOpacity>}
+      {requiresStockLocation && <View style={styles.panel}><Text style={styles.name}>Stock location required</Text><Text style={styles.meta}>Select the active location from which these products will be deducted.</Text>{stockLocations.map((location) => <TouchableOpacity key={location.id} disabled={busy || !!pendingSale} onPress={() => setStockLocationId(location.id)} style={[styles.line, stockLocationId === location.id && styles.chipActive]}><Text style={styles.name}>{location.label}</Text><Text style={styles.meta}>{stockLocationId === location.id ? "Selected" : "Select"}</Text></TouchableOpacity>)}{!stockLocations.length && <Text style={styles.error}>No active stock location is available. This sale cannot be completed.</Text>}</View>}
       <Text style={styles.total}>Total TZS {total.toLocaleString("en-US")}</Text>
       <Text style={styles.meta}>Payment method</Text><View style={styles.methods}>{methods.map((m) => <TouchableOpacity key={m} disabled={busy || !!pendingSale} onPress={() => setMethod(m)} style={[styles.chip, method === m && styles.chipActive]}><Text style={[styles.chipText, method === m && styles.chipTextActive]}>{m.replace(/_/g, " ")}</Text></TouchableOpacity>)}</View>
       <TextInput style={styles.input} editable={!busy && !pendingSale} keyboardType="decimal-pad" value={paymentAmount} onChangeText={setPaymentAmount} placeholder={"Amount for " + method.replace(/_/g, " ") + " (TZS)"} />
