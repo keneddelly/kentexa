@@ -40,11 +40,32 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
         (line.lineDiscount === undefined ||
           (Number.isSafeInteger(line.lineDiscount) && Number(line.lineDiscount) >= 0));
     });
+  const validPaymentMethods = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
+  const rawPayments = body && body.payments !== undefined ? body.payments : [];
+  const paymentsValid = Array.isArray(rawPayments) && rawPayments.every((payment) => {
+    if (!payment || typeof payment !== "object" || Array.isArray(payment)) return false;
+    const part = payment as Record<string, unknown>;
+    return typeof part.method === "string" && validPaymentMethods.includes(part.method) &&
+      Number.isSafeInteger(part.amount) && Number(part.amount) > 0;
+  });
+  const cashierValid = body && body.cashierUserId !== undefined
+    ? Number.isSafeInteger(body.cashierUserId) && Number(body.cashierUserId) > 0 &&
+      typeof body.cashierPinProof === "string" && /^[a-f0-9]{64}$/i.test(body.cashierPinProof)
+    : body?.cashierPinProof === undefined;
   const valid = !!record && !!body &&
     String(record.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
     String(record.scopeKey ?? "") === row.scope_key &&
     String(body.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
-    body.channel === "local_pos" && itemsValid &&
+    body.channel === "local_pos" && itemsValid && paymentsValid && cashierValid &&
+    (body.paymentMethod === undefined ||
+      (typeof body.paymentMethod === "string" && validPaymentMethods.includes(body.paymentMethod))) &&
+    (body.credit === undefined || typeof body.credit === "boolean") &&
+    (body.isCod === undefined || typeof body.isCod === "boolean") &&
+    (body.toShip === undefined || typeof body.toShip === "boolean") &&
+    (body.stockLocationId === undefined ||
+      (Number.isSafeInteger(body.stockLocationId) && Number(body.stockLocationId) > 0)) &&
+    (body.customerName === undefined || typeof body.customerName === "string") &&
+    (body.customerPhone === undefined || typeof body.customerPhone === "string") &&
     (body.discountAmount === undefined ||
       (Number.isSafeInteger(body.discountAmount) && Number(body.discountAmount) >= 0)) &&
     (body.amountPaid === undefined ||
