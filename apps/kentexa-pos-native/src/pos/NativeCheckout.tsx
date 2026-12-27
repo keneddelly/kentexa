@@ -44,6 +44,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
   const [debtAmount, setDebtAmount] = useState("");
   const [debtMethod, setDebtMethod] = useState<PaymentPart["method"]>("cash");
   const [debtCustomerKey, setDebtCustomerKey] = useState<string|null>(null);
+  const [pendingDebtPayment, setPendingDebtPayment] = useState<{operationKey:string;customerKey:string;amount:number;method:PaymentPart["method"]}|null>(null);
   const [debtStatus, setDebtStatus] = useState("Customer debts not loaded.");
   const [debtBusy, setDebtBusy] = useState(false);
   const subtotal = cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
@@ -100,15 +101,19 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
     if (!customer || amount > customer.owed) { setDebtStatus("Payment cannot exceed this customer's outstanding balance."); return; }
     setDebtBusy(true);
     try {
+      const operation = pendingDebtPayment && pendingDebtPayment.customerKey === debtCustomerKey && pendingDebtPayment.amount === amount && pendingDebtPayment.method === debtMethod
+        ? pendingDebtPayment : { operationKey: Crypto.randomUUID(), customerKey: debtCustomerKey, amount, method: debtMethod };
+      setPendingDebtPayment(operation);
       const result = await nativeApi.post<{paid:number;left:number}>("/sales/pos/debts/customer", {
-        customerKey: debtCustomerKey, amount, method: debtMethod, operationKey: Crypto.randomUUID(),
+        customerKey: operation.customerKey, amount: operation.amount, method: operation.method, operationKey: operation.operationKey,
         ...(cashierUserId && cashierUserId !== currentUserId ? {cashierUserId, cashierPinProof} : {}),
       });
       setDebtAmount("");
       setDebtCustomerKey(null);
+      setPendingDebtPayment(null);
       setDebtStatus("Received TZS " + Number(result.paid).toLocaleString("en-US") + ". Remaining customer debt: TZS " + Number(result.left).toLocaleString("en-US") + ".");
       await loadCustomerDebts();
-    } catch (error) { setDebtStatus(error instanceof Error ? error.message : "Unable to record customer payment."); }
+    } catch (error) { setDebtStatus((error instanceof Error ? error.message : "Unable to record customer payment.") + " Retry with the same details to safely check the original payment."); }
     finally { setDebtBusy(false); }
   };
   const openCashierShift = async () => {
