@@ -232,3 +232,51 @@ test("offline queue decoder rejects malformed payment parts and cashier proofs",
   assert.equal(decodeQueuedSaleRow(row({ ...base.body, payments: "cash" })).damaged, true);
   assert.equal(decodeQueuedSaleRow(row({ ...base.body, stockLocationId: 0 })).damaged, true);
 });
+
+
+test("offline queue decoder rejects internally inconsistent sale totals and payment metadata", () => {
+  const base = {
+    clientSaleId: id, scopeKey: "scope-a",
+    body: {
+      clientSaleId: id, channel: "local_pos",
+      items: [{ productId: 12, quantity: 1, unitPrice: 1000, lineDiscount: 0 }],
+      discountAmount: 100, amountPaid: 900, paymentMethod: "cash",
+      payments: [{ method: "cash", amount: 900 }],
+    },
+    createdAt: "2026-12-27T10:00:00.000Z", status: "waiting", error: null,
+  };
+  const row = (body: Record<string, unknown>) => ({
+    client_sale_id: id, scope_key: "scope-a",
+    payload_json: JSON.stringify({ ...base, body }),
+    status: "waiting" as const, error_message: null, created_at: base.createdAt,
+  });
+  assert.equal(decodeQueuedSaleRow(row(base.body)).damaged, false);
+  assert.equal(decodeQueuedSaleRow(row({ ...base.body, amountPaid: 800 })).damaged, true);
+  assert.equal(decodeQueuedSaleRow(row({ ...base.body, payments: [{ method: "cash", amount: 800 }] })).damaged, true);
+  assert.equal(decodeQueuedSaleRow(row({ ...base.body, paymentMethod: "mpesa" })).damaged, true);
+  assert.equal(decodeQueuedSaleRow(row({ ...base.body, discountAmount: 1001 })).damaged, true);
+  assert.equal(decodeQueuedSaleRow(row({
+    ...base.body, items: [{ productId: 12, quantity: 1, unitPrice: 1000, lineDiscount: 1001 }],
+  })).damaged, true);
+});
+
+test("offline queue decoder permits partial payment only for credit or COD sales", () => {
+  const base = {
+    clientSaleId: id, scopeKey: "scope-a",
+    body: {
+      clientSaleId: id, channel: "local_pos",
+      items: [{ productId: 12, quantity: 1, unitPrice: 1000, lineDiscount: 0 }],
+      amountPaid: 400, paymentMethod: "cash",
+      payments: [{ method: "cash", amount: 400 }],
+    },
+    createdAt: "2026-12-27T10:00:00.000Z", status: "waiting", error: null,
+  };
+  const row = (body: Record<string, unknown>) => ({
+    client_sale_id: id, scope_key: "scope-a",
+    payload_json: JSON.stringify({ ...base, body }),
+    status: "waiting" as const, error_message: null, created_at: base.createdAt,
+  });
+  assert.equal(decodeQueuedSaleRow(row({ ...base.body, credit: true })).damaged, false);
+  assert.equal(decodeQueuedSaleRow(row({ ...base.body, isCod: true })).damaged, false);
+  assert.equal(decodeQueuedSaleRow(row(base.body)).damaged, true);
+});
