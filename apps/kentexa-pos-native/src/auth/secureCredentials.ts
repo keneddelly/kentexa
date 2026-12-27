@@ -48,6 +48,10 @@ export const secureCredentials = {
     const key = await cashierVerifierKey(scopeKey, userId);
     await SecureStore.setItemAsync(key, JSON.stringify(verifier), options);
   },
+  clearCashierVerifier: async (scopeKey: string, userId: number): Promise<void> => {
+    const key = await cashierVerifierKey(scopeKey, userId);
+    await SecureStore.deleteItemAsync(key, options);
+  },
   clearSession: async (): Promise<void> => {
     await Promise.all([
       SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY, options),
