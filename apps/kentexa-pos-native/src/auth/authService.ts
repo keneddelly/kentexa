@@ -12,22 +12,19 @@ async function persistAuth(payload: AuthPayload): Promise<AuthPayload> {
 export const authService = {
   async login(identifier: string, password: string): Promise<AuthPayload> {
     const deviceId = await secureCredentials.getDeviceId();
-    const result = await nativeApi.post<AuthPayload>("/auth/login", { identifier, password, deviceId });
-    return persistAuth(result);
+    return persistAuth(await nativeApi.post<AuthPayload>("/auth/login", { identifier, password, deviceId }));
   },
-  async verifyOtp(payload: Record<string, unknown>): Promise<AuthPayload> {
-    const deviceId = await secureCredentials.getDeviceId();
-    return persistAuth(await nativeApi.post<AuthPayload>("/auth/verify-otp", { ...payload, deviceId }));
+  async verifyOtp(identifier: string, otp: string): Promise<AuthPayload> {
+    return persistAuth(await nativeApi.post<AuthPayload>("/auth/verify-otp", { identifier, otp }));
   },
   async restore(): Promise<{ me: unknown; roles: unknown }> {
-    const accessToken = await secureCredentials.getAccessToken();
-    if (!accessToken) throw new Error("No saved session.");
+    if (!(await secureCredentials.getAccessToken())) throw new Error("No saved session.");
     const [me, roles] = await Promise.all([nativeApi.get("/auth/me"), nativeApi.get("/auth/roles")]);
     return { me, roles };
   },
-  async switchRole(payload: Record<string, unknown>): Promise<AuthPayload> {
-    const result = await nativeApi.post<AuthPayload>("/auth/switch-role", payload);
-    return persistAuth(result);
+  async switchRole(accountRoleId: number): Promise<AuthPayload> {
+    const deviceId = await secureCredentials.getDeviceId();
+    return persistAuth(await nativeApi.post<AuthPayload>("/auth/switch-role", { accountRoleId, deviceId }));
   },
   async logout(): Promise<void> {
     try { await nativeApi.post("/auth/logout"); }
