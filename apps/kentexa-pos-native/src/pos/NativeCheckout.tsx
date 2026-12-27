@@ -20,6 +20,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [discount, setDiscount] = useState("0");
+  const [saleType, setSaleType] = useState<"paid" | "credit" | "cod">("paid");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [pendingSale, setPendingSale] = useState<{ clientSaleId: string; body: Record<string, unknown> } | null>(null);
@@ -163,9 +164,11 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
   };
   const submit = async () => {
     if (busy || !cart.length || !validDiscount || pendingSale) return;
+    if (saleType !== "paid" && (!customerName.trim() || !customerPhone.trim())) { setNotice("Credit and COD sales require the customer name and phone number."); return; }
+    if (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) { setNotice("Credit and COD require a positive outstanding balance and no overpayment."); return; }
     try {
       if (requiresStockLocation && (!stockLocationId || !stockLocations.some((location) => location.id === stockLocationId))) { setNotice("Choose an active stock location before completing this sale."); return; }
-      const payload = buildSalePayload({ clientSaleId: saleId(), cart, discountAmount: discountValue, payments: paymentParts, customerName, customerPhone, ...(requiresStockLocation ? { stockLocationId, requiresStockLocation: true } : {}), ...(cashierUserId && cashierPinProof ? { cashierUserId, cashierPinProof } : {}) });
+      const payload = buildSalePayload({ clientSaleId: saleId(), cart, discountAmount: discountValue, payments: paymentParts, customerName, customerPhone, credit: saleType === "credit", cod: saleType === "cod", ...(requiresStockLocation ? { stockLocationId, requiresStockLocation: true } : {}), ...(cashierUserId && cashierPinProof ? { cashierUserId, cashierPinProof } : {}) });
       const sale = { clientSaleId: String(payload.clientSaleId), body: payload };
       await enqueueSale({ clientSaleId: sale.clientSaleId, scopeKey, body: payload as Record<string, unknown> & { clientSaleId: string }, createdAt: new Date().toISOString(), status: "waiting", error: null });
       setPendingSale(sale);
@@ -201,8 +204,9 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
       </View>)}
       <TextInput style={styles.input} editable={!busy && !pendingSale} keyboardType="decimal-pad" value={discount} onChangeText={setDiscount} placeholder="Discount amount (TZS)" />
       {!validDiscount && <Text style={styles.error}>Enter a valid discount not greater than the subtotal.</Text>}
-      <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerName} onChangeText={setCustomerName} placeholder="Customer name (optional)" />
-      <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" placeholder="Customer phone (optional)" />
+      <Text style={styles.meta}>Sale type</Text><View style={styles.methods}>{(["paid","credit","cod"] as const).map((type) => <TouchableOpacity key={type} disabled={busy || !!pendingSale} onPress={() => setSaleType(type)} style={[styles.chip, saleType === type && styles.chipActive]}><Text style={[styles.chipText, saleType === type && styles.chipTextActive]}>{type === "paid" ? "Paid in full" : type === "credit" ? "Deni · Credit" : "Cash on delivery"}</Text></TouchableOpacity>)}</View>
+      <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerName} onChangeText={setCustomerName} placeholder={saleType === "paid" ? "Customer name (optional)" : "Customer name (required)"} />
+      <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" placeholder={saleType === "paid" ? "Customer phone (optional)" : "Customer phone (required)"} />
       {pendingSale && <TouchableOpacity disabled={busy} onPress={() => sendPending(pendingSale)} style={styles.retry}><Text style={styles.retryText}>{busy ? "Processing…" : "Retry saved sale"}</Text></TouchableOpacity>}
       {requiresStockLocation && <View style={styles.panel}><Text style={styles.name}>Stock location required</Text><Text style={styles.meta}>Select the active location from which these products will be deducted.</Text>{stockLocations.map((location) => <TouchableOpacity key={location.id} disabled={busy || !!pendingSale} onPress={() => setStockLocationId(location.id)} style={[styles.line, stockLocationId === location.id && styles.chipActive]}><Text style={styles.name}>{location.label}</Text><Text style={styles.meta}>{stockLocationId === location.id ? "Selected" : "Select"}</Text></TouchableOpacity>)}{!stockLocations.length && <Text style={styles.error}>No active stock location is available. This sale cannot be completed.</Text>}</View>}
       <Text style={styles.total}>Total TZS {total.toLocaleString("en-US")}</Text>
@@ -211,7 +215,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
       <TouchableOpacity style={styles.addPayment} onPress={addPaymentPart} disabled={busy || !!pendingSale || payment.balance <= 0}><Text style={styles.addPaymentText}>Add payment part</Text></TouchableOpacity>
       {paymentParts.map((part, index) => <View key={index} style={styles.line}><Text style={styles.name}>{part.method.replace(/_/g, " ")}</Text><Text style={styles.meta}>TZS {part.amount.toLocaleString("en-US")}</Text><TouchableOpacity disabled={busy || !!pendingSale} onPress={() => setPaymentParts((old) => old.filter((_, i) => i !== index))}><Text style={styles.removeText}>Remove</Text></TouchableOpacity></View>)}
       <Text style={styles.meta}>Paid TZS {payment.paid.toLocaleString("en-US")} · Balance TZS {payment.balance.toLocaleString("en-US")} · Change TZS {payment.change.toLocaleString("en-US")}</Text>
-      <TouchableOpacity disabled={busy || !cart.length || !validDiscount || !!pendingSale || !!selectedCashier || (requiresStockLocation && !stockLocationId) || payment.balance > 0 || payment.overNonCash > 0} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount || !!pendingSale || (requiresStockLocation && !stockLocationId) || payment.balance > 0 || payment.overNonCash > 0) && styles.disabled]}><Text style={styles.submitText}>{busy ? "Processing…" : "Complete sale"}</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy || !cart.length || !validDiscount || !!pendingSale || !!selectedCashier || (requiresStockLocation && !stockLocationId) || (saleType === "paid" && payment.balance > 0) || (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) || payment.overNonCash > 0} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount || !!pendingSale || (requiresStockLocation && !stockLocationId) || (saleType === "paid" && payment.balance > 0) || (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) || payment.overNonCash > 0) && styles.disabled]}><Text style={styles.submitText}>{busy ? "Processing…" : saleType === "credit" ? "Record credit sale" : saleType === "cod" ? "Record COD sale" : "Complete sale"}</Text></TouchableOpacity>
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
     </View>
   </ScrollView>;
