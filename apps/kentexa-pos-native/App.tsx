@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { authService } from "./src/auth/authService";
 
@@ -7,7 +7,7 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Sign in to your Kentexa POS account.");
-  const [authenticated, setAuthenticated] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);\n  useEffect(() => {\n    let active = true;\n    authService.restore().then(() => { if (active) { setAuthenticated(true); setMessage("Your saved account session is restored."); } }).catch(() => undefined);\n    return () => { active = false; };\n  }, []);
   const signIn = async () => {
     if (!identifier.trim() || !password) { setMessage("Enter your phone/email and password."); return; }
     setBusy(true); setMessage("Signing in…");
