@@ -14,8 +14,15 @@ export class NativeApiError extends Error {
 }
 
 let refreshInFlight: Promise<boolean> | null = null;
+let sessionGeneration = 0;
+
+/** Invalidates credentials writes from requests started before logout. */
+function invalidateSession(): void {
+  sessionGeneration += 1;
+}
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const requestGeneration = sessionGeneration;
   const accessToken = await secureCredentials.getAccessToken();
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
@@ -29,27 +36,28 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 
   const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   const body = await parseBody(response);
-  if (response.status === 401 && retry && path !== "/auth/refresh" && path !== "/auth/login" && path !== "/auth/verify-otp") {
-    if (await refreshSession()) return request<T>(path, init, false);
+  if (response.status === 401 && retry && path !== "/auth/refresh" && path !== "/auth/login" && path !== "/auth/verify-otp" && path !== "/auth/logout") {
+    if (requestGeneration === sessionGeneration && await refreshSession()) return request<T>(path, init, false);
   }
   if (!response.ok) throw new NativeApiError(messageFrom(body, response.status), response.status);
   const rotatedRefresh = response.headers.get(REFRESH_HEADER);
-  if (rotatedRefresh) await secureCredentials.setRefreshToken(rotatedRefresh);
+  if (rotatedRefresh && requestGeneration === sessionGeneration) await secureCredentials.setRefreshToken(rotatedRefresh);
   return body as T;
 }
 
 async function refreshSession(): Promise<boolean> {
+  const refreshGeneration = sessionGeneration;
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
       const refreshToken = await secureCredentials.getRefreshToken();
-      if (!refreshToken) return false;
+      if (!refreshToken || refreshGeneration !== sessionGeneration) return false;
       const headers = new Headers({ [CLIENT_HEADER]: "app", [REFRESH_HEADER]: refreshToken, Accept: "application/json" });
       const response = await fetch(`${API_BASE_URL}/auth/refresh`, { method: "POST", headers });
       const body = await parseBody(response);
       if (!response.ok) {
         // Only an explicit rejected/expired refresh credential revokes the local session.
         // Server errors and rate limits are transient; retain credentials for a later retry.
-        if (response.status === 401 || response.status === 403) await secureCredentials.clearSession();
+        if ((response.status === 401 || response.status === 403) && refreshGeneration === sessionGeneration) await secureCredentials.clearSession();
         return false;
       }
       if (!isRecord(body) || typeof body.accessToken !== "string") {
@@ -57,7 +65,9 @@ async function refreshSession(): Promise<boolean> {
         return false;
       }
       const rotated = response.headers.get(REFRESH_HEADER);
+      if (refreshGeneration !== sessionGeneration) return false;
       if (rotated) await secureCredentials.setRefreshToken(rotated);
+      if (refreshGeneration !== sessionGeneration) return false;
       await secureCredentials.setAccessToken(body.accessToken);
       return true;
     })().catch(() => {
@@ -87,4 +97,5 @@ export const nativeApi = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, payload?: Json) => request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }),
   request,
+  invalidateSession,
 };
