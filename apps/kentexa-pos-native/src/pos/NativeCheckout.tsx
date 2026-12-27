@@ -275,8 +275,11 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
       const status = typeof e === "object" && e !== null && "status" in e ? Number((e as { status?: unknown }).status) : 0;
       if (status >= 400 && status < 500 && status !== 408 && status !== 409 && status !== 429) {
         await markSaleFailed(scopeKey, sale.clientSaleId, e instanceof Error ? e.message : "Sale rejected by server");
+        const rejected = (await listQueuedSales(scopeKey)).filter((entry) => entry.status === "failed");
+        setFailedQueuedSales(rejected);
+        setFailedQueueCount(rejected.length);
         setPendingSale(null);
-        setNotice("Kentexa rejected this sale. Review the cart and correct the issue before submitting again.");
+        setNotice("Kentexa rejected this sale. Review the saved rejection details before creating a corrected sale.");
       } else { setPendingSale(sale); setNotice("Sale remains safely saved on this till. Retry when connected. " + (e instanceof Error ? e.message : "")); }
     }
     finally { setBusy(false); }
