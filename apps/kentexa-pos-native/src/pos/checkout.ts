@@ -45,6 +45,7 @@ export function validateCart(cart: CartLine[]): string | null {
 }
 
 export function buildSalePayload(input: CheckoutInput): Record<string, unknown> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.clientSaleId)) throw new Error("POS_INVALID_CLIENT_SALE_ID");
   const error = validateCart(input.cart);
   if (error) throw new Error(error);
   const subtotal = input.cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
