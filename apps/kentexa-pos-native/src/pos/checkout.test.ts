@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { calculatePayment, validateCart, buildSalePayload, addCartLine } from "./checkout";
+import type { PosProduct } from "./catalogue";
+
+const cart = [{ productId: 12, name: "Test item", quantity: 2, unitPrice: 1000, stock: 5 }];
+const id = "123e4567-e89b-42d3-a456-426614174000";
+
+test("cash change is returned only from cash and sale amount is capped at total", () => {
+  const totals = calculatePayment(1500, [{ method: "cash", amount: 2000 }]);
+  assert.equal(totals.change, 500);
+  const payload = buildSalePayload({ clientSaleId: id, cart, payments: [{ method: "cash", amount: 2500 }] });
+  assert.equal(payload.amountPaid, 2000);
+  assert.deepEqual(payload.payments, [{ method: "cash", amount: 2000 }]);
+});
+
+test("non-cash overpayment is rejected", () => {
+  assert.throws(() => buildSalePayload({ clientSaleId: id, cart, payments: [{ method: "mpesa", amount: 2500 }] }), /POS_NON_CASH_OVERPAYMENT/);
+});
+
+test("incomplete normal payment is rejected but credit may remain unpaid", () => {
+  assert.throws(() => buildSalePayload({ clientSaleId: id, cart, payments: [{ method: "cash", amount: 500 }] }), /POS_PAYMENT_INCOMPLETE/);
+  assert.equal(buildSalePayload({ clientSaleId: id, cart, payments: [], credit: true }).credit, true);
+});
+
+test("invalid identifiers, stock quantities and missing managed stock location fail closed", () => {
+  assert.throws(() => buildSalePayload({ clientSaleId: "bad", cart, payments: [{ method: "cash", amount: 2000 }] }), /POS_INVALID_CLIENT_SALE_ID/);
+  assert.equal(validateCart([{ ...cart[0], quantity: 6 }]), "POS_INSUFFICIENT_STOCK");
+  assert.throws(() => buildSalePayload({ clientSaleId: id, cart, payments: [{ method: "cash", amount: 2000 }], requiresStockLocation: true }), /POS_STOCK_LOCATION_REQUIRED/);
+});
+
+test("adding products respects stock and merges same product quantities", () => {
+  const product: PosProduct = { id: 12, name: "Test item", sku: null, barcode: null, category: null, price: 1000, stock: 5, image: null, costPrice: null };
+  assert.equal(addCartLine(product, 2, []).length, 1);
+  assert.equal(addCartLine(product, 2, cart)[0].quantity, 4);
+  assert.throws(() => addCartLine(product, 4, cart), /POS_INSUFFICIENT_STOCK/);
+});
