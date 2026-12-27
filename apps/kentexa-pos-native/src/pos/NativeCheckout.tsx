@@ -73,6 +73,9 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
         ...(await secureCredentials.getCashierVerifier(scopeKey, Number(item.userId)).catch(() => null) || { salt: null, pinHash: null }),
       })));
       if (active && cachedCashiers.length) setCashiers(cachedCashiers);
+      if (cached?.length) {
+        await setScopedMetadata(scopeKey, "cashiers", cached.map(({ salt: _salt, pinHash: _pinHash, ...item }) => item));
+      }
       try {
         const response = await nativeApi.get<{ ready?: boolean; cashiers?: Cashier[] }>("/sales/pos/cashiers");
         const incoming = Array.isArray(response.cashiers) ? response.cashiers : [];
