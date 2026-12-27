@@ -1,4 +1,5 @@
 import * as SQLite from "expo-sqlite";
+import { DAMAGED_QUEUED_SALE_MESSAGE, decodeQueuedSaleRow } from "./queuedSaleRecord";
 
 const DATABASE_NAME = "kentexa-pos.db";
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -135,46 +136,16 @@ export async function listQueuedSales(scopeKey: string): Promise<QueuedSale[]> {
   );
   const entries: QueuedSale[] = [];
   for (const row of rows) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(row.payload_json);
-    } catch {
-      parsed = null;
-    }
-    const record = parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? parsed as Record<string, unknown>
-      : null;
-    const body = record?.body && typeof record.body === "object" && !Array.isArray(record.body)
-      ? record.body as Record<string, unknown>
-      : null;
-    const valid = !!record && !!body &&
-      String(record.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
-      String(record.scopeKey ?? "") === row.scope_key &&
-      String(body.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
-      typeof record.createdAt === "string";
-    if (!valid) {
-      const error = "Saved sale record is damaged or inconsistent. It was held for manual review and will not be sent.";
-      if (row.status !== "failed" || row.error_message !== error) {
+    const decoded = decodeQueuedSaleRow(row);
+    if (decoded.damaged) {
+      if (row.status !== "failed" || row.error_message !== DAMAGED_QUEUED_SALE_MESSAGE) {
         await db.runAsync(
           "UPDATE pos_sale_queue SET status = 'failed', error_message = ?, updated_at = ? WHERE scope_key = ? AND client_sale_id = ?",
-          error, now(), scopeKey, row.client_sale_id,
+          DAMAGED_QUEUED_SALE_MESSAGE, now(), scopeKey, row.client_sale_id,
         );
       }
-      entries.push({
-        clientSaleId: row.client_sale_id,
-        scopeKey: row.scope_key,
-        body: { clientSaleId: row.client_sale_id },
-        createdAt: row.created_at,
-        status: "failed",
-        error,
-      });
-      continue;
     }
-    entries.push({
-      ...(record as unknown as QueuedSale),
-      status: row.status,
-      error: row.error_message,
-    });
+    entries.push(decoded.entry);
   }
   return entries;
 }
