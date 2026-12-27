@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { authService } from "./src/auth/authService";
 import { canSwitchToRole, createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
+import { readTillCatalogue, refreshTillCatalogue, type PosProduct } from "./src/pos/catalogue";
 
 export default function App() {
   const [identifier, setIdentifier] = useState("");
@@ -9,6 +10,8 @@ export default function App() {
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState("Restoring your Kentexa POS session…");
   const [session, setSession] = useState<NativeAuthContext | null>(null);
+  const [products, setProducts] = useState<PosProduct[]>([]);
+  const [catalogueMessage, setCatalogueMessage] = useState("Loading catalogue…");
 
   useEffect(() => {
     let active = true;
@@ -50,6 +53,22 @@ export default function App() {
   };
 
   const scopeKey = session ? createPosScopeKey(session.activeContext) : null;
+
+  useEffect(() => {
+    if (!session || !scopeKey) { setProducts([]); return; }
+    let active = true;
+    setCatalogueMessage("Loading catalogue…");
+    (async () => {
+      try {
+        const fresh = await refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId);
+        if (active) { setProducts(fresh); setCatalogueMessage("Catalogue synced from Kentexa."); }
+      } catch {
+        const cached = await readTillCatalogue(scopeKey).catch(() => []);
+        if (active) { setProducts(cached); setCatalogueMessage(cached.length ? "Offline catalogue · last saved on this till" : "No cached products for this till yet."); }
+      }
+    })();
+    return () => { active = false; };
+  }, [session?.activeContext.accountRoleId, session?.activeContext.contextVersion, scopeKey]);
   const switchRole = async (accountRoleId: number) => {
     if (!session || busy || !canSwitchToRole(session.availableRoles, accountRoleId)) return;
     setBusy(true); setMessage("Switching account role…");
