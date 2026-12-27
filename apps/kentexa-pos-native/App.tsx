@@ -96,6 +96,18 @@ export default function App() {
           <Text style={styles.roleOptionMeta}>{role.accountRoleId === session.activeContext.accountRoleId ? "Active" : role.switchable && role.status === "active" ? "Switch" : "Unavailable"}</Text>
         </TouchableOpacity>)}
       </View>
+      <View style={styles.catalogueCard}>
+        <Text style={styles.catalogueHeading}>PRODUCT CATALOGUE</Text>
+        <Text style={styles.catalogueStatus}>{catalogueMessage}</Text>
+        {products.length === 0 ? <Text style={styles.emptyText}>Products will appear here when this account has POS catalogue access.</Text> :
+          products.slice(0, 12).map((product) => <View key={product.id} style={styles.productRow}>
+            <View style={styles.productInfo}>
+              <Text style={styles.productName}>{product.name}</Text>
+              <Text style={styles.productMeta}>{product.sku || product.barcode || "No SKU"} · Stock {product.stock}</Text>
+            </View>
+            <Text style={styles.productPrice}>TZS {Math.round(product.price).toLocaleString("en-US")}</Text>
+          </View>)}
+      </View>
       <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
         <Text style={styles.secondaryButtonText}>Sign out</Text>
       </TouchableOpacity>
@@ -122,6 +134,15 @@ const styles = StyleSheet.create({
   contextLabel: { color: "#8290a3", fontSize: 11, fontWeight: "800", letterSpacing: 1.2 },
   contextRole: { color: "#111827", fontSize: 24, fontWeight: "800", textTransform: "capitalize", marginTop: 8 },
   contextDetail: { color: "#526174", fontSize: 14, marginTop: 6 },
+  catalogueCard: { backgroundColor: "#ffffff", borderRadius: 16, borderWidth: 1, borderColor: "#dce3ec", padding: 16, marginTop: 14 },
+  catalogueHeading: { color: "#111827", fontSize: 13, fontWeight: "800", letterSpacing: 1 },
+  catalogueStatus: { color: "#8290a3", fontSize: 12, marginTop: 6, marginBottom: 8 },
+  emptyText: { color: "#526174", fontSize: 13, lineHeight: 19, marginVertical: 8 },
+  productRow: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#eef1f5", gap: 8 },
+  productInfo: { flex: 1 },
+  productName: { color: "#111827", fontSize: 14, fontWeight: "600" },
+  productMeta: { color: "#8290a3", fontSize: 11, marginTop: 3 },
+  productPrice: { color: "#1769e0", fontSize: 13, fontWeight: "800" },
   roleHeading: { color: "#8290a3", fontSize: 11, fontWeight: "800", letterSpacing: 1, marginTop: 20, marginBottom: 8 },
   roleOption: { minHeight: 42, borderTopWidth: 1, borderTopColor: "#eef1f5", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   roleOptionActive: { opacity: 0.65 },
