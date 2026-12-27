@@ -4,6 +4,7 @@ import { authService } from "./src/auth/authService";
 import { canSwitchToRole, createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
 import { readTillCatalogue, refreshTillCatalogue, type PosProduct } from "./src/pos/catalogue";
 import { NativeCheckout } from "./src/pos/NativeCheckout";
+import { SaleHistory } from "./src/pos/SaleHistory";
 
 export default function App() {
   const [identifier, setIdentifier] = useState("");
@@ -13,6 +14,7 @@ export default function App() {
   const [session, setSession] = useState<NativeAuthContext | null>(null);
   const [products, setProducts] = useState<PosProduct[]>([]);
   const [catalogueMessage, setCatalogueMessage] = useState("Loading catalogue…");
+  const [activeScreen, setActiveScreen] = useState<"checkout" | "history">("checkout");
 
   useEffect(() => {
     let active = true;
@@ -97,9 +99,13 @@ export default function App() {
           <Text style={styles.roleOptionMeta}>{role.accountRoleId === session.activeContext.accountRoleId ? "Active" : role.switchable && role.status === "active" ? "Switch" : "Unavailable"}</Text>
         </TouchableOpacity>)}
       </View>
-      <NativeCheckout products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onSaleAccepted={() => {
+      <View style={styles.screenTabs}>
+        <TouchableOpacity onPress={() => setActiveScreen("checkout")} style={[styles.screenTab, activeScreen === "checkout" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "checkout" && styles.screenTabTextActive]}>New sale</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setActiveScreen("history")} style={[styles.screenTab, activeScreen === "history" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "history" && styles.screenTabTextActive]}>Sales history</Text></TouchableOpacity>
+      </View>
+      {activeScreen === "checkout" ? <NativeCheckout products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onSaleAccepted={() => {
         if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
-      }} />
+      }} /> : <SaleHistory />}
       <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
         <Text style={styles.secondaryButtonText}>Sign out</Text>
       </TouchableOpacity>
@@ -140,6 +146,11 @@ const styles = StyleSheet.create({
   roleOptionActive: { opacity: 0.65 },
   roleOptionText: { color: "#111827", fontSize: 14, textTransform: "capitalize" },
   roleOptionMeta: { color: "#1769e0", fontSize: 12, fontWeight: "700" },
+  screenTabs: { flexDirection: "row", gap: 8, marginTop: 12, marginBottom: 10 },
+  screenTab: { flex: 1, minHeight: 42, borderRadius: 9, borderWidth: 1, borderColor: "#dce3ec", alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff" },
+  screenTabActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" },
+  screenTabText: { color: "#526174", fontSize: 13, fontWeight: "700" },
+  screenTabTextActive: { color: "#ffffff" },
   secondaryButton: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: "#dce3ec", alignItems: "center", justifyContent: "center", marginTop: 14 },
   secondaryButtonText: { color: "#111827", fontSize: 15, fontWeight: "700" },
   footer: { color: "#8290a3", fontSize: 12, textAlign: "center", marginTop: 30 }
