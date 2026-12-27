@@ -41,6 +41,12 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
   const [shiftBusy, setShiftBusy] = useState(false);
   const [shiftStatus, setShiftStatus] = useState("Checking cashier shift…");
   const [debts, setDebts] = useState<Array<{key:string;name:string;phone?:string|null;owed:number;sales:Array<{id:number;receiptNumber?:string;balanceDue:number}>}>>([]);
+  const [suppliers, setSuppliers] = useState<Array<{id:number;name:string;phone?:string|null;owed:number}>>([]);
+  const [supplierId, setSupplierId] = useState<number|null>(null);
+  const [supplierAmount, setSupplierAmount] = useState("");
+  const [supplierMethod, setSupplierMethod] = useState<PaymentPart["method"]>("cash");
+  const [pendingSupplierPayment, setPendingSupplierPayment] = useState<{operationKey:string;supplierId:number;amount:number;method:PaymentPart["method"]}|null>(null);
+  const [supplierStatus, setSupplierStatus] = useState("Supplier debts not loaded.");
   const [debtAmount, setDebtAmount] = useState("");
   const [debtMethod, setDebtMethod] = useState<PaymentPart["method"]>("cash");
   const [debtCustomerKey, setDebtCustomerKey] = useState<string|null>(null);
@@ -101,8 +107,42 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
     try {
       const result = await nativeApi.get<{ready?:boolean;customers?:Array<{key:string;name:string;phone?:string|null;owed:number;sales?:Array<{id:number;receiptNumber?:string;balanceDue:number}>}>}>("/sales/pos/debts");
       setDebts(Array.isArray(result.customers) ? result.customers.map((item) => ({ ...item, sales: Array.isArray(item.sales) ? item.sales : [] })) : []);
+      setSuppliers(Array.isArray(result.suppliers) ? result.suppliers : []);
       setDebtStatus(result.ready === false ? "Customer debt service is not enabled." : "Outstanding customer credit balances.");
     } catch (error) { setDebtStatus(error instanceof Error ? error.message : "Unable to load customer debts."); }
+    finally { setDebtBusy(false); }
+  };
+  useEffect(() => {
+    let active = true;
+    setPendingSupplierPayment(null); setSupplierId(null); setSupplierAmount("");
+    getScopedMetadata<{operationKey:string;supplierId:number;amount:number;method:PaymentPart["method"]}>(scopeKey, "pending-supplier-debt-payment")
+      .then((saved) => {
+        if (!active || !saved || !saved.operationKey || !Number.isSafeInteger(saved.supplierId) || saved.supplierId <= 0 || !Number.isSafeInteger(saved.amount) || saved.amount <= 0 || !methods.includes(saved.method)) return;
+        setPendingSupplierPayment(saved); setSupplierId(saved.supplierId); setSupplierAmount(String(saved.amount)); setSupplierMethod(saved.method);
+        setSupplierStatus("A supplier payment is awaiting confirmation. Retry the exact same payment.");
+      }).catch(() => {});
+    return () => { active = false; };
+  }, [scopeKey]);
+  const paySupplierDebt = async () => {
+    const amount = Number(supplierAmount);
+    if (!supplierId || !Number.isSafeInteger(amount) || amount <= 0 || debtBusy) { setSupplierStatus("Choose a supplier and enter a valid whole TZS amount."); return; }
+    const supplier = suppliers.find((item) => item.id === supplierId);
+    if (!supplier || amount > supplier.owed) { setSupplierStatus("Payment cannot exceed this supplier's outstanding balance."); return; }
+    setDebtBusy(true);
+    try {
+      const operation = pendingSupplierPayment && pendingSupplierPayment.supplierId === supplierId && pendingSupplierPayment.amount === amount && pendingSupplierPayment.method === supplierMethod
+        ? pendingSupplierPayment : { operationKey: Crypto.randomUUID(), supplierId, amount, method: supplierMethod };
+      setPendingSupplierPayment(operation);
+      await setScopedMetadata(scopeKey, "pending-supplier-debt-payment", operation);
+      const result = await nativeApi.post<{paid:number;left:number}>("/sales/pos/debts/supplier", {
+        supplierId: operation.supplierId, amount: operation.amount, method: operation.method, operationKey: operation.operationKey,
+        ...(cashierUserId && cashierUserId !== currentUserId ? {cashierUserId, cashierPinProof} : {}),
+      });
+      setPendingSupplierPayment(null); setSupplierId(null); setSupplierAmount("");
+      await setScopedMetadata(scopeKey, "pending-supplier-debt-payment", null);
+      setSupplierStatus("Paid supplier TZS " + Number(result.paid).toLocaleString("en-US") + ". Remaining: TZS " + Number(result.left).toLocaleString("en-US") + ".");
+      await loadCustomerDebts();
+    } catch (error) { setSupplierStatus((error instanceof Error ? error.message : "Unable to record supplier payment.") + " Retry with the same details."); }
     finally { setDebtBusy(false); }
   };
   const collectCustomerDebt = async () => {
