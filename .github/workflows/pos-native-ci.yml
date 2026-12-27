@@ -33,3 +33,20 @@ jobs:
         run: npm test
       - name: Expo project diagnostics
         run: npx expo-doctor
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install
+      - name: Configure Java for Android build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Compile Android debug APK
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Upload Android debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kentexa-pos-native-debug-apk
+          path: apps/kentexa-pos-native/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
