@@ -69,6 +69,12 @@ async function refreshSession(): Promise<boolean> {
       if (rotated) await secureCredentials.setRefreshToken(rotated);
       if (refreshGeneration !== sessionGeneration) return false;
       await secureCredentials.setAccessToken(body.accessToken);
+      // SecureStore writes are asynchronous: logout may occur while the write
+      // is pending, so perform a final generation check and clear late writes.
+      if (refreshGeneration !== sessionGeneration) {
+        await secureCredentials.clearSession();
+        return false;
+      }
       return true;
     })().catch(() => {
       // Network failures must not destroy a still-valid offline session.
