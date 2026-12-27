@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import * as Crypto from "expo-crypto";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
 import type { PosProduct } from "./catalogue";
@@ -7,6 +8,7 @@ import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type Pa
 
 type Props = { products: PosProduct[]; scopeKey: string; onSaleAccepted: () => void };
 type StockLocation = { id: number; label: string };
+type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
 function saleId() { return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const n = Math.floor(Math.random() * 16); return (c === "x" ? n : (n & 3) | 8).toString(16); }); }
 
@@ -26,6 +28,12 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
   const [managedProductIds, setManagedProductIds] = useState<number[]>([]);
   const [stockLocationId, setStockLocationId] = useState<number | null>(null);
   const [locationStatus, setLocationStatus] = useState("Loading stock locations…");
+  const [cashiers, setCashiers] = useState<Cashier[]>([]);
+  const [selectedCashier, setSelectedCashier] = useState<Cashier | null>(null);
+  const [cashierPin, setCashierPin] = useState("");
+  const [cashierUserId, setCashierUserId] = useState<number | null>(null);
+  const [cashierPinProof, setCashierPinProof] = useState<string | null>(null);
+  const [cashierStatus, setCashierStatus] = useState("Loading cashiers…");
   const subtotal = cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const discountValue = Number(discount);
   const validDiscount = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= subtotal;
@@ -34,6 +42,35 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
   const addPaymentPart = () => { const amount = Number(paymentAmount); if (!Number.isFinite(amount) || amount <= 0) { setNotice("Enter a valid payment amount."); return; } if (amount > payment.balance + payment.change) { setNotice("Payment amount is greater than the remaining balance."); return; } setPaymentParts((old) => [...old, { method, amount }]); setPaymentAmount(""); setNotice(""); };
   useEffect(() => { let active = true; (async () => { const cached = await getScopedMetadata<{locations: StockLocation[]; managedProductIds: number[]}>(scopeKey, "stock-location-options").catch(() => null); if (active && cached) { setStockLocations(cached.locations || []); setManagedProductIds(cached.managedProductIds || []); setLocationStatus("Using saved stock-location options."); } try { const response = await nativeApi.get<{locations?: StockLocation[]; managedProductIds?: number[]}>("/sales/pos/stock/location/sale-options"); const next = { locations: Array.isArray(response.locations) ? response.locations : [], managedProductIds: Array.isArray(response.managedProductIds) ? response.managedProductIds.map(Number) : [] }; if (active) { setStockLocations(next.locations); setManagedProductIds(next.managedProductIds); setStockLocationId((current) => current && next.locations.some((item) => item.id === current) ? current : null); setLocationStatus("Stock locations refreshed."); } await setScopedMetadata(scopeKey, "stock-location-options", next); } catch { if (active) setLocationStatus(cached ? "Offline · using saved stock-location options." : "Stock locations unavailable. Connect before selling location-managed products."); } })(); return () => { active = false; }; }, [scopeKey]);
   const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const cached = await getScopedMetadata<Cashier[]>(scopeKey, "cashiers").catch(() => null);
+      if (active && cached) setCashiers(cached);
+      try {
+        const response = await nativeApi.get<{ ready?: boolean; cashiers?: Cashier[] }>("/sales/pos/cashiers");
+        const incoming = Array.isArray(response.cashiers) ? response.cashiers : [];
+        const prior = new Map((cached || []).map((item) => [Number(item.userId), item]));
+        const merged = incoming.map((item) => {
+          const old = prior.get(Number(item.userId));
+          return item.pinHash ? item : { ...item, salt: old?.salt ?? null, pinHash: old?.pinHash ?? null };
+        });
+        if (active) { setCashiers(merged); setCashierStatus(response.ready === false ? "Cashier PIN service is not enabled." : "Choose the cashier on duty."); }
+        await setScopedMetadata(scopeKey, "cashiers", merged);
+      } catch { if (active) setCashierStatus(cached?.length ? "Offline · using saved cashier list." : "Cashier list unavailable. Connect to refresh."); }
+    })();
+    return () => { active = false; };
+  }, [scopeKey]);
+  const verifyCashierPin = async () => {
+    if (!selectedCashier || !/^\\d{4}$/.test(cashierPin)) { setCashierStatus("Enter a four-digit PIN."); return; }
+    if (!selectedCashier.salt || !selectedCashier.pinHash) { setCashierStatus("PIN verifier unavailable. Refresh the cashier list online."); return; }
+    const proof = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, selectedCashier.salt + cashierPin);
+    if (proof.toLowerCase() !== selectedCashier.pinHash.toLowerCase()) { setCashierPin(""); setCashierStatus("Incorrect PIN."); return; }
+    setCashierUserId(selectedCashier.userId);
+    setCashierPinProof(selectedCashier.pinHash);
+    setCashierStatus(selectedCashier.name + " is on duty.");
+    setSelectedCashier(null); setCashierPin("");
+  };
   React.useEffect(() => { let active = true; setPendingSale(null); listQueuedSales(scopeKey).then((entries) => { if (active) { setFailedQueueCount(entries.filter((entry) => entry.status === "failed").length); const first = entries.find((entry) => entry.status === "waiting"); if (first) setPendingSale({ clientSaleId: first.clientSaleId, body: first.body }); } }).catch(() => {}); return () => { active = false; }; }, [scopeKey]);
   const add = (product: PosProduct) => { try { setCart((old) => addCartLine(product, 1, old)); setNotice(""); } catch (e) { setNotice(e instanceof Error ? e.message : "Cannot add item"); } };
   const changeQuantity = (line: CartLine, delta: number) => {
@@ -67,7 +104,7 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
     if (busy || !cart.length || !validDiscount || pendingSale) return;
     try {
       if (requiresStockLocation && (!stockLocationId || !stockLocations.some((location) => location.id === stockLocationId))) { setNotice("Choose an active stock location before completing this sale."); return; }
-      const payload = buildSalePayload({ clientSaleId: saleId(), cart, discountAmount: discountValue, payments: paymentParts, customerName, customerPhone, ...(requiresStockLocation ? { stockLocationId, requiresStockLocation: true } : {}) });
+      const payload = buildSalePayload({ clientSaleId: saleId(), cart, discountAmount: discountValue, payments: paymentParts, customerName, customerPhone, ...(requiresStockLocation ? { stockLocationId, requiresStockLocation: true } : {}), ...(cashierUserId && cashierPinProof ? { cashierUserId, cashierPinProof } : {}) });
       const sale = { clientSaleId: String(payload.clientSaleId), body: payload };
       await enqueueSale({ clientSaleId: sale.clientSaleId, scopeKey, body: payload as Record<string, unknown> & { clientSaleId: string }, createdAt: new Date().toISOString(), status: "waiting", error: null });
       setPendingSale(sale);
@@ -78,6 +115,7 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
     <Text style={styles.heading}>New sale</Text>
     <Text style={styles.sub}>Tap a product to add it to the cart.</Text>
     <Text style={styles.meta}>{locationStatus}</Text>
+    <View style={styles.panel}><Text style={styles.name}>Cashier on duty</Text><Text style={styles.meta}>{cashierStatus}</Text>{!cashierPinProof && cashiers.map((item) => <TouchableOpacity key={item.userId} disabled={busy || !!pendingSale || !item.hasPin || !item.salt || !item.pinHash} style={styles.line} onPress={() => { setSelectedCashier(item); setCashierPin(""); }}><Text style={styles.name}>{item.name}{item.owner ? " · Owner" : ""}</Text><Text style={styles.meta}>{item.hasPin ? "Select" : "PIN not set"}</Text></TouchableOpacity>)}{selectedCashier && <><Text style={styles.meta}>PIN for {selectedCashier.name}</Text><TextInput style={styles.input} value={cashierPin} onChangeText={(value) => setCashierPin(value.replace(/\\D/g, "").slice(0, 4))} keyboardType="number-pad" secureTextEntry maxLength={4} placeholder="4-digit PIN"/><TouchableOpacity style={styles.addPayment} disabled={busy || cashierPin.length !== 4} onPress={verifyCashierPin}><Text style={styles.addPaymentText}>Verify cashier</Text></TouchableOpacity></>}{cashierPinProof && <TouchableOpacity onPress={() => { setCashierUserId(null); setCashierPinProof(null); setCashierStatus("Choose the cashier on duty."); }}><Text style={styles.removeText}>Change cashier</Text></TouchableOpacity>}</View>
     {products.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
       <View style={styles.flex}><Text style={styles.name}>{p.name}</Text><Text style={styles.meta}>Stock {p.stock} · {p.sku || "No SKU"}</Text></View><Text style={styles.price}>TZS {p.price.toLocaleString("en-US")}  +</Text>
     </TouchableOpacity>)}
@@ -99,7 +137,7 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
       <TouchableOpacity style={styles.addPayment} onPress={addPaymentPart} disabled={busy || !!pendingSale || payment.balance <= 0}><Text style={styles.addPaymentText}>Add payment part</Text></TouchableOpacity>
       {paymentParts.map((part, index) => <View key={index} style={styles.line}><Text style={styles.name}>{part.method.replace(/_/g, " ")}</Text><Text style={styles.meta}>TZS {part.amount.toLocaleString("en-US")}</Text><TouchableOpacity disabled={busy || !!pendingSale} onPress={() => setPaymentParts((old) => old.filter((_, i) => i !== index))}><Text style={styles.removeText}>Remove</Text></TouchableOpacity></View>)}
       <Text style={styles.meta}>Paid TZS {payment.paid.toLocaleString("en-US")} · Balance TZS {payment.balance.toLocaleString("en-US")} · Change TZS {payment.change.toLocaleString("en-US")}</Text>
-      <TouchableOpacity disabled={busy || !cart.length || !validDiscount || !!pendingSale || (requiresStockLocation && !stockLocationId) || payment.balance > 0 || payment.overNonCash > 0} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount || !!pendingSale || (requiresStockLocation && !stockLocationId) || payment.balance > 0 || payment.overNonCash > 0) && styles.disabled]}><Text style={styles.submitText}>{busy ? "Processing…" : "Complete sale"}</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy || !cart.length || !validDiscount || !!pendingSale || !!selectedCashier || (requiresStockLocation && !stockLocationId) || payment.balance > 0 || payment.overNonCash > 0} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount || !!pendingSale || (requiresStockLocation && !stockLocationId) || payment.balance > 0 || payment.overNonCash > 0) && styles.disabled]}><Text style={styles.submitText}>{busy ? "Processing…" : "Complete sale"}</Text></TouchableOpacity>
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
     </View>
   </ScrollView>;
