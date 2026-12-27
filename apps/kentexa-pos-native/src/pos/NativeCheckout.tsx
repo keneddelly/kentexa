@@ -7,13 +7,13 @@ import type { PosProduct } from "./catalogue";
 import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markSaleFailed, setScopedMetadata, type QueuedSale } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 
-type Props = { products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void };
+type Props = { products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void };
 type StockLocation = { id: number; label: string };
 type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
 function saleId() { return Crypto.randomUUID(); }
 
-export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange }: Props) {
+export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange, onRoleSwitchLockChange }: Props) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [method, setMethod] = useState<PaymentPart["method"]>("cash");
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -110,6 +110,14 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
       .catch((error) => { if (active) setShiftStatus(error instanceof Error ? error.message : "Unable to check shift."); });
     return () => { active = false; };
   }, [cashierUserId, cashierPinProof, scopeKey]);
+  useEffect(() => {
+    // A role change must not abandon an open shift or proceed while shift
+    // status is unknown. Only an explicit "no open shift" response unlocks.
+    const locked = Boolean(cashierUserId && cashierPinProof &&
+      (shift !== null || shiftStatus !== "No open shift for this cashier."));
+    onRoleSwitchLockChange?.(locked);
+    return () => onRoleSwitchLockChange?.(false);
+  }, [cashierUserId, cashierPinProof, shift, shiftStatus, onRoleSwitchLockChange]);
   useEffect(() => {
     let active = true;
     setPendingDebtPayment(null); setDebtCustomerKey(null); setDebtAmount("");
