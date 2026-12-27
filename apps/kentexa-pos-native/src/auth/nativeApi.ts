@@ -13,12 +13,15 @@ export class NativeApiError extends Error {
   }
 }
 
-let refreshInFlight: Promise<boolean> | null = null;
+let refreshInFlight: { generation: number; promise: Promise<boolean> } | null = null;
 let sessionGeneration = 0;
 
-/** Invalidates credentials writes from requests started before logout. */
+/** Invalidates credentials writes from requests started before logout or a new login. */
 function invalidateSession(): void {
   sessionGeneration += 1;
+  // A new session must not wait for a refresh started under the old identity.
+  // The old flight may finish, but its generation checks prevent credential writes.
+  refreshInFlight = null;
 }
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
@@ -47,48 +50,57 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 
 async function refreshSession(): Promise<boolean> {
   const refreshGeneration = sessionGeneration;
-  if (!refreshInFlight) {
-    refreshInFlight = (async () => {
-      const refreshToken = await secureCredentials.getRefreshToken();
-      if (!refreshToken || refreshGeneration !== sessionGeneration) return false;
-      const headers = new Headers({ [CLIENT_HEADER]: "app", [REFRESH_HEADER]: refreshToken, Accept: "application/json" });
-      const response = await fetch(`${API_BASE_URL}/auth/refresh`, { method: "POST", headers });
-      const body = await parseBody(response);
-      if (!response.ok) {
-        // Only an explicit rejected/expired refresh credential revokes the local session.
-        // Server errors and rate limits are transient; retain credentials for a later retry.
-        if ((response.status === 401 || response.status === 403) && refreshGeneration === sessionGeneration) await secureCredentials.clearSession();
-        return false;
-      }
-      if (!isRecord(body) || typeof body.accessToken !== "string") {
-        // A malformed successful response is not proof that the saved credential is revoked.
-        return false;
-      }
-      const rotated = response.headers.get(REFRESH_HEADER);
-      if (refreshGeneration !== sessionGeneration) return false;
-      await secureCredentials.setAccessToken(body.accessToken);
-      if (refreshGeneration !== sessionGeneration) {
-        // Do not clear a newer login: only remove this refresh result if its
-        // access token is still the one we just wrote.
-        if (await secureCredentials.getAccessToken() === body.accessToken) {
-          await secureCredentials.clearSession();
-        }
-        return false;
-      }
-      if (rotated) await secureCredentials.setRefreshToken(rotated);
-      if (refreshGeneration !== sessionGeneration) {
-        if (await secureCredentials.getAccessToken() === body.accessToken) {
-          await secureCredentials.clearSession();
-        }
-        return false;
-      }
-      return true;
-    })().catch(() => {
-      // Network failures must not destroy a still-valid offline session.
+  if (refreshInFlight?.generation === refreshGeneration) return refreshInFlight.promise;
+
+  const flight: { generation: number; promise: Promise<boolean> } = {
+    generation: refreshGeneration,
+    promise: Promise.resolve(false),
+  };
+  const work = (async () => {
+    const refreshToken = await secureCredentials.getRefreshToken();
+    if (!refreshToken || refreshGeneration !== sessionGeneration) return false;
+    const headers = new Headers({ [CLIENT_HEADER]: "app", [REFRESH_HEADER]: refreshToken, Accept: "application/json" });
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, { method: "POST", headers });
+    const body = await parseBody(response);
+    if (!response.ok) {
+      // Only an explicit rejected/expired refresh credential revokes the local session.
+      // Server errors and rate limits are transient; retain credentials for a later retry.
+      if ((response.status === 401 || response.status === 403) && refreshGeneration === sessionGeneration) await secureCredentials.clearSession();
       return false;
-    }).finally(() => { refreshInFlight = null; });
-  }
-  return refreshInFlight;
+    }
+    if (!isRecord(body) || typeof body.accessToken !== "string") {
+      // A malformed successful response is not proof that the saved credential is revoked.
+      return false;
+    }
+    const rotated = response.headers.get(REFRESH_HEADER);
+    if (refreshGeneration !== sessionGeneration) return false;
+    await secureCredentials.setAccessToken(body.accessToken);
+    if (refreshGeneration !== sessionGeneration) {
+      // Do not clear a newer login: only remove this refresh result if its
+      // access token is still the one we just wrote.
+      if (await secureCredentials.getAccessToken() === body.accessToken) {
+        await secureCredentials.clearSession();
+      }
+      return false;
+    }
+    if (rotated) await secureCredentials.setRefreshToken(rotated);
+    if (refreshGeneration !== sessionGeneration) {
+      if (await secureCredentials.getAccessToken() === body.accessToken) {
+        await secureCredentials.clearSession();
+      }
+      return false;
+    }
+    return true;
+  })();
+  flight.promise = work.catch(() => {
+    // Network failures must not destroy a still-valid offline session.
+    return false;
+  }).finally(() => {
+    // An older flight must never clear a newer session's refresh operation.
+    if (refreshInFlight === flight) refreshInFlight = null;
+  });
+  refreshInFlight = flight;
+  return flight.promise;
 }
 
 async function parseBody(response: Response): Promise<unknown> {
