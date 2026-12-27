@@ -2,13 +2,14 @@ import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
 import type { PosProduct } from "./catalogue";
+import { acknowledgeSale, enqueueSale, listQueuedSales } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 
-type Props = { products: PosProduct[]; onSaleAccepted: () => void };
+type Props = { products: PosProduct[]; scopeKey: string; onSaleAccepted: () => void };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
 function saleId() { return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const n = Math.floor(Math.random() * 16); return (c === "x" ? n : (n & 3) | 8).toString(16); }); }
 
-export function NativeCheckout({ products, onSaleAccepted }: Props) {
+export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [method, setMethod] = useState<PaymentPart["method"]>("cash");
   const [customerName, setCustomerName] = useState("");
@@ -16,11 +17,13 @@ export function NativeCheckout({ products, onSaleAccepted }: Props) {
   const [discount, setDiscount] = useState("0");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [pendingSale, setPendingSale] = useState<{ clientSaleId: string; body: Record<string, unknown> } | null>(null);
   const subtotal = cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const discountValue = Number(discount);
   const validDiscount = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= subtotal;
   const total = Math.max(0, subtotal - (validDiscount ? discountValue : 0));
   const payment = useMemo(() => calculatePayment(total, total ? [{ method, amount: total }] : []), [total, method]);
+  React.useEffect(() => { let active = true; listQueuedSales(scopeKey).then((entries) => { if (active && entries.length) { const first = entries.find((entry) => entry.status === "waiting"); if (first) setPendingSale({ clientSaleId: first.clientSaleId, body: first.body }); } }).catch(() => {}); return () => { active = false; }; }, [scopeKey]);
   const add = (product: PosProduct) => { try { setCart((old) => addCartLine(product, 1, old)); setNotice(""); } catch (e) { setNotice(e instanceof Error ? e.message : "Cannot add item"); } };
   const changeQuantity = (line: CartLine, delta: number) => {
     const quantity = line.quantity + delta;
@@ -29,17 +32,28 @@ export function NativeCheckout({ products, onSaleAccepted }: Props) {
     setCart((old) => old.map((item) => item.productId === line.productId ? { ...item, quantity } : item));
     setNotice("");
   };
-  const submit = async () => {
-    if (busy || !cart.length || !validDiscount) return;
-    setBusy(true); setNotice("Sending sale to Kentexa…");
+  const sendPending = async (sale: { clientSaleId: string; body: Record<string, unknown> }) => {
+    if (busy) return;
+    setBusy(true); setNotice("Sending saved sale to Kentexa…");
     try {
-      const payload = buildSalePayload({ clientSaleId: saleId(), cart, discountAmount: discountValue, payments: [{ method, amount: total }], customerName, customerPhone });
-      const result = await nativeApi.post<Record<string, unknown>>("/sales", payload);
+      const result = await nativeApi.post<Record<string, unknown>>("/sales", sale.body);
+      await acknowledgeSale(scopeKey, sale.clientSaleId);
+      setPendingSale(null);
       setCart([]); setCustomerName(""); setCustomerPhone(""); setDiscount("0");
       setNotice("Sale accepted. Receipt " + String(result.receiptNumber || result.id || "recorded") + ".");
       onSaleAccepted();
-    } catch (e) { setNotice(e instanceof Error ? e.message : "Sale failed. Check connection and try again."); }
+    } catch (e) { setPendingSale(sale); setNotice("Sale remains safely saved on this till. Retry when connected. " + (e instanceof Error ? e.message : "")); }
     finally { setBusy(false); }
+  };
+  const submit = async () => {
+    if (busy || !cart.length || !validDiscount || pendingSale) return;
+    try {
+      const payload = buildSalePayload({ clientSaleId: saleId(), cart, discountAmount: discountValue, payments: [{ method, amount: total }], customerName, customerPhone });
+      const sale = { clientSaleId: String(payload.clientSaleId), body: payload };
+      await enqueueSale({ clientSaleId: sale.clientSaleId, scopeKey, body: payload as Record<string, unknown> & { clientSaleId: string }, createdAt: new Date().toISOString(), status: "waiting", error: null });
+      setPendingSale(sale);
+      await sendPending(sale);
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Unable to save sale locally."); }
   };
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
     <Text style={styles.heading}>New sale</Text>
@@ -56,13 +70,14 @@ export function NativeCheckout({ products, onSaleAccepted }: Props) {
       {!validDiscount && <Text style={styles.error}>Enter a valid discount not greater than the subtotal.</Text>}
       <TextInput style={styles.input} value={customerName} onChangeText={setCustomerName} placeholder="Customer name (optional)" />
       <TextInput style={styles.input} value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" placeholder="Customer phone (optional)" />
+      {pendingSale && <TouchableOpacity disabled={busy} onPress={() => sendPending(pendingSale)} style={styles.retry}><Text style={styles.retryText}>{busy ? "Processing…" : "Retry saved sale"}</Text></TouchableOpacity>}
       <Text style={styles.total}>Total TZS {total.toLocaleString("en-US")}</Text>
       <Text style={styles.meta}>Payment method</Text><View style={styles.methods}>{methods.map((m) => <TouchableOpacity key={m} onPress={() => setMethod(m)} style={[styles.chip, method === m && styles.chipActive]}><Text style={[styles.chipText, method === m && styles.chipTextActive]}>{m.replace(/_/g, " ")}</Text></TouchableOpacity>)}</View>
       <Text style={styles.meta}>Amount due TZS {payment.balance.toLocaleString("en-US")}</Text>
-      <TouchableOpacity disabled={busy || !cart.length || !validDiscount} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount) && styles.disabled]}><Text style={styles.submitText}>{busy ? "Processing…" : "Complete sale"}</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy || !cart.length || !validDiscount || !!pendingSale} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount || !!pendingSale) && styles.disabled]}><Text style={styles.submitText}>{busy ? "Processing…" : "Complete sale"}</Text></TouchableOpacity>
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
     </View>
   </ScrollView>;
 }
 
-const styles = StyleSheet.create({ wrap: { flex: 1 }, content: { paddingBottom: 30 }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, product: { minHeight: 58, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: "#e8edf3", paddingVertical: 8, gap: 8 }, flex: { flex: 1 }, name: { color: "#111827", fontSize: 14, fontWeight: "600" }, meta: { color: "#8290a3", fontSize: 12, marginTop: 4 }, price: { color: "#1769e0", fontSize: 13, fontWeight: "800" }, panel: { backgroundColor: "#fff", borderRadius: 14, borderWidth: 1, borderColor: "#dce3ec", padding: 14, marginTop: 16 }, line: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7, borderBottomWidth: 1, borderColor: "#eef1f5" }, quantity: { flexDirection: "row", alignItems: "center", gap: 8 }, qtyButton: { width: 32, height: 32, borderRadius: 8, backgroundColor: "#edf3fb", alignItems: "center", justifyContent: "center" }, qtyText: { color: "#1769e0", fontSize: 20, fontWeight: "700" }, qtyValue: { minWidth: 18, textAlign: "center", color: "#111827", fontWeight: "700" }, input: { backgroundColor: "#f7f9fc", borderRadius: 9, padding: 12, color: "#111827", marginTop: 10, fontSize: 15 }, error: { color: "#b42318", fontSize: 12, marginTop: 5 }, total: { color: "#111827", fontSize: 20, fontWeight: "900", marginTop: 14 }, methods: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginVertical: 8 }, chip: { borderWidth: 1, borderColor: "#dce3ec", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 }, chipActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" }, chipText: { color: "#526174", fontSize: 12, textTransform: "capitalize" }, chipTextActive: { color: "#fff" }, submit: { backgroundColor: "#1769e0", minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 10, marginTop: 14 }, submitText: { color: "#fff", fontSize: 15, fontWeight: "800" }, disabled: { opacity: 0.45 }, notice: { color: "#526174", fontSize: 13, marginTop: 10 } });
+const styles = StyleSheet.create({ wrap: { flex: 1 }, content: { paddingBottom: 30 }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, product: { minHeight: 58, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderColor: "#e8edf3", paddingVertical: 8, gap: 8 }, flex: { flex: 1 }, name: { color: "#111827", fontSize: 14, fontWeight: "600" }, meta: { color: "#8290a3", fontSize: 12, marginTop: 4 }, price: { color: "#1769e0", fontSize: 13, fontWeight: "800" }, panel: { backgroundColor: "#fff", borderRadius: 14, borderWidth: 1, borderColor: "#dce3ec", padding: 14, marginTop: 16 }, line: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7, borderBottomWidth: 1, borderColor: "#eef1f5" }, quantity: { flexDirection: "row", alignItems: "center", gap: 8 }, qtyButton: { width: 32, height: 32, borderRadius: 8, backgroundColor: "#edf3fb", alignItems: "center", justifyContent: "center" }, qtyText: { color: "#1769e0", fontSize: 20, fontWeight: "700" }, qtyValue: { minWidth: 18, textAlign: "center", color: "#111827", fontWeight: "700" }, input: { backgroundColor: "#f7f9fc", borderRadius: 9, padding: 12, color: "#111827", marginTop: 10, fontSize: 15 }, error: { color: "#b42318", fontSize: 12, marginTop: 5 }, total: { color: "#111827", fontSize: 20, fontWeight: "900", marginTop: 14 }, methods: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginVertical: 8 }, chip: { borderWidth: 1, borderColor: "#dce3ec", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 }, chipActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" }, chipText: { color: "#526174", fontSize: 12, textTransform: "capitalize" }, chipTextActive: { color: "#fff" }, submit: { backgroundColor: "#1769e0", minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 10, marginTop: 14 }, submitText: { color: "#fff", fontSize: 15, fontWeight: "800" }, retry: { backgroundColor: "#fff7e8", borderRadius: 9, padding: 12, marginTop: 12, alignItems: "center" }, retryText: { color: "#9a5b00", fontWeight: "700" }, disabled: { opacity: 0.45 }, notice: { color: "#526174", fontSize: 13, marginTop: 10 } });
