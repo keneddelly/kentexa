@@ -5,6 +5,13 @@ const ACCESS_TOKEN_KEY = "kx.pos.access-token";
 const REFRESH_TOKEN_KEY = "kx.pos.refresh-token";
 const DEVICE_ID_KEY = "kx.pos.device-id";
 let deviceIdPromise: Promise<string> | null = null;
+let sessionMutation: Promise<void> = Promise.resolve();
+
+function withSessionMutation<T>(operation: () => Promise<T>): Promise<T> {
+  const result = sessionMutation.then(operation, operation);
+  sessionMutation = result.then(() => undefined, () => undefined);
+  return result;
+}
 
 const options: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
@@ -12,9 +19,19 @@ const options: SecureStore.SecureStoreOptions = {
 
 export const secureCredentials = {
   getAccessToken: () => SecureStore.getItemAsync(ACCESS_TOKEN_KEY, options),
-  setAccessToken: (value: string) => SecureStore.setItemAsync(ACCESS_TOKEN_KEY, value, options),
+  setAccessToken: (value: string) => withSessionMutation(() => SecureStore.setItemAsync(ACCESS_TOKEN_KEY, value, options)),
+  setAccessTokenIfCurrent: (value: string, isCurrent: () => boolean): Promise<boolean> => withSessionMutation(async () => {
+    if (!isCurrent()) return false;
+    await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, value, options);
+    return isCurrent();
+  }),
   getRefreshToken: () => SecureStore.getItemAsync(REFRESH_TOKEN_KEY, options),
-  setRefreshToken: (value: string) => SecureStore.setItemAsync(REFRESH_TOKEN_KEY, value, options),
+  setRefreshToken: (value: string) => withSessionMutation(() => SecureStore.setItemAsync(REFRESH_TOKEN_KEY, value, options)),
+  setRefreshTokenIfCurrent: (value: string, isCurrent: () => boolean): Promise<boolean> => withSessionMutation(async () => {
+    if (!isCurrent()) return false;
+    await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, value, options);
+    return isCurrent();
+  }),
   getDeviceId: async (): Promise<string> => {
     // Share one in-flight read/create/write across concurrent login requests.
     // This prevents two callers from registering different device IDs on one install.
@@ -52,12 +69,22 @@ export const secureCredentials = {
     const key = await cashierVerifierKey(scopeKey, userId);
     await SecureStore.deleteItemAsync(key, options);
   },
-  clearSession: async (): Promise<void> => {
+  clearSession: (): Promise<void> => withSessionMutation(async () => {
     await Promise.all([
       SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY, options),
       SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY, options),
     ]);
-  },
+  }),
+  clearSessionIfCurrent: (expectedRefreshToken: string, isCurrent: () => boolean): Promise<boolean> => withSessionMutation(async () => {
+    if (!isCurrent()) return false;
+    const savedRefreshToken = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY, options);
+    if (!isCurrent() || savedRefreshToken !== expectedRefreshToken) return false;
+    await Promise.all([
+      SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY, options),
+      SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY, options),
+    ]);
+    return true;
+  }),
 };
 
 function createDeviceId(): string {
