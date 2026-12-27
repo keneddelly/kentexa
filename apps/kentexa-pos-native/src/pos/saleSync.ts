@@ -16,7 +16,31 @@ export type SaleSyncSummary = {
  * Synchronizes only the queue owned by the currently authenticated till scope.
  * The caller must derive scopeKey from a freshly validated active auth context.
  */
-export async function syncQueuedSales(
+const syncInFlight = new Map<string, Promise<SaleSyncSummary>>();
+
+/**
+ * Coalesce concurrent sync triggers for the same till scope. App foreground,
+ * connectivity and manual retry events can fire together; only one worker may
+ * inspect/send a scope queue at a time. Different business scopes remain
+ * independent.
+ */
+export function syncQueuedSales(
+  activeScopeKey: string,
+  postSale: (body: Record<string, unknown>) => Promise<unknown>,
+): Promise<SaleSyncSummary> {
+  if (!activeScopeKey.trim()) return Promise.reject(new Error("POS_SCOPE_REQUIRED"));
+  const existing = syncInFlight.get(activeScopeKey);
+  if (existing) return existing;
+
+  const run = syncQueuedSalesOnce(activeScopeKey, postSale);
+  syncInFlight.set(activeScopeKey, run);
+  void run.finally(() => {
+    if (syncInFlight.get(activeScopeKey) === run) syncInFlight.delete(activeScopeKey);
+  }).catch(() => {});
+  return run;
+}
+
+async function syncQueuedSalesOnce(
   activeScopeKey: string,
   postSale: (body: Record<string, unknown>) => Promise<unknown>,
 ): Promise<SaleSyncSummary> {
