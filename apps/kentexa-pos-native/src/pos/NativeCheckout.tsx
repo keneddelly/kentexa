@@ -131,8 +131,11 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
     if (!supplier || amount > supplier.owed) { setSupplierStatus("Payment cannot exceed this supplier's outstanding balance."); return; }
     setDebtBusy(true);
     try {
-      const operation = pendingSupplierPayment && pendingSupplierPayment.supplierId === supplierId && pendingSupplierPayment.amount === amount && pendingSupplierPayment.method === supplierMethod
-        ? pendingSupplierPayment : { operationKey: Crypto.randomUUID(), supplierId, amount, method: supplierMethod };
+      if (pendingSupplierPayment && (pendingSupplierPayment.supplierId !== supplierId || pendingSupplierPayment.amount !== amount || pendingSupplierPayment.method !== supplierMethod)) {
+        setSupplierStatus("A previous supplier payment is unresolved. Retry its exact details before starting another payment.");
+        return;
+      }
+      const operation = pendingSupplierPayment || { operationKey: Crypto.randomUUID(), supplierId, amount, method: supplierMethod };
       setPendingSupplierPayment(operation);
       await setScopedMetadata(scopeKey, "pending-supplier-debt-payment", operation);
       const result = await nativeApi.post<{paid:number;left:number}>("/sales/pos/debts/supplier", {
@@ -153,8 +156,11 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
     if (!customer || amount > customer.owed) { setDebtStatus("Payment cannot exceed this customer's outstanding balance."); return; }
     setDebtBusy(true);
     try {
-      const operation = pendingDebtPayment && pendingDebtPayment.customerKey === debtCustomerKey && pendingDebtPayment.amount === amount && pendingDebtPayment.method === debtMethod
-        ? pendingDebtPayment : { operationKey: Crypto.randomUUID(), customerKey: debtCustomerKey, amount, method: debtMethod };
+      if (pendingDebtPayment && (pendingDebtPayment.customerKey !== debtCustomerKey || pendingDebtPayment.amount !== amount || pendingDebtPayment.method !== debtMethod)) {
+        setDebtStatus("A previous customer payment is unresolved. Retry its exact details before starting another payment.");
+        return;
+      }
+      const operation = pendingDebtPayment || { operationKey: Crypto.randomUUID(), customerKey: debtCustomerKey, amount, method: debtMethod };
       setPendingDebtPayment(operation);
       // Persist before the network request: a timeout or process death must replay
       // the exact same operation key and payload after the app restarts.
