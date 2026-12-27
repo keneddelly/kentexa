@@ -122,7 +122,7 @@ test("offline queue decoder rejects mismatched scope and client sale identity", 
   const payload = {
     clientSaleId: id,
     scopeKey: "scope-b",
-    body: { clientSaleId: id },
+    body: { clientSaleId: id, channel: "local_pos", items: [{ productId: 12, quantity: 1 }] },
     createdAt: "2026-12-27T10:00:00.000Z",
     status: "waiting",
     error: null,
@@ -143,7 +143,7 @@ test("offline queue decoder accepts only internally consistent records", () => {
   const payload = {
     clientSaleId: id,
     scopeKey: "scope-a",
-    body: { clientSaleId: id, items: [{ productId: 12, quantity: 1 }] },
+    body: { clientSaleId: id, channel: "local_pos", items: [{ productId: 12, quantity: 1 }] },
     createdAt: "2026-12-27T10:00:00.000Z",
     status: "waiting",
     error: null,
@@ -159,4 +159,31 @@ test("offline queue decoder accepts only internally consistent records", () => {
   assert.equal(decoded.damaged, false);
   assert.equal(decoded.entry.status, "waiting");
   assert.deepEqual(decoded.entry.body.items, [{ productId: 12, quantity: 1 }]);
+});
+
+test("offline queue decoder rejects timestamps that disagree with the SQLite row", () => {
+  const payload = {
+    clientSaleId: id, scopeKey: "scope-a",
+    body: { clientSaleId: id, channel: "local_pos", items: [{ productId: 12, quantity: 1 }] },
+    createdAt: "2026-12-27T10:00:00.000Z", status: "waiting", error: null,
+  };
+  const decoded = decodeQueuedSaleRow({
+    client_sale_id: id, scope_key: "scope-a", payload_json: JSON.stringify(payload),
+    status: "waiting", error_message: null, created_at: "2026-12-27T10:01:00.000Z",
+  });
+  assert.equal(decoded.damaged, true);
+  assert.equal(decoded.entry.status, "failed");
+});
+
+test("offline queue decoder rejects records without a local POS item payload", () => {
+  const payload = {
+    clientSaleId: id, scopeKey: "scope-a",
+    body: { clientSaleId: id, channel: "local_pos", items: [] },
+    createdAt: "2026-12-27T10:00:00.000Z", status: "waiting", error: null,
+  };
+  const decoded = decodeQueuedSaleRow({
+    client_sale_id: id, scope_key: "scope-a", payload_json: JSON.stringify(payload),
+    status: "waiting", error_message: null, created_at: payload.createdAt,
+  });
+  assert.equal(decoded.damaged, true);
 });
