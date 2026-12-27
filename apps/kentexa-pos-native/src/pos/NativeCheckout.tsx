@@ -44,6 +44,7 @@ export function NativeCheckout({ products, scopeKey, onSaleAccepted }: Props) {
   const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
   useEffect(() => {
     let active = true;
+    setSelectedCashier(null); setCashierPin(""); setCashierUserId(null); setCashierPinProof(null);
     (async () => {
       const cached = await getScopedMetadata<Cashier[]>(scopeKey, "cashiers").catch(() => null);
       if (active && cached) setCashiers(cached);
