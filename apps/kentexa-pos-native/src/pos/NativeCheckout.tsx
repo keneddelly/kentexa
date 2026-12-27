@@ -105,7 +105,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
   const loadCustomerDebts = async () => {
     setDebtBusy(true);
     try {
-      const result = await nativeApi.get<{ready?:boolean;customers?:Array<{key:string;name:string;phone?:string|null;owed:number;sales?:Array<{id:number;receiptNumber?:string;balanceDue:number}>}>}>("/sales/pos/debts");
+      const result = await nativeApi.get<{ready?:boolean;customers?:Array<{key:string;name:string;phone?:string|null;owed:number;sales?:Array<{id:number;receiptNumber?:string;balanceDue:number}>}>;suppliers?:Array<{id:number;name:string;phone?:string|null;owed:number}>}>("/sales/pos/debts");
       setDebts(Array.isArray(result.customers) ? result.customers.map((item) => ({ ...item, sales: Array.isArray(item.sales) ? item.sales : [] })) : []);
       setSuppliers(Array.isArray(result.suppliers) ? result.suppliers : []);
       setDebtStatus(result.ready === false ? "Customer debt service is not enabled." : "Outstanding customer credit balances.");
