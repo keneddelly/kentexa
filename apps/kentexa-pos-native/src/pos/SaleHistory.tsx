@@ -4,7 +4,7 @@ import { nativeApi } from "../auth/nativeApi";
 
 type SaleItem = { productName?: string; quantity?: number; unitPrice?: number; lineTotal?: number };
 type Sale = {
-  id: number; receiptNumber?: string; total?: number; amountPaid?: number; balanceDue?: number;
+  id: number; receiptNumber?: string; subtotal?: number; discountAmount?: number; total?: number; amountPaid?: number; balanceDue?: number; changeDue?: number;
   status?: string; createdAt?: string; customerName?: string | null; items?: SaleItem[];
   paymentMethod?: string; isCod?: boolean; payments?: Array<{method?: string; amount?: number; kind?: string}>;
 };
@@ -41,8 +41,8 @@ export function SaleHistory() {
     try {
       const updated = await nativeApi.post<Sale>("/sales/" + selected.id + "/collect-cod-balance", { paymentMethod: collectMethod });
       setSelected(updated);
-      setMessage("Outstanding balance recorded successfully.");
       await load();
+      setMessage("Outstanding balance recorded successfully.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to record balance payment."); }
     finally { setBusy(false); }
   };
@@ -56,10 +56,11 @@ export function SaleHistory() {
         <Text style={styles.meta}>Customer: {selected.customerName || "Walk-in customer"}</Text>
         <Text style={styles.meta}>Status: {selected.status || "—"}</Text>
         {(selected.items || []).map((item, index) => <View key={index} style={styles.line}><View style={{flex:1}}><Text style={styles.name}>{item.productName || "Item"}</Text><Text style={styles.meta}>{item.quantity || 0} × TZS {money(item.unitPrice)}</Text></View><Text style={styles.name}>TZS {money(item.lineTotal)}</Text></View>)}
+        <Text style={styles.meta}>Subtotal: TZS {money(selected.subtotal)} · Discount: TZS {money(selected.discountAmount)}</Text>
         <View style={styles.totalLine}><Text style={styles.name}>Total</Text><Text style={styles.total}>TZS {money(selected.total)}</Text></View>
-        <Text style={styles.meta}>Paid: TZS {money(selected.amountPaid)} · Balance: TZS {money(selected.balanceDue)}</Text>
+        <Text style={styles.meta}>Paid: TZS {money(selected.amountPaid)} · Balance: TZS {money(selected.balanceDue)} · Change: TZS {money(selected.changeDue)}</Text>
         <Text style={styles.meta}>Payment: {(selected.payments || []).map(p => (p.method || "—") + " TZS " + money(p.amount)).join(" · ") || selected.paymentMethod || "—"}</Text>
-        {Number(selected.balanceDue || 0) > 0 && <>
+        {selected.status === "completed" && Number(selected.balanceDue || 0) > 0 && <>
           <Text style={styles.meta}>Record collection of outstanding balance</Text>
           <View style={styles.methods}>{["cash","mpesa","airtel_money","tigo_pesa","halopesa","bank"].map(method => <TouchableOpacity key={method} disabled={busy} onPress={() => setCollectMethod(method)} style={[styles.method, collectMethod === method && styles.methodActive]}><Text style={[styles.methodText, collectMethod === method && styles.methodTextActive]}>{method.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
           <TouchableOpacity disabled={busy} onPress={collectBalance} style={styles.collect}><Text style={styles.collectText}>{busy ? "Processing…" : "Confirm balance received"}</Text></TouchableOpacity>
