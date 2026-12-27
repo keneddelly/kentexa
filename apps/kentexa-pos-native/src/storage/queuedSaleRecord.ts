@@ -29,12 +29,25 @@ export function decodeQueuedSaleRow(row: QueuedSaleRow): {
   const body = record?.body && typeof record.body === "object" && !Array.isArray(record.body)
     ? record.body as Record<string, unknown>
     : null;
+  const itemsValid = Array.isArray(body?.items) && body.items.length > 0 &&
+    body.items.every((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+      const line = item as Record<string, unknown>;
+      return Number.isSafeInteger(line.productId) && Number(line.productId) > 0 &&
+        Number.isSafeInteger(line.quantity) && Number(line.quantity) > 0 &&
+        Number.isSafeInteger(line.unitPrice) && Number(line.unitPrice) >= 0 &&
+        (line.lineDiscount === undefined ||
+          (Number.isSafeInteger(line.lineDiscount) && Number(line.lineDiscount) >= 0));
+    });
   const valid = !!record && !!body &&
     String(record.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
     String(record.scopeKey ?? "") === row.scope_key &&
     String(body.clientSaleId ?? "").toLowerCase() === row.client_sale_id.toLowerCase() &&
-    body.channel === "local_pos" &&
-    Array.isArray(body.items) && body.items.length > 0 &&
+    body.channel === "local_pos" && itemsValid &&
+    (body.discountAmount === undefined ||
+      (Number.isSafeInteger(body.discountAmount) && Number(body.discountAmount) >= 0)) &&
+    (body.amountPaid === undefined ||
+      (Number.isSafeInteger(body.amountPaid) && Number(body.amountPaid) >= 0)) &&
     typeof record.createdAt === "string" &&
     Number.isFinite(Date.parse(record.createdAt)) &&
     record.createdAt === row.created_at;
