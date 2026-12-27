@@ -97,7 +97,7 @@ export default function App() {
           <Text style={styles.roleOptionMeta}>{role.accountRoleId === session.activeContext.accountRoleId ? "Active" : role.switchable && role.status === "active" ? "Switch" : "Unavailable"}</Text>
         </TouchableOpacity>)}
       </View>
-      <NativeCheckout products={products} scopeKey={scopeKey || ""} onSaleAccepted={() => {
+      <NativeCheckout products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onSaleAccepted={() => {
         if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
       }} />
       <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
