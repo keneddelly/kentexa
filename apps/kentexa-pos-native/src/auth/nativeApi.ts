@@ -1,0 +1,80 @@
+import { secureCredentials } from "./secureCredentials";
+
+const API_BASE_URL = "https://api.kentexa.com";
+const CLIENT_HEADER = "x-kentexa-client";
+const REFRESH_HEADER = "x-kentexa-refresh";
+
+type Json = Record<string, unknown>;
+
+export class NativeApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "NativeApiError";
+  }
+}
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const accessToken = await secureCredentials.getAccessToken();
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  headers.set("Content-Type", "application/json");
+  headers.set(CLIENT_HEADER, "app");
+  if (accessToken && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${accessToken}`);
+
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+  const body = await parseBody(response);
+  if (response.status === 401 && retry && path !== "/auth/refresh" && path !== "/auth/login" && path !== "/auth/verify-otp") {
+    if (await refreshSession()) return request<T>(path, init, false);
+  }
+  if (!response.ok) throw new NativeApiError(messageFrom(body, response.status), response.status);
+  const rotatedRefresh = response.headers.get(REFRESH_HEADER);
+  if (rotatedRefresh) await secureCredentials.setRefreshToken(rotatedRefresh);
+  return body as T;
+}
+
+async function refreshSession(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      const refreshToken = await secureCredentials.getRefreshToken();
+      if (!refreshToken) return false;
+      const headers = new Headers({ [CLIENT_HEADER]: "app", [REFRESH_HEADER]: refreshToken, Accept: "application/json" });
+      const response = await fetch(`${API_BASE_URL}/auth/refresh`, { method: "POST", headers });
+      const body = await parseBody(response);
+      if (!response.ok || !isRecord(body) || typeof body.accessToken !== "string") {
+        await secureCredentials.clearSession();
+        return false;
+      }
+      const rotated = response.headers.get(REFRESH_HEADER);
+      if (rotated) await secureCredentials.setRefreshToken(rotated);
+      await secureCredentials.setAccessToken(body.accessToken);
+      return true;
+    })().catch(async () => {
+      await secureCredentials.clearSession();
+      return false;
+    }).finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
+}
+
+async function parseBody(response: Response): Promise<unknown> {
+  const raw = await response.text();
+  if (!raw) return {};
+  try { return JSON.parse(raw) as unknown; } catch { return { message: raw }; }
+}
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function messageFrom(body: unknown, status: number): string {
+  if (isRecord(body) && typeof body.message === "string") return body.message;
+  return `Request failed (${status})`;
+}
+
+export const nativeApi = {
+  get: <T>(path: string) => request<T>(path),
+  post: <T>(path: string, payload?: Json) => request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }),
+  request,
+};
