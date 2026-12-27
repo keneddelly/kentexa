@@ -156,6 +156,9 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
       const operation = pendingDebtPayment && pendingDebtPayment.customerKey === debtCustomerKey && pendingDebtPayment.amount === amount && pendingDebtPayment.method === debtMethod
         ? pendingDebtPayment : { operationKey: Crypto.randomUUID(), customerKey: debtCustomerKey, amount, method: debtMethod };
       setPendingDebtPayment(operation);
+      // Persist before the network request: a timeout or process death must replay
+      // the exact same operation key and payload after the app restarts.
+      await setScopedMetadata(scopeKey, "pending-customer-debt-payment", operation);
       const result = await nativeApi.post<{paid:number;left:number}>("/sales/pos/debts/customer", {
         customerKey: operation.customerKey, amount: operation.amount, method: operation.method, operationKey: operation.operationKey,
         ...(cashierUserId && cashierUserId !== currentUserId ? {cashierUserId, cashierPinProof} : {}),
@@ -163,6 +166,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
       setDebtAmount("");
       setDebtCustomerKey(null);
       setPendingDebtPayment(null);
+      await setScopedMetadata(scopeKey, "pending-customer-debt-payment", null);
       setDebtStatus("Received TZS " + Number(result.paid).toLocaleString("en-US") + ". Remaining customer debt: TZS " + Number(result.left).toLocaleString("en-US") + ".");
       await loadCustomerDebts();
     } catch (error) { setDebtStatus((error instanceof Error ? error.message : "Unable to record customer payment.") + " Retry with the same details to safely check the original payment."); }
@@ -292,8 +296,8 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
         <Text style={styles.price}>TZS {Number(customer.owed).toLocaleString("en-US")}</Text>
       </TouchableOpacity>)}
       {debtCustomerKey && <>
-        <TextInput style={styles.input} value={debtAmount} onChangeText={setDebtAmount} keyboardType="number-pad" placeholder="Amount received (TZS)" editable={!debtBusy}/>
-        <View style={styles.methods}>{methods.map((item) => <TouchableOpacity key={item} disabled={debtBusy} onPress={() => setDebtMethod(item)} style={[styles.chip, debtMethod === item && styles.chipActive]}><Text style={[styles.chipText, debtMethod === item && styles.chipTextActive]}>{item.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
+        <TextInput style={styles.input} value={debtAmount} onChangeText={setDebtAmount} keyboardType="number-pad" placeholder="Amount received (TZS)" editable={!debtBusy && !pendingDebtPayment}/>
+        <View style={styles.methods}>{methods.map((item) => <TouchableOpacity key={item} disabled={debtBusy || !!pendingDebtPayment} onPress={() => setDebtMethod(item)} style={[styles.chip, debtMethod === item && styles.chipActive]}><Text style={[styles.chipText, debtMethod === item && styles.chipTextActive]}>{item.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
         <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={collectCustomerDebt}><Text style={styles.submitText}>{debtBusy ? "Processing…" : pendingDebtPayment ? "Retry same customer payment" : "Record customer payment"}</Text></TouchableOpacity>
       </>}
     </View>
