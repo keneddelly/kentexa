@@ -17,6 +17,7 @@ export default function App() {
   const [activeScreen, setActiveScreen] = useState<"checkout" | "history">("checkout");
   const [dutyCashier, setDutyCashier] = useState<{userId:number|null; proof:string|null}>({userId:null,proof:null});
   const [roleSwitchLocked, setRoleSwitchLocked] = useState(false);
+  const [showRoleSwitcher, setShowRoleSwitcher] = useState(false);
   const reportCashierDuty = useCallback((userId: number | null, proof: string | null) => setDutyCashier({ userId, proof }), []);
 
   useEffect(() => {
@@ -95,18 +96,22 @@ export default function App() {
     <Text style={styles.brand}>KENTEXA</Text><Text style={styles.heading}>POS</Text>
     <Text style={styles.subtitle}>{message}</Text>
     {session ? <>
-      <View style={styles.contextCard}>
-        <Text style={styles.contextLabel}>ACTIVE ACCOUNT ROLE</Text>
-        <Text style={styles.contextRole}>{session.activeContext.roleType.replace(/_/g, " ")}</Text>
-        <Text style={styles.contextDetail}>Account role #{session.activeContext.accountRoleId}</Text>
-        <Text style={styles.contextDetail}>User #{session.activeContext.userId}</Text>
-        <Text style={styles.contextDetail}>Till data scope verified</Text>
-        <Text style={styles.roleHeading}>YOUR AVAILABLE ROLES</Text>
+      <View style={styles.posHeader}>
+        <View style={styles.posHeaderCopy}>
+          <Text style={styles.posHeaderTitle}>{activeScreen === "checkout" ? "New sale" : "Sales history"}</Text>
+          <Text style={styles.posHeaderMeta}>Signed in · {session.activeContext.roleType.replace(/_/g, " ")}</Text>
+        </View>
+        <TouchableOpacity accessibilityRole="button" onPress={() => setShowRoleSwitcher((value) => !value)} style={styles.roleSwitchButton}>
+          <Text style={styles.roleSwitchButtonText}>{showRoleSwitcher ? "Close" : "Switch role"}</Text>
+        </TouchableOpacity>
+      </View>
+      {showRoleSwitcher ? <View style={styles.contextCard}>
+        <Text style={styles.contextLabel}>AVAILABLE ACCOUNT ROLES</Text>
         {session.availableRoles.map((role) => <TouchableOpacity key={role.accountRoleId} onPress={() => switchRole(role.accountRoleId)} disabled={busy || roleSwitchLocked || role.accountRoleId === session.activeContext.accountRoleId || !canSwitchToRole(session.availableRoles, role.accountRoleId)} style={[styles.roleOption, role.accountRoleId === session.activeContext.accountRoleId && styles.roleOptionActive]}>
           <Text style={styles.roleOptionText}>{role.roleType.replace(/_/g, " ")}</Text>
           <Text style={styles.roleOptionMeta}>{role.accountRoleId === session.activeContext.accountRoleId ? "Active" : role.switchable && role.status === "active" ? "Switch" : "Unavailable"}</Text>
         </TouchableOpacity>)}
-      </View>
+      </View> : null}
       <View style={styles.screenTabs}>
         <TouchableOpacity onPress={() => setActiveScreen("checkout")} style={[styles.screenTab, activeScreen === "checkout" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "checkout" && styles.screenTabTextActive]}>New sale</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setActiveScreen("history")} style={[styles.screenTab, activeScreen === "history" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "history" && styles.screenTabTextActive]}>Sales history</Text></TouchableOpacity>
@@ -136,7 +141,13 @@ const styles = StyleSheet.create({
   input: { backgroundColor: "#ffffff", borderColor: "#dce3ec", borderWidth: 1, borderRadius: 12, color: "#111827", fontSize: 16, paddingHorizontal: 15, paddingVertical: 15, marginBottom: 13 },
   button: { minHeight: 52, backgroundColor: "#1769e0", borderRadius: 12, alignItems: "center", justifyContent: "center", marginTop: 5 },
   buttonText: { color: "#ffffff", fontSize: 16, fontWeight: "700" },
-  contextCard: { backgroundColor: "#ffffff", borderRadius: 16, borderWidth: 1, borderColor: "#dce3ec", padding: 18 },
+  posHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 10 },
+  posHeaderCopy: { flex: 1 },
+  posHeaderTitle: { color: "#111827", fontSize: 21, fontWeight: "800" },
+  posHeaderMeta: { color: "#8290a3", fontSize: 12, marginTop: 3, textTransform: "capitalize" },
+  roleSwitchButton: { minHeight: 38, paddingHorizontal: 13, borderRadius: 9, borderWidth: 1, borderColor: "#dce3ec", backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" },
+  roleSwitchButtonText: { color: "#1769e0", fontSize: 12, fontWeight: "700" },
+  contextCard: { backgroundColor: "#ffffff", borderRadius: 16, borderWidth: 1, borderColor: "#dce3ec", padding: 18, marginBottom: 12 },
   contextLabel: { color: "#8290a3", fontSize: 11, fontWeight: "800", letterSpacing: 1.2 },
   contextRole: { color: "#111827", fontSize: 24, fontWeight: "800", textTransform: "capitalize", marginTop: 8 },
   contextDetail: { color: "#526174", fontSize: 14, marginTop: 6 },
