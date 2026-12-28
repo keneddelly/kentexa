@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Linking, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { authService } from "./src/auth/authService";
+import { nativeApi, NativeApiError } from "./src/auth/nativeApi";
 import { canSwitchToRole, createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
 import { readTillCatalogue, refreshTillCatalogue, type PosProduct } from "./src/pos/catalogue";
 import { NativeCheckout } from "./src/pos/NativeCheckout";
@@ -13,6 +14,7 @@ export default function App() {
   const [message, setMessage] = useState("Restoring your Kentexa POS session…");
   const [session, setSession] = useState<NativeAuthContext | null>(null);
   const [products, setProducts] = useState<PosProduct[]>([]);
+  const [posAccess, setPosAccess] = useState<"checking" | "ready" | "denied" | "offline">("checking");
   const [catalogueMessage, setCatalogueMessage] = useState("Loading catalogue…");
   const [activeScreen, setActiveScreen] = useState<"checkout" | "history">("checkout");
   const [dutyCashier, setDutyCashier] = useState<{userId:number|null; proof:string|null}>({userId:null,proof:null});
@@ -42,7 +44,7 @@ export default function App() {
         availableRoles: result.availableRoles,
       });
       setPassword("");
-      setMessage("Signed in. Account and role context verified.");
+      setPosAccess("checking");\n      setMessage("Signed in. Checking POS access…");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to sign in. Try again.");
     } finally { setBusy(false); }
@@ -86,7 +88,7 @@ export default function App() {
       setDutyCashier({userId:null,proof:null});
       setRoleSwitchLocked(false);
       setActiveScreen("checkout");
-      setSession({ user: next.user, activeContext: next.activeContext, availableRoles: next.availableRoles });
+      setSession({ user: next.user, activeContext: next.activeContext, availableRoles: next.availableRoles });\n      setPosAccess("checking");
       setMessage("Active account role changed. Till scope refreshed.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to switch role."); }
     finally { setBusy(false); }
@@ -112,14 +114,14 @@ export default function App() {
           <Text style={styles.roleOptionMeta}>{role.accountRoleId === session.activeContext.accountRoleId ? "Active" : role.switchable && role.status === "active" ? "Switch" : "Unavailable"}</Text>
         </TouchableOpacity>)}
       </View> : null}
-      <View style={styles.screenTabs}>
+      {posAccess === "checking" ? <View style={styles.accessCard}><ActivityIndicator color="#1769e0" /><Text style={styles.accessTitle}>Checking POS access…</Text><Text style={styles.accessBody}>Kentexa is verifying this account’s business and till permissions.</Text></View> : null}\n      {posAccess === "denied" ? <View style={styles.accessCard}><Text style={styles.accessTitle}>POS access is not enabled</Text><Text style={styles.accessBody}>Your Kentexa account is signed in, but it does not currently have permission to use a business till. Ask the business owner to grant POS access, or complete the seller/business setup on Kentexa.</Text><TouchableOpacity onPress={() => Linking.openURL("https://kentexa.com").catch(() => setMessage("Unable to open Kentexa. Please visit kentexa.com in your browser."))} style={styles.accessAction}><Text style={styles.accessActionText}>Open Kentexa</Text></TouchableOpacity></View> : null}\n      {posAccess === "offline" ? <View style={styles.accessCard}><Text style={styles.accessTitle}>Can’t verify POS access</Text><Text style={styles.accessBody}>Your account is still signed in. Connect to the internet and try again before opening the till.</Text><TouchableOpacity onPress={() => checkPosAccess(session)} style={styles.accessAction}><Text style={styles.accessActionText}>Retry</Text></TouchableOpacity></View> : null}\n      {posAccess === "ready" ? <><View style={styles.screenTabs}>
         <TouchableOpacity onPress={() => setActiveScreen("checkout")} style={[styles.screenTab, activeScreen === "checkout" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "checkout" && styles.screenTabTextActive]}>New sale</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setActiveScreen("history")} style={[styles.screenTab, activeScreen === "history" && styles.screenTabActive]}><Text style={[styles.screenTabText, activeScreen === "history" && styles.screenTabTextActive]}>Sales history</Text></TouchableOpacity>
       </View>
       {activeScreen === "checkout" ? <NativeCheckout key={scopeKey || "no-scope"} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onSaleAccepted={() => {
         if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
       }} /> : <SaleHistory key={scopeKey || "no-scope"} currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> }
-      <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
+      </> : null}\n      <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
         <Text style={styles.secondaryButtonText}>Sign out</Text>
       </TouchableOpacity>
       <Text style={styles.footer}>Native account session · {scopeKey ? "Scoped" : "Not scoped"}</Text>
@@ -159,7 +161,7 @@ const styles = StyleSheet.create({
   posHeaderMeta: { color: "#8290a3", fontSize: 12, marginTop: 3, textTransform: "capitalize" },
   roleSwitchButton: { minHeight: 38, paddingHorizontal: 13, borderRadius: 9, borderWidth: 1, borderColor: "#dce3ec", backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" },
   roleSwitchButtonText: { color: "#1769e0", fontSize: 12, fontWeight: "700" },
-  contextCard: { backgroundColor: "#ffffff", borderRadius: 16, borderWidth: 1, borderColor: "#dce3ec", padding: 18, marginBottom: 12 },
+  accessCard: { backgroundColor: "#ffffff", borderRadius: 14, borderWidth: 1, borderColor: "#dce3ec", padding: 18, marginTop: 10 },\n  accessTitle: { color: "#111827", fontSize: 17, fontWeight: "800", marginTop: 8 },\n  accessBody: { color: "#526174", fontSize: 14, lineHeight: 21, marginTop: 8 },\n  accessAction: { alignSelf: "flex-start", minHeight: 42, justifyContent: "center", paddingHorizontal: 14, borderRadius: 9, backgroundColor: "#1769e0", marginTop: 14 },\n  accessActionText: { color: "#ffffff", fontSize: 14, fontWeight: "700" },\n  contextCard: { backgroundColor: "#ffffff", borderRadius: 16, borderWidth: 1, borderColor: "#dce3ec", padding: 18, marginBottom: 12 },
   contextLabel: { color: "#8290a3", fontSize: 11, fontWeight: "800", letterSpacing: 1.2 },
   contextRole: { color: "#111827", fontSize: 24, fontWeight: "800", textTransform: "capitalize", marginTop: 8 },
   contextDetail: { color: "#526174", fontSize: 14, marginTop: 6 },
