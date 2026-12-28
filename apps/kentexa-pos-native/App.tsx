@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Linking, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { authService } from "./src/auth/authService";
 import { canSwitchToRole, createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
 import { readTillCatalogue, refreshTillCatalogue, type PosProduct } from "./src/pos/catalogue";
@@ -127,6 +127,13 @@ export default function App() {
       <TextInput value={identifier} onChangeText={setIdentifier} autoCapitalize="none" autoCorrect={false} placeholder="Phone number or email" placeholderTextColor="#8290a3" style={styles.input} editable={!busy} />
       <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Password" placeholderTextColor="#8290a3" style={styles.input} editable={!busy} />
       <TouchableOpacity onPress={signIn} disabled={busy} style={styles.button}>{busy ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>Sign in</Text>}</TouchableOpacity>
+      <View style={styles.createAccountBlock}>
+        <Text style={styles.createAccountHint}>New to Kentexa?</Text>
+        <TouchableOpacity accessibilityRole="link" onPress={() => Linking.openURL("https://kentexa.com").catch(() => setMessage("Unable to open Kentexa. Please visit kentexa.com in your browser."))} disabled={busy} style={styles.createAccountButton}>
+          <Text style={styles.createAccountText}>Create a Kentexa account</Text>
+        </TouchableOpacity>
+        <Text style={styles.createAccountNote}>Create your account on Kentexa, then return here and sign in with the same details.</Text>
+      </View>
       <Text style={styles.footer}>Secure native app · Credentials stay on this device</Text>
     </>}
   </View></SafeAreaView>;
@@ -141,6 +148,11 @@ const styles = StyleSheet.create({
   input: { backgroundColor: "#ffffff", borderColor: "#dce3ec", borderWidth: 1, borderRadius: 12, color: "#111827", fontSize: 16, paddingHorizontal: 15, paddingVertical: 15, marginBottom: 13 },
   button: { minHeight: 52, backgroundColor: "#1769e0", borderRadius: 12, alignItems: "center", justifyContent: "center", marginTop: 5 },
   buttonText: { color: "#ffffff", fontSize: 16, fontWeight: "700" },
+  createAccountBlock: { alignItems: "center", marginTop: 20 },
+  createAccountHint: { color: "#526174", fontSize: 14 },
+  createAccountButton: { paddingVertical: 10, paddingHorizontal: 12 },
+  createAccountText: { color: "#1769e0", fontSize: 15, fontWeight: "800" },
+  createAccountNote: { color: "#8290a3", fontSize: 12, lineHeight: 18, textAlign: "center", marginTop: 2 },
   posHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 10 },
   posHeaderCopy: { flex: 1 },
   posHeaderTitle: { color: "#111827", fontSize: 21, fontWeight: "800" },
