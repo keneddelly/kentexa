@@ -84,6 +84,23 @@ jobs:
           fi
           rm -f /tmp/pos-upload-key-check.csr /tmp/keystore-check.err /tmp/key-password-check.err
           echo "Upload keystore, store password, alias, and private-key password verified."
+      - name: Normalize Android signing password inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          # GitHub secrets pasted with a trailing newline can be accepted by
+          # keytool but rejected by Android BundleTool. Remove only line endings.
+          STORE_CLEAN="$(printf '%s' "$POS_STORE_PASSWORD" | tr -d '\\r\\n')"
+          KEY_CLEAN="$(printf '%s' "$POS_KEY_PASSWORD" | tr -d '\\r\\n')"
+          if LC_ALL=C grep -q '[^ -~]' <<< "$STORE_CLEAN$KEY_CLEAN"; then
+            echo "::error::Android signing passwords contain non-ASCII characters after line-ending normalization."
+            exit 1
+          fi
+          {
+            echo "POS_STORE_PASSWORD=$STORE_CLEAN"
+            echo "POS_KEY_PASSWORD=$KEY_CLEAN"
+          } >> "$GITHUB_ENV"
+          echo "Signing password encoding check passed; values were not displayed."
           cat >> android/app/build.gradle <<'GRADLE'
 
           // Kentexa POS release signing override. Appended after Expo's generated
