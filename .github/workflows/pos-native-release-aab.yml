@@ -60,7 +60,9 @@ jobs:
           set -euo pipefail
           printf '%s' "$POS_KEYSTORE_BASE64" | base64 --decode > android/pos-upload.jks
           chmod 600 android/pos-upload.jks
-          keytool -list -keystore android/pos-upload.jks -storepass "$POS_STORE_PASSWORD" -alias "$POS_KEY_ALIAS" >/dev/null
+          KEYSTORE_INFO="$(keytool -list -keystore android/pos-upload.jks -storepass "$POS_STORE_PASSWORD" 2>&1)" || { echo "Keystore validation failed; check store password and encoded keystore secret."; exit 1; }
+          printf "%s\\n" "$KEYSTORE_INFO" | grep -Fq "kentexa-pos-upload" || { echo "Expected upload alias is not present in the supplied keystore."; exit 1; }
+          echo "Upload keystore and expected alias verified."
           cat >> android/app/build.gradle <<'GRADLE'
 
           // Kentexa POS release signing override. Appended after Expo's generated
