@@ -130,7 +130,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   useEffect(() => {
     let active = true;
     setShift(null);
-    setShiftStatus("Checking cashier shift…");
+    setShiftStatus(t("checkingShift"));
     if (!cashierUserId || !cashierPinProof) { setShiftStatus(t("selectVerifyCashier")); return () => { active = false; }; }
     nativeApi.request<{shift?: {id: number; openingFloat: number; expected: number} | null}>("/sales/pos/today?cashierUserId=" + cashierUserId, { headers: { "x-pos-cashier-proof": cashierPinProof } })
       .then((result) => { if (active) { setShift(result.shift || null); setShiftStatus(result.shift ? t("shiftOpen") : t("noOpenShift")); } })
@@ -200,7 +200,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       });
       setPendingSupplierPayment(null); setSupplierId(null); setSupplierAmount("");
       await setScopedMetadata(scopeKey, "pending-supplier-debt-payment", null);
-      setSupplierStatus("Paid supplier TZS " + Number(result.paid).toLocaleString("en-US") + ". Remaining: TZS " + Number(result.left).toLocaleString("en-US") + ".");
+      setSupplierStatus(t("supplierPaymentRecorded") + " · TZS " + Number(result.paid).toLocaleString("en-US") + ". " + t("remainingLabel") + ": TZS " + Number(result.left).toLocaleString("en-US") + ".");
       await loadCustomerDebts();
     } catch (error) { setSupplierStatus((error instanceof Error ? error.message : t("unableRecordSupplier")) + " " + t("retrySameDetails")); }
     finally { setDebtBusy(false); }
@@ -232,7 +232,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       setDebtCustomerKey(null);
       setPendingDebtPayment(null);
       await setScopedMetadata(scopeKey, "pending-customer-debt-payment", null);
-      setDebtStatus("Received TZS " + Number(result.paid).toLocaleString("en-US") + ". Remaining customer debt: TZS " + Number(result.left).toLocaleString("en-US") + ".");
+      setDebtStatus(t("customerPaymentReceived") + " TZS " + Number(result.paid).toLocaleString("en-US") + ". " + t("remainingCustomerDebt") + ": TZS " + Number(result.left).toLocaleString("en-US") + ".");
       await loadCustomerDebts();
     } catch (error) { setDebtStatus((error instanceof Error ? error.message : t("unableRecordCustomer")) + " " + t("retrySameDetailsCheck")); }
     finally { setDebtBusy(false); }
