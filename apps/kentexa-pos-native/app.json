@@ -3,7 +3,6 @@
     "name": "Kentexa POS",
     "slug": "kentexa-pos-native",
     "version": "1.0.0",
-    "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "kentexapos",
     "android": {
@@ -11,7 +10,22 @@
       "permissions": []
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Kentexa POS to use the camera to scan product barcodes.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Kentexa POS to select product photos from your phone.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "extra": {
       "apiBaseUrl": "https://api.kentexa.com"
