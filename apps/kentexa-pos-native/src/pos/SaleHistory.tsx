@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
+import { translate, type PosLanguage } from "../i18n/posTranslations";
 
 type SaleItem = { productName?: string; quantity?: number; unitPrice?: number; lineTotal?: number };
 type Sale = {
@@ -11,8 +12,8 @@ type Sale = {
 const money = (value: unknown) => Number(value || 0).toLocaleString("en-US");
 const dateLabel = (value?: string) => value ? new Date(value).toLocaleString() : "Date unavailable";
 
-export function SaleHistory({ currentUserId, cashierUserId, cashierPinProof }: { currentUserId: number; cashierUserId: number | null; cashierPinProof: string | null }) {
-  const [sales, setSales] = useState<Sale[]>([]);
+export function SaleHistory({ language, currentUserId, cashierUserId, cashierPinProof }: { language: PosLanguage; currentUserId: number; cashierUserId: number | null; cashierPinProof: string | null }) {
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);\n  const [sales, setSales] = useState<Sale[]>([]);
   const [selected, setSelected] = useState<Sale | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Load recent POS transactions.");
@@ -64,7 +65,7 @@ export function SaleHistory({ currentUserId, cashierUserId, cashierPinProof }: {
     finally { setBusy(false); }
   };
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
-    <View style={styles.header}><Text style={styles.heading}>{selected ? "Receipt details" : "Sales history"}</Text><TouchableOpacity disabled={busy} onPress={() => selected ? setSelected(null) : load()}><Text style={styles.action}>{selected ? "Back" : "Refresh"}</Text></TouchableOpacity></View>
+    <View style={styles.header}><Text style={styles.heading}>{selected ? t("salesHistory") : t("salesHistory")}</Text><TouchableOpacity disabled={busy} onPress={() => selected ? setSelected(null) : load()}><Text style={styles.action}>{selected ? "Back" : t("retry")}</Text></TouchableOpacity></View>
     <Text style={styles.meta}>{message}</Text>
     {selected ? <>
       <View style={styles.card}>
@@ -80,7 +81,7 @@ export function SaleHistory({ currentUserId, cashierUserId, cashierPinProof }: {
         {selected.status === "completed" && Number(selected.balanceDue || 0) > 0 && <>
           <Text style={styles.meta}>Record collection of outstanding balance</Text>
           <View style={styles.methods}>{["cash","mpesa","airtel_money","tigo_pesa","halopesa","bank"].map(method => <TouchableOpacity key={method} disabled={busy} onPress={() => setCollectMethod(method)} style={[styles.method, collectMethod === method && styles.methodActive]}><Text style={[styles.methodText, collectMethod === method && styles.methodTextActive]}>{method.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
-          <TouchableOpacity disabled={busy} onPress={collectBalance} style={styles.collect}><Text style={styles.collectText}>{busy ? "Processing…" : "Confirm balance received"}</Text></TouchableOpacity>
+          <TouchableOpacity disabled={busy} onPress={collectBalance} style={styles.collect}><Text style={styles.collectText}>{busy ? t("processing") : t("recordPayment")}</Text></TouchableOpacity>
         </>}
       </View>
     </> : sales.map((sale) => <TouchableOpacity key={sale.id} style={styles.card} disabled={busy} onPress={() => openSale(sale)}>
