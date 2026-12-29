@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as SecureStore from "expo-secure-store";
 import { POS_LANGUAGE_OPTIONS, translate, type PosLanguage } from "./src/i18n/posTranslations";
-import { ActivityIndicator, Linking, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";\nimport { SafeAreaView } from "react-native-safe-area-context";
 import { authService } from "./src/auth/authService";
 import { nativeApi, NativeApiError } from "./src/auth/nativeApi";
 import { createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
@@ -173,7 +173,7 @@ export default function App() {
   const nativeView = activeScreen === "products" || activeScreen === "cart" || activeScreen === "shift" || activeScreen === "more";
   const nativeScreen = activeScreen === "cart" || activeScreen === "shift" || activeScreen === "more" ? activeScreen : "products";
 
-  return <SafeAreaView style={styles.safe}>
+  return <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
     <View style={styles.appContainer}>
       {!session ? <View style={styles.container}>
         <View style={styles.topBar}>
@@ -213,7 +213,7 @@ export default function App() {
         {posAccess === "ready" ? <View style={styles.screenBody}>
           {activeScreen === "home" ? <POSHomeDashboard language={language} businessName={businessName} userName={userName} products={products} cashierVerified={Boolean(dutyCashier.proof)} onNavigate={navigate} /> : null}
           <View style={[styles.nativeFlow, activeScreen === "more" && styles.moreFlow, !nativeView && styles.hiddenFlow]}>
-            <NativeCheckout key={scopeKey || "no-scope"} language={language} screen={nativeScreen} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onSaleAccepted={() => {
+            <NativeCheckout key={scopeKey || "no-scope"} language={language} screen={nativeScreen} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onNavigateToCart={() => navigate("cart")} onSaleAccepted={() => {
               if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
             }} />
           </View>
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   nativeFlow: { flex: 1 },
   hiddenFlow: { display: "none" },
   moreFlow: { flex: 0, maxHeight: 320 },
-  bottomNav: { height: 66, backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: "#e6ebf2", flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingBottom: 3 },
+  bottomNav: { minHeight: 66, backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: "#e6ebf2", flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingBottom: 3 },
   navItem: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
   navIcon: { fontSize: 21, color: "#98a2b3", fontWeight: "700" },
   navLabel: { fontSize: 10, color: "#667085", fontWeight: "700" },
