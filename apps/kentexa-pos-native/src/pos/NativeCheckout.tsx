@@ -47,13 +47,13 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const [stockLocations, setStockLocations] = useState<StockLocation[]>([]);
   const [managedProductIds, setManagedProductIds] = useState<number[]>([]);
   const [stockLocationId, setStockLocationId] = useState<number | null>(null);
-  const [locationStatus, setLocationStatus] = useState("Loading stock locations…");
+  const [locationStatus, setLocationStatus] = useState(t("loadingStockLocations"));
   const [cashiers, setCashiers] = useState<Cashier[]>([]);
   const [selectedCashier, setSelectedCashier] = useState<Cashier | null>(null);
   const [cashierPin, setCashierPin] = useState("");
   const [cashierUserId, setCashierUserId] = useState<number | null>(null);
   const [cashierPinProof, setCashierPinProof] = useState<string | null>(null);
-  const [cashierStatus, setCashierStatus] = useState("Loading cashiers…");
+  const [cashierStatus, setCashierStatus] = useState(t("loadingCashiers"));
   useEffect(() => { onCashierDutyChange?.(cashierUserId, cashierPinProof); }, [cashierUserId, cashierPinProof, onCashierDutyChange]);
   const [shift, setShift] = useState<{id: number; openingFloat: number; expected: number} | null>(null);
   const [shiftFloat, setShiftFloat] = useState("0");
@@ -66,12 +66,12 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const [supplierAmount, setSupplierAmount] = useState("");
   const [supplierMethod, setSupplierMethod] = useState<PaymentPart["method"]>("cash");
   const [pendingSupplierPayment, setPendingSupplierPayment] = useState<{operationKey:string;supplierId:number;amount:number;method:PaymentPart["method"]}|null>(null);
-  const [supplierStatus, setSupplierStatus] = useState("Supplier debts not loaded.");
+  const [supplierStatus, setSupplierStatus] = useState(t("supplierDebtsNotLoaded"));
   const [debtAmount, setDebtAmount] = useState("");
   const [debtMethod, setDebtMethod] = useState<PaymentPart["method"]>("cash");
   const [debtCustomerKey, setDebtCustomerKey] = useState<string|null>(null);
   const [pendingDebtPayment, setPendingDebtPayment] = useState<{operationKey:string;customerKey:string;amount:number;method:PaymentPart["method"]}|null>(null);
-  const [debtStatus, setDebtStatus] = useState("Customer debts not loaded.");
+  const [debtStatus, setDebtStatus] = useState(t("customerDebtsNotLoaded"));
   const [debtBusy, setDebtBusy] = useState(false);
   const productCategories = useMemo(() => ["All", ...Array.from(new Set(products.map((p) => p.category).filter((x): x is string => Boolean(x))))], [products]);
   const visibleProducts = products.filter((p) =>
