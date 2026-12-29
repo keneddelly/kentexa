@@ -15,7 +15,8 @@ const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo
 function saleId() { return Crypto.randomUUID(); }
 
 export function NativeCheckout({ language, products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange, onRoleSwitchLockChange }: Props) {
-  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);\n  const [cart, setCart] = useState<CartLine[]>([]);
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
+  const [cart, setCart] = useState<CartLine[]>([]);
   const [method, setMethod] = useState<PaymentPart["method"]>("cash");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentParts, setPaymentParts] = useState<PaymentPart[]>([]);
