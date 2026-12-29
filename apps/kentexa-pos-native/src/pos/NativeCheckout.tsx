@@ -575,7 +575,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
         <Text style={styles.receiptTotal}>TZS {Number(acceptedReceipt?.total || 0).toLocaleString("en-US")}</Text>
         <TouchableOpacity disabled={receiptBusy || !acceptedReceipt} style={styles.receiptPrimary} onPress={async () => { if (!acceptedReceipt) return; setReceiptBusy(true); try { await printPosReceipt(acceptedReceipt,businessName,language); } catch(e) { setNotice(e instanceof Error ? e.message : t("receiptLoadFailed")); } finally { setReceiptBusy(false); } }}><Text style={styles.receiptPrimaryText}>{t("printReceipt")}</Text></TouchableOpacity>
         <TouchableOpacity disabled={receiptBusy || !acceptedReceipt} style={styles.receiptSecondary} onPress={async () => { if (!acceptedReceipt) return; setReceiptBusy(true); try { await sharePosReceipt(acceptedReceipt,businessName,language); } catch(e) { setNotice(e instanceof Error ? e.message : t("receiptLoadFailed")); } finally { setReceiptBusy(false); } }}><Text style={styles.receiptSecondaryText}>{t("shareReceipt")}</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.receiptDone} onPress={() => setAcceptedReceipt(null)}><Text style={styles.receiptDoneText}>{t("done")}</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.receiptDone} onPress={() => setAcceptedReceipt(null)}><Text style={styles.receiptDoneText}>{t("receiptDone")}</Text></TouchableOpacity>
       </View></View>
     </Modal>
   </View>;
