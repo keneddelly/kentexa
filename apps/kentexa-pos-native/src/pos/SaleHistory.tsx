@@ -13,7 +13,8 @@ const money = (value: unknown) => Number(value || 0).toLocaleString("en-US");
 const dateLabel = (value?: string) => value ? new Date(value).toLocaleString() : "Date unavailable";
 
 export function SaleHistory({ language, currentUserId, cashierUserId, cashierPinProof }: { language: PosLanguage; currentUserId: number; cashierUserId: number | null; cashierPinProof: string | null }) {
-  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);\n  const [sales, setSales] = useState<Sale[]>([]);
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
+  const [sales, setSales] = useState<Sale[]>([]);
   const [selected, setSelected] = useState<Sale | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Load recent POS transactions.");
