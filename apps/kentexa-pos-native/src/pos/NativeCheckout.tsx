@@ -16,7 +16,10 @@ const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo
 function saleId() { return Crypto.randomUUID(); }
 
 export function NativeCheckout({ language, screen, products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange, onRoleSwitchLockChange, onNavigateToCart }: Props) {
-  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);\n  const { width: viewportWidth } = useWindowDimensions();\n  const productColumns = viewportWidth >= 1100 ? 4 : viewportWidth >= 720 ? 3 : 2;\n  const productCardWidth = productColumns === 4 ? "23.5%" : productColumns === 3 ? "31.5%" : "48%";
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
+  const { width: viewportWidth } = useWindowDimensions();
+  const productColumns = viewportWidth >= 1100 ? 4 : viewportWidth >= 720 ? 3 : 2;
+  const productCardWidth = productColumns === 4 ? "23.5%" : productColumns === 3 ? "31.5%" : "48%";
   const methodLabel = (value: string) => ({ cash: t("cashMethod"), mpesa: t("mpesaMethod"), airtel_money: t("airtelMoneyMethod"), tigo_pesa: t("tigoPesaMethod"), halopesa: t("halopesaMethod"), bank: t("bankMethod") }[value] || value.replace(/_/g, " "));
   const [cart, setCart] = useState<CartLine[]>([]);
   const [productQuery, setProductQuery] = useState("");
@@ -446,7 +449,8 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
         </TouchableOpacity>
       </View>
     </View> : null}
-    {normalizedQuery ? <Text style={styles.resultCount}>{visibleProducts.length} {t("matchingProducts")}</Text> : <View style={styles.searchEmpty}><Text style={styles.searchEmptyTitle}>{t("searchToFind")}</Text><Text style={styles.searchEmptyText}>{t("searchToFindBody")}</Text></View>}\n    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
+    {normalizedQuery ? <Text style={styles.resultCount}>{visibleProducts.length} {t("matchingProducts")}</Text> : <View style={styles.searchEmpty}><Text style={styles.searchEmptyTitle}>{t("searchToFind")}</Text><Text style={styles.searchEmptyText}>{t("searchToFindBody")}</Text></View>}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
       {productCategories.map((category) => <TouchableOpacity key={category} onPress={() => setSelectedCategory(category)} style={[styles.categoryChip, selectedCategory === category && styles.categoryChipActive]}>
         <Text style={[styles.categoryText, selectedCategory === category && styles.categoryTextActive]}>{category === "All" ? t("all") : category}</Text>
       </TouchableOpacity>)}
