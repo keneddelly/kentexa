@@ -4,6 +4,8 @@ import { nativeApi } from "../auth/nativeApi";
 import { translate, type PosLanguage } from "../i18n/posTranslations";
 import { printPosReceipt, sharePosReceipt } from "./receipt";
 
+type TodaySummary = { ready?: boolean; receipts?: number; total?: number; byMethod?: Record<string, number>; profit?: number | null; expensesTotal?: number; };
+
 type SaleItem = { productName?: string; quantity?: number; unitPrice?: number; lineTotal?: number };
 type Sale = {
   id: number; receiptNumber?: string; subtotal?: number; discountAmount?: number; total?: number; amountPaid?: number; balanceDue?: number; changeDue?: number;
@@ -18,6 +20,8 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
   const paymentMethodLabel = (value?: string) => ({ cash: t("cashMethod"), mpesa: t("mpesaMethod"), airtel_money: t("airtelMoneyMethod"), tigo_pesa: t("tigoPesaMethod"), halopesa: t("halopesaMethod"), bank: t("bankMethod") }[value || ""] || (value || "—").replace(/_/g, " "));
   const saleStatusLabel = (value?: string) => ({ completed: t("statusCompleted"), pending: t("statusPending"), failed: t("statusFailed"), rejected: t("statusFailed"), cancelled: t("statusCancelled"), refunded: t("statusRefunded") }[(value || "").toLowerCase()] || value || "—");
   const [sales, setSales] = useState<Sale[]>([]);
+  const [today, setToday] = useState<TodaySummary | null>(null);
+  const [todayError, setTodayError] = useState("");
   const [selected, setSelected] = useState<Sale | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(t("loadRecentSales"));
@@ -25,12 +29,20 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
   const load = useCallback(async () => {
     setBusy(true); setMessage(t("loadingSales"));
     try {
-      const rows = await nativeApi.get<Sale[]>("/sales?channel=local_pos&limit=50");
+      const [rows, summary] = await Promise.all([
+        nativeApi.get<Sale[]>("/sales?channel=local_pos&limit=50"),
+        nativeApi.request<TodaySummary>(
+          "/sales/pos/today" + (cashierUserId !== null ? "?cashierUserId=" + cashierUserId : ""),
+          { headers: cashierPinProof ? { "x-pos-cashier-proof": cashierPinProof } : {} },
+        ),
+      ]);
       setSales(Array.isArray(rows) ? rows : []);
+      setToday(summary && typeof summary === "object" ? summary : null);
+      setTodayError("");
       setMessage(Array.isArray(rows) && rows.length ? t("latest50Sales") : t("noPosSales"));
-    } catch (error) { setMessage(error instanceof Error ? error.message : t("loadSalesFailed")); }
+    } catch (error) { setTodayError(error instanceof Error ? error.message : t("todaySummaryFailed")); setMessage(error instanceof Error ? error.message : t("loadSalesFailed")); }
     finally { setBusy(false); }
-  }, [language]);
+  }, [language, cashierUserId, cashierPinProof]);
   useEffect(() => { void load(); }, [load]);
   const openSale = async (sale: Sale) => {
     setBusy(true);
@@ -72,7 +84,32 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
     <View style={styles.header}><Text style={styles.heading}>{selected ? t("salesHistory") : t("reportsTitle")}</Text><TouchableOpacity disabled={busy} onPress={() => selected ? setSelected(null) : load()}><Text style={styles.action}>{selected ? t("back") : t("retry")}</Text></TouchableOpacity></View>
     <Text style={styles.meta}>{message}</Text>
-    {!selected ? <View style={styles.reportCard}>
+    {!selected ? <>
+      <View style={styles.todayCard}>
+        <View style={styles.todayHeader}>
+          <Text style={styles.todayTitle}>{t("todayPosSummary")}</Text>
+          <Text style={styles.todayDate}>{t("tanzaniaToday")}</Text>
+        </View>
+        {today ? <>
+          <Text style={styles.todayTotal}>TZS {money(today.total)}</Text>
+          <Text style={styles.todayMeta}>{Number(today.receipts || 0)} {t("todayReceipts")}</Text>
+          <View style={styles.todayDivider}/>
+          <Text style={styles.todaySection}>{t("paymentsByMethod")}</Text>
+          {(["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank", "other", "deni"] as const).map((method) => {
+            const amount = Number(today.byMethod?.[method] || 0);
+            if (amount <= 0) return null;
+            return <View key={method} style={styles.todayMethodRow}>
+              <Text style={styles.todayMethod}>{method === "deni" ? t("outstandingDebt") : paymentMethodLabel(method)}</Text>
+              <Text style={styles.todayAmount}>TZS {money(amount)}</Text>
+            </View>;
+          })}
+          <View style={styles.todayDivider}/>
+          <View style={styles.todayMethodRow}><Text style={styles.todayMethodStrong}>{t("cashInDrawer")}</Text><Text style={styles.todayAmountStrong}>TZS {money(today.byMethod?.cash || 0)}</Text></View>
+          <View style={styles.todayMethodRow}><Text style={styles.todayMethodStrong}>{t("nonCashReceived")}</Text><Text style={styles.todayAmountStrong}>TZS {money(["mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank", "other"].reduce((sum, key) => sum + Number(today.byMethod?.[key] || 0), 0))}</Text></View>
+          {today.ready === false ? <Text style={styles.todayFootnote}>{t("shiftFeaturesUnavailable")}</Text> : null}
+        </> : <Text style={styles.todayError}>{todayError || t("todaySummaryLoading")}</Text>}
+      </View>
+      <View style={styles.reportCard}>
       <Text style={styles.reportEyebrow}>{t("latestTransactions")}</Text>
       <Text style={styles.reportTotal}>TZS {money(recentTotal)}</Text>
       <View style={styles.reportMetrics}>
@@ -110,6 +147,15 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
 const styles = StyleSheet.create({
   wrap:{flex:1},content:{paddingBottom:30},header:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:8},
   heading:{fontSize:22,fontWeight:"900",color:"#111827"},
+  todayCard:{backgroundColor:"#fff",borderRadius:16,borderWidth:1,borderColor:"#dce3ec",padding:16,marginTop:12,marginBottom:8},
+  todayHeader:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},
+  todayTitle:{fontSize:17,fontWeight:"900",color:"#111827"},todayDate:{fontSize:11,color:"#8290a3"},
+  todayTotal:{fontSize:28,fontWeight:"900",color:"#1769e0",marginTop:12},todayMeta:{fontSize:12,color:"#8290a3",marginTop:3},
+  todayDivider:{height:1,backgroundColor:"#e8edf3",marginVertical:12},todaySection:{fontSize:13,fontWeight:"800",color:"#111827",marginBottom:5},
+  todayMethodRow:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",paddingVertical:5},
+  todayMethod:{fontSize:13,color:"#526174"},todayAmount:{fontSize:13,fontWeight:"700",color:"#111827",fontVariant:["tabular-nums"]},
+  todayMethodStrong:{fontSize:13,fontWeight:"800",color:"#111827"},todayAmountStrong:{fontSize:13,fontWeight:"900",color:"#1769e0",fontVariant:["tabular-nums"]},
+  todayError:{fontSize:13,color:"#b42318",marginTop:8},todayFootnote:{fontSize:11,color:"#8290a3",marginTop:8},
   reportCard:{backgroundColor:"#1769e0",borderRadius:18,padding:18,marginTop:12,marginBottom:8},
   reportEyebrow:{fontSize:12,fontWeight:"700",color:"#e6efff"},
   reportTotal:{fontSize:29,fontWeight:"900",color:"#ffffff",marginTop:8},
