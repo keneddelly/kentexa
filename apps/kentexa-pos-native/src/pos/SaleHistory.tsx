@@ -28,19 +28,27 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
   const [collectMethod, setCollectMethod] = useState("cash");
   const load = useCallback(async () => {
     setBusy(true); setMessage(t("loadingSales"));
-    try {
-      const [rows, summary] = await Promise.all([
-        nativeApi.get<Sale[]>("/sales?channel=local_pos&limit=50"),
-        nativeApi.request<TodaySummary>(
-          "/sales/pos/today" + (cashierUserId !== null ? "?cashierUserId=" + cashierUserId : ""),
-          { headers: cashierPinProof ? { "x-pos-cashier-proof": cashierPinProof } : {} },
-        ),
-      ]);
+    const [salesResult, todayResult] = await Promise.allSettled([
+      nativeApi.get<Sale[]>("/sales?channel=local_pos&limit=50"),
+      nativeApi.request<TodaySummary>(
+        "/sales/pos/today" + (cashierUserId !== null ? "?cashierUserId=" + cashierUserId : ""),
+        { headers: cashierPinProof ? { "x-pos-cashier-proof": cashierPinProof } : {} },
+      ),
+    ]);
+    if (salesResult.status === "fulfilled") {
+      const rows = salesResult.value;
       setSales(Array.isArray(rows) ? rows : []);
-      setToday(summary && typeof summary === "object" ? summary : null);
-      setTodayError("");
       setMessage(Array.isArray(rows) && rows.length ? t("latest50Sales") : t("noPosSales"));
-    } catch (error) { setTodayError(error instanceof Error ? error.message : t("todaySummaryFailed")); setMessage(error instanceof Error ? error.message : t("loadSalesFailed")); }
+    } else {
+      setMessage(salesResult.reason instanceof Error ? salesResult.reason.message : t("loadSalesFailed"));
+    }
+    if (todayResult.status === "fulfilled") {
+      setToday(todayResult.value && typeof todayResult.value === "object" ? todayResult.value : null);
+      setTodayError("");
+    } else {
+      setToday(null);
+      setTodayError(todayResult.reason instanceof Error ? todayResult.reason.message : t("todaySummaryFailed"));
+    }
     finally { setBusy(false); }
   }, [language, cashierUserId, cashierPinProof]);
   useEffect(() => { void load(); }, [load]);
