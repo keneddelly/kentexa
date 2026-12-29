@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as SecureStore from "expo-secure-store";
 import { POS_LANGUAGE_OPTIONS, translate, type PosLanguage } from "./src/i18n/posTranslations";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { authService } from "./src/auth/authService";
 import { nativeApi, NativeApiError } from "./src/auth/nativeApi";
 import { createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
@@ -174,7 +174,7 @@ export default function App() {
   const nativeView = activeScreen === "products" || activeScreen === "cart" || activeScreen === "shift" || activeScreen === "more";
   const nativeScreen = activeScreen === "cart" || activeScreen === "shift" || activeScreen === "more" ? activeScreen : "products";
 
-  return <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+  return <SafeAreaProvider><SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
     <View style={styles.appContainer}>
       {!session ? <View style={styles.container}>
         <View style={styles.topBar}>
@@ -249,7 +249,7 @@ export default function App() {
         </View> : null}
       </>}
     </View>
-  </SafeAreaView>;
+  </SafeAreaView></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({
