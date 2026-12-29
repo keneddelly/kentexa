@@ -214,7 +214,7 @@ export default function App() {
         {posAccess === "ready" ? <View style={styles.screenBody}>
           {activeScreen === "home" ? <POSHomeDashboard language={language} businessName={businessName} userName={userName} products={products} cashierVerified={Boolean(dutyCashier.proof)} onNavigate={navigate} /> : null}
           <View style={[styles.nativeFlow, activeScreen === "more" && styles.moreFlow, !nativeView && styles.hiddenFlow]}>
-            <NativeCheckout key={scopeKey || "no-scope"} language={language} screen={nativeScreen} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onNavigateToCart={() => navigate("cart")} onSaleAccepted={() => {
+            <NativeCheckout key={scopeKey || "no-scope"} businessName={businessName} language={language} screen={nativeScreen} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onNavigateToCart={() => navigate("cart")} onSaleAccepted={() => {
               if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
             }} />
           </View>
