@@ -44,13 +44,44 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Compile Android debug APK
+      - name: Compile Android debug APK (Metro development build)
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-      - name: Upload Android debug APK
+      - name: Upload Android debug APK (requires Metro)
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: kentexa-pos-native-debug-apk
           path: apps/kentexa-pos-native/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Configure standalone test APK signing
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          marker = "buildTypes {"
+          if s.count(marker) != 1:
+              raise SystemExit("Could not safely identify the Android buildTypes block.")
+          s = s.replace(marker, marker + """
+              release {
+                  signingConfig signingConfigs.debug
+              }
+          """, 1)
+          p.write_text(s)
+          PY
+      - name: Compile standalone Android test APK
+        run: cd android && ./gradlew assembleRelease --no-daemon
+      - name: Verify standalone APK
+        run: |
+          test -s android/app/build/outputs/apk/release/app-release.apk
+          apksigner verify --verbose android/app/build/outputs/apk/release/app-release.apk
+      - name: Upload standalone Android test APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kentexa-pos-native-standalone-test-apk
+          path: apps/kentexa-pos-native/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
