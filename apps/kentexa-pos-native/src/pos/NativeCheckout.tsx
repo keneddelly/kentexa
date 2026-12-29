@@ -322,7 +322,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sale.clientSaleId) ||
         typeof sale.body.clientSaleId !== "string" ||
         sale.body.clientSaleId.toLowerCase() !== sale.clientSaleId.toLowerCase()) {
-      setNotice("Saved sale failed its local identity check. It was not sent.");
+      setNotice(t("localIdentityFail"));
       return;
     }
     setBusy(true); setNotice("Sending saved sale to Kentexa…");
@@ -368,7 +368,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const submit = async () => {
     if (busy || !cart.length || !validDiscount || pendingSale) return;
     if (saleType !== "paid" && (!customerName.trim() || !customerPhone.trim())) { setNotice(t("customerPhoneRequired")); return; }
-    if (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) { setNotice("Credit and COD require a positive outstanding balance and no overpayment."); return; }
+    if (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) { setNotice(t("creditCodBalanceRule")); return; }
     try {
       if (requiresStockLocation && (!stockLocationId || !stockLocations.some((location) => location.id === stockLocationId))) { setNotice(t("chooseActiveStock")); return; }
       const payload = buildSalePayload({ clientSaleId: saleId(), cart, discountAmount: discountValue, payments: paymentParts, customerName, customerPhone, credit: saleType === "credit", cod: saleType === "cod", ...(requiresStockLocation ? { stockLocationId, requiresStockLocation: true } : {}), ...(cashierUserId && cashierPinProof ? { cashierUserId, cashierPinProof } : {}) });
@@ -376,7 +376,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       await enqueueSale({ clientSaleId: sale.clientSaleId, scopeKey, body: payload as Record<string, unknown> & { clientSaleId: string }, createdAt: new Date().toISOString(), status: "waiting", error: null });
       setPendingSale(sale);
       await sendPending(sale);
-    } catch (e) { setNotice(e instanceof Error ? e.message : "Unable to save sale locally."); }
+    } catch (e) { setNotice(e instanceof Error ? e.message : t("unableSaveLocally")); }
   };
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
     <Text style={styles.heading}>{screen === "products" ? t("products") : screen === "cart" ? t("cart") + " (" + cart.reduce((sum, line) => sum + line.quantity, 0) + " " + t("items") + ")" : screen === "shift" ? t("shift") : t("more")}</Text>
@@ -387,8 +387,8 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       <Text style={styles.name}>{t("cashierShift")}</Text>
       <Text style={styles.meta}>{shiftStatus}</Text>
       {cashierPinProof && (shift ? <>
-        <Text style={styles.meta}>Opening float: TZS {shift.openingFloat.toLocaleString("en-US")}</Text>
-        <Text style={styles.meta}>Expected drawer: TZS {shift.expected.toLocaleString("en-US")}</Text>
+        <Text style={styles.meta}>{t("openingFloatLabel")} TZS {shift.openingFloat.toLocaleString("en-US")}</Text>
+        <Text style={styles.meta}>{t("expectedDrawer")} TZS {shift.expected.toLocaleString("en-US")}</Text>
         <TextInput style={styles.input} value={countedCash} onChangeText={setCountedCash} keyboardType="number-pad" placeholder={t("countedCash")} editable={!shiftBusy}/>
         <TouchableOpacity style={styles.addPayment} disabled={shiftBusy || !countedCash} onPress={closeCashierShift}><Text style={styles.addPaymentText}>{shiftBusy ? t("pleaseWait") : t("closeShift")}</Text></TouchableOpacity>
       </> : <>
@@ -460,7 +460,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     </View>
     </>}
     {screen === "cart" && <>
-    {failedQueueCount > 0 && <View style={styles.panel}><Text style={styles.heading}>{t("rejectedSales")}</Text><Text style={styles.meta}>{t("rejectedSalesBody")}</Text>{failedQueuedSales.map((sale) => <View key={sale.clientSaleId} style={styles.failedSale}><Text style={styles.name}>Sale {sale.clientSaleId}</Text><Text style={styles.error}>{sale.error || "Server rejected this sale. Refresh the till and review before taking action."}</Text><Text style={styles.meta}>Saved {new Date(sale.createdAt).toLocaleString()}</Text></View>)}</View>}
+    {failedQueueCount > 0 && <View style={styles.panel}><Text style={styles.heading}>{t("rejectedSales")}</Text><Text style={styles.meta}>{t("rejectedSalesBody")}</Text>{failedQueuedSales.map((sale) => <View key={sale.clientSaleId} style={styles.failedSale}><Text style={styles.name}>{t("saleLabel")} {sale.clientSaleId}</Text><Text style={styles.error}>{sale.error || t("serverRejectedSale")}</Text><Text style={styles.meta}>{t("savedLabel")} {new Date(sale.createdAt).toLocaleString()}</Text></View>)}</View>}
     <View style={styles.panel}><Text style={styles.heading}>{t("cartHeading")} ({cart.reduce((sum, line) => sum + line.quantity, 0)} {t("itemCount")})</Text>
       {cart.map((line) => <View key={line.productId} style={styles.line}>
         <View style={styles.flex}><Text style={styles.name}>{line.name}</Text><Text style={styles.meta}>TZS {(line.unitPrice * line.quantity).toLocaleString("en-US")}</Text></View>
@@ -477,7 +477,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       <Text style={styles.meta}>{t("paymentMethod")}</Text><View style={styles.methods}>{methods.map((m) => <TouchableOpacity key={m} disabled={busy || !!pendingSale} onPress={() => setMethod(m)} style={[styles.chip, method === m && styles.chipActive]}><Text style={[styles.chipText, method === m && styles.chipTextActive]}>{m.replace(/_/g, " ")}</Text></TouchableOpacity>)}</View>
       <TextInput style={styles.input} editable={!busy && !pendingSale} keyboardType="decimal-pad" value={paymentAmount} onChangeText={setPaymentAmount} placeholder={t("amountFor") + " " + method.replace(/_/g, " ") + " (TZS)"} />
       <TouchableOpacity style={styles.addPayment} onPress={addPaymentPart} disabled={busy || !!pendingSale || payment.balance <= 0}><Text style={styles.addPaymentText}>{t("addPaymentPart")}</Text></TouchableOpacity>
-      {paymentParts.map((part, index) => <View key={index} style={styles.line}><Text style={styles.name}>{part.method.replace(/_/g, " ")}</Text><Text style={styles.meta}>TZS {part.amount.toLocaleString("en-US")}</Text><TouchableOpacity disabled={busy || !!pendingSale} onPress={() => setPaymentParts((old) => old.filter((_, i) => i !== index))}><Text style={styles.removeText}>Remove</Text></TouchableOpacity></View>)}
+      {paymentParts.map((part, index) => <View key={index} style={styles.line}><Text style={styles.name}>{part.method.replace(/_/g, " ")}</Text><Text style={styles.meta}>TZS {part.amount.toLocaleString("en-US")}</Text><TouchableOpacity disabled={busy || !!pendingSale} onPress={() => setPaymentParts((old) => old.filter((_, i) => i !== index))}><Text style={styles.removeText}>{t("remove")}</Text></TouchableOpacity></View>)}
       <Text style={styles.meta}>{t("paidAmount")} TZS {payment.paid.toLocaleString("en-US")} · {t("outstandingBalance")} TZS {payment.balance.toLocaleString("en-US")} · {t("changeAmount")} TZS {payment.change.toLocaleString("en-US")}</Text>
       <TouchableOpacity disabled={busy || !cart.length || !validDiscount || !!pendingSale || !!selectedCashier || (requiresStockLocation && !stockLocationId) || (saleType === "paid" && payment.balance > 0) || (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) || payment.overNonCash > 0} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount || !!pendingSale || (requiresStockLocation && !stockLocationId) || (saleType === "paid" && payment.balance > 0) || (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) || payment.overNonCash > 0) && styles.disabled]}><Text style={styles.submitText}>{busy ? t("processing") : saleType === "credit" ? t("recordCreditSale") : saleType === "cod" ? t("recordCodSale") : t("completeSale")}</Text></TouchableOpacity>
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
