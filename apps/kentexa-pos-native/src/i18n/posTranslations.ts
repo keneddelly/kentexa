@@ -68,6 +68,7 @@ export const POS_TRANSLATIONS = {
     owner: "Owner", pinSet: "PIN set", cashMethod: "Cash", mpesaMethod: "M-Pesa", airtelMoneyMethod: "Airtel Money", tigoPesaMethod: "Tigo Pesa", halopesaMethod: "HaloPesa", bankMethod: "Bank",
     statusCompleted: "Completed", statusPending: "Pending", statusFailed: "Failed", statusCancelled: "Cancelled", statusRefunded: "Refunded",
     supplierPaymentRecorded: "Supplier payment recorded", customerPaymentReceived: "Received", remainingLabel: "Remaining", remainingCustomerDebt: "Remaining customer debt",
+    loadingStockLocations: "Loading stock locations…", supplierDebtsNotLoaded: "Supplier debts not loaded.", customerDebtsNotLoaded: "Customer debts not loaded.",
     openReports: "Open reports", quickActions: "Quick actions", startNewTransaction: "Start a new transaction",
   },
   sw: {
@@ -137,6 +138,7 @@ export const POS_TRANSLATIONS = {
     owner: "Mmiliki", pinSet: "PIN imewekwa", cashMethod: "Taslimu", mpesaMethod: "M-Pesa", airtelMoneyMethod: "Airtel Money", tigoPesaMethod: "Tigo Pesa", halopesaMethod: "HaloPesa", bankMethod: "Benki",
     statusCompleted: "Imekamilika", statusPending: "Inasubiri", statusFailed: "Imeshindikana", statusCancelled: "Imeghairiwa", statusRefunded: "Imerejeshwa",
     supplierPaymentRecorded: "Malipo ya msambazaji yamerekodiwa", customerPaymentReceived: "Imepokelewa", remainingLabel: "Salio", remainingCustomerDebt: "Deni la mteja linalobaki",
+    loadingStockLocations: "Inapakia maeneo ya stoo…", supplierDebtsNotLoaded: "Madeni ya wasambazaji hayajapakiwa.", customerDebtsNotLoaded: "Madeni ya wateja hayajapakiwa.",
     openReports: "Fungua ripoti", quickActions: "Vitendo vya haraka", startNewTransaction: "Anza muamala mpya",
   },
   fr: {
@@ -206,6 +208,7 @@ export const POS_TRANSLATIONS = {
     owner: "Propriétaire", pinSet: "PIN défini", cashMethod: "Espèces", mpesaMethod: "M-Pesa", airtelMoneyMethod: "Airtel Money", tigoPesaMethod: "Tigo Pesa", halopesaMethod: "HaloPesa", bankMethod: "Banque",
     statusCompleted: "Terminée", statusPending: "En attente", statusFailed: "Échouée", statusCancelled: "Annulée", statusRefunded: "Remboursée",
     supplierPaymentRecorded: "Paiement fournisseur enregistré", customerPaymentReceived: "Reçu", remainingLabel: "Restant", remainingCustomerDebt: "Dette client restante",
+    loadingStockLocations: "Chargement des emplacements de stock…", supplierDebtsNotLoaded: "Dettes fournisseurs non chargées.", customerDebtsNotLoaded: "Dettes clients non chargées.",
     openReports: "Ouvrir les rapports", quickActions: "Actions rapides", startNewTransaction: "Démarrer une nouvelle transaction",
   },
 } as const;
