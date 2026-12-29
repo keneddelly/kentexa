@@ -29,11 +29,11 @@ export default function App() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(true);
-  const [message, setMessage] = useState("Restoring your Kentexa POS session…");
+  const [message, setMessage] = useState(t("restoringSession"));
   const [session, setSession] = useState<NativeAuthContext | null>(null);
   const [products, setProducts] = useState<PosProduct[]>([]);
   const [posAccess, setPosAccess] = useState<"checking" | "ready" | "denied" | "offline">("checking");
-  const [catalogueMessage, setCatalogueMessage] = useState("Loading catalogue…");
+  const [catalogueMessage, setCatalogueMessage] = useState(t("loadingCatalogue"));
   const [activeScreen, setActiveScreen] = useState<"home" | "products" | "cart" | "shift" | "reports" | "more">("home");
   const [dutyCashier, setDutyCashier] = useState<{userId:number|null; proof:string|null}>({userId:null,proof:null});
   const [roleSwitchLocked, setRoleSwitchLocked] = useState(false);
@@ -42,9 +42,9 @@ export default function App() {
   useEffect(() => {
     let active = true;
     authService.restore().then((context) => {
-      if (active) { setSession(context); setMessage("Your saved account session is restored."); }
+      if (active) { setSession(context); setMessage(t("sessionRestored")); }
     }).catch(() => {
-      if (active) setMessage("Sign in to your Kentexa POS account.");
+      if (active) setMessage(t("signInPrompt"));
     }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, []);
@@ -56,9 +56,9 @@ export default function App() {
   };
 
   const signIn = async () => {
-    if (!identifier.trim() || !password) { setMessage("Enter your phone/email and password."); return; }
+    if (!identifier.trim() || !password) { setMessage(t("enterCredentials")); return; }
     setBusy(true);
-    setMessage("Signing in…");
+    setMessage(t("signingIn"));
     try {
       const result = await authService.login(identifier.trim(), password);
       setSession({
@@ -68,9 +68,9 @@ export default function App() {
       });
       setPassword("");
       setPosAccess("checking");
-      setMessage("Signed in. Checking POS access…");
+      setMessage(t("signedInChecking"));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to sign in. Try again.");
+      setMessage(error instanceof Error ? error.message : t("unableSignIn"));
     } finally { setBusy(false); }
   };
 
@@ -83,7 +83,7 @@ export default function App() {
       setRoleSwitchLocked(false);
       setPassword("");
       setBusy(false);
-      setMessage("You have signed out.");
+      setMessage(t("signedOut"));
     }
   };
 
@@ -111,7 +111,7 @@ export default function App() {
         setActiveScreen("home");
         setSession(lastContext);
         setPosAccess("ready");
-        setMessage("POS ready.");
+        setMessage(t("posReady"));
         return;
       } catch (error) {
         if (error instanceof NativeApiError && error.status === 403) continue;
@@ -132,7 +132,7 @@ export default function App() {
     }
     setSession(original);
     setPosAccess("denied");
-    setMessage("Signed in. No POS-enabled business was found on this account.");
+    setMessage(t("noPosBusiness"));
   }, [session]);
 
   // Run account-wide POS discovery once per signed-in account/role inventory.
@@ -158,16 +158,16 @@ export default function App() {
     (async () => {
       try {
         const fresh = await refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId);
-        if (active) { setProducts(fresh); setCatalogueMessage("Catalogue synced from Kentexa."); }
+        if (active) { setProducts(fresh); setCatalogueMessage(t("catalogueSynced")); }
       } catch {
         const cached = await readTillCatalogue(scopeKey).catch(() => []);
-        if (active) { setProducts(cached); setCatalogueMessage(cached.length ? "Offline catalogue · last saved on this till" : "No cached products for this till yet."); }
+        if (active) { setProducts(cached); setCatalogueMessage(cached.length ? t("offlineCatalogue") : t("noCachedProducts")); }
       }
     })();
     return () => { active = false; };
   }, [session?.activeContext.accountRoleId, session?.activeContext.contextVersion, scopeKey, posAccess]);
   const userRecord = session?.user || {};
-  const userName = typeof userRecord.name === "string" ? userRecord.name : typeof userRecord.fullName === "string" ? userRecord.fullName : typeof userRecord.firstName === "string" ? userRecord.firstName : "there";
+  const userName = typeof userRecord.name === "string" ? userRecord.name : typeof userRecord.fullName === "string" ? userRecord.fullName : typeof userRecord.firstName === "string" ? userRecord.firstName  : t("greetingFallback");
   const businessName = session?.activeContext.displayName || t("businessWorkspace");
   const navigate = (screen: "home" | "products" | "cart" | "shift" | "reports" | "more") => setActiveScreen(screen);
   const nativeView = activeScreen === "products" || activeScreen === "cart" || activeScreen === "shift" || activeScreen === "more";
@@ -191,7 +191,7 @@ export default function App() {
         <TouchableOpacity onPress={signIn} disabled={busy} style={styles.button}>{busy ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>{t("signIn")}</Text>}</TouchableOpacity>
         <View style={styles.createAccountBlock}>
           <Text style={styles.createAccountHint}>{t("newToKentexa")}</Text>
-          <TouchableOpacity accessibilityRole="link" onPress={() => Linking.openURL("https://kentexa.com").catch(() => setMessage("Unable to open Kentexa. Please visit kentexa.com in your browser."))} disabled={busy} style={styles.createAccountButton}>
+          <TouchableOpacity accessibilityRole="link" onPress={() => Linking.openURL("https://kentexa.com").catch(() => setMessage(t("unableOpenKentexa")))} disabled={busy} style={styles.createAccountButton}>
             <Text style={styles.createAccountText}>{t("createAccount")}</Text>
           </TouchableOpacity>
           <Text style={styles.createAccountNote}>{t("createAccountNote")}</Text>
