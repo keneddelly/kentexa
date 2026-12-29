@@ -91,7 +91,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const total = Math.max(0, subtotal - (validDiscount ? discountValue : 0));
   const payment = useMemo(() => calculatePayment(total, paymentParts), [total, paymentParts]);
   const captureProductPhoto = async () => {
-    if (!cameraPermission?.granted) { const result = await requestCameraPermission(); if (!result.granted) { setNotice(t("cameraPermissionNeeded")); return; } }
+    if (!cameraPermission?.granted) { const result = await requestCameraPermission(); if (!result.granted) { setNotice(t("cameraPermissionDenied")); return; } }
     setProductPhotoCameraOpen(true);
   };
   const takeAndUploadProductPhoto = async () => {
