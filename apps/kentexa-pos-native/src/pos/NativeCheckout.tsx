@@ -93,7 +93,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     const price = Number(newProduct.price);
     const stock = Number(newProduct.stock);
     const cost = newProduct.cost.trim() ? Number(newProduct.cost) : undefined;
-    if (!newProduct.name.trim() || !Number.isFinite(price) || price < 1 || !Number.isSafeInteger(stock) || stock < 0 || (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) || !/^https:\\/\\//i.test(newProduct.imageUrl.trim())) { setNotice(t("invalidNewProduct")); return; }
+    if (!newProduct.name.trim() || !Number.isFinite(price) || price < 1 || !Number.isSafeInteger(stock) || stock < 0 || (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) || !newProduct.imageUrl.trim().startsWith("https://")) { setNotice(t("invalidNewProduct")); return; }
     setProductSaveBusy(true);
     try {
       await nativeApi.post("/products", { name: newProduct.name.trim(), basePrice: price, stock, images: [newProduct.imageUrl.trim()], isAvailable: true, availableOnline: true, availableInStore: true, productType: "physical", ...(newProduct.cost.trim() ? { costPrice: cost } : {}), ...(newProduct.sku.trim() ? { sku: newProduct.sku.trim() } : {}), ...(newProduct.barcode.trim() ? { barcode: newProduct.barcode.trim() } : {}) });
