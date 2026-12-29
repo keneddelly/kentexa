@@ -60,6 +60,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const [countedCash, setCountedCash] = useState("");
   const [shiftBusy, setShiftBusy] = useState(false);
   const [shiftStatus, setShiftStatus] = useState(t("checkingShift"));
+  const [shiftStatusCode, setShiftStatusCode] = useState<"checking" | "open" | "none" | "error">("checking");
   const [debts, setDebts] = useState<Array<{key:string;name:string;phone?:string|null;owed:number;sales:Array<{id:number;receiptNumber?:string;balanceDue:number}>}>>([]);
   const [suppliers, setSuppliers] = useState<Array<{id:number;name:string;phone?:string|null;owed:number}>>([]);
   const [supplierId, setSupplierId] = useState<number|null>(null);
@@ -131,20 +132,21 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     let active = true;
     setShift(null);
     setShiftStatus(t("checkingShift"));
-    if (!cashierUserId || !cashierPinProof) { setShiftStatus(t("selectVerifyCashier")); return () => { active = false; }; }
+    setShiftStatusCode("checking");
+    if (!cashierUserId || !cashierPinProof) { setShiftStatus(t("selectVerifyCashier")); setShiftStatusCode("none"); return () => { active = false; }; }
     nativeApi.request<{shift?: {id: number; openingFloat: number; expected: number} | null}>("/sales/pos/today?cashierUserId=" + cashierUserId, { headers: { "x-pos-cashier-proof": cashierPinProof } })
-      .then((result) => { if (active) { setShift(result.shift || null); setShiftStatus(result.shift ? t("shiftOpen") : t("noOpenShift")); } })
-      .catch((error) => { if (active) setShiftStatus(error instanceof Error ? error.message : t("unableCheckShift")); });
+      .then((result) => { if (active) { setShift(result.shift || null); setShiftStatusCode(result.shift ? "open" : "none"); setShiftStatus(result.shift ? t("shiftOpen") : t("noOpenShift")); } })
+      .catch((error) => { if (active) { setShiftStatusCode("error"); setShiftStatus(error instanceof Error ? error.message : t("unableCheckShift")); } });
     return () => { active = false; };
   }, [cashierUserId, cashierPinProof, scopeKey]);
   useEffect(() => {
     // A role change must not abandon an open shift or proceed while shift
     // status is unknown. Only an explicit "no open shift" response unlocks.
     const locked = Boolean(cashierUserId && cashierPinProof &&
-      (shift !== null || shiftStatus !== t("noOpenShift")));
+      (shift !== null || shiftStatusCode !== "none"));
     onRoleSwitchLockChange?.(locked);
     return () => onRoleSwitchLockChange?.(false);
-  }, [cashierUserId, cashierPinProof, shift, shiftStatus, onRoleSwitchLockChange]);
+  }, [cashierUserId, cashierPinProof, shift, shiftStatusCode, onRoleSwitchLockChange]);
   useEffect(() => {
     let active = true;
     setPendingDebtPayment(null); setDebtCustomerKey(null); setDebtAmount("");
@@ -244,7 +246,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     setShiftBusy(true);
     try {
       const result = await nativeApi.post<{id: number; openingFloat: number; expected: number}>("/sales/pos/shifts/open", { openingFloat: amount, cashierUserId, cashierPinProof });
-      setShift(result); setShiftStatus(t("shiftOpened"));
+      setShift(result); setShiftStatusCode("open"); setShiftStatus(t("shiftOpened"));
     } catch (error) { setShiftStatus(error instanceof Error ? error.message : "Unable to open shift."); }
     finally { setShiftBusy(false); }
   };
@@ -255,7 +257,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     setShiftBusy(true);
     try {
       const result = await nativeApi.post<{expected: number; counted: number; difference: number}>("/sales/pos/shifts/close", { countedCash: amount, cashierUserId, cashierPinProof });
-      setShift(null); setShiftStatus(t("shiftClosed") + " " + t("expectedDrawer") + " TZS " + result.expected.toLocaleString("en-US") + "; " + t("change") + " TZS " + result.difference.toLocaleString("en-US") + ".");
+      setShift(null); setShiftStatusCode("none"); setShiftStatus(t("shiftClosed") + " " + t("expectedDrawer") + " TZS " + result.expected.toLocaleString("en-US") + "; " + t("change") + " TZS " + result.difference.toLocaleString("en-US") + ".");
       setCountedCash("");
     } catch (error) { setShiftStatus(error instanceof Error ? error.message : "Unable to close shift."); }
     finally { setShiftBusy(false); }
@@ -383,7 +385,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     <Text style={styles.heading}>{screen === "products" ? t("products") : screen === "cart" ? t("cart") + " (" + cart.reduce((sum, line) => sum + line.quantity, 0) + " " + t("items") + ")" : screen === "shift" ? t("shift") : t("more")}</Text>
     <Text style={styles.sub}>{screen === "products" ? t("catalogueSubtitle") : screen === "cart" ? t("checkoutSubtitle") : screen === "shift" ? t("shiftSubtitle") : t("businessSettings")}</Text>
     <Text style={styles.meta}>{locationStatus}</Text>
-    {(screen === "cart" || screen === "shift") && <View style={styles.panel}><Text style={styles.name}>{t("cashierOnDuty")}</Text><Text style={styles.meta}>{cashierStatus}</Text>{!cashierPinProof && cashiers.map((item) => <TouchableOpacity key={item.userId} disabled={busy || !!pendingSale || ((!item.salt || !item.pinHash) && Number(item.userId) !== Number(currentUserId))} style={styles.line} onPress={() => { setSelectedCashier(item); setCashierPin(""); }}><Text style={styles.name}>{item.name}{item.owner ? " · " + t("owner") : ""}</Text><Text style={styles.meta}>{item.hasPin ? t("pinSet") : t("pinNotSet")}</Text></TouchableOpacity>)}{selectedCashier && <><Text style={styles.meta}>{t("pinFor")} {selectedCashier.name}</Text><TextInput style={styles.input} value={cashierPin} onChangeText={(value) => setCashierPin(value.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" secureTextEntry maxLength={4} placeholder={t("cashierPin")}/><TouchableOpacity style={styles.addPayment} disabled={busy || cashierPin.length !== 4} onPress={verifyCashierPin}><Text style={styles.addPaymentText}>{t("verifyCashier")}</Text></TouchableOpacity></>}{cashierPinProof && <TouchableOpacity disabled={shiftBusy || shift !== null || shiftStatus !== t("noOpenShift")} onPress={() => { if (shiftBusy || shift !== null || shiftStatus !== t("noOpenShift")) return; setCashierUserId(null); setCashierPinProof(null); setCashierStatus(t("chooseCashier")); }}><Text style={styles.removeText}>{t("changeCashier")}</Text></TouchableOpacity>}{cashierPinProof && shift !== null && <Text style={styles.meta}>{t("closeShiftBeforeChangingCashier")}</Text>}{cashierPinProof && shift === null && shiftStatus !== t("noOpenShift") && <Text style={styles.meta}>{t("cashierChangesLocked")}</Text>}</View>}
+    {(screen === "cart" || screen === "shift") && <View style={styles.panel}><Text style={styles.name}>{t("cashierOnDuty")}</Text><Text style={styles.meta}>{cashierStatus}</Text>{!cashierPinProof && cashiers.map((item) => <TouchableOpacity key={item.userId} disabled={busy || !!pendingSale || ((!item.salt || !item.pinHash) && Number(item.userId) !== Number(currentUserId))} style={styles.line} onPress={() => { setSelectedCashier(item); setCashierPin(""); }}><Text style={styles.name}>{item.name}{item.owner ? " · " + t("owner") : ""}</Text><Text style={styles.meta}>{item.hasPin ? t("pinSet") : t("pinNotSet")}</Text></TouchableOpacity>)}{selectedCashier && <><Text style={styles.meta}>{t("pinFor")} {selectedCashier.name}</Text><TextInput style={styles.input} value={cashierPin} onChangeText={(value) => setCashierPin(value.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" secureTextEntry maxLength={4} placeholder={t("cashierPin")}/><TouchableOpacity style={styles.addPayment} disabled={busy || cashierPin.length !== 4} onPress={verifyCashierPin}><Text style={styles.addPaymentText}>{t("verifyCashier")}</Text></TouchableOpacity></>}{cashierPinProof && <TouchableOpacity disabled={shiftBusy || shift !== null || shiftStatusCode !== "none"} onPress={() => { if (shiftBusy || shift !== null || shiftStatus !== t("noOpenShift")) return; setCashierUserId(null); setCashierPinProof(null); setShiftStatusCode("none"); setCashierStatus(t("chooseCashier")); }}><Text style={styles.removeText}>{t("changeCashier")}</Text></TouchableOpacity>}{cashierPinProof && shift !== null && <Text style={styles.meta}>{t("closeShiftBeforeChangingCashier")}</Text>}{cashierPinProof && shift === null && shiftStatus !== t("noOpenShift") && <Text style={styles.meta}>{t("cashierChangesLocked")}</Text>}</View>}
     {screen === "shift" && <View style={styles.panel}>
       <Text style={styles.name}>{t("cashierShift")}</Text>
       <Text style={styles.meta}>{shiftStatus}</Text>
