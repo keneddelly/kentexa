@@ -168,7 +168,7 @@ export default function App() {
     return () => { active = false; };
   }, [session?.activeContext.accountRoleId, session?.activeContext.contextVersion, scopeKey, posAccess]);
   const userRecord = session?.user || {};
-  const userName = typeof userRecord.name === "string" ? userRecord.name : typeof userRecord.fullName === "string" ? userRecord.fullName : typeof userRecord.firstName === "string" ? userRecord.firstName  : t("greetingFallback");
+  const userName = (typeof userRecord.name === "string" && userRecord.name.trim()) ? userRecord.name.trim() : (typeof userRecord.fullName === "string" && userRecord.fullName.trim()) ? userRecord.fullName.trim() : (typeof userRecord.firstName === "string" && userRecord.firstName.trim()) ? userRecord.firstName.trim() : "";
   const businessName = session?.activeContext.displayName || t("businessWorkspace");
   const navigate = (screen: "home" | "products" | "cart" | "shift" | "reports" | "more") => setActiveScreen(screen);
   const nativeView = activeScreen === "products" || activeScreen === "cart" || activeScreen === "shift" || activeScreen === "more";
