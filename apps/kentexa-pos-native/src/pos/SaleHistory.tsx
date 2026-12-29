@@ -10,22 +10,22 @@ type Sale = {
   paymentMethod?: string; isCod?: boolean; creditSale?: boolean; payments?: Array<{method?: string; amount?: number; kind?: string}>;
 };
 const money = (value: unknown) => Number(value || 0).toLocaleString("en-US");
-const dateLabel = (value?: string) => value ? new Date(value).toLocaleString() : "Date unavailable";
+const dateLabel = (value?: string) => value ? new Date(value).toLocaleString() : t("dateUnavailable");
 
 export function SaleHistory({ language, currentUserId, cashierUserId, cashierPinProof }: { language: PosLanguage; currentUserId: number; cashierUserId: number | null; cashierPinProof: string | null }) {
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
   const [sales, setSales] = useState<Sale[]>([]);
   const [selected, setSelected] = useState<Sale | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("Load recent POS transactions.");
+  const [message, setMessage] = useState(t("loadRecentSales"));
   const [collectMethod, setCollectMethod] = useState("cash");
   const load = useCallback(async () => {
-    setBusy(true); setMessage("Loading sales history…");
+    setBusy(true); setMessage(t("loadingSales"));
     try {
       const rows = await nativeApi.get<Sale[]>("/sales?channel=local_pos&limit=50");
       setSales(Array.isArray(rows) ? rows : []);
-      setMessage(Array.isArray(rows) && rows.length ? "Latest 50 POS transactions." : "No POS sales found.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to load sales history."); }
+      setMessage(Array.isArray(rows) && rows.length ? t("latest50Sales") : t("noPosSales"));
+    } catch (error) { setMessage(error instanceof Error ? error.message : t("loadSalesFailed")); }
     finally { setBusy(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -34,19 +34,19 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
     try {
       const detail = await nativeApi.get<Sale>("/sales/" + sale.id);
       setSelected(detail);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to load receipt details."); }
+    } catch (error) { setMessage(error instanceof Error ? error.message : t("receiptLoadFailed")); }
     finally { setBusy(false); }
   };
   const collectBalance = async () => {
     if (!selected || Number(selected.balanceDue || 0) <= 0 || busy) return;
     setBusy(true);
     try {
-      if (cashierUserId !== null && cashierUserId !== currentUserId && !/^[a-f0-9]{64}$/i.test(cashierPinProof || "")) { setMessage("Verify the on-duty cashier before collecting this balance."); setBusy(false); return; }
+      if (cashierUserId !== null && cashierUserId !== currentUserId && !/^[a-f0-9]{64}$/i.test(cashierPinProof || "")) { setMessage(t("verifyCashierFirst")); setBusy(false); return; }
       const payload = { paymentMethod: collectMethod, ...(cashierUserId !== null && cashierUserId !== currentUserId ? { cashierUserId, cashierPinProof } : {}) };
       const updated = await nativeApi.post<Sale>("/sales/" + selected.id + "/collect-cod-balance", payload);
       setSelected(updated);
       await load();
-      setMessage("Outstanding balance recorded successfully.");
+      setMessage(t("balanceRecorded"));
     } catch (error) {
       // The server may have committed the collection while the response was lost.
       // Re-read the authoritative sale before telling the cashier to retry.
@@ -61,13 +61,13 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
       } catch {
         // Keep the original request error; the server state could not be verified.
       }
-      setMessage(error instanceof Error ? error.message : "Unable to verify balance payment. Refresh the receipt before retrying.");
+      setMessage(error instanceof Error ? error.message : t("balanceVerifyFailed"));
     }
     finally { setBusy(false); }
   };
   const recentTotal = sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
-    <View style={styles.header}><Text style={styles.heading}>{selected ? t("salesHistory") : t("reportsTitle")}</Text><TouchableOpacity disabled={busy} onPress={() => selected ? setSelected(null) : load()}><Text style={styles.action}>{selected ? "Back" : t("retry")}</Text></TouchableOpacity></View>
+    <View style={styles.header}><Text style={styles.heading}>{selected ? t("salesHistory") : t("reportsTitle")}</Text><TouchableOpacity disabled={busy} onPress={() => selected ? setSelected(null) : load()}><Text style={styles.action}>{selected ? t("back") : t("retry")}</Text></TouchableOpacity></View>
     <Text style={styles.meta}>{message}</Text>
     {!selected ? <View style={styles.reportCard}>
       <Text style={styles.reportEyebrow}>{t("latestTransactions")}</Text>
@@ -81,15 +81,15 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
     </View> : null}
     {selected ? <>
       <View style={styles.card}>
-        <Text style={styles.receipt}>{selected.receiptNumber || "Receipt #" + selected.id}</Text>
+        <Text style={styles.receipt}>{selected.receiptNumber || t("receiptNumberPrefix") + selected.id}</Text>
         <Text style={styles.meta}>{dateLabel(selected.createdAt)}</Text>
-        <Text style={styles.meta}>Customer: {selected.customerName || "Walk-in customer"}</Text>
-        <Text style={styles.meta}>Status: {selected.status || "—"} · Sale type: {selected.isCod ? "Cash on delivery" : selected.creditSale ? "Credit sale" : "Paid sale"}</Text>
-        {(selected.items || []).map((item, index) => <View key={index} style={styles.line}><View style={{flex:1}}><Text style={styles.name}>{item.productName || "Item"}</Text><Text style={styles.meta}>{item.quantity || 0} × TZS {money(item.unitPrice)}</Text></View><Text style={styles.name}>TZS {money(item.lineTotal)}</Text></View>)}
+        <Text style={styles.meta}>Customer: {selected.customerName || t("walkInCustomer")}</Text>
+        <Text style={styles.meta}>Status: {selected.status || "—"} · Sale type: {selected.isCod ? t("cod") : selected.creditSale ? t("creditSale") : t("paidSale")}</Text>
+        {(selected.items || []).map((item, index) => <View key={index} style={styles.line}><View style={{flex:1}}><Text style={styles.name}>{item.productName || t("item")}</Text><Text style={styles.meta}>{item.quantity || 0} × TZS {money(item.unitPrice)}</Text></View><Text style={styles.name}>TZS {money(item.lineTotal)}</Text></View>)}
         <Text style={styles.meta}>Subtotal: TZS {money(selected.subtotal)} · Discount: TZS {money(selected.discountAmount)}</Text>
         <View style={styles.totalLine}><Text style={styles.name}>Total</Text><Text style={styles.total}>TZS {money(selected.total)}</Text></View>
         <Text style={styles.meta}>Paid: TZS {money(selected.amountPaid)} · Balance: TZS {money(selected.balanceDue)} · Change: TZS {money(selected.changeDue)}</Text>
-        <Text style={styles.meta}>Payment: {(selected.payments || []).map(p => (p.kind === "balance_collection" ? "Balance collected · " : "") + (p.method || "—") + " TZS " + money(p.amount)).join(" · ") || selected.paymentMethod || "—"}</Text>
+        <Text style={styles.meta}>Payment: {(selected.payments || []).map(p => (p.kind === "balance_collection" ? t("balanceCollected") + " " : "") + (p.method || "—") + " TZS " + money(p.amount)).join(" · ") || selected.paymentMethod || "—"}</Text>
         {selected.status === "completed" && Number(selected.balanceDue || 0) > 0 && <>
           <Text style={styles.meta}>Record collection of outstanding balance</Text>
           <View style={styles.methods}>{["cash","mpesa","airtel_money","tigo_pesa","halopesa","bank"].map(method => <TouchableOpacity key={method} disabled={busy} onPress={() => setCollectMethod(method)} style={[styles.method, collectMethod === method && styles.methodActive]}><Text style={[styles.methodText, collectMethod === method && styles.methodTextActive]}>{method.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
@@ -97,9 +97,9 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
         </>}
       </View>
     </> : sales.map((sale) => <TouchableOpacity key={sale.id} style={styles.card} disabled={busy} onPress={() => openSale(sale)}>
-      <View style={styles.header}><Text style={styles.receipt}>{sale.receiptNumber || "Receipt #" + sale.id}</Text><Text style={styles.name}>TZS {money(sale.total)}</Text></View>
+      <View style={styles.header}><Text style={styles.receipt}>{sale.receiptNumber || t("receiptNumberPrefix") + sale.id}</Text><Text style={styles.name}>TZS {money(sale.total)}</Text></View>
       <Text style={styles.meta}>{dateLabel(sale.createdAt)} · {sale.status || "—"}</Text>
-      <Text style={styles.meta}>{sale.customerName || "Walk-in customer"} · {sale.items?.length || 0} item line(s)</Text>
+      <Text style={styles.meta}>{sale.customerName || t("walkInCustomer")} · {sale.items?.length || 0} item line(s)</Text>
     </TouchableOpacity>)}
   </ScrollView>;
 }
