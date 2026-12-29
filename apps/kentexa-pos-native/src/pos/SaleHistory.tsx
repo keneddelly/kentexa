@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
 import { translate, type PosLanguage } from "../i18n/posTranslations";
+import { printPosReceipt, sharePosReceipt } from "./receipt";
 
 type SaleItem = { productName?: string; quantity?: number; unitPrice?: number; lineTotal?: number };
 type Sale = {
@@ -12,7 +13,7 @@ type Sale = {
 const money = (value: unknown) => Number(value || 0).toLocaleString("en-US");
 const dateLabel = (value?: string, fallback = "Date unavailable") => value ? new Date(value).toLocaleString() : fallback;
 
-export function SaleHistory({ language, currentUserId, cashierUserId, cashierPinProof }: { language: PosLanguage; currentUserId: number; cashierUserId: number | null; cashierPinProof: string | null }) {
+export function SaleHistory({ language, currentUserId, cashierUserId, cashierPinProof, businessName }: { language: PosLanguage; currentUserId: number; cashierUserId: number | null; cashierPinProof: string | null; businessName: string }) {
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
   const paymentMethodLabel = (value?: string) => ({ cash: t("cashMethod"), mpesa: t("mpesaMethod"), airtel_money: t("airtelMoneyMethod"), tigo_pesa: t("tigoPesaMethod"), halopesa: t("halopesaMethod"), bank: t("bankMethod") }[value || ""] || (value || "—").replace(/_/g, " "));
   const saleStatusLabel = (value?: string) => ({ completed: t("statusCompleted"), pending: t("statusPending"), failed: t("statusFailed"), rejected: t("statusFailed"), cancelled: t("statusCancelled"), refunded: t("statusRefunded") }[(value || "").toLowerCase()] || value || "—");
@@ -92,6 +93,7 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
         <View style={styles.totalLine}><Text style={styles.name}>{t("total")}</Text><Text style={styles.total}>TZS {money(selected.total)}</Text></View>
         <Text style={styles.meta}>{t("paidLabel")}: TZS {money(selected.amountPaid)} · {t("balanceLabel")}: TZS {money(selected.balanceDue)} · {t("changeLabel")}: TZS {money(selected.changeDue)}</Text>
         <Text style={styles.meta}>{t("paymentLabel")} {(selected.payments || []).map(p => (p.kind === "balance_collection" ? t("balanceCollected") + " " : "") + paymentMethodLabel(p.method) + " TZS " + money(p.amount)).join(" · ") || paymentMethodLabel(selected.paymentMethod)}</Text>
+        <View style={styles.receiptActions}><TouchableOpacity disabled={busy} style={styles.receiptAction} onPress={() => { void printPosReceipt(selected, businessName, language).catch(error => setMessage(error instanceof Error ? error.message : t("receiptLoadFailed"))); }}><Text style={styles.receiptActionText}>{t("printReceipt")}</Text></TouchableOpacity><TouchableOpacity disabled={busy} style={styles.receiptAction} onPress={() => { void sharePosReceipt(selected, businessName, language).catch(error => setMessage(error instanceof Error ? error.message : t("receiptLoadFailed"))); }}><Text style={styles.receiptActionText}>{t("shareReceipt")}</Text></TouchableOpacity></View>
         {selected.status === "completed" && Number(selected.balanceDue || 0) > 0 && <>
           <Text style={styles.meta}>{t("collectOutstandingBalance")}</Text>
           <View style={styles.methods}>{["cash","mpesa","airtel_money","tigo_pesa","halopesa","bank"].map(method => <TouchableOpacity key={method} disabled={busy} onPress={() => setCollectMethod(method)} style={[styles.method, collectMethod === method && styles.methodActive]}><Text style={[styles.methodText, collectMethod === method && styles.methodTextActive]}>{paymentMethodLabel(method)}</Text></TouchableOpacity>)}</View>
@@ -120,6 +122,7 @@ const styles = StyleSheet.create({
   meta:{color:"#8290a3",fontSize:12,marginTop:5},card:{backgroundColor:"#fff",borderWidth:1,borderColor:"#dce3ec",borderRadius:12,padding:14,marginTop:10},
   receipt:{color:"#1769e0",fontSize:15,fontWeight:"800"},name:{color:"#111827",fontSize:13,fontWeight:"600"},
   methods:{flexDirection:"row",flexWrap:"wrap",gap:6,marginTop:8},method:{padding:8,borderWidth:1,borderColor:"#dce3ec",borderRadius:8},methodActive:{backgroundColor:"#1769e0",borderColor:"#1769e0"},methodText:{color:"#526174",fontSize:11},methodTextActive:{color:"#fff"},collect:{backgroundColor:"#1769e0",borderRadius:9,minHeight:44,alignItems:"center",justifyContent:"center",marginTop:10},collectText:{color:"#fff",fontWeight:"700"},
+  receiptActions:{flexDirection:"row",gap:8,marginTop:14},receiptAction:{flex:1,minHeight:44,borderRadius:9,backgroundColor:"#1769e0",alignItems:"center",justifyContent:"center"},receiptActionText:{color:"#fff",fontSize:13,fontWeight:"800"},
   line:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:10,paddingVertical:9,borderBottomWidth:1,borderColor:"#eef1f5"},
   totalLine:{flexDirection:"row",justifyContent:"space-between",marginTop:14},total:{fontSize:18,fontWeight:"900",color:"#111827"}
 });
