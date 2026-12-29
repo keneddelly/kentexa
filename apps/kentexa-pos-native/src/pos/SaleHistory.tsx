@@ -10,7 +10,7 @@ type Sale = {
   paymentMethod?: string; isCod?: boolean; creditSale?: boolean; payments?: Array<{method?: string; amount?: number; kind?: string}>;
 };
 const money = (value: unknown) => Number(value || 0).toLocaleString("en-US");
-const dateLabel = (value?: string) => value ? new Date(value).toLocaleString() : t("dateUnavailable");
+const dateLabel = (value?: string) => value ? new Date(value).toLocaleString() : "Date unavailable";
 
 export function SaleHistory({ language, currentUserId, cashierUserId, cashierPinProof }: { language: PosLanguage; currentUserId: number; cashierUserId: number | null; cashierPinProof: string | null }) {
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
@@ -27,7 +27,7 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
       setMessage(Array.isArray(rows) && rows.length ? t("latest50Sales") : t("noPosSales"));
     } catch (error) { setMessage(error instanceof Error ? error.message : t("loadSalesFailed")); }
     finally { setBusy(false); }
-  }, []);
+  }, [language]);
   useEffect(() => { void load(); }, [load]);
   const openSale = async (sale: Sale) => {
     setBusy(true);
@@ -82,7 +82,7 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
     {selected ? <>
       <View style={styles.card}>
         <Text style={styles.receipt}>{selected.receiptNumber || t("receiptNumberPrefix") + selected.id}</Text>
-        <Text style={styles.meta}>{dateLabel(selected.createdAt)}</Text>
+        <Text style={styles.meta}>{selected.createdAt ? dateLabel(selected.createdAt) : t("dateUnavailable")}</Text>
         <Text style={styles.meta}>Customer: {selected.customerName || t("walkInCustomer")}</Text>
         <Text style={styles.meta}>Status: {selected.status || "—"} · Sale type: {selected.isCod ? t("cod") : selected.creditSale ? t("creditSale") : t("paidSale")}</Text>
         {(selected.items || []).map((item, index) => <View key={index} style={styles.line}><View style={{flex:1}}><Text style={styles.name}>{item.productName || t("item")}</Text><Text style={styles.meta}>{item.quantity || 0} × TZS {money(item.unitPrice)}</Text></View><Text style={styles.name}>TZS {money(item.lineTotal)}</Text></View>)}
@@ -98,7 +98,7 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
       </View>
     </> : sales.map((sale) => <TouchableOpacity key={sale.id} style={styles.card} disabled={busy} onPress={() => openSale(sale)}>
       <View style={styles.header}><Text style={styles.receipt}>{sale.receiptNumber || t("receiptNumberPrefix") + sale.id}</Text><Text style={styles.name}>TZS {money(sale.total)}</Text></View>
-      <Text style={styles.meta}>{dateLabel(sale.createdAt)} · {sale.status || "—"}</Text>
+      <Text style={styles.meta}>{sale.createdAt ? dateLabel(sale.createdAt) : t("dateUnavailable")} · {sale.status || "—"}</Text>
       <Text style={styles.meta}>{sale.customerName || t("walkInCustomer")} · {sale.items?.length || 0} item line(s)</Text>
     </TouchableOpacity>)}
   </ScrollView>;
