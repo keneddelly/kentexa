@@ -280,3 +280,22 @@ test("offline queue decoder permits partial payment only for credit or COD sales
   assert.equal(decodeQueuedSaleRow(row({ ...base.body, isCod: true })).damaged, false);
   assert.equal(decodeQueuedSaleRow(row(base.body)).damaged, true);
 });
+
+
+test("all native POS tender methods survive checkout payload construction", () => {
+  const methods = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"] as const;
+  for (const method of methods) {
+    const payload = buildSalePayload({ clientSaleId: id, cart, payments: [{ method, amount: 2000 }] });
+    assert.deepEqual(payload.payments, [{ method, amount: 2000 }]);
+    assert.equal(payload.paymentMethod, method);
+    assert.equal(payload.amountPaid, 2000);
+  }
+});
+
+test("split native tender preserves cash, M-Pesa, Airtel, Tigo, HaloPesa and bank separately", () => {
+  const methods = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"] as const;
+  const payments = methods.map((method) => ({ method, amount: 1000 }));
+  const payload = buildSalePayload({ clientSaleId: id, cart, payments });
+  assert.deepEqual(payload.payments, payments);
+  assert.equal(payload.amountPaid, 6000);
+});
