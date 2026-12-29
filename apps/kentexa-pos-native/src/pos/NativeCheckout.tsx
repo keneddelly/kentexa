@@ -445,6 +445,8 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       {!suppliers.length && <Text style={styles.meta}>{t("noSupplierBalances")}</Text>}
     </View>}
     {screen === "products" && <>
+    <View style={styles.catalogueActions}><Text style={styles.sectionLabel}>{t("findProducts")}</Text><TouchableOpacity style={styles.addProductButton} onPress={() => { setAddProductOpen((value) => !value); setNotice(""); }}><Text style={styles.addProductButtonText}>{addProductOpen ? t("cancel") : "＋ " + t("addProduct")}</Text></TouchableOpacity></View>
+    {addProductOpen ? <View style={styles.panel}><Text style={styles.name}>{t("newProduct")}</Text><TextInput style={styles.input} value={newProduct.name} onChangeText={(value) => setNewProduct((old) => ({ ...old, name: value }))} placeholder={t("productName")} /><TextInput style={styles.input} value={newProduct.price} onChangeText={(value) => setNewProduct((old) => ({ ...old, price: value }))} keyboardType="decimal-pad" placeholder={t("sellingPrice")} /><TextInput style={styles.input} value={newProduct.cost} onChangeText={(value) => setNewProduct((old) => ({ ...old, cost: value }))} keyboardType="decimal-pad" placeholder={t("costPriceOptional")} /><TextInput style={styles.input} value={newProduct.stock} onChangeText={(value) => setNewProduct((old) => ({ ...old, stock: value }))} keyboardType="number-pad" placeholder={t("openingStock")} /><TextInput style={styles.input} value={newProduct.sku} onChangeText={(value) => setNewProduct((old) => ({ ...old, sku: value }))} placeholder={t("skuOptional")} autoCapitalize="characters" /><TextInput style={styles.input} value={newProduct.barcode} onChangeText={(value) => setNewProduct((old) => ({ ...old, barcode: value }))} placeholder={t("barcodeOptional")} /><TextInput style={styles.input} value={newProduct.imageUrl} onChangeText={(value) => setNewProduct((old) => ({ ...old, imageUrl: value }))} autoCapitalize="none" keyboardType="url" placeholder={t("httpsImageUrl")} /><Text style={styles.meta}>{t("imageUrlRequired")}</Text><TouchableOpacity style={[styles.submit, productSaveBusy && styles.disabled]} disabled={productSaveBusy} onPress={saveNewProduct}><Text style={styles.submitText}>{productSaveBusy ? t("processing") : t("saveProduct")}</Text></TouchableOpacity></View> : null}
     <View style={styles.searchRow}>
       <TextInput style={[styles.input, styles.searchInput]} value={productQuery} onChangeText={setProductQuery} placeholder={t("searchProducts")} autoCapitalize="none" />
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("scanBarcode")} style={styles.scanButton} onPress={openBarcodeScanner}>
@@ -472,13 +474,14 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       </TouchableOpacity>)}
     </ScrollView>
     <View style={styles.productGrid}>
-    {visibleProducts.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
+    {visibleProducts.map((p) => <TouchableOpacity key={p.id} style={[styles.product, { width: productCardWidth }]} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
       {p.image ? <Image source={{uri:p.image}} style={styles.productImage} resizeMode="cover" /> : <View style={styles.productImageFallback}><Text style={styles.productImageFallbackText}>K</Text></View>}
       <Text style={styles.name} numberOfLines={2}>{p.name}</Text>
       <Text style={styles.meta}>{t("stock")}: {p.stock} · {p.sku || t("noSku")}</Text>
       <View style={styles.productFooter}><Text style={styles.price}>TZS {p.price.toLocaleString("en-US")}</Text><View style={styles.addIcon}><Text style={styles.addIconText}>＋</Text></View></View>
     </TouchableOpacity>)}
     </View>
+    {normalizedQuery && visibleProducts.length === 0 ? <View style={styles.noResults}><Text style={styles.noResultsTitle}>{t("noMatchingProducts")}</Text><Text style={styles.meta}>{t("tryAnotherSearch")}</Text></View> : null}
     </>}
     {screen === "cart" && <>
     {failedQueueCount > 0 && <View style={styles.panel}><Text style={styles.heading}>{t("rejectedSales")}</Text><Text style={styles.meta}>{t("rejectedSalesBody")}</Text>{failedQueuedSales.map((sale) => <View key={sale.clientSaleId} style={styles.failedSale}><Text style={styles.name}>{t("saleLabel")} {sale.clientSaleId}</Text><Text style={styles.error}>{sale.error || t("serverRejectedSale")}</Text><Text style={styles.meta}>{t("savedLabel")} {new Date(sale.createdAt).toLocaleString()}</Text></View>)}</View>}
@@ -504,7 +507,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
     </View>
     </>}
-  </ScrollView>;
+  </ScrollView>{screen === "products" && cart.length > 0 ? <TouchableOpacity accessibilityRole="button" style={styles.cartDock} onPress={onNavigateToCart}><View><Text style={styles.cartDockTitle}>{t("viewCart")} · {cart.reduce((sum, line) => sum + line.quantity, 0)} {t("items")}</Text><Text style={styles.cartDockMeta}>{t("total")} TZS {subtotal.toLocaleString("en-US")}</Text></View><Text style={styles.cartDockAction}>›</Text></TouchableOpacity> : null}</View>;
 }
 
 const styles = StyleSheet.create({ wrap: { flex: 1 }, scroller: { flex: 1 }, content: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 }, resultCount: { color: "#667085", fontSize: 12, fontWeight: "700", marginTop: 10 }, searchEmpty: { minHeight: 130, alignItems: "center", justifyContent: "center", padding: 20, marginTop: 12, backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: "#e6ebf2" }, searchEmptyTitle: { color: "#182230", fontSize: 16, fontWeight: "800", textAlign: "center" }, searchEmptyText: { color: "#667085", fontSize: 13, textAlign: "center", marginTop: 6 }, noResults: { padding: 20, alignItems: "center" }, noResultsTitle: { color: "#182230", fontSize: 15, fontWeight: "800" }, cartDock: { minHeight: 62, marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 16, borderRadius: 14, backgroundColor: "#1769e0", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, cartDockTitle: { color: "#fff", fontSize: 14, fontWeight: "900" }, cartDockMeta: { color: "#e7f0ff", fontSize: 12, marginTop: 3 }, cartDockAction: { color: "#fff", fontSize: 28, fontWeight: "700" }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
