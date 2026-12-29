@@ -10,10 +10,12 @@ type Sale = {
   paymentMethod?: string; isCod?: boolean; creditSale?: boolean; payments?: Array<{method?: string; amount?: number; kind?: string}>;
 };
 const money = (value: unknown) => Number(value || 0).toLocaleString("en-US");
-const dateLabel = (value?: string) => value ? new Date(value).toLocaleString() : "Date unavailable";
+const dateLabel = (value?: string, fallback = "Date unavailable") => value ? new Date(value).toLocaleString() : fallback;
 
 export function SaleHistory({ language, currentUserId, cashierUserId, cashierPinProof }: { language: PosLanguage; currentUserId: number; cashierUserId: number | null; cashierPinProof: string | null }) {
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
+  const paymentMethodLabel = (value?: string) => ({ cash: t("cashMethod"), mpesa: t("mpesaMethod"), airtel_money: t("airtelMoneyMethod"), tigo_pesa: t("tigoPesaMethod"), halopesa: t("halopesaMethod"), bank: t("bankMethod") }[value || ""] || (value || "—").replace(/_/g, " "));
+  const saleStatusLabel = (value?: string) => ({ completed: t("statusCompleted"), pending: t("statusPending"), failed: t("statusFailed"), rejected: t("statusFailed"), cancelled: t("statusCancelled"), refunded: t("statusRefunded") }[(value || "").toLowerCase()] || value || "—");
   const [sales, setSales] = useState<Sale[]>([]);
   const [selected, setSelected] = useState<Sale | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,23 +84,23 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
     {selected ? <>
       <View style={styles.card}>
         <Text style={styles.receipt}>{selected.receiptNumber || t("receiptNumberPrefix") + selected.id}</Text>
-        <Text style={styles.meta}>{selected.createdAt ? dateLabel(selected.createdAt) : t("dateUnavailable")}</Text>
+        <Text style={styles.meta}>{selected.createdAt ? dateLabel(selected.createdAt, t("dateUnavailable")) : t("dateUnavailable")}</Text>
         <Text style={styles.meta}>{t("customerLabel")} {selected.customerName || t("walkInCustomer")}</Text>
-        <Text style={styles.meta}>{t("statusLabel")} {selected.status || "—"} · {t("saleTypeLabel")} {selected.isCod ? t("cod") : selected.creditSale ? t("creditSale") : t("paidSale")}</Text>
+        <Text style={styles.meta}>{t("statusLabel")} {saleStatusLabel(selected.status)} · {t("saleTypeLabel")} {selected.isCod ? t("cod") : selected.creditSale ? t("creditSale") : t("paidSale")}</Text>
         {(selected.items || []).map((item, index) => <View key={index} style={styles.line}><View style={{flex:1}}><Text style={styles.name}>{item.productName || t("item")}</Text><Text style={styles.meta}>{item.quantity || 0} × TZS {money(item.unitPrice)}</Text></View><Text style={styles.name}>TZS {money(item.lineTotal)}</Text></View>)}
         <Text style={styles.meta}>{t("subtotalLabel")}: TZS {money(selected.subtotal)} · {t("discountLabel")}: TZS {money(selected.discountAmount)}</Text>
         <View style={styles.totalLine}><Text style={styles.name}>{t("total")}</Text><Text style={styles.total}>TZS {money(selected.total)}</Text></View>
         <Text style={styles.meta}>{t("paidLabel")}: TZS {money(selected.amountPaid)} · {t("balanceLabel")}: TZS {money(selected.balanceDue)} · {t("changeLabel")}: TZS {money(selected.changeDue)}</Text>
-        <Text style={styles.meta}>{t("paymentLabel")} {(selected.payments || []).map(p => (p.kind === "balance_collection" ? t("balanceCollected") + " " : "") + (p.method || "—") + " TZS " + money(p.amount)).join(" · ") || selected.paymentMethod || "—"}</Text>
+        <Text style={styles.meta}>{t("paymentLabel")} {(selected.payments || []).map(p => (p.kind === "balance_collection" ? t("balanceCollected") + " " : "") + paymentMethodLabel(p.method) + " TZS " + money(p.amount)).join(" · ") || paymentMethodLabel(selected.paymentMethod)}</Text>
         {selected.status === "completed" && Number(selected.balanceDue || 0) > 0 && <>
           <Text style={styles.meta}>{t("collectOutstandingBalance")}</Text>
-          <View style={styles.methods}>{["cash","mpesa","airtel_money","tigo_pesa","halopesa","bank"].map(method => <TouchableOpacity key={method} disabled={busy} onPress={() => setCollectMethod(method)} style={[styles.method, collectMethod === method && styles.methodActive]}><Text style={[styles.methodText, collectMethod === method && styles.methodTextActive]}>{method.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
+          <View style={styles.methods}>{["cash","mpesa","airtel_money","tigo_pesa","halopesa","bank"].map(method => <TouchableOpacity key={method} disabled={busy} onPress={() => setCollectMethod(method)} style={[styles.method, collectMethod === method && styles.methodActive]}><Text style={[styles.methodText, collectMethod === method && styles.methodTextActive]}>{paymentMethodLabel(method)}</Text></TouchableOpacity>)}</View>
           <TouchableOpacity disabled={busy} onPress={collectBalance} style={styles.collect}><Text style={styles.collectText}>{busy ? t("processing") : t("recordPayment")}</Text></TouchableOpacity>
         </>}
       </View>
     </> : sales.map((sale) => <TouchableOpacity key={sale.id} style={styles.card} disabled={busy} onPress={() => openSale(sale)}>
       <View style={styles.header}><Text style={styles.receipt}>{sale.receiptNumber || t("receiptNumberPrefix") + sale.id}</Text><Text style={styles.name}>TZS {money(sale.total)}</Text></View>
-      <Text style={styles.meta}>{sale.createdAt ? dateLabel(sale.createdAt) : t("dateUnavailable")} · {sale.status || "—"}</Text>
+      <Text style={styles.meta}>{sale.createdAt ? dateLabel(sale.createdAt, t("dateUnavailable")) : t("dateUnavailable")} · {saleStatusLabel(sale.status)}</Text>
       <Text style={styles.meta}>{sale.customerName || t("walkInCustomer")} · {sale.items?.length || 0} {t("itemLines")}</Text>
     </TouchableOpacity>)}
   </ScrollView>;
