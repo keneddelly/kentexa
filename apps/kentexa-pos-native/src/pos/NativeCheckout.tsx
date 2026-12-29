@@ -495,14 +495,14 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
         <Text style={[styles.categoryText, selectedCategory === category && styles.categoryTextActive]}>{category === "All" ? t("all") : category}</Text>
       </TouchableOpacity>)}
     </ScrollView>
-    <View style={styles.productGrid}>
+    {normalizedQuery ? <View style={styles.productGrid}>
     {visibleProducts.map((p) => <TouchableOpacity key={p.id} style={[styles.product, { width: productCardWidth }]} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
       {p.image ? <Image source={{uri:p.image}} style={styles.productImage} resizeMode="cover" /> : <View style={styles.productImageFallback}><Text style={styles.productImageFallbackText}>K</Text></View>}
       <Text style={styles.name} numberOfLines={2}>{p.name}</Text>
       <Text style={styles.meta}>{t("stock")}: {p.stock} · {p.sku || t("noSku")}</Text>
       <View style={styles.productFooter}><Text style={styles.price}>TZS {p.price.toLocaleString("en-US")}</Text><View style={styles.addIcon}><Text style={styles.addIconText}>＋</Text></View></View>
     </TouchableOpacity>)}
-    </View>
+    </View> : null}
     {normalizedQuery && visibleProducts.length === 0 ? <View style={styles.noResults}><Text style={styles.noResultsTitle}>{t("noMatchingProducts")}</Text><Text style={styles.meta}>{t("tryAnotherSearch")}</Text></View> : null}
     </>}
     {screen === "cart" && <>
