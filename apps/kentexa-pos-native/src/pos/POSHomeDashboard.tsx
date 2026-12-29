@@ -14,7 +14,9 @@ type Props = {
 };
 
 export function POSHomeDashboard({ language, businessName, userName, products, cashierVerified, onNavigate }: Props) {
-  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);\n  const { width } = useWindowDimensions();\n  const tileWidth = width >= 720 ? "23.5%" : "48%";
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
+  const { width } = useWindowDimensions();
+  const tileWidth = width >= 720 ? "23.5%" : "48%";
   const actions: Array<{title:string;detail:string;icon:string;screen:Screen}> = [
     { title: t("salesHistory"), detail: t("viewRecentTransactions"), icon: "▤", screen: "reports" },
     { title: t("products"), detail: t("manageCatalogue"), icon: "▦", screen: "products" },
