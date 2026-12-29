@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
+import * as SecureStore from "expo-secure-store";
+import { POS_LANGUAGE_OPTIONS, translate, type PosLanguage } from "./src/i18n/posTranslations";
 import { ActivityIndicator, Linking, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { authService } from "./src/auth/authService";
 import { nativeApi, NativeApiError } from "./src/auth/nativeApi";
@@ -8,6 +10,8 @@ import { NativeCheckout } from "./src/pos/NativeCheckout";
 import { SaleHistory } from "./src/pos/SaleHistory";
 
 export default function App() {
+  const [language, setLanguage] = useState<PosLanguage>("en");
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(true);
@@ -31,7 +35,7 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  const signIn = async () => {
+  const changeLanguage = async (next: PosLanguage) => { setLanguage(next); await SecureStore.setItemAsync("kentexa-pos-language", next).catch(() => {}); };\n\n  const signIn = async () => {
     if (!identifier.trim() || !password) { setMessage("Enter your phone/email and password."); return; }
     setBusy(true);
     setMessage("Signing in…");
@@ -148,7 +152,7 @@ export default function App() {
     {session ? <>
       <View style={styles.posHeader}>
         <View style={styles.posHeaderCopy}>
-          <Text style={styles.posHeaderTitle}>{activeScreen === "checkout" ? "New sale" : "Sales history"}</Text>
+          <Text style={styles.posHeaderTitle}>{activeScreen === "checkout" ? t("newSale") : t("salesHistory")}</Text>
           <Text style={styles.posHeaderMeta}>Signed in · {session.activeContext.roleType.replace(/_/g, " ")}</Text>
         </View>
       </View>
@@ -164,21 +168,21 @@ export default function App() {
       }} /> : <SaleHistory key={scopeKey || "no-scope"} currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> }
       </> : null}
       <TouchableOpacity onPress={signOut} disabled={busy} style={styles.secondaryButton}>
-        <Text style={styles.secondaryButtonText}>Sign out</Text>
+        <Text style={styles.secondaryButtonText}>{t("signOut")}</Text>
       </TouchableOpacity>
       <Text style={styles.footer}>Native account session · {scopeKey ? "Scoped" : "Not scoped"}</Text>
     </> : <>
-      <TextInput value={identifier} onChangeText={setIdentifier} autoCapitalize="none" autoCorrect={false} placeholder="Phone number or email" placeholderTextColor="#8290a3" style={styles.input} editable={!busy} />
-      <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Password" placeholderTextColor="#8290a3" style={styles.input} editable={!busy} />
-      <TouchableOpacity onPress={signIn} disabled={busy} style={styles.button}>{busy ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>Sign in</Text>}</TouchableOpacity>
+      <TextInput value={identifier} onChangeText={setIdentifier} autoCapitalize="none" autoCorrect={false} placeholder={t("phoneOrEmail")} placeholderTextColor="#8290a3" style={styles.input} editable={!busy} />
+      <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder={t("password")} placeholderTextColor="#8290a3" style={styles.input} editable={!busy} />
+      <TouchableOpacity onPress={signIn} disabled={busy} style={styles.button}>{busy ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>{t("signIn")}</Text>}</TouchableOpacity>
       <View style={styles.createAccountBlock}>
-        <Text style={styles.createAccountHint}>New to Kentexa?</Text>
+        <Text style={styles.createAccountHint}>{t("newToKentexa")}</Text>
         <TouchableOpacity accessibilityRole="link" onPress={() => Linking.openURL("https://kentexa.com").catch(() => setMessage("Unable to open Kentexa. Please visit kentexa.com in your browser."))} disabled={busy} style={styles.createAccountButton}>
-          <Text style={styles.createAccountText}>Create a Kentexa account</Text>
+          <Text style={styles.createAccountText}>{t("createAccount")}</Text>
         </TouchableOpacity>
-        <Text style={styles.createAccountNote}>Create your account on Kentexa, then return here and sign in with the same details.</Text>
+        <Text style={styles.createAccountNote}>{t("createAccountNote")}</Text>
       </View>
-      <Text style={styles.footer}>Secure native app · Credentials stay on this device</Text>
+      <Text style={styles.footer}>{t("secureSession")}</Text>
     </>}
   </View></SafeAreaView>;
 }
@@ -186,7 +190,7 @@ export default function App() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#f4f7fb" },
   container: { flex: 1, justifyContent: "center", paddingHorizontal: 26 },
-  brand: { color: "#1769e0", fontSize: 16, fontWeight: "800", letterSpacing: 3 },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },\n  languagePicker: { flexDirection: "row", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" },\n  languageOption: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9, borderWidth: 1, borderColor: "#dce3ec", backgroundColor: "#ffffff" },\n  languageOptionActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" },\n  languageOptionText: { color: "#526174", fontSize: 11, fontWeight: "700" },\n  languageOptionTextActive: { color: "#ffffff" },\n  brand: { color: "#1769e0", fontSize: 16, fontWeight: "800", letterSpacing: 3 },
   heading: { color: "#111827", fontSize: 38, fontWeight: "900", marginTop: 6 },
   subtitle: { color: "#526174", fontSize: 15, lineHeight: 22, marginTop: 12, marginBottom: 28 },
   input: { backgroundColor: "#ffffff", borderColor: "#dce3ec", borderWidth: 1, borderRadius: 12, color: "#111827", fontSize: 16, paddingHorizontal: 15, paddingVertical: 15, marginBottom: 13 },
