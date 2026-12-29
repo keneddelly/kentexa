@@ -18,6 +18,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [productQuery, setProductQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("All");
   const [method, setMethod] = useState<PaymentPart["method"]>("cash");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentParts, setPaymentParts] = useState<PaymentPart[]>([]);
@@ -59,6 +60,10 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const [pendingDebtPayment, setPendingDebtPayment] = useState<{operationKey:string;customerKey:string;amount:number;method:PaymentPart["method"]}|null>(null);
   const [debtStatus, setDebtStatus] = useState("Customer debts not loaded.");
   const [debtBusy, setDebtBusy] = useState(false);
+  const productCategories = useMemo(() => ["All", ...Array.from(new Set(products.map((p) => p.category).filter((x): x is string => Boolean(x))))], [products]);
+  const visibleProducts = products.filter((p) =>
+    (selectedCategory === "All" || p.category === selectedCategory) &&
+    [p.name, p.sku || "", p.barcode || "", p.category || ""].some((v) => v.toLowerCase().includes(productQuery.trim().toLowerCase())));
   const subtotal = cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const discountValue = Number(discount);
   const validDiscount = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= subtotal;
@@ -340,7 +345,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     } catch (e) { setNotice(e instanceof Error ? e.message : "Unable to save sale locally."); }
   };
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
-    <Text style={styles.heading}>{screen === "products" ? t("products") : screen === "cart" ? t("checkout") : screen === "shift" ? t("shift") : t("more")}</Text>
+    <Text style={styles.heading}>{screen === "products" ? t("products") : screen === "cart" ? t("cart") + " (" + cart.reduce((sum, line) => sum + line.quantity, 0) + " " + t("items") + ")" : screen === "shift" ? t("shift") : t("more")}</Text>
     <Text style={styles.sub}>{screen === "products" ? t("catalogueSubtitle") : screen === "cart" ? t("checkoutSubtitle") : screen === "shift" ? t("shiftSubtitle") : t("businessSettings")}</Text>
     <Text style={styles.meta}>{locationStatus}</Text>
     {(screen === "cart" || screen === "shift") && <View style={styles.panel}><Text style={styles.name}>Cashier on duty</Text><Text style={styles.meta}>{cashierStatus}</Text>{!cashierPinProof && cashiers.map((item) => <TouchableOpacity key={item.userId} disabled={busy || !!pendingSale || ((!item.salt || !item.pinHash) && Number(item.userId) !== Number(currentUserId))} style={styles.line} onPress={() => { setSelectedCashier(item); setCashierPin(""); }}><Text style={styles.name}>{item.name}{item.owner ? " · Owner" : ""}</Text><Text style={styles.meta}>{item.hasPin ? t("selectLocation") : "PIN not set"}</Text></TouchableOpacity>)}{selectedCashier && <><Text style={styles.meta}>PIN for {selectedCashier.name}</Text><TextInput style={styles.input} value={cashierPin} onChangeText={(value) => setCashierPin(value.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" secureTextEntry maxLength={4} placeholder={t("cashierPin")}/><TouchableOpacity style={styles.addPayment} disabled={busy || cashierPin.length !== 4} onPress={verifyCashierPin}><Text style={styles.addPaymentText}>Verify cashier</Text></TouchableOpacity></>}{cashierPinProof && <TouchableOpacity disabled={shiftBusy || shift !== null || shiftStatus !== "No open shift for this cashier."} onPress={() => { if (shiftBusy || shift !== null || shiftStatus !== "No open shift for this cashier.") return; setCashierUserId(null); setCashierPinProof(null); setCashierStatus(t("chooseCashier")); }}><Text style={styles.removeText}>Change cashier</Text></TouchableOpacity>}{cashierPinProof && shift !== null && <Text style={styles.meta}>Close this cashier’s shift before changing cashier.</Text>}{cashierPinProof && shift === null && shiftStatus !== "No open shift for this cashier." && <Text style={styles.meta}>Cashier changes are locked until shift status is verified.</Text>}</View>
@@ -387,8 +392,13 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     </View>}
     {screen === "products" && <>
     <TextInput style={styles.input} value={productQuery} onChangeText={setProductQuery} placeholder={t("searchProducts")} autoCapitalize="none" />
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
+      {productCategories.map((category) => <TouchableOpacity key={category} onPress={() => setSelectedCategory(category)} style={[styles.categoryChip, selectedCategory === category && styles.categoryChipActive]}>
+        <Text style={[styles.categoryText, selectedCategory === category && styles.categoryTextActive]}>{category === "All" ? t("all") : category}</Text>
+      </TouchableOpacity>)}
+    </ScrollView>
     <View style={styles.productGrid}>
-    {products.filter((p) => [p.name, p.sku || "", p.barcode || "", p.category || ""].some((v) => v.toLowerCase().includes(productQuery.trim().toLowerCase()))).map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
+    {visibleProducts.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
       {p.image ? <Image source={{uri:p.image}} style={styles.productImage} resizeMode="cover" /> : <View style={styles.productImageFallback}><Text style={styles.productImageFallbackText}>K</Text></View>}
       <Text style={styles.name} numberOfLines={2}>{p.name}</Text>
       <Text style={styles.meta}>{t("stock")}: {p.stock} · {p.sku || t("noSku")}</Text>
@@ -423,7 +433,12 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   </ScrollView>;
 }
 
-const styles = StyleSheet.create({ wrap: { flex: 1 }, content: { paddingBottom: 30 }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, productGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10, marginTop: 12 },
+const styles = StyleSheet.create({ wrap: { flex: 1 }, content: { paddingBottom: 30 }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, categoryRow: { gap: 8, paddingVertical: 12 },
+categoryChip: { borderWidth: 1, borderColor: "#dce3ec", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: "#fff" },
+categoryChipActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" },
+categoryText: { color: "#526174", fontSize: 12, fontWeight: "700" },
+categoryTextActive: { color: "#fff" },
+productGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10, marginTop: 4 },
 product: { width: "48%", minHeight: 190, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e6ebf2", borderRadius: 16, padding: 10, marginBottom: 2 },
 productImage: { width: "100%", height: 92, borderRadius: 11, backgroundColor: "#f2f4f7", marginBottom: 9 },
 productImageFallback: { width: "100%", height: 92, borderRadius: 11, backgroundColor: "#edf4ff", alignItems: "center", justifyContent: "center", marginBottom: 9 },
