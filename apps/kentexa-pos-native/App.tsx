@@ -35,7 +35,9 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  const changeLanguage = async (next: PosLanguage) => { setLanguage(next); await SecureStore.setItemAsync("kentexa-pos-language", next).catch(() => {}); };\n\n  const signIn = async () => {
+  const changeLanguage = async (next: PosLanguage) => { setLanguage(next); await SecureStore.setItemAsync("kentexa-pos-language", next).catch(() => {}); };
+
+  const signIn = async () => {
     if (!identifier.trim() || !password) { setMessage("Enter your phone/email and password."); return; }
     setBusy(true);
     setMessage("Signing in…");
@@ -190,7 +192,13 @@ export default function App() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#f4f7fb" },
   container: { flex: 1, justifyContent: "center", paddingHorizontal: 26 },
-  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },\n  languagePicker: { flexDirection: "row", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" },\n  languageOption: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9, borderWidth: 1, borderColor: "#dce3ec", backgroundColor: "#ffffff" },\n  languageOptionActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" },\n  languageOptionText: { color: "#526174", fontSize: 11, fontWeight: "700" },\n  languageOptionTextActive: { color: "#ffffff" },\n  brand: { color: "#1769e0", fontSize: 16, fontWeight: "800", letterSpacing: 3 },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
+  languagePicker: { flexDirection: "row", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" },
+  languageOption: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9, borderWidth: 1, borderColor: "#dce3ec", backgroundColor: "#ffffff" },
+  languageOptionActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" },
+  languageOptionText: { color: "#526174", fontSize: 11, fontWeight: "700" },
+  languageOptionTextActive: { color: "#ffffff" },
+  brand: { color: "#1769e0", fontSize: 16, fontWeight: "800", letterSpacing: 3 },
   heading: { color: "#111827", fontSize: 38, fontWeight: "900", marginTop: 6 },
   subtitle: { color: "#526174", fontSize: 15, lineHeight: 22, marginTop: 12, marginBottom: 28 },
   input: { backgroundColor: "#ffffff", borderColor: "#dce3ec", borderWidth: 1, borderRadius: 12, color: "#111827", fontSize: 16, paddingHorizontal: 15, paddingVertical: 15, marginBottom: 13 },
