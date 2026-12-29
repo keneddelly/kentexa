@@ -35,7 +35,7 @@ export function POSHomeDashboard({ language, businessName, userName, products, c
         <Text style={[styles.statusText, cashierVerified ? styles.statusGoodText : styles.statusWaitText]}>{cashierVerified ? t("cashierVerified") : t("cashierNeeded")}</Text>
       </View>
     </View>
-    <Text style={styles.greeting}>{t("welcome")}, {userName}</Text>
+    <Text style={styles.greeting}>{t("welcome")}{userName && userName !== t("greetingFallback") ? ", " + userName : ""}</Text>
     <Text style={styles.subheading}>{t("posReady")}</Text>
     <TouchableOpacity accessibilityRole="button" style={styles.primaryAction} onPress={() => onNavigate("products")}>
       <View style={styles.actionIcon}><Text style={styles.actionIconText}>＋</Text></View>
