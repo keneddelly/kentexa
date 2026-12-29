@@ -2,21 +2,21 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { translate, type PosLanguage } from "../i18n/posTranslations";
 import * as Crypto from "expo-crypto";
-import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
 import { secureCredentials } from "../auth/secureCredentials";
 import type { PosProduct } from "./catalogue";
 import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markSaleFailed, setScopedMetadata, type QueuedSale } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 
-type Props = { language: PosLanguage; screen: "products" | "cart" | "shift" | "more"; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void };
+type Props = { language: PosLanguage; screen: "products" | "cart" | "shift" | "more"; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void; onNavigateToCart?: () => void };
 type StockLocation = { id: number; label: string };
 type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
 function saleId() { return Crypto.randomUUID(); }
 
-export function NativeCheckout({ language, screen, products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange, onRoleSwitchLockChange }: Props) {
-  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
+export function NativeCheckout({ language, screen, products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange, onRoleSwitchLockChange, onNavigateToCart }: Props) {
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);\n  const { width: viewportWidth } = useWindowDimensions();\n  const productColumns = viewportWidth >= 1100 ? 4 : viewportWidth >= 720 ? 3 : 2;\n  const productCardWidth = productColumns === 4 ? "23.5%" : productColumns === 3 ? "31.5%" : "48%";
   const methodLabel = (value: string) => ({ cash: t("cashMethod"), mpesa: t("mpesaMethod"), airtel_money: t("airtelMoneyMethod"), tigo_pesa: t("tigoPesaMethod"), halopesa: t("halopesaMethod"), bank: t("bankMethod") }[value] || value.replace(/_/g, " "));
   const [cart, setCart] = useState<CartLine[]>([]);
   const [productQuery, setProductQuery] = useState("");
@@ -379,10 +379,10 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       await sendPending(sale);
     } catch (e) { setNotice(e instanceof Error ? e.message : t("unableSaveLocally")); }
   };
-  return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
+  return <View style={styles.wrap}><ScrollView style={styles.scroller} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
     <Text style={styles.heading}>{screen === "products" ? t("products") : screen === "cart" ? t("cart") + " (" + cart.reduce((sum, line) => sum + line.quantity, 0) + " " + t("items") + ")" : screen === "shift" ? t("shift") : t("more")}</Text>
     <Text style={styles.sub}>{screen === "products" ? t("catalogueSubtitle") : screen === "cart" ? t("checkoutSubtitle") : screen === "shift" ? t("shiftSubtitle") : t("businessSettings")}</Text>
-    <Text style={styles.meta}>{locationStatus}</Text>
+    {screen !== "products" && <Text style={styles.meta}>{locationStatus}</Text>}
     {(screen === "cart" || screen === "shift") && <View style={styles.panel}><Text style={styles.name}>{t("cashierOnDuty")}</Text><Text style={styles.meta}>{cashierStatus}</Text>{!cashierPinProof && cashiers.map((item) => <TouchableOpacity key={item.userId} disabled={busy || !!pendingSale || ((!item.salt || !item.pinHash) && Number(item.userId) !== Number(currentUserId))} style={styles.line} onPress={() => { setSelectedCashier(item); setCashierPin(""); }}><Text style={styles.name}>{item.name}{item.owner ? " · " + t("owner") : ""}</Text><Text style={styles.meta}>{item.hasPin ? t("pinSet") : t("pinNotSet")}</Text></TouchableOpacity>)}{selectedCashier && <><Text style={styles.meta}>{t("pinFor")} {selectedCashier.name}</Text><TextInput style={styles.input} value={cashierPin} onChangeText={(value) => setCashierPin(value.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" secureTextEntry maxLength={4} placeholder={t("cashierPin")}/><TouchableOpacity style={styles.addPayment} disabled={busy || cashierPin.length !== 4} onPress={verifyCashierPin}><Text style={styles.addPaymentText}>{t("verifyCashier")}</Text></TouchableOpacity></>}{cashierPinProof && <TouchableOpacity disabled={shiftBusy || shift !== null || shiftStatusCode !== "none"} onPress={() => { if (shiftBusy || shift !== null || shiftStatus !== t("noOpenShift")) return; setCashierUserId(null); setCashierPinProof(null); setShiftStatusCode("none"); setCashierStatus(t("chooseCashier")); }}><Text style={styles.removeText}>{t("changeCashier")}</Text></TouchableOpacity>}{cashierPinProof && shift !== null && <Text style={styles.meta}>{t("closeShiftBeforeChangingCashier")}</Text>}{cashierPinProof && shift === null && shiftStatus !== t("noOpenShift") && <Text style={styles.meta}>{t("cashierChangesLocked")}</Text>}</View>}
     {screen === "shift" && <View style={styles.panel}>
       <Text style={styles.name}>{t("cashierShift")}</Text>
@@ -446,7 +446,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
         </TouchableOpacity>
       </View>
     </View> : null}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
+    {normalizedQuery ? <Text style={styles.resultCount}>{visibleProducts.length} {t("matchingProducts")}</Text> : <View style={styles.searchEmpty}><Text style={styles.searchEmptyTitle}>{t("searchToFind")}</Text><Text style={styles.searchEmptyText}>{t("searchToFindBody")}</Text></View>}\n    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
       {productCategories.map((category) => <TouchableOpacity key={category} onPress={() => setSelectedCategory(category)} style={[styles.categoryChip, selectedCategory === category && styles.categoryChipActive]}>
         <Text style={[styles.categoryText, selectedCategory === category && styles.categoryTextActive]}>{category === "All" ? t("all") : category}</Text>
       </TouchableOpacity>)}
@@ -487,7 +487,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   </ScrollView>;
 }
 
-const styles = StyleSheet.create({ wrap: { flex: 1 }, content: { paddingBottom: 30 }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+const styles = StyleSheet.create({ wrap: { flex: 1 }, scroller: { flex: 1 }, content: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 }, resultCount: { color: "#667085", fontSize: 12, fontWeight: "700", marginTop: 10 }, searchEmpty: { minHeight: 130, alignItems: "center", justifyContent: "center", padding: 20, marginTop: 12, backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: "#e6ebf2" }, searchEmptyTitle: { color: "#182230", fontSize: 16, fontWeight: "800", textAlign: "center" }, searchEmptyText: { color: "#667085", fontSize: 13, textAlign: "center", marginTop: 6 }, noResults: { padding: 20, alignItems: "center" }, noResultsTitle: { color: "#182230", fontSize: 15, fontWeight: "800" }, cartDock: { minHeight: 62, marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 16, borderRadius: 14, backgroundColor: "#1769e0", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, cartDockTitle: { color: "#fff", fontSize: 14, fontWeight: "900" }, cartDockMeta: { color: "#e7f0ff", fontSize: 12, marginTop: 3 }, cartDockAction: { color: "#fff", fontSize: 28, fontWeight: "700" }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
 searchInput: { flex: 1, marginBottom: 0 },
 scanButton: { width: 50, height: 48, borderRadius: 12, backgroundColor: "#1769e0", alignItems: "center", justifyContent: "center", marginTop: 10 },
 scanButtonText: { fontSize: 25, color: "#fff", fontWeight: "800" },
@@ -505,7 +505,7 @@ categoryChipActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" },
 categoryText: { color: "#526174", fontSize: 12, fontWeight: "700" },
 categoryTextActive: { color: "#fff" },
 productGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10, marginTop: 4 },
-product: { width: "48%", minHeight: 190, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e6ebf2", borderRadius: 16, padding: 10, marginBottom: 2 },
+product: { minHeight: 190, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e6ebf2", borderRadius: 16, padding: 10, marginBottom: 2 },
 productImage: { width: "100%", height: 92, borderRadius: 11, backgroundColor: "#f2f4f7", marginBottom: 9 },
 productImageFallback: { width: "100%", height: 92, borderRadius: 11, backgroundColor: "#edf4ff", alignItems: "center", justifyContent: "center", marginBottom: 9 },
 productImageFallbackText: { fontSize: 30, fontWeight: "900", color: "#1769e0" },
