@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { translate, type PosLanguage } from "../i18n/posTranslations";
 import * as Crypto from "expo-crypto";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
@@ -7,14 +8,14 @@ import type { PosProduct } from "./catalogue";
 import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markSaleFailed, setScopedMetadata, type QueuedSale } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 
-type Props = { products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void };
+type Props = { language: PosLanguage; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void };
 type StockLocation = { id: number; label: string };
 type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
 function saleId() { return Crypto.randomUUID(); }
 
-export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange, onRoleSwitchLockChange }: Props) {
-  const [cart, setCart] = useState<CartLine[]>([]);
+export function NativeCheckout({ language, products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange, onRoleSwitchLockChange }: Props) {
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);\n  const [cart, setCart] = useState<CartLine[]>([]);
   const [method, setMethod] = useState<PaymentPart["method"]>("cash");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentParts, setPaymentParts] = useState<PaymentPart[]>([]);
@@ -100,7 +101,7 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
         await Promise.all(cachedCashiers
           .filter((item) => !authorizedIds.has(Number(item.userId)))
           .map((item) => secureCredentials.clearCashierVerifier(scopeKey, Number(item.userId)).catch(() => {})));
-        if (active) { setCashiers(merged); setCashierStatus(response.ready === false ? "Cashier PIN service is not enabled." : "Choose the cashier on duty."); }
+        if (active) { setCashiers(merged); setCashierStatus(response.ready === false ? "Cashier PIN service is not enabled." : t("chooseCashier")); }
         await setScopedMetadata(scopeKey, "cashiers", merged.map(({ salt: _salt, pinHash: _pinHash, ...item }) => item));
       } catch { if (active) setCashierStatus(cachedCashiers.length ? "Offline · using saved cashier list." : "Cashier list unavailable. Connect to refresh."); }
     })();
@@ -340,32 +341,32 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
     <Text style={styles.heading}>New sale</Text>
     <Text style={styles.sub}>Tap a product to add it to the cart.</Text>
     <Text style={styles.meta}>{locationStatus}</Text>
-    <View style={styles.panel}><Text style={styles.name}>Cashier on duty</Text><Text style={styles.meta}>{cashierStatus}</Text>{!cashierPinProof && cashiers.map((item) => <TouchableOpacity key={item.userId} disabled={busy || !!pendingSale || ((!item.salt || !item.pinHash) && Number(item.userId) !== Number(currentUserId))} style={styles.line} onPress={() => { setSelectedCashier(item); setCashierPin(""); }}><Text style={styles.name}>{item.name}{item.owner ? " · Owner" : ""}</Text><Text style={styles.meta}>{item.hasPin ? "Select" : "PIN not set"}</Text></TouchableOpacity>)}{selectedCashier && <><Text style={styles.meta}>PIN for {selectedCashier.name}</Text><TextInput style={styles.input} value={cashierPin} onChangeText={(value) => setCashierPin(value.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" secureTextEntry maxLength={4} placeholder="4-digit PIN"/><TouchableOpacity style={styles.addPayment} disabled={busy || cashierPin.length !== 4} onPress={verifyCashierPin}><Text style={styles.addPaymentText}>Verify cashier</Text></TouchableOpacity></>}{cashierPinProof && <TouchableOpacity disabled={shiftBusy || shift !== null || shiftStatus !== "No open shift for this cashier."} onPress={() => { if (shiftBusy || shift !== null || shiftStatus !== "No open shift for this cashier.") return; setCashierUserId(null); setCashierPinProof(null); setCashierStatus("Choose the cashier on duty."); }}><Text style={styles.removeText}>Change cashier</Text></TouchableOpacity>}{cashierPinProof && shift !== null && <Text style={styles.meta}>Close this cashier’s shift before changing cashier.</Text>}{cashierPinProof && shift === null && shiftStatus !== "No open shift for this cashier." && <Text style={styles.meta}>Cashier changes are locked until shift status is verified.</Text>}</View>
+    <View style={styles.panel}><Text style={styles.name}>Cashier on duty</Text><Text style={styles.meta}>{cashierStatus}</Text>{!cashierPinProof && cashiers.map((item) => <TouchableOpacity key={item.userId} disabled={busy || !!pendingSale || ((!item.salt || !item.pinHash) && Number(item.userId) !== Number(currentUserId))} style={styles.line} onPress={() => { setSelectedCashier(item); setCashierPin(""); }}><Text style={styles.name}>{item.name}{item.owner ? " · Owner" : ""}</Text><Text style={styles.meta}>{item.hasPin ? t("selectLocation") : "PIN not set"}</Text></TouchableOpacity>)}{selectedCashier && <><Text style={styles.meta}>PIN for {selectedCashier.name}</Text><TextInput style={styles.input} value={cashierPin} onChangeText={(value) => setCashierPin(value.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" secureTextEntry maxLength={4} placeholder=t("cashierPin")/><TouchableOpacity style={styles.addPayment} disabled={busy || cashierPin.length !== 4} onPress={verifyCashierPin}><Text style={styles.addPaymentText}>Verify cashier</Text></TouchableOpacity></>}{cashierPinProof && <TouchableOpacity disabled={shiftBusy || shift !== null || shiftStatus !== "No open shift for this cashier."} onPress={() => { if (shiftBusy || shift !== null || shiftStatus !== "No open shift for this cashier.") return; setCashierUserId(null); setCashierPinProof(null); setCashierStatus(t("chooseCashier")); }}><Text style={styles.removeText}>Change cashier</Text></TouchableOpacity>}{cashierPinProof && shift !== null && <Text style={styles.meta}>Close this cashier’s shift before changing cashier.</Text>}{cashierPinProof && shift === null && shiftStatus !== "No open shift for this cashier." && <Text style={styles.meta}>Cashier changes are locked until shift status is verified.</Text>}</View>
     <View style={styles.panel}>
       <Text style={styles.name}>Cashier shift</Text>
       <Text style={styles.meta}>{shiftStatus}</Text>
       {cashierPinProof && (shift ? <>
         <Text style={styles.meta}>Opening float: TZS {shift.openingFloat.toLocaleString("en-US")}</Text>
         <Text style={styles.meta}>Expected drawer: TZS {shift.expected.toLocaleString("en-US")}</Text>
-        <TextInput style={styles.input} value={countedCash} onChangeText={setCountedCash} keyboardType="number-pad" placeholder="Counted cash (TZS)" editable={!shiftBusy}/>
-        <TouchableOpacity style={styles.addPayment} disabled={shiftBusy || !countedCash} onPress={closeCashierShift}><Text style={styles.addPaymentText}>{shiftBusy ? "Please wait…" : "Close shift"}</Text></TouchableOpacity>
+        <TextInput style={styles.input} value={countedCash} onChangeText={setCountedCash} keyboardType="number-pad" placeholder=t("countedCash") editable={!shiftBusy}/>
+        <TouchableOpacity style={styles.addPayment} disabled={shiftBusy || !countedCash} onPress={closeCashierShift}><Text style={styles.addPaymentText}>{shiftBusy ? "Please wait…" : t("closeShift")}</Text></TouchableOpacity>
       </> : <>
-        <TextInput style={styles.input} value={shiftFloat} onChangeText={setShiftFloat} keyboardType="number-pad" placeholder="Opening float (TZS)" editable={!shiftBusy}/>
-        <TouchableOpacity style={styles.addPayment} disabled={shiftBusy} onPress={openCashierShift}><Text style={styles.addPaymentText}>{shiftBusy ? "Please wait…" : "Open shift"}</Text></TouchableOpacity>
+        <TextInput style={styles.input} value={shiftFloat} onChangeText={setShiftFloat} keyboardType="number-pad" placeholder=t("openingFloat") editable={!shiftBusy}/>
+        <TouchableOpacity style={styles.addPayment} disabled={shiftBusy} onPress={openCashierShift}><Text style={styles.addPaymentText}>{shiftBusy ? "Please wait…" : t("openShift")}</Text></TouchableOpacity>
       </>)}
     </View>
     <View style={styles.panel}>
       <Text style={styles.name}>Customer debt collection</Text>
       <Text style={styles.meta}>{debtStatus}</Text>
-      <TouchableOpacity style={styles.addPayment} disabled={debtBusy} onPress={loadCustomerDebts}><Text style={styles.addPaymentText}>{debtBusy ? "Please wait…" : "Refresh customer debts"}</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.addPayment} disabled={debtBusy} onPress={loadCustomerDebts}><Text style={styles.addPaymentText}>{debtBusy ? "Please wait…" : t("refreshDebts")}</Text></TouchableOpacity>
       {debts.map((customer) => <TouchableOpacity key={customer.key} disabled={debtBusy || !!pendingDebtPayment} onPress={() => { setDebtCustomerKey(customer.key); setDebtAmount(String(customer.owed)); }} style={[styles.line, debtCustomerKey === customer.key && styles.chipActive]}>
         <View style={styles.flex}><Text style={styles.name}>{customer.name}</Text><Text style={styles.meta}>{customer.phone || "No phone"} · {customer.sales?.length || 0} unpaid receipt(s)</Text></View>
         <Text style={styles.price}>TZS {Number(customer.owed).toLocaleString("en-US")}</Text>
       </TouchableOpacity>)}
       {debtCustomerKey && <>
-        <TextInput style={styles.input} value={debtAmount} onChangeText={setDebtAmount} keyboardType="number-pad" placeholder="Amount received (TZS)" editable={!debtBusy && !pendingDebtPayment}/>
+        <TextInput style={styles.input} value={debtAmount} onChangeText={setDebtAmount} keyboardType="number-pad" placeholder=t("amountReceived") editable={!debtBusy && !pendingDebtPayment}/>
         <View style={styles.methods}>{methods.map((item) => <TouchableOpacity key={item} disabled={debtBusy || !!pendingDebtPayment} onPress={() => setDebtMethod(item)} style={[styles.chip, debtMethod === item && styles.chipActive]}><Text style={[styles.chipText, debtMethod === item && styles.chipTextActive]}>{item.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
-        <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={collectCustomerDebt}><Text style={styles.submitText}>{debtBusy ? "Processing…" : pendingDebtPayment ? "Retry same customer payment" : "Record customer payment"}</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={collectCustomerDebt}><Text style={styles.submitText}>{debtBusy ? t("processing") : pendingDebtPayment ? "Retry same customer payment" : t("recordCustomerPayment")}</Text></TouchableOpacity>
       </>}
     </View>
     <View style={styles.panel}>
@@ -376,14 +377,14 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
         <Text style={styles.price}>TZS {Number(supplier.owed).toLocaleString("en-US")}</Text>
       </TouchableOpacity>)}
       {supplierId !== null && <>
-        <TextInput style={styles.input} value={supplierAmount} onChangeText={setSupplierAmount} keyboardType="number-pad" placeholder="Amount paid (TZS)" editable={!debtBusy && !pendingSupplierPayment}/>
+        <TextInput style={styles.input} value={supplierAmount} onChangeText={setSupplierAmount} keyboardType="number-pad" placeholder=t("amountPaid") editable={!debtBusy && !pendingSupplierPayment}/>
         <View style={styles.methods}>{methods.map((item) => <TouchableOpacity key={item} disabled={debtBusy || !!pendingSupplierPayment} onPress={() => setSupplierMethod(item)} style={[styles.chip, supplierMethod === item && styles.chipActive]}><Text style={[styles.chipText, supplierMethod === item && styles.chipTextActive]}>{item.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
-        <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={paySupplierDebt}><Text style={styles.submitText}>{debtBusy ? "Processing…" : pendingSupplierPayment ? "Retry same supplier payment" : "Record supplier payment"}</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={paySupplierDebt}><Text style={styles.submitText}>{debtBusy ? t("processing") : pendingSupplierPayment ? "Retry same supplier payment" : t("recordSupplierPayment")}</Text></TouchableOpacity>
       </>}
       {!suppliers.length && <Text style={styles.meta}>No outstanding supplier balances were returned. Refresh customer debts to update both lists.</Text>}
     </View>
     {products.map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
-      <View style={styles.flex}><Text style={styles.name}>{p.name}</Text><Text style={styles.meta}>Stock {p.stock} · {p.sku || "No SKU"}</Text></View><Text style={styles.price}>TZS {p.price.toLocaleString("en-US")}  +</Text>
+      <View style={styles.flex}><Text style={styles.name}>{p.name}</Text><Text style={styles.meta}>Stock {p.stock} · {p.sku || t("noSku")}</Text></View><Text style={styles.price}>TZS {p.price.toLocaleString("en-US")}  +</Text>
     </TouchableOpacity>)}
     {failedQueueCount > 0 && <View style={styles.panel}><Text style={styles.heading}>Rejected sales · review required</Text><Text style={styles.meta}>These sales were rejected by Kentexa and are retained on this till. They will not be replayed automatically.</Text>{failedQueuedSales.map((sale) => <View key={sale.clientSaleId} style={styles.failedSale}><Text style={styles.name}>Sale {sale.clientSaleId}</Text><Text style={styles.error}>{sale.error || "Server rejected this sale. Refresh the till and review before taking action."}</Text><Text style={styles.meta}>Saved {new Date(sale.createdAt).toLocaleString()}</Text></View>)}</View>}
     <View style={styles.panel}><Text style={styles.heading}>Cart ({cart.reduce((sum, line) => sum + line.quantity, 0)} items)</Text>
@@ -391,20 +392,20 @@ export function NativeCheckout({ products, scopeKey, currentUserId, onSaleAccept
         <View style={styles.flex}><Text style={styles.name}>{line.name}</Text><Text style={styles.meta}>TZS {(line.unitPrice * line.quantity).toLocaleString("en-US")}</Text></View>
         <View style={styles.quantity}><TouchableOpacity accessibilityLabel={"Decrease " + line.name} style={styles.qtyButton} disabled={busy || !!pendingSale} onPress={() => changeQuantity(line, -1)}><Text style={styles.qtyText}>−</Text></TouchableOpacity><Text style={styles.qtyValue}>{line.quantity}</Text><TouchableOpacity accessibilityLabel={"Increase " + line.name} disabled={line.quantity >= line.stock || busy || !!pendingSale} style={styles.qtyButton} onPress={() => changeQuantity(line, 1)}><Text style={styles.qtyText}>+</Text></TouchableOpacity></View>
       </View>)}
-      <TextInput style={styles.input} editable={!busy && !pendingSale} keyboardType="decimal-pad" value={discount} onChangeText={setDiscount} placeholder="Discount amount (TZS)" />
+      <TextInput style={styles.input} editable={!busy && !pendingSale} keyboardType="decimal-pad" value={discount} onChangeText={setDiscount} placeholder=t("discount") />
       {!validDiscount && <Text style={styles.error}>Enter a valid discount not greater than the subtotal.</Text>}
-      <Text style={styles.meta}>Sale type</Text><View style={styles.methods}>{(["paid","credit","cod"] as const).map((type) => <TouchableOpacity key={type} disabled={busy || !!pendingSale} onPress={() => setSaleType(type)} style={[styles.chip, saleType === type && styles.chipActive]}><Text style={[styles.chipText, saleType === type && styles.chipTextActive]}>{type === "paid" ? "Paid in full" : type === "credit" ? "Deni · Credit" : "Cash on delivery"}</Text></TouchableOpacity>)}</View>
-      <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerName} onChangeText={setCustomerName} placeholder={saleType === "paid" ? "Customer name (optional)" : "Customer name (required)"} />
-      <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" placeholder={saleType === "paid" ? "Customer phone (optional)" : "Customer phone (required)"} />
-      {pendingSale && <TouchableOpacity disabled={busy} onPress={() => sendPending(pendingSale)} style={styles.retry}><Text style={styles.retryText}>{busy ? "Processing…" : "Retry saved sale"}</Text></TouchableOpacity>}
-      {requiresStockLocation && <View style={styles.panel}><Text style={styles.name}>Stock location required</Text><Text style={styles.meta}>Select the active location from which these products will be deducted.</Text>{stockLocations.map((location) => <TouchableOpacity key={location.id} disabled={busy || !!pendingSale} onPress={() => setStockLocationId(location.id)} style={[styles.line, stockLocationId === location.id && styles.chipActive]}><Text style={styles.name}>{location.label}</Text><Text style={styles.meta}>{stockLocationId === location.id ? "Selected" : "Select"}</Text></TouchableOpacity>)}{!stockLocations.length && <Text style={styles.error}>No active stock location is available. This sale cannot be completed.</Text>}</View>}
+      <Text style={styles.meta}>Sale type</Text><View style={styles.methods}>{(["paid","credit","cod"] as const).map((type) => <TouchableOpacity key={type} disabled={busy || !!pendingSale} onPress={() => setSaleType(type)} style={[styles.chip, saleType === type && styles.chipActive]}><Text style={[styles.chipText, saleType === type && styles.chipTextActive]}>{type === "paid" ? t("paidInFull") : type === "credit" ? t("credit") : t("cod")}</Text></TouchableOpacity>)}</View>
+      <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerName} onChangeText={setCustomerName} placeholder={saleType === "paid" ? t("customerName") : t("customerName")} />
+      <TextInput style={styles.input} editable={!busy && !pendingSale} value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" placeholder={saleType === "paid" ? t("customerPhone") : t("customerPhone")} />
+      {pendingSale && <TouchableOpacity disabled={busy} onPress={() => sendPending(pendingSale)} style={styles.retry}><Text style={styles.retryText}>{busy ? t("processing") : t("retrySavedSale")}</Text></TouchableOpacity>}
+      {requiresStockLocation && <View style={styles.panel}><Text style={styles.name}>Stock location required</Text><Text style={styles.meta}>Select the active location from which these products will be deducted.</Text>{stockLocations.map((location) => <TouchableOpacity key={location.id} disabled={busy || !!pendingSale} onPress={() => setStockLocationId(location.id)} style={[styles.line, stockLocationId === location.id && styles.chipActive]}><Text style={styles.name}>{location.label}</Text><Text style={styles.meta}>{stockLocationId === location.id ? t("selected") : t("selectLocation")}</Text></TouchableOpacity>)}{!stockLocations.length && <Text style={styles.error}>No active stock location is available. This sale cannot be completed.</Text>}</View>}
       <Text style={styles.total}>Total TZS {total.toLocaleString("en-US")}</Text>
       <Text style={styles.meta}>Payment method</Text><View style={styles.methods}>{methods.map((m) => <TouchableOpacity key={m} disabled={busy || !!pendingSale} onPress={() => setMethod(m)} style={[styles.chip, method === m && styles.chipActive]}><Text style={[styles.chipText, method === m && styles.chipTextActive]}>{m.replace(/_/g, " ")}</Text></TouchableOpacity>)}</View>
       <TextInput style={styles.input} editable={!busy && !pendingSale} keyboardType="decimal-pad" value={paymentAmount} onChangeText={setPaymentAmount} placeholder={"Amount for " + method.replace(/_/g, " ") + " (TZS)"} />
       <TouchableOpacity style={styles.addPayment} onPress={addPaymentPart} disabled={busy || !!pendingSale || payment.balance <= 0}><Text style={styles.addPaymentText}>Add payment part</Text></TouchableOpacity>
       {paymentParts.map((part, index) => <View key={index} style={styles.line}><Text style={styles.name}>{part.method.replace(/_/g, " ")}</Text><Text style={styles.meta}>TZS {part.amount.toLocaleString("en-US")}</Text><TouchableOpacity disabled={busy || !!pendingSale} onPress={() => setPaymentParts((old) => old.filter((_, i) => i !== index))}><Text style={styles.removeText}>Remove</Text></TouchableOpacity></View>)}
       <Text style={styles.meta}>Paid TZS {payment.paid.toLocaleString("en-US")} · Balance TZS {payment.balance.toLocaleString("en-US")} · Change TZS {payment.change.toLocaleString("en-US")}</Text>
-      <TouchableOpacity disabled={busy || !cart.length || !validDiscount || !!pendingSale || !!selectedCashier || (requiresStockLocation && !stockLocationId) || (saleType === "paid" && payment.balance > 0) || (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) || payment.overNonCash > 0} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount || !!pendingSale || (requiresStockLocation && !stockLocationId) || (saleType === "paid" && payment.balance > 0) || (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) || payment.overNonCash > 0) && styles.disabled]}><Text style={styles.submitText}>{busy ? "Processing…" : saleType === "credit" ? "Record credit sale" : saleType === "cod" ? "Record COD sale" : "Complete sale"}</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy || !cart.length || !validDiscount || !!pendingSale || !!selectedCashier || (requiresStockLocation && !stockLocationId) || (saleType === "paid" && payment.balance > 0) || (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) || payment.overNonCash > 0} onPress={submit} style={[styles.submit, (!cart.length || busy || !validDiscount || !!pendingSale || (requiresStockLocation && !stockLocationId) || (saleType === "paid" && payment.balance > 0) || (saleType !== "paid" && (payment.balance <= 0 || payment.change > 0)) || payment.overNonCash > 0) && styles.disabled]}><Text style={styles.submitText}>{busy ? t("processing") : saleType === "credit" ? "Record credit sale" : saleType === "cod" ? "Record COD sale" : t("completeSale")}</Text></TouchableOpacity>
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
     </View>
   </ScrollView>;
