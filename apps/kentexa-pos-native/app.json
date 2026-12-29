@@ -3,7 +3,6 @@
     "name": "Kentexa POS",
     "slug": "kentexa-pos-native",
     "version": "1.0.0",
-    "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "kentexapos",
     "android": {
