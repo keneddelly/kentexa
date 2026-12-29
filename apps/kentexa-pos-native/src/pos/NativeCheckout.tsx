@@ -3,20 +3,21 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { translate, type PosLanguage } from "../i18n/posTranslations";
 import * as Crypto from "expo-crypto";
-import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
 import { secureCredentials } from "../auth/secureCredentials";
 import type { PosProduct } from "./catalogue";
 import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markSaleFailed, setScopedMetadata, type QueuedSale } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
+import { printPosReceipt, sharePosReceipt, type PosReceipt } from "./receipt";
 
-type Props = { language: PosLanguage; screen: "products" | "cart" | "shift" | "more"; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void; onNavigateToCart?: () => void };
+type Props = { businessName: string; language: PosLanguage; screen: "products" | "cart" | "shift" | "more"; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void; onNavigateToCart?: () => void };
 type StockLocation = { id: number; label: string };
 type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
 function saleId() { return Crypto.randomUUID(); }
 
-export function NativeCheckout({ language, screen, products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange, onRoleSwitchLockChange, onNavigateToCart }: Props) {
+export function NativeCheckout({ businessName, language, screen, products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange, onRoleSwitchLockChange, onNavigateToCart }: Props) {
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
   const { width: viewportWidth } = useWindowDimensions();
   const isTablet = viewportWidth >= 800;
@@ -51,6 +52,8 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const [saleType, setSaleType] = useState<"paid" | "credit" | "cod">("paid");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [acceptedReceipt, setAcceptedReceipt] = useState<PosReceipt | null>(null);
+  const [receiptBusy, setReceiptBusy] = useState(false);
   const [pendingSale, setPendingSale] = useState<{ clientSaleId: string; body: Record<string, unknown> } | null>(null);
   const [failedQueueCount, setFailedQueueCount] = useState(0);
   const [failedQueuedSales, setFailedQueuedSales] = useState<QueuedSale[]>([]);
@@ -399,6 +402,12 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     setBusy(true); setNotice(t("sendingSavedSale"));
     try {
       const result = await nativeApi.post<Record<string, unknown>>("/sales", sale.body);
+      let receiptDetail: PosReceipt | null = null;
+      const acceptedId = result.id;
+      if (typeof acceptedId === "number" || (typeof acceptedId === "string" && acceptedId.trim())) {
+        try { receiptDetail = await nativeApi.get<PosReceipt>("/sales/" + encodeURIComponent(String(acceptedId))); }
+        catch { receiptDetail = result as PosReceipt; }
+      }
       const acknowledged = await acknowledgeSale(scopeKey, sale.clientSaleId);
       if (!acknowledged) {
         // The server accepted the idempotent sale, but local queue removal did not
@@ -419,6 +428,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       setFailedQueueCount(failed.length);
       setPendingSale(nextWaiting ? { clientSaleId: nextWaiting.clientSaleId, body: nextWaiting.body } : null);
       setCart([]); setCustomerName(""); setCustomerPhone(""); setDiscount("0"); setPaymentParts([]); setPaymentAmount(""); setSaleType("paid");
+      setAcceptedReceipt(receiptDetail || { id: typeof result.id === "string" || typeof result.id === "number" ? result.id : undefined, receiptNumber: typeof result.receiptNumber === "string" ? result.receiptNumber : undefined, total: Number(result.total || 0), items: [] });
       setNotice(t("saleAcceptedReceipt") + " " + String(result.receiptNumber || result.id || t("recordedFallback")) + "." + (nextWaiting ? " " + t("anotherSavedSaleWaiting") : ""));
       onSaleAccepted();
     } catch (e) {
@@ -556,10 +566,23 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
     </View>
     </>}
-  </ScrollView>{isTablet && screen === "products" ? <View style={styles.tabletCart}><Text style={styles.tabletCartTitle}>{t("cartHeading")}</Text>{cart.length ? cart.map((line) => <View key={line.productId} style={styles.tabletCartLine}><Text style={styles.tabletCartName} numberOfLines={1}>{line.name} × {line.quantity}</Text><Text style={styles.tabletCartPrice}>TZS {(line.unitPrice * line.quantity).toLocaleString("en-US")}</Text></View>) : <Text style={styles.tabletCartEmpty}>{t("cartEmpty")}</Text>}<View style={styles.tabletCartTotal}><Text style={styles.tabletCartTitle}>{t("total")}</Text><Text style={styles.tabletCartTitle}>TZS {subtotal.toLocaleString("en-US")}</Text></View><TouchableOpacity style={styles.submit} onPress={onNavigateToCart}><Text style={styles.submitText}>{t("checkout")}</Text></TouchableOpacity></View> : null}{!isTablet && screen === "products" && cart.length > 0 ? <TouchableOpacity accessibilityRole="button" style={styles.cartDock} onPress={onNavigateToCart}><View><Text style={styles.cartDockTitle}>{t("viewCart")} · {cart.reduce((sum, line) => sum + line.quantity, 0)} {t("items")}</Text><Text style={styles.cartDockMeta}>{t("total")} TZS {subtotal.toLocaleString("en-US")}</Text></View><Text style={styles.cartDockAction}>›</Text></TouchableOpacity> : null}</View>;
+  </ScrollView>{isTablet && screen === "products" ? <View style={styles.tabletCart}><Text style={styles.tabletCartTitle}>{t("cartHeading")}</Text>{cart.length ? cart.map((line) => <View key={line.productId} style={styles.tabletCartLine}><Text style={styles.tabletCartName} numberOfLines={1}>{line.name} × {line.quantity}</Text><Text style={styles.tabletCartPrice}>TZS {(line.unitPrice * line.quantity).toLocaleString("en-US")}</Text></View>) : <Text style={styles.tabletCartEmpty}>{t("cartEmpty")}</Text>}<View style={styles.tabletCartTotal}><Text style={styles.tabletCartTitle}>{t("total")}</Text><Text style={styles.tabletCartTitle}>TZS {subtotal.toLocaleString("en-US")}</Text></View><TouchableOpacity style={styles.submit} onPress={onNavigateToCart}><Text style={styles.submitText}>{t("checkout")}</Text></TouchableOpacity></View> : null}{!isTablet && screen === "products" && cart.length > 0 ? <TouchableOpacity accessibilityRole="button" style={styles.cartDock} onPress={onNavigateToCart}><View><Text style={styles.cartDockTitle}>{t("viewCart")} · {cart.reduce((sum, line) => sum + line.quantity, 0)} {t("items")}</Text><Text style={styles.cartDockMeta}>{t("total")} TZS {subtotal.toLocaleString("en-US")}</Text></View><Text style={styles.cartDockAction}>›</Text></TouchableOpacity> : null}
+    <Modal visible={!!acceptedReceipt} transparent animationType="slide" onRequestClose={() => setAcceptedReceipt(null)}>
+      <View style={styles.receiptBackdrop}><View style={styles.receiptSheet}>
+        <Text style={styles.receiptTitle}>{t("saleReceiptReady")}</Text>
+        <Text style={styles.receiptMeta}>{acceptedReceipt?.receiptNumber || String(acceptedReceipt?.id || t("recordedFallback"))}</Text>
+        <Text style={styles.receiptMeta}>{businessName}</Text>
+        <Text style={styles.receiptTotal}>TZS {Number(acceptedReceipt?.total || 0).toLocaleString("en-US")}</Text>
+        <TouchableOpacity disabled={receiptBusy || !acceptedReceipt} style={styles.receiptPrimary} onPress={async () => { if (!acceptedReceipt) return; setReceiptBusy(true); try { await printPosReceipt(acceptedReceipt,businessName,language); } catch(e) { setNotice(e instanceof Error ? e.message : t("receiptLoadFailed")); } finally { setReceiptBusy(false); } }}><Text style={styles.receiptPrimaryText}>{t("printReceipt")}</Text></TouchableOpacity>
+        <TouchableOpacity disabled={receiptBusy || !acceptedReceipt} style={styles.receiptSecondary} onPress={async () => { if (!acceptedReceipt) return; setReceiptBusy(true); try { await sharePosReceipt(acceptedReceipt,businessName,language); } catch(e) { setNotice(e instanceof Error ? e.message : t("receiptLoadFailed")); } finally { setReceiptBusy(false); } }}><Text style={styles.receiptSecondaryText}>{t("shareReceipt")}</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.receiptDone} onPress={() => setAcceptedReceipt(null)}><Text style={styles.receiptDoneText}>{t("done")}</Text></TouchableOpacity>
+      </View></View>
+    </Modal>
+  </View>;
 }
 
-const styles = StyleSheet.create({ wrap: { flex: 1 }, tabletLayout: { flexDirection: "row" }, scroller: { flex: 1 }, tabletScroller: { flex: 1.7 }, tabletCart: { flex: 1, minWidth: 260, maxWidth: 390, backgroundColor: "#fff", borderLeftWidth: 1, borderColor: "#e6ebf2", padding: 16 }, tabletCartTitle: { color: "#101828", fontSize: 16, fontWeight: "900" }, tabletCartLine: { paddingVertical: 11, borderBottomWidth: 1, borderColor: "#eef1f5" }, tabletCartName: { color: "#344054", fontSize: 13, fontWeight: "700" }, tabletCartPrice: { color: "#1769e0", fontSize: 12, marginTop: 4, fontWeight: "800" }, tabletCartEmpty: { color: "#667085", fontSize: 13, marginTop: 18 }, tabletCartTotal: { borderTopWidth: 1, borderColor: "#e6ebf2", paddingTop: 14, marginTop: 14, flexDirection: "row", justifyContent: "space-between" }, content: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 }, resultCount: { color: "#667085", fontSize: 12, fontWeight: "700", marginTop: 10 }, searchEmpty: { minHeight: 130, alignItems: "center", justifyContent: "center", padding: 20, marginTop: 12, backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: "#e6ebf2" }, searchEmptyTitle: { color: "#182230", fontSize: 16, fontWeight: "800", textAlign: "center" }, searchEmptyText: { color: "#667085", fontSize: 13, textAlign: "center", marginTop: 6 }, noResults: { padding: 20, alignItems: "center" }, noResultsTitle: { color: "#182230", fontSize: 15, fontWeight: "800" }, cartDock: { minHeight: 62, marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 16, borderRadius: 14, backgroundColor: "#1769e0", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, cartDockTitle: { color: "#fff", fontSize: 14, fontWeight: "900" }, cartDockMeta: { color: "#e7f0ff", fontSize: 12, marginTop: 3 }, cartDockAction: { color: "#fff", fontSize: 28, fontWeight: "700" }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+const styles = StyleSheet.create({
+  receiptBackdrop:{flex:1,backgroundColor:"#10182899",justifyContent:"flex-end"},receiptSheet:{backgroundColor:"#fff",borderTopLeftRadius:24,borderTopRightRadius:24,padding:22,paddingBottom:32},receiptTitle:{fontSize:21,fontWeight:"900",color:"#101828"},receiptMeta:{fontSize:13,color:"#667085",marginTop:7},receiptTotal:{fontSize:29,fontWeight:"900",color:"#1769e0",marginVertical:18},receiptPrimary:{minHeight:48,backgroundColor:"#1769e0",borderRadius:11,alignItems:"center",justifyContent:"center"},receiptPrimaryText:{color:"#fff",fontSize:15,fontWeight:"800"},receiptSecondary:{minHeight:48,borderWidth:1,borderColor:"#d0d5dd",borderRadius:11,alignItems:"center",justifyContent:"center",marginTop:9},receiptSecondaryText:{color:"#182230",fontSize:15,fontWeight:"800"},receiptDone:{minHeight:44,alignItems:"center",justifyContent:"center",marginTop:7},receiptDoneText:{color:"#667085",fontWeight:"700"}, wrap: { flex: 1 }, tabletLayout: { flexDirection: "row" }, scroller: { flex: 1 }, tabletScroller: { flex: 1.7 }, tabletCart: { flex: 1, minWidth: 260, maxWidth: 390, backgroundColor: "#fff", borderLeftWidth: 1, borderColor: "#e6ebf2", padding: 16 }, tabletCartTitle: { color: "#101828", fontSize: 16, fontWeight: "900" }, tabletCartLine: { paddingVertical: 11, borderBottomWidth: 1, borderColor: "#eef1f5" }, tabletCartName: { color: "#344054", fontSize: 13, fontWeight: "700" }, tabletCartPrice: { color: "#1769e0", fontSize: 12, marginTop: 4, fontWeight: "800" }, tabletCartEmpty: { color: "#667085", fontSize: 13, marginTop: 18 }, tabletCartTotal: { borderTopWidth: 1, borderColor: "#e6ebf2", paddingTop: 14, marginTop: 14, flexDirection: "row", justifyContent: "space-between" }, content: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 }, resultCount: { color: "#667085", fontSize: 12, fontWeight: "700", marginTop: 10 }, searchEmpty: { minHeight: 130, alignItems: "center", justifyContent: "center", padding: 20, marginTop: 12, backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: "#e6ebf2" }, searchEmptyTitle: { color: "#182230", fontSize: 16, fontWeight: "800", textAlign: "center" }, searchEmptyText: { color: "#667085", fontSize: 13, textAlign: "center", marginTop: 6 }, noResults: { padding: 20, alignItems: "center" }, noResultsTitle: { color: "#182230", fontSize: 15, fontWeight: "800" }, cartDock: { minHeight: 62, marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 16, borderRadius: 14, backgroundColor: "#1769e0", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, cartDockTitle: { color: "#fff", fontSize: 14, fontWeight: "900" }, cartDockMeta: { color: "#e7f0ff", fontSize: 12, marginTop: 3 }, cartDockAction: { color: "#fff", fontSize: 28, fontWeight: "700" }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
 catalogueActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }, sectionLabel: { color: "#344054", fontSize: 14, fontWeight: "800" }, addProductButton: { backgroundColor: "#eaf2ff", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9 }, addProductButtonText: { color: "#1769e0", fontSize: 12, fontWeight: "900" },
 searchInput: { flex: 1, marginBottom: 0 },
 scanButton: { width: 50, height: 48, borderRadius: 12, backgroundColor: "#1769e0", alignItems: "center", justifyContent: "center", marginTop: 10 },
