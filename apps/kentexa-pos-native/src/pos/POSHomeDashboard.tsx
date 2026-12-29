@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { translate, type PosLanguage } from "../i18n/posTranslations";
 import type { PosProduct } from "./catalogue";
 
@@ -14,7 +14,7 @@ type Props = {
 };
 
 export function POSHomeDashboard({ language, businessName, userName, products, cashierVerified, onNavigate }: Props) {
-  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);\n  const { width } = useWindowDimensions();\n  const tileWidth = width >= 720 ? "23.5%" : "48%";
   const actions: Array<{title:string;detail:string;icon:string;screen:Screen}> = [
     { title: t("salesHistory"), detail: t("viewRecentTransactions"), icon: "▤", screen: "reports" },
     { title: t("products"), detail: t("manageCatalogue"), icon: "▦", screen: "products" },
@@ -45,7 +45,7 @@ export function POSHomeDashboard({ language, businessName, userName, products, c
     </TouchableOpacity>
     <Text style={styles.sectionTitle}>{t("quickActions")}</Text>
     <View style={styles.grid}>
-      {actions.map((item) => <TouchableOpacity key={item.screen} style={styles.tile} onPress={() => onNavigate(item.screen)}>
+      {actions.map((item) => <TouchableOpacity key={item.screen} style={[styles.tile, { width: tileWidth }]} onPress={() => onNavigate(item.screen)}>
         <View style={styles.tileIcon}><Text style={styles.tileIconText}>{item.icon}</Text></View>
         <Text style={styles.tileTitle}>{item.title}</Text>
         <Text style={styles.tileDetail}>{item.detail}</Text>
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   actionIcon:{width:44,height:44,borderRadius:14,backgroundColor:"#ffffff26",alignItems:"center",justifyContent:"center"},actionIconText:{fontSize:29,color:"#fff",fontWeight:"400"},
   actionCopy:{flex:1},primaryTitle:{fontSize:19,fontWeight:"900",color:"#fff"},primaryDetail:{fontSize:12,color:"#e7f0ff",marginTop:4},chevron:{fontSize:32,color:"#fff"},
   sectionTitle:{fontSize:17,fontWeight:"900",color:"#111827",marginTop:24,marginBottom:12},
-  grid:{flexDirection:"row",flexWrap:"wrap",gap:10},tile:{width:"48%",minHeight:132,backgroundColor:"#fff",borderWidth:1,borderColor:"#e6ebf2",borderRadius:16,padding:13},
+  grid:{flexDirection:"row",flexWrap:"wrap",gap:10},tile:{minHeight:132,backgroundColor:"#fff",borderWidth:1,borderColor:"#e6ebf2",borderRadius:16,padding:13},
   tileIcon:{width:34,height:34,borderRadius:11,backgroundColor:"#edf4ff",alignItems:"center",justifyContent:"center"},tileIconText:{fontSize:19,color:"#1769e0",fontWeight:"800"},
   tileTitle:{fontSize:14,fontWeight:"800",color:"#182230",marginTop:10},tileDetail:{fontSize:11,color:"#667085",marginTop:4},tileArrow:{position:"absolute",right:13,top:17,fontSize:21,color:"#98a2b3"},
   summaryCard:{backgroundColor:"#fff",borderWidth:1,borderColor:"#e6ebf2",borderRadius:18,padding:16,marginTop:20},
