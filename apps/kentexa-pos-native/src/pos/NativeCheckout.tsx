@@ -18,7 +18,8 @@ function saleId() { return Crypto.randomUUID(); }
 export function NativeCheckout({ language, screen, products, scopeKey, currentUserId, onSaleAccepted, onCashierDutyChange, onRoleSwitchLockChange, onNavigateToCart }: Props) {
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
   const { width: viewportWidth } = useWindowDimensions();
-  const isTablet = viewportWidth >= 800;\n  const productColumns = viewportWidth >= 1400 ? 4 : viewportWidth >= 1050 ? 3 : 2;
+  const isTablet = viewportWidth >= 800;
+  const productColumns = viewportWidth >= 1400 ? 4 : viewportWidth >= 1050 ? 3 : 2;
   const productCardWidth = productColumns === 4 ? "23.5%" : productColumns === 3 ? "31.5%" : "48%";
   const methodLabel = (value: string) => ({ cash: t("cashMethod"), mpesa: t("mpesaMethod"), airtel_money: t("airtelMoneyMethod"), tigo_pesa: t("tigoPesaMethod"), halopesa: t("halopesaMethod"), bank: t("bankMethod") }[value] || value.replace(/_/g, " "));
   const [cart, setCart] = useState<CartLine[]>([]);
