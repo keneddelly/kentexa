@@ -24,6 +24,13 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const [torchEnabled, setTorchEnabled] = useState(false);
   const scanLock = useRef(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  useEffect(() => {
+    if (screen !== "products") {
+      setScannerVisible(false);
+      setTorchEnabled(false);
+      scanLock.current = false;
+    }
+  }, [screen]);
   const [method, setMethod] = useState<PaymentPart["method"]>("cash");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentParts, setPaymentParts] = useState<PaymentPart[]>([]);
