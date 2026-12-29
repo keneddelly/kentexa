@@ -3,7 +3,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { translate, type PosLanguage } from "../i18n/posTranslations";
 import * as Crypto from "expo-crypto";
-import { Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { AppState, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { nativeApi } from "../auth/nativeApi";
 import { secureCredentials } from "../auth/secureCredentials";
 import type { PosProduct } from "./catalogue";
@@ -67,6 +67,13 @@ export function NativeCheckout({ businessName, language, screen, products, scope
   const [cashierUserId, setCashierUserId] = useState<number | null>(null);
   const [cashierPinProof, setCashierPinProof] = useState<string | null>(null);
   const [cashierStatus, setCashierStatus] = useState(t("loadingCashiers"));
+  const [foregroundRefresh, setForegroundRefresh] = useState(0);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") setForegroundRefresh((value) => value + 1);
+    });
+    return () => subscription.remove();
+  }, []);
   useEffect(() => { onCashierDutyChange?.(cashierUserId, cashierPinProof); }, [cashierUserId, cashierPinProof, onCashierDutyChange]);
   const [shift, setShift] = useState<{id: number; openingFloat: number; expected: number} | null>(null);
   const [shiftFloat, setShiftFloat] = useState("0");
@@ -159,7 +166,6 @@ export function NativeCheckout({ businessName, language, screen, products, scope
   const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
   useEffect(() => {
     let active = true;
-    setSelectedCashier(null); setCashierPin(""); setCashierUserId(null); setCashierPinProof(null);
     (async () => {
       const cached = await getScopedMetadata<Cashier[]>(scopeKey, "cashiers").catch(() => null);
       const cachedCashiers = await Promise.all((cached || []).map(async (item) => ({
@@ -198,7 +204,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
       } catch { if (active) setCashierStatus(cachedCashiers.length ? t("offlineCashierList") : t("cashierListUnavailable")); }
     })();
     return () => { active = false; };
-  }, [scopeKey]);
+  }, [scopeKey, screen, foregroundRefresh]);
   useEffect(() => {
     let active = true;
     setShift(null);
@@ -209,7 +215,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
       .then((result) => { if (active) { setShift(result.shift || null); setShiftStatusCode(result.shift ? "open" : "none"); setShiftStatus(result.shift ? t("shiftOpen") : t("noOpenShift")); } })
       .catch((error) => { if (active) { setShiftStatusCode("error"); setShiftStatus(error instanceof Error ? error.message : t("unableCheckShift")); } });
     return () => { active = false; };
-  }, [cashierUserId, cashierPinProof, scopeKey]);
+  }, [cashierUserId, cashierPinProof, scopeKey, screen, foregroundRefresh]);
   useEffect(() => {
     // A role change must not abandon an open shift or proceed while shift
     // status is unknown. Only an explicit "no open shift" response unlocks.
