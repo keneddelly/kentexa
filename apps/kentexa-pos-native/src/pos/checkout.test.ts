@@ -295,7 +295,8 @@ test("all native POS tender methods survive checkout payload construction", () =
 test("split native tender preserves cash, M-Pesa, Airtel, Tigo, HaloPesa and bank separately", () => {
   const methods = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"] as const;
   const payments = methods.map((method) => ({ method, amount: 1000 }));
-  const payload = buildSalePayload({ clientSaleId: id, cart, payments });
+  const splitCart = [{ ...cart[0], quantity: 6 }];
+  const payload = buildSalePayload({ clientSaleId: id, cart: splitCart, payments });
   assert.deepEqual(payload.payments, payments);
   assert.equal(payload.amountPaid, 6000);
 });
