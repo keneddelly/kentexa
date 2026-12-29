@@ -247,7 +247,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     try {
       const result = await nativeApi.post<{id: number; openingFloat: number; expected: number}>("/sales/pos/shifts/open", { openingFloat: amount, cashierUserId, cashierPinProof });
       setShift(result); setShiftStatusCode("open"); setShiftStatus(t("shiftOpened"));
-    } catch (error) { setShiftStatus(error instanceof Error ? error.message : "Unable to open shift."); }
+    } catch (error) { setShiftStatus(error instanceof Error ? error.message : t("unableOpenShift")); }
     finally { setShiftBusy(false); }
   };
   const closeCashierShift = async () => {
@@ -259,7 +259,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       const result = await nativeApi.post<{expected: number; counted: number; difference: number}>("/sales/pos/shifts/close", { countedCash: amount, cashierUserId, cashierPinProof });
       setShift(null); setShiftStatusCode("none"); setShiftStatus(t("shiftClosed") + " " + t("expectedDrawer") + " TZS " + result.expected.toLocaleString("en-US") + "; " + t("change") + " TZS " + result.difference.toLocaleString("en-US") + ".");
       setCountedCash("");
-    } catch (error) { setShiftStatus(error instanceof Error ? error.message : "Unable to close shift."); }
+    } catch (error) { setShiftStatus(error instanceof Error ? error.message : t("unableCloseShift")); }
     finally { setShiftBusy(false); }
   };
   const verifyCashierPin = async () => {
@@ -351,14 +351,12 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       setFailedQueueCount(failed.length);
       setPendingSale(nextWaiting ? { clientSaleId: nextWaiting.clientSaleId, body: nextWaiting.body } : null);
       setCart([]); setCustomerName(""); setCustomerPhone(""); setDiscount("0"); setPaymentParts([]); setPaymentAmount(""); setSaleType("paid");
-      setNotice(nextWaiting
-        ? "Sale accepted. Receipt " + String(result.receiptNumber || result.id || "recorded") + ". Another saved sale is waiting for review and retry."
-        : "Sale accepted. Receipt " + String(result.receiptNumber || result.id || "recorded") + ".");
+      setNotice(t("saleAcceptedReceipt") + " " + String(result.receiptNumber || result.id || t("recordedFallback")) + "." + (nextWaiting ? " " + t("anotherSavedSaleWaiting") : ""));
       onSaleAccepted();
     } catch (e) {
       const status = typeof e === "object" && e !== null && "status" in e ? Number((e as { status?: unknown }).status) : 0;
       if (status >= 400 && status < 500 && status !== 408 && status !== 409 && status !== 429) {
-        await markSaleFailed(scopeKey, sale.clientSaleId, e instanceof Error ? e.message : "Sale rejected by server");
+        await markSaleFailed(scopeKey, sale.clientSaleId, e instanceof Error ? e.message : t("saleRejectedByServer"));
         const rejected = (await listQueuedSales(scopeKey)).filter((entry) => entry.status === "failed");
         setFailedQueuedSales(rejected);
         setFailedQueueCount(rejected.length);
