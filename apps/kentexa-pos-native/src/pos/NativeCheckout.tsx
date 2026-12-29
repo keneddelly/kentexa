@@ -90,6 +90,24 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const validDiscount = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= subtotal;
   const total = Math.max(0, subtotal - (validDiscount ? discountValue : 0));
   const payment = useMemo(() => calculatePayment(total, paymentParts), [total, paymentParts]);
+  const captureProductPhoto = async () => {
+    if (!cameraPermission?.granted) { const result = await requestCameraPermission(); if (!result.granted) { setNotice(t("cameraPermissionNeeded")); return; } }
+    setProductPhotoCameraOpen(true);
+  };
+  const takeAndUploadProductPhoto = async () => {
+    try {
+      const photo = await productCameraRef.current?.takePictureAsync({ quality: 0.82 });
+      if (!photo?.uri) return;
+      setProductSaveBusy(true);
+      const uploaded = await nativeApi.uploadImage({ uri: photo.uri, name: `kentexa-product-${Date.now()}.jpg`, type: "image/jpeg" });
+      const url = uploaded.urls?.[0];
+      if (!url || !url.startsWith("https://")) throw new Error(t("productPhotoUploadFailed"));
+      setNewProduct((old) => ({ ...old, imageUrl: url }));
+      setProductPhotoCameraOpen(false);
+      setNotice(t("productPhotoReady"));
+    } catch (error) { setNotice(error instanceof Error ? error.message : t("productPhotoUploadFailed")); }
+    finally { setProductSaveBusy(false); }
+  };
   const saveNewProduct = async () => {
     const price = Number(newProduct.price);
     const stock = Number(newProduct.stock);
@@ -447,7 +465,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     </View>}
     {screen === "products" && <>
     <View style={styles.catalogueActions}><Text style={styles.sectionLabel}>{t("findProducts")}</Text><TouchableOpacity style={styles.addProductButton} onPress={() => { setAddProductOpen((value) => !value); setNotice(""); }}><Text style={styles.addProductButtonText}>{addProductOpen ? t("cancel") : "＋ " + t("addProduct")}</Text></TouchableOpacity></View>
-    {addProductOpen ? <View style={styles.panel}><Text style={styles.name}>{t("newProduct")}</Text><TextInput style={styles.input} value={newProduct.name} onChangeText={(value) => setNewProduct((old) => ({ ...old, name: value }))} placeholder={t("productName")} /><TextInput style={styles.input} value={newProduct.price} onChangeText={(value) => setNewProduct((old) => ({ ...old, price: value }))} keyboardType="decimal-pad" placeholder={t("sellingPrice")} /><TextInput style={styles.input} value={newProduct.cost} onChangeText={(value) => setNewProduct((old) => ({ ...old, cost: value }))} keyboardType="decimal-pad" placeholder={t("costPriceOptional")} /><TextInput style={styles.input} value={newProduct.stock} onChangeText={(value) => setNewProduct((old) => ({ ...old, stock: value }))} keyboardType="number-pad" placeholder={t("openingStock")} /><TextInput style={styles.input} value={newProduct.sku} onChangeText={(value) => setNewProduct((old) => ({ ...old, sku: value }))} placeholder={t("skuOptional")} autoCapitalize="characters" /><TextInput style={styles.input} value={newProduct.barcode} onChangeText={(value) => setNewProduct((old) => ({ ...old, barcode: value }))} placeholder={t("barcodeOptional")} /><TextInput style={styles.input} value={newProduct.imageUrl} onChangeText={(value) => setNewProduct((old) => ({ ...old, imageUrl: value }))} autoCapitalize="none" keyboardType="url" placeholder={t("httpsImageUrl")} /><Text style={styles.meta}>{t("imageUrlRequired")}</Text><TouchableOpacity style={[styles.submit, productSaveBusy && styles.disabled]} disabled={productSaveBusy} onPress={saveNewProduct}><Text style={styles.submitText}>{productSaveBusy ? t("processing") : t("saveProduct")}</Text></TouchableOpacity></View> : null}
+    {addProductOpen ? <View style={styles.panel}><Text style={styles.name}>{t("newProduct")}</Text><TextInput style={styles.input} value={newProduct.name} onChangeText={(value) => setNewProduct((old) => ({ ...old, name: value }))} placeholder={t("productName")} /><TextInput style={styles.input} value={newProduct.price} onChangeText={(value) => setNewProduct((old) => ({ ...old, price: value }))} keyboardType="decimal-pad" placeholder={t("sellingPrice")} /><TextInput style={styles.input} value={newProduct.cost} onChangeText={(value) => setNewProduct((old) => ({ ...old, cost: value }))} keyboardType="decimal-pad" placeholder={t("costPriceOptional")} /><TextInput style={styles.input} value={newProduct.stock} onChangeText={(value) => setNewProduct((old) => ({ ...old, stock: value }))} keyboardType="number-pad" placeholder={t("openingStock")} /><TextInput style={styles.input} value={newProduct.sku} onChangeText={(value) => setNewProduct((old) => ({ ...old, sku: value }))} placeholder={t("skuOptional")} autoCapitalize="characters" /><TextInput style={styles.input} value={newProduct.barcode} onChangeText={(value) => setNewProduct((old) => ({ ...old, barcode: value }))} placeholder={t("barcodeOptional")} /><TouchableOpacity style={styles.scanButton} onPress={captureProductPhoto}><Text style={styles.scanButtonText}>▣</Text><Text style={styles.scanButtonText}>{t("takeProductPhoto")}</Text></TouchableOpacity>{newProduct.imageUrl ? <Image source={{ uri: newProduct.imageUrl }} style={styles.productPhotoPreview} resizeMode="cover" /> : <Text style={styles.meta}>{t("productPhotoRequired")}</Text>}{productPhotoCameraOpen ? <View style={styles.scannerPanel}><CameraView ref={productCameraRef} style={styles.cameraPreview} facing="back" /><View style={styles.scannerActions}><TouchableOpacity style={styles.scannerAction} disabled={productSaveBusy} onPress={takeAndUploadProductPhoto}><Text style={styles.scannerActionText}>{productSaveBusy ? t("uploadingPhoto") : t("captureAndUpload")}</Text></TouchableOpacity><TouchableOpacity style={styles.scannerClose} onPress={() => setProductPhotoCameraOpen(false)}><Text style={styles.scannerCloseText}>{t("closeScanner")}</Text></TouchableOpacity></View></View> : null}<TouchableOpacity style={[styles.submit, productSaveBusy && styles.disabled]} disabled={productSaveBusy} onPress={saveNewProduct}><Text style={styles.submitText}>{productSaveBusy ? t("processing") : t("saveProduct")}</Text></TouchableOpacity></View> : null}
     <View style={styles.searchRow}>
       <TextInput style={[styles.input, styles.searchInput]} value={productQuery} onChangeText={setProductQuery} placeholder={t("searchProducts")} autoCapitalize="none" />
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("scanBarcode")} style={styles.scanButton} onPress={openBarcodeScanner}>
