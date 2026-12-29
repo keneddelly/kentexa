@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as SecureStore from "expo-secure-store";
 import { POS_LANGUAGE_OPTIONS, translate, type PosLanguage } from "./src/i18n/posTranslations";
-import { ActivityIndicator, Linking, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Linking, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { authService } from "./src/auth/authService";
 import { nativeApi, NativeApiError } from "./src/auth/nativeApi";
 import { createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
@@ -218,7 +218,7 @@ export default function App() {
             }} />
           </View>
           {activeScreen === "reports" ? <SaleHistory key={scopeKey || "no-scope"} language={language} currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> : null}
-          {activeScreen === "more" ? <View style={styles.moreSettings}>
+          {activeScreen === "more" ? <ScrollView style={styles.moreSettings} contentContainerStyle={styles.moreSettingsContent}>
             <Text style={styles.sectionHeading}>{t("more")}</Text>
             <Text style={styles.sectionDescription}>{t("businessTools")}</Text>
             <View style={styles.moreActions}>
@@ -239,7 +239,7 @@ export default function App() {
               </TouchableOpacity>)}
             </View>
             <TouchableOpacity onPress={signOut} disabled={busy} style={styles.signOutButton}><Text style={styles.signOutText}>{t("signOut")}</Text></TouchableOpacity>
-          </View> : null}
+          </ScrollView> : null}
         </View> : null}
         {posAccess === "ready" ? <View style={styles.bottomNav}>
           {([["home","⌂",t("home")],["cart","▣",t("sales")],["products","▦",t("products")],["reports","▤",t("reportsTitle")],["more","•••",t("more")]] as const).map(([screen,icon,label]) => <TouchableOpacity key={screen} onPress={() => navigate(screen)} style={styles.navItem}>
@@ -273,7 +273,8 @@ const styles = StyleSheet.create({
   navIcon: { fontSize: 21, color: "#98a2b3", fontWeight: "700" },
   navLabel: { fontSize: 10, color: "#667085", fontWeight: "700" },
   navActive: { color: "#1769e0" },
-  moreSettings: { padding: 20 },
+  moreSettings: { flex: 1 },
+  moreSettingsContent: { padding: 20, paddingBottom: 28 },
   sectionHeading: { fontSize: 23, fontWeight: "900", color: "#101828" },
   sectionDescription: { fontSize: 13, color: "#667085", marginTop: 18, marginBottom: 10 },
   moreActions: { gap: 9 },
