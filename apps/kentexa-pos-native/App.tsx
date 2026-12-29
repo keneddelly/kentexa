@@ -218,7 +218,7 @@ export default function App() {
               if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
             }} />
           </View>
-          {activeScreen === "reports" ? <SaleHistory key={scopeKey || "no-scope"} language={language} currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> : null}
+          {activeScreen === "reports" ? <SaleHistory key={scopeKey || "no-scope"} businessName={businessName} language={language} currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> : null}
           {activeScreen === "more" ? <ScrollView style={styles.moreSettings} contentContainerStyle={styles.moreSettingsContent}>
             <Text style={styles.sectionHeading}>{t("more")}</Text>
             <Text style={styles.sectionDescription}>{t("businessTools")}</Text>
