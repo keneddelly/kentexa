@@ -54,7 +54,7 @@ export function POSHomeDashboard({ language, businessName, userName, products, c
     </View>
     <View style={styles.summaryCard}>
       <View style={styles.summaryHeader}>
-        <Text style={styles.summaryTitle}>{t("todaysSummary")}</Text>
+        <Text style={styles.summaryTitle}>{t("tillOverview")}</Text>
         <View style={styles.live}><View style={styles.liveDot}/><Text style={styles.liveText}>{t("live")}</Text></View>
       </View>
       <View style={styles.summaryMetrics}>
