@@ -8,7 +8,7 @@ import type { PosProduct } from "./catalogue";
 import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markSaleFailed, setScopedMetadata, type QueuedSale } from "../storage/posDatabase";
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 
-type Props = { language: PosLanguage; screen: "products" | "cart" | "shift"; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void };
+type Props = { language: PosLanguage; screen: "products" | "cart" | "shift" | "more"; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void };
 type StockLocation = { id: number; label: string };
 type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
@@ -356,8 +356,8 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
         <TextInput style={styles.input} value={shiftFloat} onChangeText={setShiftFloat} keyboardType="number-pad" placeholder={t("openingFloat")} editable={!shiftBusy}/>
         <TouchableOpacity style={styles.addPayment} disabled={shiftBusy} onPress={openCashierShift}><Text style={styles.addPaymentText}>{shiftBusy ? "Please wait…" : t("openShift")}</Text></TouchableOpacity>
       </>)}
-    </View>
-    {screen === "shift" && <View style={styles.panel}>
+    </View>}
+    {screen === "more" && <View style={styles.panel}>
       <Text style={styles.name}>Customer debt collection</Text>
       <Text style={styles.meta}>{debtStatus}</Text>
       <TouchableOpacity style={styles.addPayment} disabled={debtBusy} onPress={loadCustomerDebts}><Text style={styles.addPaymentText}>{debtBusy ? "Please wait…" : t("refreshDebts")}</Text></TouchableOpacity>
@@ -370,8 +370,8 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
         <View style={styles.methods}>{methods.map((item) => <TouchableOpacity key={item} disabled={debtBusy || !!pendingDebtPayment} onPress={() => setDebtMethod(item)} style={[styles.chip, debtMethod === item && styles.chipActive]}><Text style={[styles.chipText, debtMethod === item && styles.chipTextActive]}>{item.replace(/_/g," ")}</Text></TouchableOpacity>)}</View>
         <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={collectCustomerDebt}><Text style={styles.submitText}>{debtBusy ? t("processing") : pendingDebtPayment ? "Retry same customer payment" : t("recordCustomerPayment")}</Text></TouchableOpacity>
       </>}
-    </View>
-    {screen === "shift" && <View style={styles.panel}>
+    </View>}
+    {screen === "more" && <View style={styles.panel}>
       <Text style={styles.name}>Supplier debt payment</Text>
       <Text style={styles.meta}>{supplierStatus}</Text>
       {suppliers.map((supplier) => <TouchableOpacity key={supplier.id} disabled={debtBusy || !!pendingSupplierPayment} onPress={() => { setSupplierId(supplier.id); setSupplierAmount(String(supplier.owed)); }} style={[styles.line, supplierId === supplier.id && styles.chipActive]}>
@@ -384,7 +384,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
         <TouchableOpacity style={styles.submit} disabled={debtBusy} onPress={paySupplierDebt}><Text style={styles.submitText}>{debtBusy ? t("processing") : pendingSupplierPayment ? "Retry same supplier payment" : t("recordSupplierPayment")}</Text></TouchableOpacity>
       </>}
       {!suppliers.length && <Text style={styles.meta}>No outstanding supplier balances were returned. Refresh customer debts to update both lists.</Text>}
-    </View>
+    </View>}
     {screen === "products" && <>
     <TextInput style={styles.input} value={productQuery} onChangeText={setProductQuery} placeholder={t("searchProducts")} autoCapitalize="none" />
     {products.filter((p) => [p.name, p.sku || "", p.barcode || "", p.category || ""].some((v) => v.toLowerCase().includes(productQuery.trim().toLowerCase()))).map((p) => <TouchableOpacity key={p.id} style={styles.product} disabled={busy || !!pendingSale || p.stock < 1} onPress={() => add(p)}>
