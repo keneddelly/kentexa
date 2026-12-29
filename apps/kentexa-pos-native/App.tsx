@@ -111,12 +111,21 @@ export default function App() {
     setMessage("Signed in. No POS-enabled business was found on this account.");
   }, [session]);
 
+  // Run account-wide POS discovery once per signed-in account/role inventory.
+  // Updating the active context after a successful discovery must not restart
+  // the scan and bounce through roles again.
+  const discoveryKey = session
+    ? String(session.activeContext.userId) + ":" + session.availableRoles.map((role) => role.accountRoleId).sort((a, b) => a - b).join(",")
+    : null;
   useEffect(() => {
     if (!session || !scopeKey) { setProducts([]); setPosAccess("checking"); return; }
     let active = true;
     checkPosAccess().catch(() => { if (active) setPosAccess("offline"); });
     return () => { active = false; };
-  }, [checkPosAccess, scopeKey]);
+  // checkPosAccess intentionally captures the session snapshot for this
+  // account scan; discoveryKey changes only when the account or role inventory changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [discoveryKey]);
 
   useEffect(() => {
     if (!session || !scopeKey || posAccess !== "ready") { setProducts([]); return; }
