@@ -69,6 +69,7 @@ export const POS_TRANSLATIONS = {
     statusCompleted: "Completed", statusPending: "Pending", statusFailed: "Failed", statusCancelled: "Cancelled", statusRefunded: "Refunded",
     supplierPaymentRecorded: "Supplier payment recorded", customerPaymentReceived: "Received", remainingLabel: "Remaining", remainingCustomerDebt: "Remaining customer debt",
     loadingStockLocations: "Loading stock locations…", supplierDebtsNotLoaded: "Supplier debts not loaded.", customerDebtsNotLoaded: "Customer debts not loaded.",
+    restoringSession: "Restoring your Kentexa POS session…", sessionRestored: "Your saved account session is restored.", signInPrompt: "Sign in to your Kentexa POS account.", enterCredentials: "Enter your phone/email and password.", signingIn: "Signing in…", signedInChecking: "Signed in. Checking POS access…", unableSignIn: "Unable to sign in. Try again.", signedOut: "You have signed out.", noPosBusiness: "Signed in. No POS-enabled business was found on this account.", loadingCatalogue: "Loading catalogue…", catalogueSynced: "Catalogue synced from Kentexa.", offlineCatalogue: "Offline catalogue · last saved on this till", noCachedProducts: "No cached products for this till yet.", unableOpenKentexa: "Unable to open Kentexa. Please visit kentexa.com in your browser.", greetingFallback: "there",
     openReports: "Open reports", quickActions: "Quick actions", startNewTransaction: "Start a new transaction",
   },
   sw: {
@@ -139,6 +140,7 @@ export const POS_TRANSLATIONS = {
     statusCompleted: "Imekamilika", statusPending: "Inasubiri", statusFailed: "Imeshindikana", statusCancelled: "Imeghairiwa", statusRefunded: "Imerejeshwa",
     supplierPaymentRecorded: "Malipo ya msambazaji yamerekodiwa", customerPaymentReceived: "Imepokelewa", remainingLabel: "Salio", remainingCustomerDebt: "Deni la mteja linalobaki",
     loadingStockLocations: "Inapakia maeneo ya stoo…", supplierDebtsNotLoaded: "Madeni ya wasambazaji hayajapakiwa.", customerDebtsNotLoaded: "Madeni ya wateja hayajapakiwa.",
+    restoringSession: "Inarejesha kipindi chako cha POS cha Kentexa…", sessionRestored: "Kipindi cha akaunti yako kilichohifadhiwa kimerejeshwa.", signInPrompt: "Ingia kwenye akaunti yako ya Kentexa POS.", enterCredentials: "Weka namba ya simu/barua pepe na nenosiri.", signingIn: "Inaingia…", signedInChecking: "Umeingia. Inakagua ruhusa za POS…", unableSignIn: "Imeshindikana kuingia. Jaribu tena.", signedOut: "Umetoka kwenye akaunti.", noPosBusiness: "Umeingia, lakini akaunti hii haina biashara iliyoidhinishwa kutumia POS.", loadingCatalogue: "Inapakia katalogi…", catalogueSynced: "Katalogi imesasishwa kutoka Kentexa.", offlineCatalogue: "Nje ya mtandao · katalogi ya mwisho iliyohifadhiwa kwenye POS hii", noCachedProducts: "Hakuna bidhaa zilizohifadhiwa kwenye POS hii bado.", unableOpenKentexa: "Imeshindikana kufungua Kentexa. Tafadhali tembelea kentexa.com kwenye kivinjari.", greetingFallback: "hapo",
     openReports: "Fungua ripoti", quickActions: "Vitendo vya haraka", startNewTransaction: "Anza muamala mpya",
   },
   fr: {
@@ -209,6 +211,7 @@ export const POS_TRANSLATIONS = {
     statusCompleted: "Terminée", statusPending: "En attente", statusFailed: "Échouée", statusCancelled: "Annulée", statusRefunded: "Remboursée",
     supplierPaymentRecorded: "Paiement fournisseur enregistré", customerPaymentReceived: "Reçu", remainingLabel: "Restant", remainingCustomerDebt: "Dette client restante",
     loadingStockLocations: "Chargement des emplacements de stock…", supplierDebtsNotLoaded: "Dettes fournisseurs non chargées.", customerDebtsNotLoaded: "Dettes clients non chargées.",
+    restoringSession: "Restauration de votre session Kentexa POS…", sessionRestored: "Votre session de compte enregistrée a été restaurée.", signInPrompt: "Connectez-vous à votre compte Kentexa POS.", enterCredentials: "Saisissez votre téléphone/e-mail et votre mot de passe.", signingIn: "Connexion…", signedInChecking: "Connecté. Vérification de l’accès POS…", unableSignIn: "Connexion impossible. Réessayez.", signedOut: "Vous êtes déconnecté.", noPosBusiness: "Connecté. Aucun établissement autorisé à utiliser POS n’a été trouvé sur ce compte.", loadingCatalogue: "Chargement du catalogue…", catalogueSynced: "Catalogue synchronisé depuis Kentexa.", offlineCatalogue: "Hors ligne · dernier catalogue enregistré sur cette caisse", noCachedProducts: "Aucun produit en cache sur cette caisse pour le moment.", unableOpenKentexa: "Impossible d’ouvrir Kentexa. Veuillez visiter kentexa.com dans votre navigateur.", greetingFallback: "bonjour",
     openReports: "Ouvrir les rapports", quickActions: "Actions rapides", startNewTransaction: "Démarrer une nouvelle transaction",
   },
 } as const;
