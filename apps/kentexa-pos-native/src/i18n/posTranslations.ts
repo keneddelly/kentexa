@@ -55,6 +55,12 @@ export const POS_TRANSLATIONS = {
     retry: "Retry", signedIn: "Signed in", secureSession: "Secure native app · Credentials stay on this device",
     searchProducts: "Search products", cart: "Cart", checkout: "Checkout", total: "Total",
     shift: "Shift", reportsTitle: "Reports", settings: "Settings",
+    welcome: "Welcome", viewRecentTransactions: "View recent transactions", manageCatalogue: "Browse your products",
+    businessSettings: "Business tools and preferences", businessWorkspace: "Business workspace",
+    cashierVerified: "Cashier verified", cashierNeeded: "Cashier needed", cashierStatus: "Cashier status",
+    todaysSummary: "Today’s Summary", live: "Live", productsInCatalogue: "Products in catalogue",
+    verified: "Verified", salesTotalsInReports: "Sales totals and transaction counts are available in Reports.",
+    openReports: "Open reports", quickActions: "Quick actions", startNewTransaction: "Start a new transaction",
   },
   sw: {
     cashierOnDuty: "Mhudumu wa zamu",
@@ -110,6 +116,12 @@ export const POS_TRANSLATIONS = {
     retry: "Jaribu tena", signedIn: "Umeingia", secureSession: "Programu salama · Taarifa za kuingia zinabaki kwenye kifaa hiki",
     searchProducts: "Tafuta bidhaa", cart: "Kikapu", checkout: "Lipa", total: "Jumla",
     shift: "Zamu", reportsTitle: "Ripoti", settings: "Mipangilio",
+    welcome: "Karibu", viewRecentTransactions: "Angalia miamala ya hivi karibuni", manageCatalogue: "Vinjari bidhaa zako",
+    businessSettings: "Zana na mipangilio ya biashara", businessWorkspace: "Eneo la biashara",
+    cashierVerified: "Mhudumu amethibitishwa", cashierNeeded: "Thibitisha mhudumu", cashierStatus: "Hali ya mhudumu",
+    todaysSummary: "Muhtasari wa leo", live: "Moja kwa moja", productsInCatalogue: "Bidhaa kwenye katalogi",
+    verified: "Amethibitishwa", salesTotalsInReports: "Jumla ya mauzo na idadi ya miamala zinapatikana kwenye Ripoti.",
+    openReports: "Fungua ripoti", quickActions: "Vitendo vya haraka", startNewTransaction: "Anza muamala mpya",
   },
   fr: {
     cashierOnDuty: "Caissier en service",
@@ -165,6 +177,12 @@ export const POS_TRANSLATIONS = {
     retry: "Réessayer", signedIn: "Connecté", secureSession: "Application native sécurisée · Identifiants conservés sur cet appareil",
     searchProducts: "Rechercher des produits", cart: "Panier", checkout: "Paiement", total: "Total",
     shift: "Service", reportsTitle: "Rapports", settings: "Paramètres",
+    welcome: "Bienvenue", viewRecentTransactions: "Voir les transactions récentes", manageCatalogue: "Parcourir vos produits",
+    businessSettings: "Outils et préférences de l’entreprise", businessWorkspace: "Espace professionnel",
+    cashierVerified: "Caissier vérifié", cashierNeeded: "Caissier requis", cashierStatus: "Statut du caissier",
+    todaysSummary: "Résumé du jour", live: "En direct", productsInCatalogue: "Produits au catalogue",
+    verified: "Vérifié", salesTotalsInReports: "Les totaux des ventes et le nombre de transactions sont disponibles dans Rapports.",
+    openReports: "Ouvrir les rapports", quickActions: "Actions rapides", startNewTransaction: "Démarrer une nouvelle transaction",
   },
 } as const;
 
