@@ -65,9 +65,20 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
     }
     finally { setBusy(false); }
   };
+  const recentTotal = sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
   return <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
-    <View style={styles.header}><Text style={styles.heading}>{selected ? t("salesHistory") : t("salesHistory")}</Text><TouchableOpacity disabled={busy} onPress={() => selected ? setSelected(null) : load()}><Text style={styles.action}>{selected ? "Back" : t("retry")}</Text></TouchableOpacity></View>
+    <View style={styles.header}><Text style={styles.heading}>{selected ? t("salesHistory") : t("reportsTitle")}</Text><TouchableOpacity disabled={busy} onPress={() => selected ? setSelected(null) : load()}><Text style={styles.action}>{selected ? "Back" : t("retry")}</Text></TouchableOpacity></View>
     <Text style={styles.meta}>{message}</Text>
+    {!selected ? <View style={styles.reportCard}>
+      <Text style={styles.reportEyebrow}>{t("latestTransactions")}</Text>
+      <Text style={styles.reportTotal}>TZS {money(recentTotal)}</Text>
+      <View style={styles.reportMetrics}>
+        <View style={styles.reportMetric}><Text style={styles.reportMetricValue}>{sales.length}</Text><Text style={styles.reportMetricLabel}>{t("transactionCount")}</Text></View>
+        <View style={styles.reportMetricDivider}/>
+        <View style={styles.reportMetric}><Text style={styles.reportMetricValue}>{t("upToLast50")}</Text><Text style={styles.reportMetricLabel}>{t("reportCoverage")}</Text></View>
+      </View>
+      <Text style={styles.reportFootnote}>{t("recentSalesTotal")}</Text>
+    </View> : null}
     {selected ? <>
       <View style={styles.card}>
         <Text style={styles.receipt}>{selected.receiptNumber || "Receipt #" + selected.id}</Text>
@@ -94,7 +105,16 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
 }
 const styles = StyleSheet.create({
   wrap:{flex:1},content:{paddingBottom:30},header:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:8},
-  heading:{fontSize:20,fontWeight:"800",color:"#111827"},action:{color:"#1769e0",fontSize:14,fontWeight:"700"},
+  heading:{fontSize:22,fontWeight:"900",color:"#111827"},
+  reportCard:{backgroundColor:"#1769e0",borderRadius:18,padding:18,marginTop:12,marginBottom:8},
+  reportEyebrow:{fontSize:12,fontWeight:"700",color:"#e6efff"},
+  reportTotal:{fontSize:29,fontWeight:"900",color:"#ffffff",marginTop:8},
+  reportMetrics:{flexDirection:"row",alignItems:"center",marginTop:16},
+  reportMetric:{flex:1},reportMetricValue:{fontSize:19,fontWeight:"900",color:"#ffffff"},
+  reportMetricLabel:{fontSize:11,color:"#e6efff",marginTop:3},
+  reportMetricDivider:{width:1,height:34,backgroundColor:"#ffffff55",marginHorizontal:12},
+  reportFootnote:{fontSize:10,color:"#e6efff",marginTop:12},
+  action:{color:"#1769e0",fontSize:14,fontWeight:"700"},
   meta:{color:"#8290a3",fontSize:12,marginTop:5},card:{backgroundColor:"#fff",borderWidth:1,borderColor:"#dce3ec",borderRadius:12,padding:14,marginTop:10},
   receipt:{color:"#1769e0",fontSize:15,fontWeight:"800"},name:{color:"#111827",fontSize:13,fontWeight:"600"},
   methods:{flexDirection:"row",flexWrap:"wrap",gap:6,marginTop:8},method:{padding:8,borderWidth:1,borderColor:"#dce3ec",borderRadius:8},methodActive:{backgroundColor:"#1769e0",borderColor:"#1769e0"},methodText:{color:"#526174",fontSize:11},methodTextActive:{color:"#fff"},collect:{backgroundColor:"#1769e0",borderRadius:9,minHeight:44,alignItems:"center",justifyContent:"center",marginTop:10},collectText:{color:"#fff",fontWeight:"700"},
