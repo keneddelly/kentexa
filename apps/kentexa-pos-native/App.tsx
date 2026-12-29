@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Linking, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { authService } from "./src/auth/authService";
 import { nativeApi, NativeApiError } from "./src/auth/nativeApi";
-import { canSwitchToRole, createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
+import { createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
 import { readTillCatalogue, refreshTillCatalogue, type PosProduct } from "./src/pos/catalogue";
 import { NativeCheckout } from "./src/pos/NativeCheckout";
 import { SaleHistory } from "./src/pos/SaleHistory";
@@ -19,7 +19,6 @@ export default function App() {
   const [activeScreen, setActiveScreen] = useState<"checkout" | "history">("checkout");
   const [dutyCashier, setDutyCashier] = useState<{userId:number|null; proof:string|null}>({userId:null,proof:null});
   const [roleSwitchLocked, setRoleSwitchLocked] = useState(false);
-  const [showRoleSwitcher, setShowRoleSwitcher] = useState(false);
   const reportCashierDuty = useCallback((userId: number | null, proof: string | null) => setDutyCashier({ userId, proof }), []);
 
   useEffect(() => {
@@ -69,26 +68,55 @@ export default function App() {
   const checkPosAccess = useCallback(async () => {
     if (!session) return;
     setPosAccess("checking");
-    try {
-      // The backend resolves seller identity and canOperatePOS permission from the authenticated role context.
-      await nativeApi.get("/sales/pos/cashiers");
-      setPosAccess("ready");
-    } catch (error) {
-      setPosAccess(error instanceof NativeApiError && error.status === 403 ? "denied" : "offline");
+    const original = session;
+    const candidates = [
+      ...original.availableRoles.filter((role) => role.accountRoleId === original.activeContext.accountRoleId),
+      ...original.availableRoles.filter((role) => role.accountRoleId !== original.activeContext.accountRoleId && role.status === "active" && role.switchable),
+    ];
+    let lastContext = original;
+    let sawNetworkFailure = false;
+    for (const role of candidates) {
+      try {
+        const candidate = role.accountRoleId === original.activeContext.accountRoleId
+          ? original
+          : await authService.switchRole(role.accountRoleId);
+        lastContext = { user: candidate.user, activeContext: candidate.activeContext, availableRoles: candidate.availableRoles };
+        await nativeApi.get("/sales/pos/cashiers");
+        setDutyCashier({userId:null,proof:null});
+        setRoleSwitchLocked(false);
+        setActiveScreen("checkout");
+        setSession(lastContext);
+        setPosAccess("ready");
+        setMessage("POS ready.");
+        return;
+      } catch (error) {
+        if (error instanceof NativeApiError && error.status === 403) continue;
+        sawNetworkFailure = true;
+        break;
+      }
     }
+    if (sawNetworkFailure) {
+      setSession(lastContext);
+      setPosAccess("offline");
+      return;
+    }
+    // No available role can operate a till. Restore the original signed-in context
+    // so the next sign-in/retry starts from the account's original context.
+    if (lastContext.activeContext.accountRoleId !== original.activeContext.accountRoleId) {
+      try { await authService.switchRole(original.activeContext.accountRoleId); }
+      catch { setSession(lastContext); setPosAccess("offline"); return; }
+    }
+    setSession(original);
+    setPosAccess("denied");
+    setMessage("Signed in. No POS-enabled business was found on this account.");
   }, [session]);
 
   useEffect(() => {
     if (!session || !scopeKey) { setProducts([]); setPosAccess("checking"); return; }
     let active = true;
-    setPosAccess("checking");
-    nativeApi.get("/sales/pos/cashiers").then(() => {
-      if (active) setPosAccess("ready");
-    }).catch((error) => {
-      if (active) setPosAccess(error instanceof NativeApiError && error.status === 403 ? "denied" : "offline");
-    });
+    checkPosAccess().catch(() => { if (active) setPosAccess("offline"); });
     return () => { active = false; };
-  }, [session?.activeContext.accountRoleId, session?.activeContext.contextVersion, scopeKey]);
+  }, [checkPosAccess, scopeKey]);
 
   useEffect(() => {
     if (!session || !scopeKey || posAccess !== "ready") { setProducts([]); return; }
@@ -105,21 +133,6 @@ export default function App() {
     })();
     return () => { active = false; };
   }, [session?.activeContext.accountRoleId, session?.activeContext.contextVersion, scopeKey, posAccess]);
-  const switchRole = async (accountRoleId: number) => {
-    if (!session || busy || roleSwitchLocked || !canSwitchToRole(session.availableRoles, accountRoleId)) return;
-    setBusy(true); setMessage("Switching account role…");
-    try {
-      const next = await authService.switchRole(accountRoleId);
-      setDutyCashier({userId:null,proof:null});
-      setRoleSwitchLocked(false);
-      setActiveScreen("checkout");
-      setSession({ user: next.user, activeContext: next.activeContext, availableRoles: next.availableRoles });
-      setPosAccess("checking");
-      setMessage("Active account role changed. Till scope refreshed.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to switch role."); }
-    finally { setBusy(false); }
-  };
-
   return <SafeAreaView style={styles.safe}><View style={styles.container}>
     <Text style={styles.brand}>KENTEXA</Text><Text style={styles.heading}>POS</Text>
     <Text style={styles.subtitle}>{message}</Text>
@@ -129,17 +142,7 @@ export default function App() {
           <Text style={styles.posHeaderTitle}>{activeScreen === "checkout" ? "New sale" : "Sales history"}</Text>
           <Text style={styles.posHeaderMeta}>Signed in · {session.activeContext.roleType.replace(/_/g, " ")}</Text>
         </View>
-        <TouchableOpacity accessibilityRole="button" onPress={() => setShowRoleSwitcher((value) => !value)} style={styles.roleSwitchButton}>
-          <Text style={styles.roleSwitchButtonText}>{showRoleSwitcher ? "Close" : "Switch role"}</Text>
-        </TouchableOpacity>
       </View>
-      {showRoleSwitcher ? <View style={styles.contextCard}>
-        <Text style={styles.contextLabel}>AVAILABLE ACCOUNT ROLES</Text>
-        {session.availableRoles.map((role) => <TouchableOpacity key={role.accountRoleId} onPress={() => switchRole(role.accountRoleId)} disabled={busy || roleSwitchLocked || role.accountRoleId === session.activeContext.accountRoleId || !canSwitchToRole(session.availableRoles, role.accountRoleId)} style={[styles.roleOption, role.accountRoleId === session.activeContext.accountRoleId && styles.roleOptionActive]}>
-          <Text style={styles.roleOptionText}>{role.roleType.replace(/_/g, " ")}</Text>
-          <Text style={styles.roleOptionMeta}>{role.accountRoleId === session.activeContext.accountRoleId ? "Active" : role.switchable && role.status === "active" ? "Switch" : "Unavailable"}</Text>
-        </TouchableOpacity>)}
-      </View> : null}
       {posAccess === "checking" ? <View style={styles.accessCard}><ActivityIndicator color="#1769e0" /><Text style={styles.accessTitle}>Checking POS access…</Text><Text style={styles.accessBody}>Kentexa is verifying this account’s business and till permissions.</Text></View> : null}
       {posAccess === "denied" ? <View style={styles.accessCard}><Text style={styles.accessTitle}>POS access is not enabled</Text><Text style={styles.accessBody}>Your Kentexa account is signed in, but it does not currently have permission to use a business till. Ask the business owner to grant POS access, or complete the seller/business setup on Kentexa.</Text><TouchableOpacity onPress={() => Linking.openURL("https://kentexa.com").catch(() => setMessage("Unable to open Kentexa. Please visit kentexa.com in your browser."))} style={styles.accessAction}><Text style={styles.accessActionText}>Open Kentexa</Text></TouchableOpacity></View> : null}
       {posAccess === "offline" ? <View style={styles.accessCard}><Text style={styles.accessTitle}>Can’t verify POS access</Text><Text style={styles.accessBody}>Your account is still signed in. Connect to the internet and try again before opening the till.</Text><TouchableOpacity onPress={checkPosAccess} style={styles.accessAction}><Text style={styles.accessActionText}>Retry</Text></TouchableOpacity></View> : null}
@@ -189,15 +192,11 @@ const styles = StyleSheet.create({
   posHeaderCopy: { flex: 1 },
   posHeaderTitle: { color: "#111827", fontSize: 21, fontWeight: "800" },
   posHeaderMeta: { color: "#8290a3", fontSize: 12, marginTop: 3, textTransform: "capitalize" },
-  roleSwitchButton: { minHeight: 38, paddingHorizontal: 13, borderRadius: 9, borderWidth: 1, borderColor: "#dce3ec", backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" },
-  roleSwitchButtonText: { color: "#1769e0", fontSize: 12, fontWeight: "700" },
   accessCard: { backgroundColor: "#ffffff", borderRadius: 14, borderWidth: 1, borderColor: "#dce3ec", padding: 18, marginTop: 10 },
   accessTitle: { color: "#111827", fontSize: 17, fontWeight: "800", marginTop: 8 },
   accessBody: { color: "#526174", fontSize: 14, lineHeight: 21, marginTop: 8 },
   accessAction: { alignSelf: "flex-start", minHeight: 42, justifyContent: "center", paddingHorizontal: 14, borderRadius: 9, backgroundColor: "#1769e0", marginTop: 14 },
   accessActionText: { color: "#ffffff", fontSize: 14, fontWeight: "700" },
-  contextCard: { backgroundColor: "#ffffff", borderRadius: 16, borderWidth: 1, borderColor: "#dce3ec", padding: 18, marginBottom: 12 },
-  contextLabel: { color: "#8290a3", fontSize: 11, fontWeight: "800", letterSpacing: 1.2 },
   contextRole: { color: "#111827", fontSize: 24, fontWeight: "800", textTransform: "capitalize", marginTop: 8 },
   contextDetail: { color: "#526174", fontSize: 14, marginTop: 6 },
   catalogueCard: { backgroundColor: "#ffffff", borderRadius: 16, borderWidth: 1, borderColor: "#dce3ec", padding: 16, marginTop: 14 },
