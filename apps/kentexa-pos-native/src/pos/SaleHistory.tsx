@@ -118,7 +118,8 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
         <View style={styles.reportMetric}><Text style={styles.reportMetricValue}>{t("upToLast50")}</Text><Text style={styles.reportMetricLabel}>{t("reportCoverage")}</Text></View>
       </View>
       <Text style={styles.reportFootnote}>{t("recentSalesTotal")}</Text>
-    </View> : null}
+      </View>
+    </> : null}
     {selected ? <>
       <View style={styles.card}>
         <Text style={styles.receipt}>{selected.receiptNumber || t("receiptNumberPrefix") + selected.id}</Text>
