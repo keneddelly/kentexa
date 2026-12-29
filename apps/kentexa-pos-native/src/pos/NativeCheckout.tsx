@@ -58,7 +58,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const [shiftFloat, setShiftFloat] = useState("0");
   const [countedCash, setCountedCash] = useState("");
   const [shiftBusy, setShiftBusy] = useState(false);
-  const [shiftStatus, setShiftStatus] = useState("Checking cashier shift…");
+  const [shiftStatus, setShiftStatus] = useState(t("checkingShift"));
   const [debts, setDebts] = useState<Array<{key:string;name:string;phone?:string|null;owed:number;sales:Array<{id:number;receiptNumber?:string;balanceDue:number}>}>>([]);
   const [suppliers, setSuppliers] = useState<Array<{id:number;name:string;phone?:string|null;owed:number}>>([]);
   const [supplierId, setSupplierId] = useState<number|null>(null);
@@ -81,8 +81,8 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const validDiscount = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= subtotal;
   const total = Math.max(0, subtotal - (validDiscount ? discountValue : 0));
   const payment = useMemo(() => calculatePayment(total, paymentParts), [total, paymentParts]);
-  const addPaymentPart = () => { const amount = Number(paymentAmount); if (!Number.isSafeInteger(amount) || amount <= 0) { setNotice("Enter a valid whole TZS payment amount."); return; } if (amount > payment.balance + payment.change) { setNotice("Payment amount is greater than the remaining balance."); return; } setPaymentParts((old) => [...old, { method, amount }]); setPaymentAmount(""); setNotice(""); };
-  useEffect(() => { let active = true; (async () => { const cached = await getScopedMetadata<{locations: StockLocation[]; managedProductIds: number[]}>(scopeKey, "stock-location-options").catch(() => null); if (active && cached) { setStockLocations(cached.locations || []); setManagedProductIds(cached.managedProductIds || []); setLocationStatus("Using saved stock-location options."); } try { const response = await nativeApi.get<{locations?: StockLocation[]; managedProductIds?: number[]}>("/sales/pos/stock/location/sale-options"); const next = { locations: Array.isArray(response.locations) ? response.locations : [], managedProductIds: Array.isArray(response.managedProductIds) ? response.managedProductIds.map(Number) : [] }; if (active) { setStockLocations(next.locations); setManagedProductIds(next.managedProductIds); setStockLocationId((current) => current && next.locations.some((item) => item.id === current) ? current : null); setLocationStatus("Stock locations refreshed."); } await setScopedMetadata(scopeKey, "stock-location-options", next); } catch { if (active) setLocationStatus(cached ? "Offline · using saved stock-location options." : "Stock locations unavailable. Connect before selling location-managed products."); } })(); return () => { active = false; }; }, [scopeKey]);
+  const addPaymentPart = () => { const amount = Number(paymentAmount); if (!Number.isSafeInteger(amount) || amount <= 0) { setNotice(t("invalidPaymentAmount")); return; } if (amount > payment.balance + payment.change) { setNotice(t("paymentExceedsBalance")); return; } setPaymentParts((old) => [...old, { method, amount }]); setPaymentAmount(""); setNotice(""); };
+  useEffect(() => { let active = true; (async () => { const cached = await getScopedMetadata<{locations: StockLocation[]; managedProductIds: number[]}>(scopeKey, "stock-location-options").catch(() => null); if (active && cached) { setStockLocations(cached.locations || []); setManagedProductIds(cached.managedProductIds || []); setLocationStatus(t("savedStockOptions")); } try { const response = await nativeApi.get<{locations?: StockLocation[]; managedProductIds?: number[]}>("/sales/pos/stock/location/sale-options"); const next = { locations: Array.isArray(response.locations) ? response.locations : [], managedProductIds: Array.isArray(response.managedProductIds) ? response.managedProductIds.map(Number) : [] }; if (active) { setStockLocations(next.locations); setManagedProductIds(next.managedProductIds); setStockLocationId((current) => current && next.locations.some((item) => item.id === current) ? current : null); setLocationStatus(t("stockRefreshed")); } await setScopedMetadata(scopeKey, "stock-location-options", next); } catch { if (active) setLocationStatus(cached ? t("offlineStockOptions") : t("stockUnavailable")); } })(); return () => { active = false; }; }, [scopeKey]);
   const requiresStockLocation = cart.some((line) => managedProductIds.includes(Number(line.productId)));
   useEffect(() => {
     let active = true;
@@ -120,9 +120,9 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
         await Promise.all(cachedCashiers
           .filter((item) => !authorizedIds.has(Number(item.userId)))
           .map((item) => secureCredentials.clearCashierVerifier(scopeKey, Number(item.userId)).catch(() => {})));
-        if (active) { setCashiers(merged); setCashierStatus(response.ready === false ? "Cashier PIN service is not enabled." : t("chooseCashier")); }
+        if (active) { setCashiers(merged); setCashierStatus(response.ready === false ? t("cashierPinDisabled") : t("chooseCashier")); }
         await setScopedMetadata(scopeKey, "cashiers", merged.map(({ salt: _salt, pinHash: _pinHash, ...item }) => item));
-      } catch { if (active) setCashierStatus(cachedCashiers.length ? "Offline · using saved cashier list." : "Cashier list unavailable. Connect to refresh."); }
+      } catch { if (active) setCashierStatus(cachedCashiers.length ? t("offlineCashierList") : t("cashierListUnavailable")); }
     })();
     return () => { active = false; };
   }, [scopeKey]);
@@ -130,10 +130,10 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     let active = true;
     setShift(null);
     setShiftStatus("Checking cashier shift…");
-    if (!cashierUserId || !cashierPinProof) { setShiftStatus("Select and verify the cashier to manage their shift."); return () => { active = false; }; }
+    if (!cashierUserId || !cashierPinProof) { setShiftStatus(t("selectVerifyCashier")); return () => { active = false; }; }
     nativeApi.request<{shift?: {id: number; openingFloat: number; expected: number} | null}>("/sales/pos/today?cashierUserId=" + cashierUserId, { headers: { "x-pos-cashier-proof": cashierPinProof } })
-      .then((result) => { if (active) { setShift(result.shift || null); setShiftStatus(result.shift ? "Cashier shift is open." : "No open shift for this cashier."); } })
-      .catch((error) => { if (active) setShiftStatus(error instanceof Error ? error.message : "Unable to check shift."); });
+      .then((result) => { if (active) { setShift(result.shift || null); setShiftStatus(result.shift ? t("shiftOpen") : t("noOpenShift")); } })
+      .catch((error) => { if (active) setShiftStatus(error instanceof Error ? error.message : t("unableCheckShift")); });
     return () => { active = false; };
   }, [cashierUserId, cashierPinProof, scopeKey]);
   useEffect(() => {
@@ -151,7 +151,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       .then((saved) => {
         if (!active || !saved || !saved.operationKey || !saved.customerKey || !Number.isSafeInteger(saved.amount) || saved.amount <= 0 || !methods.includes(saved.method)) return;
         setPendingDebtPayment(saved); setDebtCustomerKey(saved.customerKey); setDebtAmount(String(saved.amount));
-        setDebtMethod(saved.method); setDebtStatus("A customer payment is awaiting confirmation. Retry the exact same payment; do not change its details.");
+        setDebtMethod(saved.method); setDebtStatus(t("pendingCustomerPayment"));
       }).catch(() => {});
     return () => { active = false; };
   }, [scopeKey]);
@@ -161,8 +161,8 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       const result = await nativeApi.get<{ready?:boolean;customers?:Array<{key:string;name:string;phone?:string|null;owed:number;sales?:Array<{id:number;receiptNumber?:string;balanceDue:number}>}>;suppliers?:Array<{id:number;name:string;phone?:string|null;owed:number}>}>("/sales/pos/debts");
       setDebts(Array.isArray(result.customers) ? result.customers.map((item) => ({ ...item, sales: Array.isArray(item.sales) ? item.sales : [] })) : []);
       setSuppliers(Array.isArray(result.suppliers) ? result.suppliers : []);
-      setDebtStatus(result.ready === false ? "Customer debt service is not enabled." : "Outstanding customer credit balances.");
-    } catch (error) { setDebtStatus(error instanceof Error ? error.message : "Unable to load customer debts."); }
+      setDebtStatus(result.ready === false ? t("customerDebtDisabled") : t("customerBalances"));
+    } catch (error) { setDebtStatus(error instanceof Error ? error.message : t("unableLoadDebts")); }
     finally { setDebtBusy(false); }
   };
   useEffect(() => {
@@ -172,21 +172,21 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       .then((saved) => {
         if (!active || !saved || !saved.operationKey || !Number.isSafeInteger(saved.supplierId) || saved.supplierId <= 0 || !Number.isSafeInteger(saved.amount) || saved.amount <= 0 || !methods.includes(saved.method)) return;
         setPendingSupplierPayment(saved); setSupplierId(saved.supplierId); setSupplierAmount(String(saved.amount)); setSupplierMethod(saved.method);
-        setSupplierStatus("A supplier payment is awaiting confirmation. Retry the exact same payment.");
+        setSupplierStatus(t("pendingSupplierPayment"));
       }).catch(() => {});
     return () => { active = false; };
   }, [scopeKey]);
   const paySupplierDebt = async () => {
     const amount = Number(supplierAmount);
-    if (!supplierId || !Number.isSafeInteger(amount) || amount <= 0 || debtBusy) { setSupplierStatus("Choose a supplier and enter a valid whole TZS amount."); return; }
+    if (!supplierId || !Number.isSafeInteger(amount) || amount <= 0 || debtBusy) { setSupplierStatus(t("chooseSupplierAmount")); return; }
     if (pendingSupplierPayment) {
       if (pendingSupplierPayment.supplierId !== supplierId || pendingSupplierPayment.amount !== amount || pendingSupplierPayment.method !== supplierMethod) {
-        setSupplierStatus("A previous supplier payment is unresolved. Retry its exact details before starting another payment.");
+        setSupplierStatus(t("unresolvedSupplierPayment"));
         return;
       }
     } else {
       const supplier = suppliers.find((item) => item.id === supplierId);
-      if (!supplier || amount > supplier.owed) { setSupplierStatus("Payment cannot exceed this supplier's outstanding balance."); return; }
+      if (!supplier || amount > supplier.owed) { setSupplierStatus(t("supplierPaymentLimit")); return; }
     }
     setDebtBusy(true);
     try {
@@ -201,20 +201,20 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       await setScopedMetadata(scopeKey, "pending-supplier-debt-payment", null);
       setSupplierStatus("Paid supplier TZS " + Number(result.paid).toLocaleString("en-US") + ". Remaining: TZS " + Number(result.left).toLocaleString("en-US") + ".");
       await loadCustomerDebts();
-    } catch (error) { setSupplierStatus((error instanceof Error ? error.message : "Unable to record supplier payment.") + " Retry with the same details."); }
+    } catch (error) { setSupplierStatus((error instanceof Error ? error.message : t("unableRecordSupplier")) + " " + t("retrySameDetails")); }
     finally { setDebtBusy(false); }
   };
   const collectCustomerDebt = async () => {
     const amount = Number(debtAmount);
-    if (!debtCustomerKey || !Number.isSafeInteger(amount) || amount <= 0 || debtBusy) { setDebtStatus("Enter a valid whole TZS amount and select a customer."); return; }
+    if (!debtCustomerKey || !Number.isSafeInteger(amount) || amount <= 0 || debtBusy) { setDebtStatus(t("enterCustomerAmount")); return; }
     if (pendingDebtPayment) {
       if (pendingDebtPayment.customerKey !== debtCustomerKey || pendingDebtPayment.amount !== amount || pendingDebtPayment.method !== debtMethod) {
-        setDebtStatus("A previous customer payment is unresolved. Retry its exact details before starting another payment.");
+        setDebtStatus(t("unresolvedCustomerPayment"));
         return;
       }
     } else {
       const customer = debts.find((item) => item.key === debtCustomerKey);
-      if (!customer || amount > customer.owed) { setDebtStatus("Payment cannot exceed this customer's outstanding balance."); return; }
+      if (!customer || amount > customer.owed) { setDebtStatus(t("customerPaymentLimit")); return; }
     }
     setDebtBusy(true);
     try {
@@ -233,39 +233,39 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       await setScopedMetadata(scopeKey, "pending-customer-debt-payment", null);
       setDebtStatus("Received TZS " + Number(result.paid).toLocaleString("en-US") + ". Remaining customer debt: TZS " + Number(result.left).toLocaleString("en-US") + ".");
       await loadCustomerDebts();
-    } catch (error) { setDebtStatus((error instanceof Error ? error.message : "Unable to record customer payment.") + " Retry with the same details to safely check the original payment."); }
+    } catch (error) { setDebtStatus((error instanceof Error ? error.message : t("unableRecordCustomer")) + " " + t("retrySameDetailsCheck")); }
     finally { setDebtBusy(false); }
   };
   const openCashierShift = async () => {
     if (!cashierUserId || !cashierPinProof || shiftBusy) return;
     const amount = Number(shiftFloat);
-    if (!Number.isSafeInteger(amount) || amount < 0) { setShiftStatus("Enter a valid opening float."); return; }
+    if (!Number.isSafeInteger(amount) || amount < 0) { setShiftStatus(t("validOpeningFloat")); return; }
     setShiftBusy(true);
     try {
       const result = await nativeApi.post<{id: number; openingFloat: number; expected: number}>("/sales/pos/shifts/open", { openingFloat: amount, cashierUserId, cashierPinProof });
-      setShift(result); setShiftStatus("Shift opened successfully.");
+      setShift(result); setShiftStatus(t("shiftOpened"));
     } catch (error) { setShiftStatus(error instanceof Error ? error.message : "Unable to open shift."); }
     finally { setShiftBusy(false); }
   };
   const closeCashierShift = async () => {
     if (!cashierUserId || !cashierPinProof || !shift || shiftBusy) return;
     const amount = Number(countedCash);
-    if (!/^\d+$/.test(countedCash) || !Number.isSafeInteger(amount)) { setShiftStatus("Enter the counted cash amount in TZS."); return; }
+    if (!/^\d+$/.test(countedCash) || !Number.isSafeInteger(amount)) { setShiftStatus(t("enterCountedCash")); return; }
     setShiftBusy(true);
     try {
       const result = await nativeApi.post<{expected: number; counted: number; difference: number}>("/sales/pos/shifts/close", { countedCash: amount, cashierUserId, cashierPinProof });
-      setShift(null); setShiftStatus("Shift closed. Expected TZS " + result.expected.toLocaleString("en-US") + "; difference TZS " + result.difference.toLocaleString("en-US") + ".");
+      setShift(null); setShiftStatus(t("shiftClosed") + " " + t("expectedDrawer") + " TZS " + result.expected.toLocaleString("en-US") + "; " + t("change") + " TZS " + result.difference.toLocaleString("en-US") + ".");
       setCountedCash("");
     } catch (error) { setShiftStatus(error instanceof Error ? error.message : "Unable to close shift."); }
     finally { setShiftBusy(false); }
   };
   const verifyCashierPin = async () => {
-    if (!selectedCashier || !/^\d{4}$/.test(cashierPin)) { setCashierStatus("Enter a four-digit PIN."); return; }
+    if (!selectedCashier || !/^\d{4}$/.test(cashierPin)) { setCashierStatus(t("enterFourDigitPin")); return; }
     if (!selectedCashier.salt || !selectedCashier.pinHash) {
-      if (Number(selectedCashier.userId) !== Number(currentUserId)) { setCashierStatus("This cashier must set their own PIN before you can verify them."); return; }
+      if (Number(selectedCashier.userId) !== Number(currentUserId)) { setCashierStatus(t("cashierOwnPin")); return; }
       try {
         const response = await nativeApi.post<{ salt?: string; pinHash?: string }>(`/sales/pos/cashiers/${selectedCashier.userId}/pin`, { pin: cashierPin });
-        if (!response.salt || !response.pinHash) { setCashierStatus("Server did not return a usable PIN verifier."); return; }
+        if (!response.salt || !response.pinHash) { setCashierStatus(t("unusablePinVerifier")); return; }
         const updated = { ...selectedCashier, hasPin: true, salt: response.salt, pinHash: response.pinHash };
         await secureCredentials.setCashierVerifier(scopeKey, updated.userId, { salt: response.salt, pinHash: response.pinHash });
         const next = cashiers.map((item) => item.userId === updated.userId ? updated : item);
@@ -273,20 +273,20 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
         await setScopedMetadata(scopeKey, "cashiers", next.map(({ salt: _salt, pinHash: _pinHash, ...item }) => item));
         setCashierUserId(updated.userId);
         setCashierPinProof(response.pinHash);
-        setCashierStatus(updated.name + " PIN saved. Cashier is on duty.");
+        setCashierStatus(updated.name + " · " + t("cashierPinSaved"));
         setSelectedCashier(null); setCashierPin("");
-      } catch (error) { setCashierStatus(error instanceof Error ? error.message : "Unable to save cashier PIN."); }
+      } catch (error) { setCashierStatus(error instanceof Error ? error.message : t("unableSavePin")); }
       return;
     }
     const proof = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, selectedCashier.salt + cashierPin);
-    if (proof.toLowerCase() !== selectedCashier.pinHash.toLowerCase()) { setCashierPin(""); setCashierStatus("Incorrect PIN."); return; }
+    if (proof.toLowerCase() !== selectedCashier.pinHash.toLowerCase()) { setCashierPin(""); setCashierStatus(t("incorrectPin")); return; }
     setCashierUserId(selectedCashier.userId);
     setCashierPinProof(selectedCashier.pinHash);
-    setCashierStatus(selectedCashier.name + " is on duty.");
+    setCashierStatus(selectedCashier.name + " " + t("cashierOnDutyNow"));
     setSelectedCashier(null); setCashierPin("");
   };
   React.useEffect(() => { let active = true; setPendingSale(null); setFailedQueuedSales([]); listQueuedSales(scopeKey).then((entries) => { if (active) { const failed = entries.filter((entry) => entry.status === "failed"); setFailedQueuedSales(failed); setFailedQueueCount(failed.length); const first = entries.find((entry) => entry.status === "waiting"); if (first) setPendingSale({ clientSaleId: first.clientSaleId, body: first.body }); } }).catch(() => {}); return () => { active = false; }; }, [scopeKey]);
-  const add = (product: PosProduct) => { try { setCart((old) => addCartLine(product, 1, old)); setNotice(""); } catch (e) { setNotice(e instanceof Error ? e.message : "Cannot add item"); } };
+  const add = (product: PosProduct) => { try { setCart((old) => addCartLine(product, 1, old)); setNotice(""); } catch (e) { setNotice(e instanceof Error ? e.message : t("cannotAddItem")); } };
   const openBarcodeScanner = async () => {
     scanLock.current = false;
     if (!cameraPermission?.granted) {
@@ -312,7 +312,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const changeQuantity = (line: CartLine, delta: number) => {
     const quantity = line.quantity + delta;
     if (quantity <= 0) { setCart((old) => old.filter((item) => item.productId !== line.productId)); return; }
-    if (quantity > line.stock) { setNotice("POS_INSUFFICIENT_STOCK"); return; }
+    if (quantity > line.stock) { setNotice(t("insufficientStock")); return; }
     setCart((old) => old.map((item) => item.productId === line.productId ? { ...item, quantity } : item));
     setNotice("");
   };
@@ -325,7 +325,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       setNotice(t("localIdentityFail"));
       return;
     }
-    setBusy(true); setNotice("Sending saved sale to Kentexa…");
+    setBusy(true); setNotice(t("sendingSavedSale"));
     try {
       const result = await nativeApi.post<Record<string, unknown>>("/sales", sale.body);
       const acknowledged = await acknowledgeSale(scopeKey, sale.clientSaleId);
@@ -337,7 +337,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
         setFailedQueuedSales(failed);
         setFailedQueueCount(failed.length);
         setPendingSale(sale);
-        setNotice("Kentexa accepted the sale, but this till could not confirm local queue cleanup. Retry this saved sale to reconcile; do not create a replacement sale.");
+        setNotice(t("saleAcceptedCleanup"));
         onSaleAccepted();
         return;
       }
