@@ -29,6 +29,8 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const [productSaveBusy, setProductSaveBusy] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [scannerVisible, setScannerVisible] = useState(false);
+  const [productPhotoCameraOpen, setProductPhotoCameraOpen] = useState(false);
+  const productCameraRef = useRef<CameraView>(null);
   const [torchEnabled, setTorchEnabled] = useState(false);
   const scanLock = useRef(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -82,9 +84,10 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const [debtStatus, setDebtStatus] = useState(t("customerDebtsNotLoaded"));
   const [debtBusy, setDebtBusy] = useState(false);
   const productCategories = useMemo(() => ["All", ...Array.from(new Set(products.map((p) => p.category).filter((x): x is string => Boolean(x))))], [products]);
+  const normalizedQuery = productQuery.trim().toLowerCase();
   const visibleProducts = products.filter((p) =>
     (selectedCategory === "All" || p.category === selectedCategory) &&
-    [p.name, p.sku || "", p.barcode || "", p.category || ""].some((v) => v.toLowerCase().includes(productQuery.trim().toLowerCase())));
+    [p.name, p.sku || "", p.barcode || "", p.category || ""].some((v) => v.toLowerCase().includes(normalizedQuery)));
   const subtotal = cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const discountValue = Number(discount);
   const validDiscount = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= subtotal;
