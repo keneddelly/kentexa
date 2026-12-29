@@ -154,7 +154,7 @@ export default function App() {
   useEffect(() => {
     if (!session || !scopeKey || posAccess !== "ready") { setProducts([]); return; }
     let active = true;
-    setCatalogueMessage("Loading catalogue…");
+    setCatalogueMessage(t("loadingCatalogue"));
     (async () => {
       try {
         const fresh = await refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId);
