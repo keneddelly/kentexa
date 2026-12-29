@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as SecureStore from "expo-secure-store";
 import { POS_LANGUAGE_OPTIONS, translate, type PosLanguage } from "./src/i18n/posTranslations";
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";\nimport { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { authService } from "./src/auth/authService";
 import { nativeApi, NativeApiError } from "./src/auth/nativeApi";
 import { createPosScopeKey, type NativeAuthContext } from "./src/auth/roleContext";
