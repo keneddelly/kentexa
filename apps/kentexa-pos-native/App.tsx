@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as SecureStore from "expo-secure-store";
 import { POS_LANGUAGE_OPTIONS, translate, type PosLanguage } from "./src/i18n/posTranslations";
 import { ActivityIndicator, Linking, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
@@ -11,7 +11,20 @@ import { SaleHistory } from "./src/pos/SaleHistory";
 
 export default function App() {
   const [language, setLanguage] = useState<PosLanguage>("en");
+  const languageWasSelected = useRef(false);
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
+
+  useEffect(() => {
+    let active = true;
+    SecureStore.getItemAsync("kentexa-pos-language")
+      .then((saved) => {
+        if (active && !languageWasSelected.current && (saved === "en" || saved === "sw" || saved === "fr")) {
+          setLanguage(saved);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(true);
@@ -35,7 +48,11 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  const changeLanguage = async (next: PosLanguage) => { setLanguage(next); await SecureStore.setItemAsync("kentexa-pos-language", next).catch(() => {}); };
+  const changeLanguage = async (next: PosLanguage) => {
+    languageWasSelected.current = true;
+    setLanguage(next);
+    await SecureStore.setItemAsync("kentexa-pos-language", next).catch(() => {});
+  };
 
   const signIn = async () => {
     if (!identifier.trim() || !password) { setMessage("Enter your phone/email and password."); return; }
@@ -149,6 +166,22 @@ export default function App() {
     return () => { active = false; };
   }, [session?.activeContext.accountRoleId, session?.activeContext.contextVersion, scopeKey, posAccess]);
   return <SafeAreaView style={styles.safe}><View style={styles.container}>
+    <View style={styles.topBar}>
+      <Text style={styles.languageLabel}>{t("language")}</Text>
+      <View style={styles.languagePicker}>
+        {POS_LANGUAGE_OPTIONS.map((option) => (
+          <TouchableOpacity
+            key={option.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: language === option.value }}
+            onPress={() => changeLanguage(option.value)}
+            style={[styles.languageOption, language === option.value && styles.languageOptionActive]}
+          >
+            <Text style={[styles.languageOptionText, language === option.value && styles.languageOptionTextActive]}>{option.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
     <Text style={styles.brand}>KENTEXA</Text><Text style={styles.heading}>POS</Text>
     <Text style={styles.subtitle}>{message}</Text>
     {session ? <>
@@ -193,6 +226,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#f4f7fb" },
   container: { flex: 1, justifyContent: "center", paddingHorizontal: 26 },
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
+  languageLabel: { color: "#526174", fontSize: 13, fontWeight: "700" },
   languagePicker: { flexDirection: "row", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" },
   languageOption: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 9, borderWidth: 1, borderColor: "#dce3ec", backgroundColor: "#ffffff" },
   languageOptionActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" },
