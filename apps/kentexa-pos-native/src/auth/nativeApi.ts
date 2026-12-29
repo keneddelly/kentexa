@@ -32,7 +32,9 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true, ex
   if (requestGeneration !== sessionGeneration) throw new NativeApiError("SESSION_CHANGED", 401);
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
-  headers.set("Content-Type", "application/json");
+  const multipart = typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (multipart) headers.delete("Content-Type");
+  else headers.set("Content-Type", "application/json");
   headers.set(CLIENT_HEADER, "app");
   if (accessToken && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${accessToken}`);
   if (path === "/auth/logout") {
@@ -130,6 +132,11 @@ function messageFrom(body: unknown, status: number): string {
 
 export const nativeApi = {
   get: <T>(path: string) => request<T>(path),
+  uploadImage: (file: { uri: string; name: string; type: string }) => {
+    const form = new FormData();
+    form.append("files", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+    return request<{ urls: string[] }>("/upload/images", { method: "POST", body: form as unknown as BodyInit });
+  },
   post: <T>(path: string, payload?: Json) => request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }),
   postForGeneration: <T>(path: string, payload: Json | undefined, generation: number) =>
     request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }, true, generation),
