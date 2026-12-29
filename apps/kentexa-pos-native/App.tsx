@@ -201,14 +201,18 @@ export default function App() {
         <View style={styles.appHeader}>
           <View><Text style={styles.appBrand}>KENTEXA <Text style={styles.appBrandAccent}>POS</Text></Text>
             <Text style={styles.appMeta}>{businessName} · {session.activeContext.roleType.replace(/_/g," ")}</Text></View>
-          <TouchableOpacity style={styles.headerAction} onPress={() => navigate("more")}><Text style={styles.headerActionText}>•••</Text></TouchableOpacity>
+          <View style={styles.headerLanguages}>
+            {POS_LANGUAGE_OPTIONS.map((option) => <TouchableOpacity key={option.value} onPress={() => changeLanguage(option.value)} style={[styles.headerLanguage, language === option.value && styles.headerLanguageActive]}>
+              <Text style={[styles.headerLanguageText, language === option.value && styles.headerLanguageTextActive]}>{option.value.toUpperCase()}</Text>
+            </TouchableOpacity>)}
+          </View>
         </View>
         {posAccess === "checking" ? <View style={styles.accessCard}><ActivityIndicator color="#1769e0" /><Text style={styles.accessTitle}>{t("checkingAccess")}</Text><Text style={styles.accessBody}>{t("checkingAccessBody")}</Text></View> : null}
         {posAccess === "denied" ? <View style={styles.accessCard}><Text style={styles.accessTitle}>{t("noPosAccess")}</Text><Text style={styles.accessBody}>{t("noPosAccessBody")}</Text><TouchableOpacity onPress={() => Linking.openURL("https://kentexa.com")} style={styles.accessAction}><Text style={styles.accessActionText}>{t("openKentexa")}</Text></TouchableOpacity></View> : null}
         {posAccess === "offline" ? <View style={styles.accessCard}><Text style={styles.accessTitle}>{t("cannotVerify")}</Text><Text style={styles.accessBody}>{t("offlineBody")}</Text><TouchableOpacity onPress={checkPosAccess} style={styles.accessAction}><Text style={styles.accessActionText}>{t("retry")}</Text></TouchableOpacity></View> : null}
         {posAccess === "ready" ? <View style={styles.screenBody}>
           {activeScreen === "home" ? <POSHomeDashboard language={language} businessName={businessName} userName={userName} products={products} cashierVerified={Boolean(dutyCashier.proof)} onNavigate={navigate} /> : null}
-          <View style={[styles.nativeFlow, !nativeView && styles.hiddenFlow]}>
+          <View style={[styles.nativeFlow, activeScreen === "more" && styles.moreFlow, !nativeView && styles.hiddenFlow]}>
             <NativeCheckout key={scopeKey || "no-scope"} language={language} screen={nativeScreen} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onSaleAccepted={() => {
               if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
             }} />
@@ -222,7 +226,7 @@ export default function App() {
                 <Text style={[styles.languageOptionText, language === option.value && styles.languageOptionTextActive]}>{option.label}</Text>
               </TouchableOpacity>)}
             </View>
-            <TouchableOpacity onPress={signOut} disabled={busy || roleSwitchLocked} style={styles.signOutButton}><Text style={styles.signOutText}>{t("signOut")}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={signOut} disabled={busy} style={styles.signOutButton}><Text style={styles.signOutText}>{t("signOut")}</Text></TouchableOpacity>
           </View> : null}
         </View> : null}
         {posAccess === "ready" ? <View style={styles.bottomNav}>
@@ -243,11 +247,15 @@ const styles = StyleSheet.create({
   appBrand: { fontSize: 18, fontWeight: "900", color: "#111827", letterSpacing: 1 },
   appBrandAccent: { color: "#1769e0" },
   appMeta: { fontSize: 11, color: "#667085", marginTop: 3, textTransform: "capitalize" },
-  headerAction: { width: 40, height: 40, borderRadius: 13, backgroundColor: "#f2f6fc", alignItems: "center", justifyContent: "center" },
-  headerActionText: { fontSize: 20, color: "#344054", fontWeight: "900" },
+  headerLanguages: { flexDirection: "row", alignItems: "center", gap: 5 },
+  headerLanguage: { paddingHorizontal: 8, paddingVertical: 7, borderRadius: 9, backgroundColor: "#f2f4f7" },
+  headerLanguageActive: { backgroundColor: "#1769e0" },
+  headerLanguageText: { fontSize: 10, fontWeight: "900", color: "#667085" },
+  headerLanguageTextActive: { color: "#ffffff" },
   screenBody: { flex: 1 },
   nativeFlow: { flex: 1 },
   hiddenFlow: { display: "none" },
+  moreFlow: { flex: 0, maxHeight: 320 },
   bottomNav: { height: 66, backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: "#e6ebf2", flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingBottom: 3 },
   navItem: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
   navIcon: { fontSize: 21, color: "#98a2b3", fontWeight: "700" },
