@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as ImagePicker from "expo-image-picker";
 import { translate, type PosLanguage } from "../i18n/posTranslations";
 import * as Crypto from "expo-crypto";
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
@@ -96,6 +97,32 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const captureProductPhoto = async () => {
     if (!cameraPermission?.granted) { const result = await requestCameraPermission(); if (!result.granted) { setNotice(t("cameraPermissionDenied")); return; } }
     setProductPhotoCameraOpen(true);
+  };
+  const chooseProductPhoto = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.85,
+      });
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+      const asset = result.assets[0];
+      setProductSaveBusy(true);
+      const uploaded = await nativeApi.uploadImage({
+        uri: asset.uri,
+        name: asset.fileName || `kentexa-product-${Date.now()}.jpg`,
+        type: asset.mimeType || "image/jpeg",
+      });
+      const url = uploaded.urls?.[0];
+      if (!url || !url.startsWith("https://")) throw new Error(t("productPhotoUploadFailed"));
+      setNewProduct((old) => ({ ...old, imageUrl: url }));
+      setNotice(t("productPhotoReady"));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : t("productPhotoUploadFailed"));
+    } finally {
+      setProductSaveBusy(false);
+    }
   };
   const takeAndUploadProductPhoto = async () => {
     try {
@@ -468,7 +495,7 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
     </View>}
     {screen === "products" && <>
     <View style={styles.catalogueActions}><Text style={styles.sectionLabel}>{t("findProducts")}</Text><TouchableOpacity style={styles.addProductButton} onPress={() => { setAddProductOpen((value) => !value); setNotice(""); }}><Text style={styles.addProductButtonText}>{addProductOpen ? t("cancel") : "＋ " + t("addProduct")}</Text></TouchableOpacity></View>
-    {addProductOpen ? <View style={styles.panel}><Text style={styles.name}>{t("newProduct")}</Text><TextInput style={styles.input} value={newProduct.name} onChangeText={(value) => setNewProduct((old) => ({ ...old, name: value }))} placeholder={t("productName")} /><TextInput style={styles.input} value={newProduct.price} onChangeText={(value) => setNewProduct((old) => ({ ...old, price: value }))} keyboardType="decimal-pad" placeholder={t("sellingPrice")} /><TextInput style={styles.input} value={newProduct.cost} onChangeText={(value) => setNewProduct((old) => ({ ...old, cost: value }))} keyboardType="decimal-pad" placeholder={t("costPriceOptional")} /><TextInput style={styles.input} value={newProduct.stock} onChangeText={(value) => setNewProduct((old) => ({ ...old, stock: value }))} keyboardType="number-pad" placeholder={t("openingStock")} /><TextInput style={styles.input} value={newProduct.sku} onChangeText={(value) => setNewProduct((old) => ({ ...old, sku: value }))} placeholder={t("skuOptional")} autoCapitalize="characters" /><TextInput style={styles.input} value={newProduct.barcode} onChangeText={(value) => setNewProduct((old) => ({ ...old, barcode: value }))} placeholder={t("barcodeOptional")} /><TouchableOpacity style={styles.scanButton} onPress={captureProductPhoto}><Text style={styles.scanButtonText}>▣</Text><Text style={styles.scanButtonText}>{t("takeProductPhoto")}</Text></TouchableOpacity>{newProduct.imageUrl ? <Image source={{ uri: newProduct.imageUrl }} style={styles.productPhotoPreview} resizeMode="cover" /> : <Text style={styles.meta}>{t("productPhotoRequired")}</Text>}{productPhotoCameraOpen ? <View style={styles.scannerPanel}><CameraView ref={productCameraRef} style={styles.cameraPreview} facing="back" /><View style={styles.scannerActions}><TouchableOpacity style={styles.scannerAction} disabled={productSaveBusy} onPress={takeAndUploadProductPhoto}><Text style={styles.scannerActionText}>{productSaveBusy ? t("uploadingPhoto") : t("captureAndUpload")}</Text></TouchableOpacity><TouchableOpacity style={styles.scannerClose} onPress={() => setProductPhotoCameraOpen(false)}><Text style={styles.scannerCloseText}>{t("closeScanner")}</Text></TouchableOpacity></View></View> : null}<TouchableOpacity style={[styles.submit, productSaveBusy && styles.disabled]} disabled={productSaveBusy} onPress={saveNewProduct}><Text style={styles.submitText}>{productSaveBusy ? t("processing") : t("saveProduct")}</Text></TouchableOpacity></View> : null}
+    {addProductOpen ? <View style={styles.panel}><Text style={styles.name}>{t("newProduct")}</Text><TextInput style={styles.input} value={newProduct.name} onChangeText={(value) => setNewProduct((old) => ({ ...old, name: value }))} placeholder={t("productName")} /><TextInput style={styles.input} value={newProduct.price} onChangeText={(value) => setNewProduct((old) => ({ ...old, price: value }))} keyboardType="decimal-pad" placeholder={t("sellingPrice")} /><TextInput style={styles.input} value={newProduct.cost} onChangeText={(value) => setNewProduct((old) => ({ ...old, cost: value }))} keyboardType="decimal-pad" placeholder={t("costPriceOptional")} /><TextInput style={styles.input} value={newProduct.stock} onChangeText={(value) => setNewProduct((old) => ({ ...old, stock: value }))} keyboardType="number-pad" placeholder={t("openingStock")} /><TextInput style={styles.input} value={newProduct.sku} onChangeText={(value) => setNewProduct((old) => ({ ...old, sku: value }))} placeholder={t("skuOptional")} autoCapitalize="characters" /><TextInput style={styles.input} value={newProduct.barcode} onChangeText={(value) => setNewProduct((old) => ({ ...old, barcode: value }))} placeholder={t("barcodeOptional")} /><View style={styles.photoActions}><TouchableOpacity style={styles.scanButton} onPress={captureProductPhoto} disabled={productSaveBusy}><Text style={styles.scanButtonText}>▣</Text><Text style={styles.scanButtonText}>{t("takeProductPhoto")}</Text></TouchableOpacity><TouchableOpacity style={styles.galleryButton} onPress={chooseProductPhoto} disabled={productSaveBusy}><Text style={styles.galleryButtonText}>▧</Text><Text style={styles.galleryButtonText}>{t("chooseProductPhoto")}</Text></TouchableOpacity></View>{newProduct.imageUrl ? <Image source={{ uri: newProduct.imageUrl }} style={styles.productPhotoPreview} resizeMode="cover" /> : <Text style={styles.meta}>{t("productPhotoRequired")}</Text>}{productPhotoCameraOpen ? <View style={styles.scannerPanel}><CameraView ref={productCameraRef} style={styles.cameraPreview} facing="back" /><View style={styles.scannerActions}><TouchableOpacity style={styles.scannerAction} disabled={productSaveBusy} onPress={takeAndUploadProductPhoto}><Text style={styles.scannerActionText}>{productSaveBusy ? t("uploadingPhoto") : t("captureAndUpload")}</Text></TouchableOpacity><TouchableOpacity style={styles.scannerClose} onPress={() => setProductPhotoCameraOpen(false)}><Text style={styles.scannerCloseText}>{t("closeScanner")}</Text></TouchableOpacity></View></View> : null}<TouchableOpacity style={[styles.submit, productSaveBusy && styles.disabled]} disabled={productSaveBusy} onPress={saveNewProduct}><Text style={styles.submitText}>{productSaveBusy ? t("processing") : t("saveProduct")}</Text></TouchableOpacity></View> : null}
     <View style={styles.searchRow}>
       <TextInput style={[styles.input, styles.searchInput]} value={productQuery} onChangeText={setProductQuery} placeholder={t("searchProducts")} autoCapitalize="none" />
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("scanBarcode")} style={styles.scanButton} onPress={openBarcodeScanner}>
@@ -537,6 +564,9 @@ catalogueActions: { flexDirection: "row", alignItems: "center", justifyContent: 
 searchInput: { flex: 1, marginBottom: 0 },
 scanButton: { width: 50, height: 48, borderRadius: 12, backgroundColor: "#1769e0", alignItems: "center", justifyContent: "center", marginTop: 10 },
 scanButtonText: { fontSize: 25, color: "#fff", fontWeight: "800" },
+photoActions: { flexDirection: "row", gap: 8, alignItems: "center" },
+galleryButton: { flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: "#eaf2ff", alignItems: "center", justifyContent: "center", marginTop: 10, paddingHorizontal: 10 },
+galleryButtonText: { color: "#1769e0", fontSize: 14, fontWeight: "800" },
 scannerPanel: { marginTop: 12, backgroundColor: "#101828", borderRadius: 16, padding: 10, overflow: "hidden" },
 cameraPreview: { width: "100%", height: 230, borderRadius: 12, overflow: "hidden" },
 scannerActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, paddingTop: 10 },
