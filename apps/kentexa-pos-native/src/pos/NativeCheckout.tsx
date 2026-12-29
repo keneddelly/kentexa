@@ -428,8 +428,20 @@ export function NativeCheckout({ businessName, language, screen, products, scope
       setFailedQueueCount(failed.length);
       setPendingSale(nextWaiting ? { clientSaleId: nextWaiting.clientSaleId, body: nextWaiting.body } : null);
       setCart([]); setCustomerName(""); setCustomerPhone(""); setDiscount("0"); setPaymentParts([]); setPaymentAmount(""); setSaleType("paid");
-      setAcceptedReceipt(receiptDetail || { id: typeof result.id === "string" || typeof result.id === "number" ? result.id : undefined, receiptNumber: typeof result.receiptNumber === "string" ? result.receiptNumber : undefined, total: Number(result.total || 0), items: [] });
-      setNotice(t("saleAcceptedReceipt") + " " + String(result.receiptNumber || result.id || t("recordedFallback")) + "." + (nextWaiting ? " " + t("anotherSavedSaleWaiting") : ""));
+      // Never offer a printable/shareable receipt from a partial POST response.
+      // The authoritative detail endpoint must return line items and a valid total.
+      const completeReceipt = receiptDetail &&
+        Array.isArray(receiptDetail.items) &&
+        receiptDetail.items.length > 0 &&
+        typeof receiptDetail.total === "number" &&
+        Number.isFinite(receiptDetail.total) &&
+        (typeof receiptDetail.receiptNumber === "string" || typeof receiptDetail.id === "number" || typeof receiptDetail.id === "string")
+        ? receiptDetail
+        : null;
+      setAcceptedReceipt(completeReceipt);
+      setNotice(t("saleAcceptedReceipt") + " " + String(result.receiptNumber || result.id || t("recordedFallback")) + "." +
+        (!completeReceipt ? " " + t("receiptDetailsUnavailable") : "") +
+        (nextWaiting ? " " + t("anotherSavedSaleWaiting") : ""));
       onSaleAccepted();
     } catch (e) {
       const status = typeof e === "object" && e !== null && "status" in e ? Number((e as { status?: unknown }).status) : 0;
