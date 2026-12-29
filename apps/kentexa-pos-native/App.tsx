@@ -219,7 +219,19 @@ export default function App() {
           </View>
           {activeScreen === "reports" ? <SaleHistory key={scopeKey || "no-scope"} language={language} currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> : null}
           {activeScreen === "more" ? <View style={styles.moreSettings}>
-            <Text style={styles.sectionHeading}>{t("settings")}</Text>
+            <Text style={styles.sectionHeading}>{t("more")}</Text>
+            <Text style={styles.sectionDescription}>{t("businessTools")}</Text>
+            <View style={styles.moreActions}>
+              {([
+                ["products","▦",t("products"),t("manageCatalogue")],
+                ["reports","▤",t("salesHistory"),t("viewRecentTransactions")],
+                ["shift","◷",t("shift"),t("cashierShift")],
+              ] as const).map(([screen,icon,label,detail]) => <TouchableOpacity key={screen} style={styles.moreAction} onPress={() => navigate(screen)}>
+                <Text style={styles.moreActionIcon}>{icon}</Text>
+                <View style={styles.moreActionCopy}><Text style={styles.moreActionTitle}>{label}</Text><Text style={styles.moreActionDetail}>{detail}</Text></View>
+                <Text style={styles.moreActionArrow}>›</Text>
+              </TouchableOpacity>)}
+            </View>
             <Text style={styles.sectionDescription}>{t("language")}</Text>
             <View style={styles.languagePicker}>
               {POS_LANGUAGE_OPTIONS.map((option) => <TouchableOpacity key={option.value} onPress={() => changeLanguage(option.value)} style={[styles.languageOption, language === option.value && styles.languageOptionActive]}>
@@ -264,6 +276,13 @@ const styles = StyleSheet.create({
   moreSettings: { padding: 20 },
   sectionHeading: { fontSize: 23, fontWeight: "900", color: "#101828" },
   sectionDescription: { fontSize: 13, color: "#667085", marginTop: 18, marginBottom: 10 },
+  moreActions: { gap: 9 },
+  moreAction: { minHeight: 58, backgroundColor: "#ffffff", borderRadius: 13, borderWidth: 1, borderColor: "#e6ebf2", flexDirection: "row", alignItems: "center", paddingHorizontal: 13, gap: 11 },
+  moreActionIcon: { fontSize: 20, color: "#1769e0", width: 26, textAlign: "center" },
+  moreActionCopy: { flex: 1 },
+  moreActionTitle: { fontSize: 14, fontWeight: "800", color: "#182230" },
+  moreActionDetail: { fontSize: 11, color: "#667085", marginTop: 2 },
+  moreActionArrow: { fontSize: 22, color: "#98a2b3" },
   signOutButton: { minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: "#f0b7b7", alignItems: "center", justifyContent: "center", marginTop: 26, backgroundColor: "#fff" },
   signOutText: { fontSize: 15, fontWeight: "800", color: "#b42318" },
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
