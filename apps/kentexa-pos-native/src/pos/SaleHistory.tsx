@@ -28,6 +28,7 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
   const [collectMethod, setCollectMethod] = useState("cash");
   const load = useCallback(async () => {
     setBusy(true); setMessage(t("loadingSales"));
+    try {
     const [salesResult, todayResult] = await Promise.allSettled([
       nativeApi.get<Sale[]>("/sales?channel=local_pos&limit=50"),
       nativeApi.request<TodaySummary>(
@@ -49,7 +50,7 @@ export function SaleHistory({ language, currentUserId, cashierUserId, cashierPin
       setToday(null);
       setTodayError(todayResult.reason instanceof Error ? todayResult.reason.message : t("todaySummaryFailed"));
     }
-    finally { setBusy(false); }
+    } finally { setBusy(false); }
   }, [language, cashierUserId, cashierPinProof]);
   useEffect(() => { void load(); }, [load]);
   const openSale = async (sale: Sale) => {
