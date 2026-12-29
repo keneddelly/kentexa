@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import { translate, type PosLanguage } from "../i18n/posTranslations";
 import * as Crypto from "expo-crypto";
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
@@ -19,6 +20,10 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   const [cart, setCart] = useState<CartLine[]>([]);
   const [productQuery, setProductQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [scannerVisible, setScannerVisible] = useState(false);
+  const [torchEnabled, setTorchEnabled] = useState(false);
+  const scanLock = useRef(false);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [method, setMethod] = useState<PaymentPart["method"]>("cash");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentParts, setPaymentParts] = useState<PaymentPart[]>([]);
@@ -275,6 +280,28 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   };
   React.useEffect(() => { let active = true; setPendingSale(null); setFailedQueuedSales([]); listQueuedSales(scopeKey).then((entries) => { if (active) { const failed = entries.filter((entry) => entry.status === "failed"); setFailedQueuedSales(failed); setFailedQueueCount(failed.length); const first = entries.find((entry) => entry.status === "waiting"); if (first) setPendingSale({ clientSaleId: first.clientSaleId, body: first.body }); } }).catch(() => {}); return () => { active = false; }; }, [scopeKey]);
   const add = (product: PosProduct) => { try { setCart((old) => addCartLine(product, 1, old)); setNotice(""); } catch (e) { setNotice(e instanceof Error ? e.message : "Cannot add item"); } };
+  const openBarcodeScanner = async () => {
+    scanLock.current = false;
+    if (!cameraPermission?.granted) {
+      const permission = await requestCameraPermission();
+      if (!permission.granted) { setNotice(t("cameraPermissionDenied")); return; }
+    }
+    setScannerVisible(true);
+  };
+  const handleBarcodeScanned = ({ data }: { data: string }) => {
+    if (scanLock.current || !data) return;
+    scanLock.current = true;
+    const matched = products.find((product) => product.barcode === data || product.sku === data);
+    setProductQuery(data);
+    setSelectedCategory("All");
+    setScannerVisible(false);
+    setTorchEnabled(false);
+    if (matched) {
+      add(matched);
+    } else {
+      setNotice(t("barcodeNotFound") + " " + data);
+    }
+  };
   const changeQuantity = (line: CartLine, delta: number) => {
     const quantity = line.quantity + delta;
     if (quantity <= 0) { setCart((old) => old.filter((item) => item.productId !== line.productId)); return; }
@@ -391,7 +418,26 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
       {!suppliers.length && <Text style={styles.meta}>No outstanding supplier balances were returned. Refresh customer debts to update both lists.</Text>}
     </View>}
     {screen === "products" && <>
-    <TextInput style={styles.input} value={productQuery} onChangeText={setProductQuery} placeholder={t("searchProducts")} autoCapitalize="none" />
+    <View style={styles.searchRow}>
+      <TextInput style={[styles.input, styles.searchInput]} value={productQuery} onChangeText={setProductQuery} placeholder={t("searchProducts")} autoCapitalize="none" />
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("scanBarcode")} style={styles.scanButton} onPress={openBarcodeScanner}>
+        <Text style={styles.scanButtonText}>▥</Text>
+      </TouchableOpacity>
+    </View>
+    {scannerVisible && screen === "products" ? <View style={styles.scannerPanel}>
+      <CameraView style={styles.cameraPreview} facing="back" enableTorch={torchEnabled}
+        barcodeScannerSettings={{ barcodeTypes: ["ean13","ean8","upc_a","upc_e","code128","code39","qr"] }}
+        onBarcodeScanned={handleBarcodeScanned} />
+      <View style={styles.scannerActions}>
+        <Text style={styles.scannerHint}>{t("alignBarcode")}</Text>
+        <TouchableOpacity style={styles.scannerAction} onPress={() => setTorchEnabled((value) => !value)}>
+          <Text style={styles.scannerActionText}>{torchEnabled ? t("torchOff") : t("torchOn")}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.scannerClose} onPress={() => { setScannerVisible(false); setTorchEnabled(false); scanLock.current = false; }}>
+          <Text style={styles.scannerCloseText}>{t("closeScanner")}</Text>
+        </TouchableOpacity>
+      </View>
+    </View> : null}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
       {productCategories.map((category) => <TouchableOpacity key={category} onPress={() => setSelectedCategory(category)} style={[styles.categoryChip, selectedCategory === category && styles.categoryChipActive]}>
         <Text style={[styles.categoryText, selectedCategory === category && styles.categoryTextActive]}>{category === "All" ? t("all") : category}</Text>
@@ -433,7 +479,19 @@ export function NativeCheckout({ language, screen, products, scopeKey, currentUs
   </ScrollView>;
 }
 
-const styles = StyleSheet.create({ wrap: { flex: 1 }, content: { paddingBottom: 30 }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, categoryRow: { gap: 8, paddingVertical: 12 },
+const styles = StyleSheet.create({ wrap: { flex: 1 }, content: { paddingBottom: 30 }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+searchInput: { flex: 1, marginBottom: 0 },
+scanButton: { width: 50, height: 48, borderRadius: 12, backgroundColor: "#1769e0", alignItems: "center", justifyContent: "center", marginTop: 10 },
+scanButtonText: { fontSize: 25, color: "#fff", fontWeight: "800" },
+scannerPanel: { marginTop: 12, backgroundColor: "#101828", borderRadius: 16, padding: 10, overflow: "hidden" },
+cameraPreview: { width: "100%", height: 230, borderRadius: 12, overflow: "hidden" },
+scannerActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, paddingTop: 10 },
+scannerHint: { flex: 1, minWidth: "100%", color: "#fff", fontSize: 12, fontWeight: "700" },
+scannerAction: { backgroundColor: "#344054", borderRadius: 9, paddingHorizontal: 12, paddingVertical: 9 },
+scannerActionText: { color: "#fff", fontSize: 12, fontWeight: "700" },
+scannerClose: { backgroundColor: "#1769e0", borderRadius: 9, paddingHorizontal: 14, paddingVertical: 9 },
+scannerCloseText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+categoryRow: { gap: 8, paddingVertical: 12 },
 categoryChip: { borderWidth: 1, borderColor: "#dce3ec", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: "#fff" },
 categoryChipActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" },
 categoryText: { color: "#526174", fontSize: 12, fontWeight: "700" },
