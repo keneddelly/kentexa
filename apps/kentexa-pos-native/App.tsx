@@ -214,8 +214,11 @@ export default function App() {
         {posAccess === "ready" ? <View style={styles.screenBody}>
           {activeScreen === "home" ? <POSHomeDashboard language={language} businessName={businessName} userName={userName} products={products} cashierVerified={Boolean(dutyCashier.proof)} onNavigate={navigate} /> : null}
           <View style={[styles.nativeFlow, activeScreen === "more" && styles.moreFlow, !nativeView && styles.hiddenFlow]}>
-            <NativeCheckout key={scopeKey || "no-scope"} businessName={businessName} language={language} screen={nativeScreen} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onNavigateToCart={() => navigate("cart")} onSaleAccepted={() => {
-              if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
+            <NativeCheckout key={scopeKey || "no-scope"} businessName={businessName} language={language} screen={nativeScreen} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onNavigateToCart={() => navigate("cart")} onSaleAccepted={async () => {
+              if (scopeKey) {
+                const refreshed = await refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId);
+                setProducts(refreshed);
+              }
             }} />
           </View>
           {activeScreen === "reports" ? <SaleHistory key={scopeKey || "no-scope"} businessName={businessName} language={language} currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> : null}
