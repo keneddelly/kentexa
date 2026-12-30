@@ -159,7 +159,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
   const suggestProductCategory = async (force = false) => {
     const title = newProduct.name.trim();
     const details = newProduct.description.trim();
-    if ((!force && !publishOnline) || title.length < 3) return;
+    if (!force && !publishOnline) return;
     if (title.length < 3) {
       setCategorySuggestion("");
       setCategorySuggestionBusy(false);
@@ -626,9 +626,9 @@ export function NativeCheckout({ businessName, language, screen, products, scope
       <View style={styles.formSection}>
         <View style={styles.formSectionHead}><Text style={styles.formSectionNumber}>01</Text><View style={styles.formSectionCopy}><Text style={styles.formSectionTitle}>{t("productBasics")}</Text><Text style={styles.formHelper}>Name your product so your team can find it quickly.</Text></View></View>
         <Text style={styles.fieldLabel}>{t("productName")} *</Text>
-        <TextInput style={styles.fieldInput} value={newProduct.name} onChangeText={(value) => { categorySuggestionRequest.current += 1; setCategorySuggestion(""); setNewProduct((old) => ({ ...old, name: value, category: "", subcategory: "" })); }} placeholder="e.g. Wireless headphones" placeholderTextColor="#98A2B3" returnKeyType="next" onEndEditing={() => void suggestProductCategory()} />
+        <TextInput style={styles.fieldInput} value={newProduct.name} onChangeText={(value) => { categorySuggestionRequest.current += 1; setCategorySuggestionBusy(false); setCategorySuggestion(""); setNewProduct((old) => ({ ...old, name: value, category: "", subcategory: "" })); }} placeholder="e.g. Wireless headphones" placeholderTextColor="#98A2B3" returnKeyType="next" onEndEditing={() => void suggestProductCategory()} />
         <Text style={styles.fieldLabel}>{t("productDescriptionOptional")}</Text>
-        <TextInput style={[styles.fieldInput, styles.descriptionInput]} value={newProduct.description} onChangeText={(value) => setNewProduct((old) => ({ ...old, description: value }))} placeholder="Add details customers or staff should know" placeholderTextColor="#98A2B3" multiline textAlignVertical="top" />
+        <TextInput style={[styles.fieldInput, styles.descriptionInput]} value={newProduct.description} onChangeText={(value) => { categorySuggestionRequest.current += 1; setCategorySuggestionBusy(false); setCategorySuggestion(""); setNewProduct((old) => ({ ...old, description: value, category: "", subcategory: "" })); }} placeholder="Add details customers or staff should know" placeholderTextColor="#98A2B3" multiline textAlignVertical="top" />
       </View>
       <View style={styles.formSection}>
         <View style={styles.formSectionHead}><Text style={styles.formSectionNumber}>02</Text><View style={styles.formSectionCopy}><Text style={styles.formSectionTitle}>{t("productPricingStock")}</Text><Text style={styles.formHelper}>Set the selling price and starting inventory.</Text></View></View>
