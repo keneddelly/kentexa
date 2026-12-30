@@ -27,7 +27,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
   const [cart, setCart] = useState<CartLine[]>([]);
   const [productQuery, setProductQuery] = useState("");
   const [addProductOpen, setAddProductOpen] = useState(false);
-  const [newProduct, setNewProduct] = useState({ name: "", description: "", price: "", cost: "", stock: "0", sku: "", barcode: "", imageUrls: [], category: "", subcategory: "", weightKg: "" });
+  const [newProduct, setNewProduct] = useState<{ name: string; description: string; price: string; cost: string; stock: string; sku: string; barcode: string; imageUrls: string[]; category: string; subcategory: string; weightKg: string }>({ name: "", description: "", price: "", cost: "", stock: "0", sku: "", barcode: "", imageUrls: [], category: "", subcategory: "", weightKg: "" });
   const [publishOnline, setPublishOnline] = useState(false);
   const [categorySuggestion, setCategorySuggestion] = useState("");
   const [productSaveBusy, setProductSaveBusy] = useState(false);
