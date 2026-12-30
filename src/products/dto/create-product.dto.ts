@@ -14,6 +14,7 @@ import {
   Matches,
   ArrayMaxSize,
   IsUrl,
+  ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CATEGORY_KEYS } from '../../categories/categories.data';
@@ -97,7 +98,10 @@ export class CreateProductDto {
   @IsArray()
   features?: string[];
 
-  // Soko: every product and classified needs at least one photo.
+  // Marketplace listings (including digital products) require at least one photo.
+  // POS-only physical inventory may be created without a photo; switching it
+  // to online later must pass this same validation before it becomes visible.
+  @ValidateIf((product) => product.availableOnline !== false || product.productType === 'digital')
   @IsArray()
   @ArrayMinSize(1, { message: 'At least one photo is required' })
   @ArrayMaxSize(20)
