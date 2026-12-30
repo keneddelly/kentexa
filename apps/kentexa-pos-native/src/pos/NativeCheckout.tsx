@@ -143,7 +143,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
       const photo = await productCameraRef.current?.takePictureAsync({ quality: 0.82 });
       if (!photo?.uri) return;
       setProductSaveBusy(true);
-      const uploaded = await nativeApi.uploadImage({ uri: photo.uri, name: `kentexa-product-${Date.now()}.jpg`, type: "image/jpeg" });
+      const uploaded = await nativeApi.uploadImages([{ uri: photo.uri, name: `kentexa-product-${Date.now()}.jpg`, type: "image/jpeg" }]);
       const url = uploaded.urls?.[0];
       if (!url || !url.startsWith("https://")) throw new Error(t("productPhotoUploadFailed"));
       setNewProduct((old) => ({ ...old, imageUrls: [...old.imageUrls, url].slice(0, 10) }));
