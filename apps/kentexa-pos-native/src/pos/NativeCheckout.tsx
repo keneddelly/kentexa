@@ -177,6 +177,23 @@ export function NativeCheckout({ businessName, language, screen, products, scope
     const cost = newProduct.cost.trim() ? Number(newProduct.cost) : undefined;
     const weightKg = newProduct.weightKg.trim() ? Number(newProduct.weightKg) : undefined;
     if (!newProduct.name.trim() || !Number.isFinite(price) || price < 1 || !Number.isSafeInteger(stock) || stock < 0 || (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) || (weightKg !== undefined && (!Number.isFinite(weightKg) || weightKg < 0)) || (publishOnline && newProduct.imageUrls.length === 0) || newProduct.imageUrls.some((url) => !url.startsWith("https://"))) { setNotice(t("invalidNewProduct")); return; }
+    // Read Kentexa's canonical category media rules at save time. Native POS
+    // intentionally caps its photo picker at five; categories needing more
+    // must be completed on the Marketplace rather than silently under-listed.
+    if (publishOnline && newProduct.category) {
+      try {
+        const categories = await nativeApi.get<Array<{ key: string; mediaRules?: { minImages?: number } }>>("/categories");
+        const category = categories.find((item) => item.key === newProduct.category);
+        const minimum = Number(category?.mediaRules?.minImages || 1);
+        if (newProduct.imageUrls.length < minimum) {
+          setNotice(minimum > 5 ? t("marketplaceCategoryNeedsMorePhotos").replace("{count}", String(minimum)) : t("marketplaceCategoryPhotoMinimum").replace("{count}", String(minimum)));
+          return;
+        }
+      } catch {
+        setNotice(t("marketplaceMediaRulesUnavailable"));
+        return;
+      }
+    }
     setProductSaveBusy(true);
     try {
       await nativeApi.post("/products", { name: newProduct.name.trim(), description: newProduct.description.trim(), basePrice: price, stock, images: newProduct.imageUrls, isAvailable: true, availableOnline: publishOnline, availableInStore: true, productType: "physical", ...(publishOnline && newProduct.category ? { category: newProduct.category } : {}), ...(publishOnline && newProduct.subcategory ? { subcategory: newProduct.subcategory } : {}), ...(weightKg !== undefined ? { weightKg } : {}), ...(newProduct.cost.trim() ? { costPrice: cost } : {}), ...(newProduct.sku.trim() ? { sku: newProduct.sku.trim() } : {}), ...(newProduct.barcode.trim() ? { barcode: newProduct.barcode.trim() } : {}) });
