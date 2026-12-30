@@ -132,11 +132,15 @@ function messageFrom(body: unknown, status: number): string {
 
 export const nativeApi = {
   get: <T>(path: string) => request<T>(path),
-  uploadImage: (file: { uri: string; name: string; type: string }) => {
+  uploadImages: (files: Array<{ uri: string; name: string; type: string }>) => {
     const form = new FormData();
-    form.append("files", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+    for (const file of files) {
+      form.append("files", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+    }
     return request<{ urls: string[] }>("/upload/images", { method: "POST", body: form as unknown as BodyInit });
   },
+  uploadImage: (file: { uri: string; name: string; type: string }) =>
+    nativeApi.uploadImages([file]),
   post: <T>(path: string, payload?: Json) => request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }),
   postForGeneration: <T>(path: string, payload: Json | undefined, generation: number) =>
     request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }, true, generation),
