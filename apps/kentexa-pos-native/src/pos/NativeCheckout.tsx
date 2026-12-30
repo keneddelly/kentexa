@@ -171,45 +171,67 @@ export function NativeCheckout({ businessName, language, screen, products, scope
       if (requestId === categorySuggestionRequest.current) setCategorySuggestion("");
     }
   };
+  const productSaveLock = useRef(false);
   const saveNewProduct = async () => {
-    const price = Number(newProduct.price);
-    const stock = Number(newProduct.stock);
-    const cost = newProduct.cost.trim() ? Number(newProduct.cost) : undefined;
-    const weightKg = newProduct.weightKg.trim() ? Number(newProduct.weightKg) : undefined;
-    if (!newProduct.name.trim() || !Number.isFinite(price) || price < 1 || !Number.isSafeInteger(stock) || stock < 0 || (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) || (weightKg !== undefined && (!Number.isFinite(weightKg) || weightKg < 0)) || (publishOnline && newProduct.imageUrls.length === 0) || newProduct.imageUrls.some((url) => !url.startsWith("https://"))) { setNotice(t("invalidNewProduct")); return; }
-    // AI category suggestions are suggestion-only in Kentexa's Marketplace form.
-    // Native POS has no editable category picker yet, so never publish an
-    // online listing with an unresolved/empty category.
-    if (publishOnline && !newProduct.category) {
-      setNotice(t("marketplaceCategoryPending"));
-      return;
-    }
-    // Read Kentexa's canonical category media rules at save time. Native POS
-    // intentionally caps its photo picker at five; categories needing more
-    // must be completed on the Marketplace rather than silently under-listed.
-    if (publishOnline && newProduct.category) {
-      try {
+    if (productSaveLock.current) return;
+    productSaveLock.current = true;
+    setProductSaveBusy(true);
+    setNotice("");
+    try {
+      const price = Number(newProduct.price);
+      const stock = Number(newProduct.stock);
+      const cost = newProduct.cost.trim() ? Number(newProduct.cost) : undefined;
+      const weightKg = newProduct.weightKg.trim() ? Number(newProduct.weightKg) : undefined;
+      if (!newProduct.name.trim() || !Number.isFinite(price) || price < 1 || !Number.isSafeInteger(stock) || stock < 0 || (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) || (weightKg !== undefined && (!Number.isFinite(weightKg) || weightKg < 0)) || (publishOnline && newProduct.imageUrls.length === 0) || newProduct.imageUrls.some((url) => !url.startsWith("https://"))) {
+        setNotice(t("invalidNewProduct"));
+        return;
+      }
+      if (publishOnline && !newProduct.category) {
+        setNotice(t("marketplaceCategoryPending"));
+        return;
+      }
+      if (publishOnline && newProduct.category) {
         const categories = await nativeApi.get<Array<{ key: string; mediaRules?: { minImages?: number } }>>("/categories");
         const category = categories.find((item) => item.key === newProduct.category);
-        const minimum = Number(category?.mediaRules?.minImages || 1);
+        if (!category) {
+          setNotice(t("marketplaceMediaRulesUnavailable"));
+          return;
+        }
+        const minimum = Number(category.mediaRules?.minImages ?? 1);
         if (newProduct.imageUrls.length < minimum) {
           setNotice(minimum > 5 ? t("marketplaceCategoryNeedsMorePhotos").replace("{count}", String(minimum)) : t("marketplaceCategoryPhotoMinimum").replace("{count}", String(minimum)));
           return;
         }
-      } catch {
-        setNotice(t("marketplaceMediaRulesUnavailable"));
-        return;
       }
-    }
-    setProductSaveBusy(true);
-    try {
-      await nativeApi.post("/products", { name: newProduct.name.trim(), description: newProduct.description.trim(), basePrice: price, stock, images: newProduct.imageUrls, isAvailable: true, availableOnline: publishOnline, availableInStore: true, productType: "physical", ...(publishOnline && newProduct.category ? { category: newProduct.category } : {}), ...(publishOnline && newProduct.subcategory ? { subcategory: newProduct.subcategory } : {}), ...(weightKg !== undefined ? { weightKg } : {}), ...(newProduct.cost.trim() ? { costPrice: cost } : {}), ...(newProduct.sku.trim() ? { sku: newProduct.sku.trim() } : {}), ...(newProduct.barcode.trim() ? { barcode: newProduct.barcode.trim() } : {}) });
+      await nativeApi.post("/products", {
+        name: newProduct.name.trim(),
+        description: newProduct.description.trim(),
+        basePrice: price,
+        stock,
+        images: newProduct.imageUrls,
+        isAvailable: true,
+        availableOnline: publishOnline,
+        availableInStore: true,
+        productType: "physical",
+        ...(publishOnline && newProduct.category ? { category: newProduct.category } : {}),
+        ...(publishOnline && newProduct.subcategory ? { subcategory: newProduct.subcategory } : {}),
+        ...(weightKg !== undefined ? { weightKg } : {}),
+        ...(cost !== undefined ? { costPrice: cost } : {}),
+        ...(newProduct.sku.trim() ? { sku: newProduct.sku.trim() } : {}),
+        ...(newProduct.barcode.trim() ? { barcode: newProduct.barcode.trim() } : {}),
+      });
       setNewProduct({ name: "", description: "", price: "", cost: "", stock: "0", sku: "", barcode: "", imageUrls: [], category: "", subcategory: "", weightKg: "" });
       setPublishOnline(false);
       setCategorySuggestion("");
-      setAddProductOpen(false); setNotice(t("productCreated")); onSaleAccepted();
-    } catch (error) { setNotice((error instanceof Error ? error.message : t("productCreateFailed")) + " " + t("checkProductPermission")); }
-    finally { setProductSaveBusy(false); }
+      setAddProductOpen(false);
+      setNotice(t("productCreated"));
+      onSaleAccepted();
+    } catch (error) {
+      setNotice((error instanceof Error ? error.message : t("productCreateFailed")) + " " + t("checkProductPermission"));
+    } finally {
+      productSaveLock.current = false;
+      setProductSaveBusy(false);
+    }
   };
   const addPaymentPart = () => { const amount = Number(paymentAmount); if (!Number.isSafeInteger(amount) || amount <= 0) { setNotice(t("invalidPaymentAmount")); return; } if (amount > payment.balance + payment.change) { setNotice(t("paymentExceedsBalance")); return; } setPaymentParts((old) => [...old, { method, amount }]); setPaymentAmount(""); setNotice(""); };
   useEffect(() => { let active = true; (async () => { const cached = await getScopedMetadata<{locations: StockLocation[]; managedProductIds: number[]}>(scopeKey, "stock-location-options").catch(() => null); if (active && cached) { setStockLocations(cached.locations || []); setManagedProductIds(cached.managedProductIds || []); setLocationStatus(t("savedStockOptions")); } try { const response = await nativeApi.get<{locations?: StockLocation[]; managedProductIds?: number[]}>("/sales/pos/stock/location/sale-options"); const next = { locations: Array.isArray(response.locations) ? response.locations : [], managedProductIds: Array.isArray(response.managedProductIds) ? response.managedProductIds.map(Number) : [] }; if (active) { setStockLocations(next.locations); setManagedProductIds(next.managedProductIds); setStockLocationId((current) => current && next.locations.some((item) => item.id === current) ? current : null); setLocationStatus(t("stockRefreshed")); } await setScopedMetadata(scopeKey, "stock-location-options", next); } catch { if (active) setLocationStatus(cached ? t("offlineStockOptions") : t("stockUnavailable")); } })(); return () => { active = false; }; }, [scopeKey]);
