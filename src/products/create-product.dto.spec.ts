@@ -100,4 +100,46 @@ describe('CreateProductDto image requirements', () => {
     const errors = await validate(dto);
     expect(errors.filter((error) => error.property === 'images')).toHaveLength(0);
   });
+
+  it('enforces the canonical minimum photo count for an online category', async () => {
+    const dto = plainToInstance(CreateProductDto, {
+      ...base,
+      category: 'electronics',
+      availableOnline: true,
+      images: [
+        'https://res.cloudinary.com/kentexa/image/upload/one.jpg',
+        'https://res.cloudinary.com/kentexa/image/upload/two.jpg',
+        'https://res.cloudinary.com/kentexa/image/upload/three.jpg',
+      ],
+    });
+
+    const errors = await validate(dto);
+    expect(errors.some((error) => error.property === 'images')).toBe(true);
+  });
+
+  it('accepts the canonical minimum photo count for an online category', async () => {
+    const dto = plainToInstance(CreateProductDto, {
+      ...base,
+      category: 'electronics',
+      availableOnline: true,
+      images: Array.from({ length: 4 }, (_, index) =>
+        `https://res.cloudinary.com/kentexa/image/upload/${index}.jpg`,
+      ),
+    });
+
+    const errors = await validate(dto);
+    expect(errors.filter((error) => error.property === 'images')).toHaveLength(0);
+  });
+
+  it('does not apply Marketplace category photo minimums to POS-only physical stock', async () => {
+    const dto = plainToInstance(CreateProductDto, {
+      ...base,
+      category: 'electronics',
+      availableOnline: false,
+      images: [],
+    });
+
+    const errors = await validate(dto);
+    expect(errors.filter((error) => error.property === 'images')).toHaveLength(0);
+  });
 });
