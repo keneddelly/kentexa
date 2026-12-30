@@ -177,6 +177,13 @@ export function NativeCheckout({ businessName, language, screen, products, scope
     const cost = newProduct.cost.trim() ? Number(newProduct.cost) : undefined;
     const weightKg = newProduct.weightKg.trim() ? Number(newProduct.weightKg) : undefined;
     if (!newProduct.name.trim() || !Number.isFinite(price) || price < 1 || !Number.isSafeInteger(stock) || stock < 0 || (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) || (weightKg !== undefined && (!Number.isFinite(weightKg) || weightKg < 0)) || (publishOnline && newProduct.imageUrls.length === 0) || newProduct.imageUrls.some((url) => !url.startsWith("https://"))) { setNotice(t("invalidNewProduct")); return; }
+    // AI category suggestions are suggestion-only in Kentexa's Marketplace form.
+    // Native POS has no editable category picker yet, so never publish an
+    // online listing with an unresolved/empty category.
+    if (publishOnline && !newProduct.category) {
+      setNotice(t("marketplaceCategoryPending"));
+      return;
+    }
     // Read Kentexa's canonical category media rules at save time. Native POS
     // intentionally caps its photo picker at five; categories needing more
     // must be completed on the Marketplace rather than silently under-listed.
