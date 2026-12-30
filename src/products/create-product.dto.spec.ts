@@ -55,6 +55,41 @@ describe('CreateProductDto image requirements', () => {
     expect(errors.some((error) => error.property === 'images')).toBe(true);
   });
 
+
+  it('allows POS-only physical inventory when the images field is omitted', async () => {
+    const dto = plainToInstance(CreateProductDto, {
+      ...base,
+      availableOnline: false,
+    });
+
+    const errors = await validate(dto);
+    expect(errors.filter((error) => error.property === 'images')).toHaveLength(0);
+  });
+
+  it('rejects non-HTTPS image URLs even for POS-only products', async () => {
+    const dto = plainToInstance(CreateProductDto, {
+      ...base,
+      availableOnline: false,
+      images: ['http://example.com/product.jpg'],
+    });
+
+    const errors = await validate(dto);
+    expect(errors.some((error) => error.property === 'images')).toBe(true);
+  });
+
+  it('rejects more than 20 images', async () => {
+    const dto = plainToInstance(CreateProductDto, {
+      ...base,
+      availableOnline: true,
+      images: Array.from({ length: 21 }, (_, index) =>
+        `https://res.cloudinary.com/kentexa/image/upload/${index}.jpg`,
+      ),
+    });
+
+    const errors = await validate(dto);
+    expect(errors.some((error) => error.property === 'images')).toBe(true);
+  });
+
   it('accepts HTTPS images for online listings', async () => {
     const dto = plainToInstance(CreateProductDto, {
       ...base,
