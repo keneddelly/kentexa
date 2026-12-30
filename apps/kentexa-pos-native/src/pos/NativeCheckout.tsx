@@ -30,6 +30,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
   const [newProduct, setNewProduct] = useState<{ name: string; description: string; price: string; cost: string; stock: string; sku: string; barcode: string; imageUrls: string[]; category: string; subcategory: string; weightKg: string }>({ name: "", description: "", price: "", cost: "", stock: "0", sku: "", barcode: "", imageUrls: [], category: "", subcategory: "", weightKg: "" });
   const [publishOnline, setPublishOnline] = useState(false);
   const [categorySuggestion, setCategorySuggestion] = useState("");
+  const [categorySuggestionBusy, setCategorySuggestionBusy] = useState(false);
   const [productSaveBusy, setProductSaveBusy] = useState(false);
   const [photoUploadBusy, setPhotoUploadBusy] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -159,10 +160,21 @@ export function NativeCheckout({ businessName, language, screen, products, scope
     const title = newProduct.name.trim();
     const details = newProduct.description.trim();
     if ((!force && !publishOnline) || title.length < 3) return;
+    if (title.length < 3) {
+      setCategorySuggestion("");
+      setCategorySuggestionBusy(false);
+      return;
+    }
     const requestId = ++categorySuggestionRequest.current;
+    setCategorySuggestionBusy(true);
+    setCategorySuggestion("");
     try {
       const suggestion = await nativeApi.post<{ category?: string; subcategory?: string }>("/products/ai/suggest-category", { title, details });
-      if (requestId !== categorySuggestionRequest.current || !suggestion.category) return;
+      if (requestId !== categorySuggestionRequest.current) return;
+      if (!suggestion.category) {
+        setCategorySuggestion("");
+        return;
+      }
       // Only publish the result belonging to the latest title/description request.
       setNewProduct((old) => old.name.trim() === title && old.description.trim() === details
         ? { ...old, category: suggestion.category || "", subcategory: suggestion.subcategory || "" }
@@ -170,6 +182,8 @@ export function NativeCheckout({ businessName, language, screen, products, scope
       setCategorySuggestion(suggestion.subcategory ? suggestion.category + " · " + suggestion.subcategory : suggestion.category);
     } catch {
       if (requestId === categorySuggestionRequest.current) setCategorySuggestion("");
+    } finally {
+      if (requestId === categorySuggestionRequest.current) setCategorySuggestionBusy(false);
     }
   };
   const productSaveLock = useRef(false);
@@ -652,7 +666,11 @@ export function NativeCheckout({ businessName, language, screen, products, scope
           <View style={styles.formSectionCopy}><Text style={styles.formSectionTitle}>{t("publishToMarketplace")}</Text><Text style={styles.formHelper}>{publishOnline ? t("marketplacePublishHint") : t("posOnlyProductHint")}</Text></View>
           <TouchableOpacity accessibilityRole="switch" accessibilityState={{ checked: publishOnline }} style={[styles.toggleTrack, publishOnline && styles.toggleTrackActive]} onPress={() => { const next = !publishOnline; setPublishOnline(next); if (next) void suggestProductCategory(true); else { setCategorySuggestion(""); setNewProduct((old) => ({ ...old, category: "", subcategory: "" })); } }}><View style={[styles.toggleThumb, publishOnline && styles.toggleThumbActive]} /></TouchableOpacity>
         </View>
-        {publishOnline && categorySuggestion ? <View style={styles.categorySuggestion}><Text style={styles.categorySuggestionLabel}>{t("suggestedCategory")}</Text><Text style={styles.categorySuggestionValue}>{categorySuggestion}</Text></View> : null}
+        {publishOnline ? <View style={styles.marketplaceExpanded}>
+          <Text style={styles.marketplaceExpandedTitle}>Marketplace listing setup</Text>
+          <Text style={styles.formHelper}>Kentexa uses its category and location services. Delivery charges are calculated by Kentexa Logistics at checkout.</Text>
+          {newProduct.name.trim().length < 3 ? <Text style={styles.marketplaceStatus}>Enter a product name above to get an AI category suggestion.</Text> : categorySuggestionBusy ? <Text accessibilityLiveRegion="polite" style={styles.marketplaceStatus}>Finding the best Kentexa category…</Text> : categorySuggestion ? <View style={styles.categorySuggestion}><Text style={styles.categorySuggestionLabel}>{t("suggestedCategory")}</Text><Text style={styles.categorySuggestionValue}>{categorySuggestion}</Text></View> : <View style={styles.categorySuggestion}><Text style={styles.categorySuggestionLabel}>Category suggestion unavailable</Text><Text style={styles.formHelper}>Check your connection and try the category suggestion again.</Text><TouchableOpacity style={styles.retryCategoryButton} onPress={() => void suggestProductCategory(true)}><Text style={styles.retryCategoryText}>Try again</Text></TouchableOpacity></View>}
+        </View> : null}
       </View>
       {productPhotoCameraOpen ? <View style={styles.scannerPanel}><CameraView ref={productCameraRef} style={styles.cameraPreview} facing="back" /><View style={styles.scannerActions}><TouchableOpacity style={styles.scannerAction} disabled={productSaveBusy || photoUploadBusy} onPress={takeAndUploadProductPhoto}><Text style={styles.scannerActionText}>{photoUploadBusy ? t("uploadingPhoto") : t("captureAndUpload")}</Text></TouchableOpacity><TouchableOpacity style={styles.scannerClose} onPress={() => setProductPhotoCameraOpen(false)}><Text style={styles.scannerCloseText}>{t("closeScanner")}</Text></TouchableOpacity></View></View> : null}
       {!!notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
