@@ -1,6 +1,4 @@
 import {
-  ArrayMinSize,
-  IsArray,
   IsBoolean,
   IsEnum,
   IsIn,
@@ -12,12 +10,43 @@ import {
   IsObject,
   ValidateNested,
   Matches,
-  ArrayMaxSize,
-  IsUrl,
-  ValidateIf,
+  Validate,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
+  ValidationArguments,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CATEGORY_KEYS } from '../../categories/categories.data';
+
+@ValidatorConstraint({ name: 'validProductImages', async: false })
+class ValidProductImagesConstraint implements ValidatorConstraintInterface {
+  validate(images: unknown, args: ValidationArguments): boolean {
+    const product = args.object as CreateProductDto;
+    const required = product.availableOnline !== false || product.productType === 'digital';
+
+    if (images === undefined || images === null) return !required;
+    if (!Array.isArray(images) || images.length > 20) return false;
+    if (required && images.length < 1) return false;
+
+    return images.every((image) => {
+      if (typeof image !== 'string') return false;
+      try {
+        const parsed = new URL(image);
+        return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  defaultMessage(args: ValidationArguments): string {
+    const product = args.object as CreateProductDto;
+    if (product.availableOnline !== false || product.productType === 'digital') {
+      return 'At least one valid HTTPS photo is required for Marketplace listings';
+    }
+    return 'Product photos must be valid HTTPS URLs (maximum 20)';
+  }
+}
 
 export enum ShippingMethod {
   DIRECT = 'direct',
@@ -98,15 +127,10 @@ export class CreateProductDto {
   @IsArray()
   features?: string[];
 
-  // Marketplace listings (including digital products) require at least one photo.
-  // POS-only physical inventory may be created without a photo; switching it
-  // to online later must pass this same validation before it becomes visible.
-  @ValidateIf((product) => product.availableOnline !== false || product.productType === 'digital')
-  @IsArray()
-  @ArrayMinSize(1, { message: 'At least one photo is required' })
-  @ArrayMaxSize(20)
-  @IsUrl({ protocols: ['https'], require_protocol: true }, { each: true })
-  images: string[];
+  // POS-only physical inventory may omit photos. Any supplied photo is still
+  // validated as HTTPS, and Marketplace/digital listings require at least one.
+  @Validate(ValidProductImagesConstraint)
+  images?: string[];
 
   @IsOptional()
   @IsBoolean()
