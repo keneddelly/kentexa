@@ -140,6 +140,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
   };
   const takeAndUploadProductPhoto = async () => {
     try {
+      if (newProduct.imageUrls.length >= 5) { setNotice(t("productImageLimit")); return; }
       const photo = await productCameraRef.current?.takePictureAsync({ quality: 0.82 });
       if (!photo?.uri) return;
       setProductSaveBusy(true);
