@@ -662,10 +662,10 @@ export function NativeCheckout({ businessName, language, screen, products, scope
         {photoUploadBusy ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{t("uploadingPhoto")}</Text> : null}
       </View>
       <View style={styles.formSection}>
-        <View style={styles.marketplaceToggleRow}>
+        <TouchableOpacity activeOpacity={0.85} accessibilityRole="switch" accessibilityState={{ checked: publishOnline }} style={styles.marketplaceToggleRow} onPress={() => { const next = !publishOnline; setPublishOnline(next); if (next) void suggestProductCategory(true); else { categorySuggestionRequest.current += 1; setCategorySuggestionBusy(false); setCategorySuggestion(""); setNewProduct((old) => ({ ...old, category: "", subcategory: "" })); } }}>
           <View style={styles.formSectionCopy}><Text style={styles.formSectionTitle}>{t("publishToMarketplace")}</Text><Text style={styles.formHelper}>{publishOnline ? t("marketplacePublishHint") : t("posOnlyProductHint")}</Text></View>
-          <TouchableOpacity accessibilityRole="switch" accessibilityState={{ checked: publishOnline }} style={[styles.toggleTrack, publishOnline && styles.toggleTrackActive]} onPress={() => { const next = !publishOnline; setPublishOnline(next); if (next) void suggestProductCategory(true); else { setCategorySuggestion(""); setNewProduct((old) => ({ ...old, category: "", subcategory: "" })); } }}><View style={[styles.toggleThumb, publishOnline && styles.toggleThumbActive]} /></TouchableOpacity>
-        </View>
+          <View style={[styles.toggleTrack, publishOnline && styles.toggleTrackActive]}><View style={[styles.toggleThumb, publishOnline && styles.toggleThumbActive]} /></View>
+        </TouchableOpacity>
         {publishOnline ? <View style={styles.marketplaceExpanded}>
           <Text style={styles.marketplaceExpandedTitle}>Marketplace listing setup</Text>
           <Text style={styles.formHelper}>Kentexa uses its category and location services. Delivery charges are calculated by Kentexa Logistics at checkout.</Text>
