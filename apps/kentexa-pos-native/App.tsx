@@ -10,6 +10,7 @@ import { readTillCatalogue, refreshTillCatalogue, type PosProduct } from "./src/
 import { NativeCheckout } from "./src/pos/NativeCheckout";
 import { SaleHistory } from "./src/pos/SaleHistory";
 import { POSHomeDashboard } from "./src/pos/POSHomeDashboard";
+import { POSFirstUseGuide } from "./src/pos/POSFirstUseGuide";
 
 export default function App() {
   const [language, setLanguage] = useState<PosLanguage>("en");
@@ -225,6 +226,7 @@ export default function App() {
           {activeScreen === "more" ? <ScrollView style={styles.moreSettings} contentContainerStyle={styles.moreSettingsContent}>
             <Text style={styles.sectionHeading}>{t("more")}</Text>
             <Text style={styles.sectionDescription}>{t("businessTools")}</Text>
+            <POSFirstUseGuide language={language} />
             <View style={styles.moreActions}>
               {([
                 ["products","▦",t("products"),t("manageCatalogue")],
