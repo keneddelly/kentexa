@@ -67,8 +67,8 @@ export function POSFirstRunTour({ language, onNavigate, onFinish }: { language: 
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 1000, justifyContent: "flex-end" },
-  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(10,18,32,0.62)" },
+  overlay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 1000, justifyContent: "flex-end" },
+  scrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(10,18,32,0.62)" },
   panel: { backgroundColor: "#ffffff", margin: 14, marginBottom: 18, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: "#e6ebf2", elevation: 20 },
   topLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   eyebrow: { color: "#1769e0", fontSize: 11, fontWeight: "900", letterSpacing: 1 },
