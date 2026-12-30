@@ -11,7 +11,7 @@ import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markS
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 import { printPosReceipt, sharePosReceipt, type PosReceipt } from "./receipt";
 
-type Props = { businessName: string; language: PosLanguage; screen: "products" | "cart" | "shift" | "more"; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void; onNavigateToCart?: () => void };
+type Props = { businessName: string; language: PosLanguage; screen: "products" | "cart" | "shift" | "more"; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void | Promise<void>; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void; onNavigateToCart?: () => void };
 type StockLocation = { id: number; label: string };
 type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
@@ -225,7 +225,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
       setCategorySuggestion("");
       setAddProductOpen(false);
       setNotice(t("productCreated"));
-      onSaleAccepted();
+      try { await onSaleAccepted(); } catch { setNotice(t("productCreatedRefreshFailed")); }
     } catch (error) {
       setNotice((error instanceof Error ? error.message : t("productCreateFailed")) + " " + t("checkProductPermission"));
     } finally {
