@@ -147,7 +147,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
       const uploaded = await nativeApi.uploadImages([{ uri: photo.uri, name: `kentexa-product-${Date.now()}.jpg`, type: "image/jpeg" }]);
       const url = uploaded.urls?.[0];
       if (!url || !url.startsWith("https://")) throw new Error(t("productPhotoUploadFailed"));
-      setNewProduct((old) => ({ ...old, imageUrls: [...old.imageUrls, url].slice(0, 10) }));
+      setNewProduct((old) => ({ ...old, imageUrls: [...old.imageUrls, url].slice(0, 5) }));
       setProductPhotoCameraOpen(false);
       setNotice(t("productPhotoReady"));
     } catch (error) { setNotice(error instanceof Error ? error.message : t("productPhotoUploadFailed")); }
@@ -155,11 +155,15 @@ export function NativeCheckout({ businessName, language, screen, products, scope
   };
   const suggestProductCategory = async (force = false) => {
     const title = newProduct.name.trim();
+    const details = newProduct.description.trim();
     if ((!force && !publishOnline) || title.length < 3) return;
     try {
-      const suggestion = await nativeApi.post<{ category?: string; subcategory?: string }>("/products/ai/suggest-category", { title, details: newProduct.description.trim() });
+      const suggestion = await nativeApi.post<{ category?: string; subcategory?: string }>("/products/ai/suggest-category", { title, details });
       if (suggestion.category) {
-        setNewProduct((old) => ({ ...old, category: suggestion.category || "", subcategory: suggestion.subcategory || "" }));
+        // Do not apply a delayed AI response to a different product name.
+        setNewProduct((old) => old.name.trim() === title
+          ? { ...old, category: suggestion.category || "", subcategory: suggestion.subcategory || "" }
+          : old);
         setCategorySuggestion(suggestion.subcategory ? suggestion.category + " · " + suggestion.subcategory : suggestion.category);
       }
     } catch {
