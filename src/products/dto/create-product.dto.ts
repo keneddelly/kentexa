@@ -17,7 +17,7 @@ import {
   ValidationArguments,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CATEGORY_KEYS } from '../../categories/categories.data';
+import { CATEGORIES, CATEGORY_KEYS } from '../../categories/categories.data';
 
 @ValidatorConstraint({ name: 'validProductImages', async: false })
 class ValidProductImagesConstraint implements ValidatorConstraintInterface {
@@ -28,6 +28,10 @@ class ValidProductImagesConstraint implements ValidatorConstraintInterface {
     if (images === undefined || images === null) return !required;
     if (!Array.isArray(images) || images.length > 20) return false;
     if (required && images.length < 1) return false;
+    const mediaMinimum = required && product.category
+      ? CATEGORIES[product.category]?.mediaRules?.minImages ?? 1
+      : 1;
+    if (required && images.length < mediaMinimum) return false;
 
     return images.every((image) => {
       if (typeof image !== 'string') return false;
@@ -43,7 +47,10 @@ class ValidProductImagesConstraint implements ValidatorConstraintInterface {
   defaultMessage(args: ValidationArguments): string {
     const product = args.object as CreateProductDto;
     if (product.availableOnline !== false || product.productType === 'digital') {
-      return 'At least one valid HTTPS photo is required for Marketplace listings';
+      const minimum = product.category
+        ? CATEGORIES[product.category]?.mediaRules?.minImages ?? 1
+        : 1;
+      return `At least ${minimum} valid HTTPS photo(s) are required for this Marketplace category`;
     }
     return 'Product photos must be valid HTTPS URLs (maximum 20)';
   }
