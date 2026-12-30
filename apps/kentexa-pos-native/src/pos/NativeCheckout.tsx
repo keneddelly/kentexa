@@ -170,11 +170,12 @@ export function NativeCheckout({ businessName, language, screen, products, scope
     const price = Number(newProduct.price);
     const stock = Number(newProduct.stock);
     const cost = newProduct.cost.trim() ? Number(newProduct.cost) : undefined;
-    if (!newProduct.name.trim() || !Number.isFinite(price) || price < 1 || !Number.isSafeInteger(stock) || stock < 0 || (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) || (publishOnline && newProduct.imageUrls.length === 0) || newProduct.imageUrls.some((url) => !url.startsWith("https://"))) { setNotice(t("invalidNewProduct")); return; }
+    const weightKg = newProduct.weightKg.trim() ? Number(newProduct.weightKg) : undefined;
+    if (!newProduct.name.trim() || !Number.isFinite(price) || price < 1 || !Number.isSafeInteger(stock) || stock < 0 || (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) || (weightKg !== undefined && (!Number.isFinite(weightKg) || weightKg < 0)) || (publishOnline && newProduct.imageUrls.length === 0) || newProduct.imageUrls.some((url) => !url.startsWith("https://"))) { setNotice(t("invalidNewProduct")); return; }
     setProductSaveBusy(true);
     try {
-      await nativeApi.post("/products", { name: newProduct.name.trim(), description: newProduct.description.trim(), basePrice: price, stock, images: newProduct.imageUrls, isAvailable: true, availableOnline: publishOnline, availableInStore: true, productType: "physical", ...(publishOnline && newProduct.category ? { category: newProduct.category } : {}), ...(publishOnline && newProduct.subcategory ? { subcategory: newProduct.subcategory } : {}), ...(newProduct.weightKg.trim() ? { weightKg: Number(newProduct.weightKg) } : {}), ...(newProduct.cost.trim() ? { costPrice: cost } : {}), ...(newProduct.sku.trim() ? { sku: newProduct.sku.trim() } : {}), ...(newProduct.barcode.trim() ? { barcode: newProduct.barcode.trim() } : {}) });
-      setNewProduct({ name: "", price: "", cost: "", stock: "0", sku: "", barcode: "", imageUrl: "", category: "" });
+      await nativeApi.post("/products", { name: newProduct.name.trim(), description: newProduct.description.trim(), basePrice: price, stock, images: newProduct.imageUrls, isAvailable: true, availableOnline: publishOnline, availableInStore: true, productType: "physical", ...(publishOnline && newProduct.category ? { category: newProduct.category } : {}), ...(publishOnline && newProduct.subcategory ? { subcategory: newProduct.subcategory } : {}), ...(weightKg !== undefined ? { weightKg } : {}), ...(newProduct.cost.trim() ? { costPrice: cost } : {}), ...(newProduct.sku.trim() ? { sku: newProduct.sku.trim() } : {}), ...(newProduct.barcode.trim() ? { barcode: newProduct.barcode.trim() } : {}) });
+      setNewProduct({ name: "", description: "", price: "", cost: "", stock: "0", sku: "", barcode: "", imageUrls: [], category: "", subcategory: "", weightKg: "" });
       setPublishOnline(false);
       setCategorySuggestion("");
       setAddProductOpen(false); setNotice(t("productCreated")); onSaleAccepted();
