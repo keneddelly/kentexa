@@ -139,8 +139,6 @@ export const nativeApi = {
     }
     return request<{ urls: string[] }>("/upload/images", { method: "POST", body: form as unknown as BodyInit });
   },
-  uploadImage: (file: { uri: string; name: string; type: string }) =>
-    nativeApi.uploadImages([file]),
   post: <T>(path: string, payload?: Json) => request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }),
   postForGeneration: <T>(path: string, payload: Json | undefined, generation: number) =>
     request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }, true, generation),
