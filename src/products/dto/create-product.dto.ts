@@ -1,5 +1,6 @@
 import {
   IsBoolean,
+  IsArray,
   IsEnum,
   IsIn,
   IsInt,
