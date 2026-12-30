@@ -139,10 +139,18 @@ function messageFrom(body: unknown, status: number): string {
 
 export const nativeApi = {
   get: <T>(path: string) => request<T>(path),
-  uploadImages: (files: Array<{ uri: string; name: string; type: string }>) => {
+  uploadImages: async (files: Array<{ uri: string; name: string; type: string }>) => {
     const form = new FormData();
     for (const file of files) {
-      form.append("files", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+      // React Native 0.88 no longer accepts the legacy { uri, name, type }
+      // FormData part shape. Resolve the local asset to a Blob and append it
+      // using the standard multipart API instead.
+      const assetResponse = await fetch(file.uri);
+      if (!assetResponse.ok) {
+        throw new Error(`Could not read selected photo (${assetResponse.status})`);
+      }
+      const blob = await assetResponse.blob();
+      form.append("files", blob, file.name);
     }
     return request<{ urls: string[] }>("/upload/images", { method: "POST", body: form as unknown as BodyInit });
   },
