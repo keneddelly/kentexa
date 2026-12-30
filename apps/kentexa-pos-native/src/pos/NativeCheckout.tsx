@@ -116,11 +116,11 @@ export function NativeCheckout({ businessName, language, screen, products, scope
         mediaTypes: ["images"],
         allowsEditing: false,
         allowsMultipleSelection: true,
-        selectionLimit: 10,
+        selectionLimit: 5,
         quality: 0.85,
       });
       if (result.canceled || !result.assets?.length) return;
-      const remaining = Math.max(0, 10 - newProduct.imageUrls.length);
+      const remaining = Math.max(0, 5 - newProduct.imageUrls.length);
       const assets = result.assets.slice(0, remaining);
       if (!assets.length) { setNotice(t("productImageLimit")); return; }
       setProductSaveBusy(true);
@@ -130,7 +130,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
         type: asset.mimeType || "image/jpeg",
       })));
       if (uploaded.urls.length !== assets.length || uploaded.urls.some((url) => !url.startsWith("https://"))) throw new Error(t("productPhotoUploadFailed"));
-      setNewProduct((old) => ({ ...old, imageUrls: [...old.imageUrls, ...uploaded.urls].slice(0, 10) }));
+      setNewProduct((old) => ({ ...old, imageUrls: [...old.imageUrls, ...uploaded.urls].slice(0, 5) }));
       setNotice(t("productPhotoReady"));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : t("productPhotoUploadFailed"));
