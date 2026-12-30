@@ -126,7 +126,14 @@ function isRecord(value: unknown): value is Json {
 }
 
 function messageFrom(body: unknown, status: number): string {
-  if (isRecord(body) && typeof body.message === "string") return body.message;
+  if (isRecord(body)) {
+    if (typeof body.message === "string" && body.message.trim()) return body.message.trim();
+    if (Array.isArray(body.message)) {
+      const messages = body.message.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+      if (messages.length) return messages.join(" · ");
+    }
+    if (typeof body.error === "string" && body.error.trim()) return body.error.trim();
+  }
   return `Request failed (${status})`;
 }
 
