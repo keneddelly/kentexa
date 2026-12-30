@@ -227,7 +227,11 @@ export function NativeCheckout({ businessName, language, screen, products, scope
       setNotice(t("productCreated"));
       try { await onSaleAccepted(); } catch { setNotice(t("productCreatedRefreshFailed")); }
     } catch (error) {
-      setNotice((error instanceof Error ? error.message : t("productCreateFailed")) + " " + t("checkProductPermission"));
+      const status = typeof error === "object" && error !== null && "status" in error
+        ? Number((error as { status?: unknown }).status)
+        : 0;
+      const detail = error instanceof Error ? error.message : t("productCreateFailed");
+      setNotice(status === 403 ? detail + " " + t("checkProductPermission") : detail);
     } finally {
       productSaveLock.current = false;
       setProductSaveBusy(false);
