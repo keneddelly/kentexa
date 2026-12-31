@@ -199,4 +199,32 @@ export class SuperAgentCashRemittanceService {
     };
   }
 
+  /**
+   * Office-scoped reconciliation. The office ID is derived exclusively from
+   * the server-resolved active role context, never from a client parameter.
+   * Workspace-bound offices must still match the active workspace.
+   */
+  async getOfficeReconciliation(roleContext: {
+    roleType: string;
+    profileType: string;
+    profileId: number;
+    workspaceId?: number | null;
+  }) {
+    if (roleContext?.roleType !== 'super_agent' ||
+        roleContext?.profileType !== 'super_agent' ||
+        !Number.isSafeInteger(roleContext?.profileId) ||
+        roleContext.profileId <= 0) {
+      throw new BadRequestException('An active Super Agent office context is required');
+    }
+    const [office] = await this.dataSource.query(
+      'SELECT id, "workspaceId" FROM public.super_agent WHERE id = $1',
+      [roleContext.profileId],
+    );
+    if (!office) throw new NotFoundException('Super Agent office not found');
+    if (office.workspaceId != null && office.workspaceId !== (roleContext.workspaceId ?? null)) {
+      throw new ConflictException('Active office workspace does not match its profile');
+    }
+    return this.getReconciliation(roleContext.profileId);
+  }
+
 }
