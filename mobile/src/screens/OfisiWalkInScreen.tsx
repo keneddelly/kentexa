@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
@@ -27,6 +28,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
   const [placesLoading,setPlacesLoading]=useState(false);
   const [selectedPlace,setSelectedPlace]=useState<Place|null>(null);
   const [officeCity,setOfficeCity]=useState('');
+  const [officeId,setOfficeId]=useState<number|null>(null);
   const [hubs,setHubs]=useState<Hub[]>([]);
   const [hubsLoading,setHubsLoading]=useState(false);
   const [destinationHubId,setDestinationHubId]=useState('');
@@ -56,6 +58,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
       if(ctx.status!=='ok'){setOfficeError(ctx.status==='choose'?'Chagua ofisi kwanza kwenye ukurasa wa Ofisi.':'Ofisi haiwezi kutumika kwa sasa.');return;}
       const profile:any=await api.get('/super-agents/my-profile');
       setOfficeCity(profile?.agent?.city||profile?.city||'');
+      setOfficeId(Number(profile?.id||profile?.agent?.id)||null);
       setOfficeReady(true);
     } catch(e:any){setOfficeError(e?.message||'Imeshindikana kufungua ofisi.');}
   })();},[]);
@@ -144,9 +147,15 @@ export default function OfisiWalkInScreen({navigation}:P) {
     if(feeDiffers&&form.priceChangeReason.trim().length<3){setError('Ada ni tofauti na bei ya ofisi. Andika sababu (angalau herufi 3).');return;}
     const payload:any={...form,destinationSuperAgentId:servicePath!=='local_agent'&&destinationHubId?Number(destinationHubId):undefined,servicePath,originCity:officeCity,weightKg:form.weightKg?Number(form.weightKg):undefined,declaredValue:Number(form.declaredValue),shippingFeeCollected:Number(form.shippingFeeCollected||0),priceChangeReason:feeDiffers?form.priceChangeReason.trim():undefined};
     const fingerprint=JSON.stringify(payload);
-    if(!requestRef.current||requestRef.current.fingerprint!==fingerprint)requestRef.current={fingerprint,key:makeUuid()};
+    const storageKey='kentexa-walkin-request:'+String(officeId||'active');
+    if(!requestRef.current||requestRef.current.fingerprint!==fingerprint){
+      let pending:any=null;
+      try{pending=JSON.parse((await SecureStore.getItemAsync(storageKey))||'null');}catch{}
+      requestRef.current=pending?.fingerprint===fingerprint?pending:{fingerprint,key:makeUuid()};
+      try{await SecureStore.setItemAsync(storageKey,JSON.stringify(requestRef.current));}catch{}
+    }
     setBusy(true);
-    try{const r=await api.post('/super-agents/offline-intercity',{...payload,requestKey:requestRef.current.key});setResult(r);requestRef.current=null;}
+    try{const r=await api.post('/super-agents/offline-intercity',{...payload,requestKey:requestRef.current.key});setResult(r);requestRef.current=null;try{await SecureStore.deleteItemAsync(storageKey);}catch{}}
     catch(e:any){setError(e?.message||'Imeshindikana kusajili kifurushi. Jaribu tena.');}
     finally{setBusy(false);}
   };
