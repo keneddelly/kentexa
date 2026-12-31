@@ -8,7 +8,7 @@ describe('Super Agent legacy COD cash remittance', () => {
     const calls: Array<{ sql: string; params: any[] }> = [];
     const payment = { id: 77 };
     const agent = { id: 5, phone: '+255700000000', user: { phone: '+255700000000' } };
-    const manager: any = {
+    const paymentRepo = {\n      create: jest.fn((value) => value),\n      save: jest.fn().mockResolvedValue(payment),\n    };\n    const manager: any = {
       query: jest.fn(async (sql: string, params: any[] = []) => {
         calls.push({ sql, params });
         if (sql.includes('SELECT id, "codCashHeld"')) return [{ id: 5, codCashHeld: held }];
@@ -28,7 +28,7 @@ describe('Super Agent legacy COD cash remittance', () => {
     const service = Object.create(SuperAgentsService.prototype) as any;
     service.dataSource = dataSource;
     service.auditLog = auditLog;
-    return { service, dataSource, manager, calls, auditLog, payment };
+    return { service, dataSource, manager, calls, auditLog, payment, paymentRepo };
   };
 
   it('locks the office and writes payment plus liability reduction inside one transaction', async () => {
@@ -53,7 +53,7 @@ describe('Super Agent legacy COD cash remittance', () => {
     await expect(x.service.recordCodCashRemittance(5, {
       amount: 400, paymentMethod: 'cash', adminUserId: 9,
     })).rejects.toBeInstanceOf(ConflictException);
-    expect(x.manager.getRepository(Payment).save).not.toHaveBeenCalled();
+    expect(x.paymentRepo.save).not.toHaveBeenCalled();
     expect(x.calls.some((c) => c.sql.includes('UPDATE public.super_agent SET "codCashHeld" = $1'))).toBe(false);
   });
 
