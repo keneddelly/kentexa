@@ -26,26 +26,31 @@ export default function OfisiCodPickupScreen(_: P) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [hasMore, setHasMore] = useState(false);
+  const [nextOffset, setNextOffset] = useState(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (offset = 0, append = false) => {
     setLoading(true); setError('');
     try {
       const office = await ensureOfficeContext();
       if (office.status !== 'ok') throw new Error(office.status === 'choose'
         ? 'Rudi Mwanzo uchague ofisi unayotumia.'
         : 'Ofisi yako haijawashwa bado.');
-      const dashboard: any = await api.get('/super-agents/dashboard');
-      if (!Array.isArray(dashboard?.parcels)) throw new Error('Orodha ya vifurushi haipatikani kwenye dashibodi.');
-      setRows(dashboard.parcels.filter((p: Parcel) =>
-        ['arrived_at_hub', 'awaiting_buyer'].includes(String(p.status).toLowerCase()) &&
-        String(p.order?.paymentMethod || '').toLowerCase() === 'cod' &&
-        !p.order?.codBalanceCollected &&
-        Number(p.order?.codRemainingBalance || 0) > 0));
+      const queue: any = await api.get('/super-agents/cod-pickups?limit=50&offset=' + offset);
+      if (!Array.isArray(queue?.items)) throw new Error('Orodha ya vifurushi vya COD haipatikani.');
+      setRows(current => append ? [...current, ...queue.items] : queue.items);
+      setHasMore(!!queue.hasMore);
+      setNextOffset(offset + queue.items.length);
     } catch (e: any) { setError(e?.message || 'Imeshindikana kupakia vifurushi vya COD.'); }
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(0, false); }, [load]);
+
+  const loadMore = async () => {
+    if (!hasMore || loading || busy) return;
+    await load(nextOffset, true);
+  };
 
   const issueCode = async (row: Parcel) => {
     setBusy('issue:' + row.trackingNumber); setError(''); setNotice('');
@@ -112,6 +117,7 @@ export default function OfisiCodPickupScreen(_: P) {
           onPress={() => confirm(row)} disabled={!!busy} />
       </View>;
     })}
+    {hasMore && <Button title={loading ? 'Inapakia…' : 'Pakia vingine'} onPress={loadMore} disabled={loading || !!busy} />}
   </ScrollView>;
 }
 
