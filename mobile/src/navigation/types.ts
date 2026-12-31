@@ -11,6 +11,7 @@ export type RootStackParams = {
   Account: undefined;
   OfisiSettings: undefined;
   OfisiShehena: undefined;
+  OfisiTuma: undefined;
 };
 
 export type TabParams = {
