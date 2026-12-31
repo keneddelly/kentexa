@@ -1733,12 +1733,30 @@ export class SuperAgentsService {
   }
 
   async getDashboard(user: User, roleContext?: RoleContext) {
-    const agent = await this.resolveActingSuperAgent(user.id);
+    let agent: SuperAgent | null = null;
+    if (roleContext?.roleType === AccountRoleType.SUPER_AGENT &&
+        roleContext.userId === user.id && roleContext.profileId) {
+      // A user can own multiple offices. The active role's profileId is the
+      // authority; never fall back to the ambiguous single-office resolver.
+      agent = await this.superAgentRepo.findOne({
+        where: { id: roleContext.profileId, userId: user.id },
+      });
+      if (agent && agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId) {
+        return { status: agent.status, activeRoleRequired: true };
+      }
+    } else {
+      const owned = await this.superAgentRepo.find({
+        where: { user: { id: user.id } },
+        order: { id: 'ASC' },
+      });
+      if (owned.length > 1) return { status: 'active_role_required', activeRoleRequired: true };
+      agent = owned[0] || null;
+    }
     if (!agent) return { status: 'not_applied' };
     const isActiveAsSuperAgent =
       roleContext?.roleType === AccountRoleType.SUPER_AGENT ||
       roleContext?.roleType === AccountRoleType.ADMIN;
-    if (!isActiveAsSuperAgent) {
+    if (!isActiveAsSuperAgent || agent.status !== SuperAgentStatus.ACTIVE) {
       return { status: agent.status, activeRoleRequired: true };
     }
 
