@@ -2294,14 +2294,27 @@ export class SuperAgentsService {
     parcel: Parcel,
     roleContext?: RoleContext,
   ) {
-    const agent = await this.resolveActingSuperAgent(user.id);
-    // Active-role authority, never the legacy user.role/activeRoles fields —
-    // an admin operating as another role loses this cross-hub override
-    // until they switch back.
-    const isAdmin = roleContext?.roleType === AccountRoleType.ADMIN;
-    if (!isAdmin && parcel.superAgent?.id !== agent?.id) {
+    if (!roleContext || roleContext.userId !== user.id) {
+      throw new ForbiddenException('An active role context is required');
+    }
+    // Admin override must come from this caller's active role context.
+    if (roleContext.roleType === AccountRoleType.ADMIN) return null;
+    if (roleContext.roleType !== AccountRoleType.SUPER_AGENT || !roleContext.profileId) {
+      throw new ForbiddenException('An active Super Agent office is required');
+    }
+    // Resolve the exact active office profile. A user with multiple offices
+    // must not be forced through the ambiguous single-office fallback.
+    const agent = await this.superAgentRepo.findOne({
+      where: {
+        id: roleContext.profileId,
+        userId: user.id,
+        status: SuperAgentStatus.ACTIVE,
+      },
+    });
+    if (!agent || (agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId) ||
+        parcel.superAgent?.id !== agent.id) {
       throw new ForbiddenException(
-        'You can only act on parcels registered under your own hub.',
+        'You can only act on parcels registered under your active hub.',
       );
     }
     return agent;
