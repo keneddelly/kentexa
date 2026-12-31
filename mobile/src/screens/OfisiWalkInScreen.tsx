@@ -90,9 +90,9 @@ export default function OfisiWalkInScreen({navigation}:P) {
   },[selectedPlace,form.destinationCity,officeCity,form.weightKg]);
 
   useEffect(()=>{
+    const seq=++quoteSequence.current;
     const value=Number(form.declaredValue);
     if(!officeReady||!selectedPlace||!value||value<=0){setQuote(null);setQuoteError('');return;}
-    const seq=++quoteSequence.current;
     const timer=setTimeout(async()=>{
       setQuoteLoading(true);setQuoteError('');
       try{
