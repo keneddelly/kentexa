@@ -20,6 +20,12 @@ interface Parcel {
   customerNumber?: string;
   status: string;
   myRole?: 'origin' | 'destination' | 'both';
+  nextAction?: 'confirm_agent_handover' | 'agent_on_the_way' | 'receive_order' | 'receive_from_sender';
+  pickupTask?: { id: number; status: string; agentName?: string | null } | null;
+  orderId?: number | null;
+  sender?: { name?: string | null; phone?: string | null };
+  destinationCity?: string | null;
+  itemDescription?: string | null;
 }
 
 interface Dashboard {
@@ -88,6 +94,7 @@ const isTuma = (p: Parcel) => ['pending', 'received_at_hub', 'verified', 'ready_
 export default function OfisiScreen({ navigation }: P) {
   const { user } = useAuth();
   const [data, setData] = useState<Dashboard | null>(null);
+  const [expected, setExpected] = useState<Parcel[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -100,18 +107,27 @@ export default function OfisiScreen({ navigation }: P) {
    * - parcel on its way to this office: "Imefika" (arrived here).
    * Sending (dispatch) needs the transport and fare form, so it stays on the web page.
    */
-  const actionFor = (p: Parcel): 'receive' | 'arrived' | null => {
-    if (p.status === 'pending' && p.myRole !== 'destination') return 'receive';
+  const actionFor = (p: Parcel): 'receive' | 'arrived' | 'agent-handover' | 'marketplace' | null => {
+    if (p.nextAction === 'receive_from_sender') return 'receive';
+    if (p.nextAction === 'confirm_agent_handover') return 'agent-handover';
+    if (p.nextAction === 'receive_order') return 'marketplace';
+    if (p.nextAction === 'agent_on_the_way') return null;
     if ((p.status === 'dispatched' || p.status === 'in_transit') && p.myRole === 'destination') return 'arrived';
     return null;
   };
 
-  const runAction = (p: Parcel, kind: 'receive' | 'arrived') => {
+  const runAction = (p: Parcel, kind: 'receive' | 'arrived' | 'agent-handover' | 'marketplace') => {
     const city = data?.agent?.city;
     const label = p.customerNumber || p.trackingNumber;
     const q = encodeURIComponent(p.trackingNumber);
-    const title = kind === 'receive' ? 'Pokea mzigo?' : 'Mzigo umefika?';
-    const body = kind === 'receive' ? `${label} umepokelewa ofisini kwako.` : `${label} umefika ofisini kwako.`;
+    if (kind === 'marketplace') {
+      openWeb('/p/SuperAgentDashboard', 'Pokea oda ya KenteXa');
+      return;
+    }
+    const title = kind === 'receive' ? 'Pokea mzigo?' : kind === 'agent-handover' ? 'Thibitisha makabidhiano?' : 'Mzigo umefika?';
+    const body = kind === 'receive' ? `${label} umepokelewa kutoka kwa mtumaji.`
+      : kind === 'agent-handover' ? `Thibitisha kuwa wakala ${p.pickupTask?.agentName || ''} amekukabidhi ${label}.`
+      : `${label} umefika ofisini kwako.`;
     Alert.alert(title, body, [
       { text: 'Hapana', style: 'cancel' },
       {
@@ -121,7 +137,10 @@ export default function OfisiScreen({ navigation }: P) {
           setNotice('');
           try {
             if (kind === 'receive') await api.patch(`/super-agents/parcels/${q}/status`, { status: 'received_at_hub', city });
-            else await api.patch(`/super-agents/shipments/${q}/arrived`, { city });
+            else if (kind === 'agent-handover') {
+              if (!p.pickupTask?.id) throw new Error('Taarifa za makabidhiano ya wakala hazipo. Onyesha upya.');
+              await api.post(`/pickup-tasks/${p.pickupTask.id}/hub-receive`);
+            } else await api.patch(`/super-agents/shipments/${q}/arrived`, { city });
             setNotice(`${label}: imethibitishwa.`);
             await load();
           } catch (e: any) {
@@ -141,7 +160,19 @@ export default function OfisiScreen({ navigation }: P) {
       const office = await ensureOfficeContext();
       if (office === 'none') { setData({ status: 'not_applied' }); return; }
       if (office === 'pending') { setData({ status: 'active_role_required', activeRoleRequired: true }); return; }
-      setData(await api.get<Dashboard>('/super-agents/dashboard'));
+      const [dashboard, hubExpected] = await Promise.all([
+        api.get<Dashboard>('/super-agents/dashboard'),
+        api.get<Parcel[]>('/pickup-tasks/hub/expected'),
+      ]);
+      setData(dashboard);
+      setExpected(Array.isArray(hubExpected) ? hubExpected.map((item) => ({
+        ...item,
+        status: item.nextAction === 'confirm_agent_handover' ? 'awaiting_hub'
+          : item.nextAction === 'agent_on_the_way' ? 'collected_by_agent'
+          : item.nextAction === 'receive_order' ? 'marketplace_order'
+          : 'pending',
+        myRole: 'destination',
+      })) : []);
     } catch (e: any) {
       setError(e?.message || 'Imeshindikana kupakia. Jaribu tena.');
     } finally {
@@ -193,7 +224,10 @@ export default function OfisiScreen({ navigation }: P) {
   }
 
   const parcels = data.parcels || [];
-  const pokea = parcels.filter(isPokea);
+  const dashboardPokea = parcels.filter(isPokea);
+  const pokeaByTracking = new Map<string, Parcel>();
+  [...dashboardPokea, ...expected].forEach((parcel) => pokeaByTracking.set(parcel.trackingNumber, parcel));
+  const pokea = Array.from(pokeaByTracking.values());
   const tuma = parcels.filter(isTuma);
   const shown = group === 'pokea' ? pokea : tuma;
 
