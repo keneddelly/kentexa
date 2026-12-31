@@ -111,7 +111,7 @@ export function ShehenaIncoming({ onReceived }) {
       setDone(
         skipped.length
           ? `Shehena kutoka ${s.fromOffice || s.originCity}: vifurushi ${received} vimepokelewa. ${skipped.length} bado havijapokelewa: ${skipped.join(', ')}. Shehena itaendelea kuonekana hapa hadi vyote vipokelewe.`
-          : `Shehena kutoka ${s.fromOffice || s.originCity}: vifurushi ${received} vyote vimepokelewa.`,
+          : `Shehena kutoka ${s.fromOffice || s.originCity}: vifurushi ${received} vimepokelewa vyote.`,
       );
       setOpen(null); load(); onReceived?.();
     } catch (err) {
