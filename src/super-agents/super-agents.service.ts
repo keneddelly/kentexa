@@ -439,8 +439,19 @@ export class SuperAgentsService {
     return Object.assign(saved, { message: OFFICE_SIGNUP_MESSAGES.submitted });
   }
 
-  async getMyProfile(user: User) {
-    const agent = await this.resolveActingSuperAgent(user.id);
+  async getMyProfile(user: User, roleContext?: RoleContext) {
+    let agent: SuperAgent | null = null;
+    if (roleContext?.roleType === AccountRoleType.SUPER_AGENT &&
+        roleContext.userId === user.id && roleContext.profileId) {
+      agent = await this.superAgentRepo.findOne({
+        where: { id: roleContext.profileId, userId: user.id },
+      });
+      if (agent && agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId) {
+        agent = null;
+      }
+    } else {
+      agent = await this.resolveActingSuperAgent(user.id);
+    }
     if (!agent) throw new NotFoundException('Super agent profile not found');
     return agent;
   }
