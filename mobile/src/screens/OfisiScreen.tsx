@@ -227,62 +227,90 @@ export default function OfisiScreen({ navigation }: P) {
   const shown = group === 'pokea' ? pokea : tuma;
 
   return (
-    <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={GREEN} />}>
-      {header}
+    <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.brand} />}>
+      <View style={s.topbar}>
+        <View style={s.brandMark}><Text style={s.brandMarkText}>K</Text></View>
+        <View style={{flex:1}}>
+          <Text style={s.brand}>Kentexa <Text style={{color:colors.brand}}>Ofisi</Text></Text>
+          <Text style={s.topMeta}>{data.agent?.businessName || 'Dashibodi ya ofisi'}{data.agent?.city ? ' · '+data.agent.city : ''}</Text>
+        </View>
+        <View style={s.liveDot}><View style={s.dot}/><Text style={s.liveText}>Hai</Text></View>
+      </View>
 
       {data.agent?.billing?.billingBlocked && (
         <Pressable onPress={() => openWeb('/p/SuperAgentDashboard', 'Ofisi')} style={s.banner} accessibilityRole="button">
-          <Text style={[type.name, { color: colors.danger }]}>Malipo yanahitajika</Text>
+          <Text style={[type.name,{color:colors.danger}]}>Malipo yanahitajika</Text>
           <Text style={type.meta}>Lipa ada ili kuendelea kupokea mizigo. Gusa kufungua.</Text>
         </Pressable>
       )}
 
-      {/* The two daily jobs, big, as on the web office page. Tapping one shows its parcels below. */}
-      <View style={s.jobs}>
-        <JobCard word="POKEA" line="Mzigo unaingia ofisini" count={pokea.length} color="#1d4ed8" active={group === 'pokea'} onPress={() => setGroup('pokea')} />
-        <JobCard word="TUMA" line="Mzigo unatoka ofisini" count={tuma.length} color="#c97a30" active={group === 'tuma'} onPress={() => setGroup('tuma')} />
+      <View style={s.hero}>
+        <View style={{flex:1,gap:6}}>
+          <Text style={s.heroEyebrow}>SUPER AGENT WORKSPACE</Text>
+          <Text style={s.heroTitle}>Habari, Ofisi 👋</Text>
+          <Text style={s.heroLine}>Simamia shehena na shughuli zako zote sehemu moja.</Text>
+        </View>
+        <View style={s.heroGlyph}><Text style={s.heroGlyphText}>↗</Text></View>
       </View>
 
-      <Pressable onPress={() => navigation.navigate('OfisiSettings')} style={s.quick} accessibilityRole="button">
-        <Text style={type.name}>Mipangilio ya ofisi</Text>
-        <Text style={type.small}>Jina, mji na hali</Text>
-      </Pressable>
+      <View style={s.sectionHead}>
+        <Text style={s.sectionTitle}>Muhtasari wa leo</Text>
+        <Text style={s.sectionHint}>Shughuli za ofisi</Text>
+      </View>
+      <View style={s.metrics}>
+        <Metric label="Zinazosubiri" value={String(pokea.length)} glyph="↓" tone="#EAF2FF" ink="#1D4ED8"/>
+        <Metric label="Tayari kutuma" value={String(tuma.length)} glyph="↑" tone="#FFF3E8" ink="#C46B18"/>
+        <Metric label="Shehena" value={String(data.stats?.inTransit ?? 0)} glyph="▱" tone="#F0EBFF" ink="#7044C5"/>
+        <Metric label="Zimewasilishwa" value={String(data.stats?.delivered ?? 0)} glyph="✓" tone="#E8F7EF" ink="#16834A"/>
+      </View>
 
-      <Text style={[type.name, s.section]}>{group === 'pokea' ? 'Mizigo ya kupokea' : 'Mizigo ya kutuma'}</Text>
-      {shown.length === 0 && <Text style={type.meta}>Hakuna mzigo hapa kwa sasa.</Text>}
-      {!!notice && <Text style={[type.meta, s.notice]}>{notice}</Text>}
+      <View style={s.sectionHead}>
+        <Text style={s.sectionTitle}>Kazi za ofisi</Text>
+        <Text style={s.sectionHint}>Chagua hatua</Text>
+      </View>
+      <View style={s.actionGrid}>
+        <ActionTile title="Pokea" subtitle="Ingiza mzigo" glyph="↓" tone="#16834A" onPress={() => setGroup('pokea')}/>
+        <ActionTile title="Tuma" subtitle="Tuma mzigo" glyph="↑" tone="#1D4ED8" onPress={() => navigation.navigate('OfisiTuma')}/>
+        <ActionTile title="Shehena" subtitle="Makundi ya mizigo" glyph="▱" tone="#7044C5" onPress={() => navigation.navigate('OfisiShehena')}/>
+        <ActionTile title="Mapato" subtitle="COD na fedha" glyph="T" tone="#D97706" onPress={() => openWeb('/p/SuperAgentDashboard','Mapato')}/>
+        <ActionTile title="Ripoti" subtitle="Takwimu za ofisi" glyph="▥" tone="#0F766E" onPress={() => openWeb('/p/SuperAgentDashboard','Ripoti')}/>
+        <ActionTile title="COD pickup" subtitle="Kabidhi mpokeaji" glyph="✓" tone="#C2415B" onPress={() => navigation.navigate('OfisiCodPickup')}/>
+      </View>
+
+      <View style={s.sectionHead}>
+        <Text style={s.sectionTitle}>{group === 'pokea' ? 'Mizigo ya kupokea' : 'Mizigo ya kutuma'}</Text>
+        <Pressable onPress={() => setGroup(group === 'pokea' ? 'tuma' : 'pokea')}><Text style={s.switchText}>{group === 'pokea' ? 'Angalia Tuma' : 'Angalia Pokea'} →</Text></Pressable>
+      </View>
+      {!!notice && <Text style={[type.meta,s.notice]}>{notice}</Text>}
+      {shown.length === 0 && <View style={s.empty}><Text style={s.emptyGlyph}>□</Text><Text style={s.emptyTitle}>Hakuna mzigo kwa sasa</Text><Text style={type.meta}>Vifurushi vipya vitaonekana hapa vikifika.</Text></View>}
       {shown.map((p) => {
         const act = actionFor(p);
         const working = busy === p.trackingNumber;
         return (
-          <View key={p.trackingNumber} style={s.row}>
-            <Pressable onPress={() => openWeb('/p/SuperAgentDashboard', 'Ofisi')} style={{ flex: 1 }} accessibilityRole="button">
-              <Text style={type.name}>{p.customerNumber || p.trackingNumber}</Text>
-              <Text style={type.small}>{STATUS_SW[p.status] || 'Inaendelea'}</Text>
+          <View key={p.trackingNumber} style={s.parcelCard}>
+            <View style={s.parcelGlyph}><Text style={s.parcelGlyphText}>▣</Text></View>
+            <View style={{flex:1,gap:3}}>
+              <Text style={s.parcelCode}>{p.customerNumber || p.trackingNumber}</Text>
+              <Text style={s.parcelMeta}>{STATUS_SW[p.status] || 'Inaendelea'}{p.destinationCity ? ' · '+p.destinationCity : ''}</Text>
               {!!p.itemDescription && <Text style={type.small} numberOfLines={1}>{p.itemDescription}</Text>}
               {!!p.sender?.name && <Text style={type.small} numberOfLines={1}>Mtumaji: {p.sender.name}</Text>}
-              {!!p.destinationCity && <Text style={type.small}>Kwenda: {p.destinationCity}</Text>}
-            </Pressable>
-            {p.nextAction === 'agent_on_the_way' && (
-              <Text style={[type.small, { color: colors.muted, maxWidth: 120, textAlign: 'right' }]}>
-                Wakala: {p.pickupTask?.agentName || 'Njiani'}
-              </Text>
-            )}
-            {act && (
-              <Pressable onPress={() => runAction(p, act)} disabled={!!busy} accessibilityRole="button"
-                style={({ pressed }) => [s.actionBtn, pressed && { opacity: 0.8 }, !!busy && { opacity: 0.5 }]}>
-                <Text style={s.actionText}>{working ? '…'
-                  : act === 'receive' ? 'Pokea'
-                  : act === 'agent-handover' ? 'Pokea kwa wakala'
-                  : act === 'marketplace' ? 'Pokea oda'
-                  : 'Imefika'}</Text>
-              </Pressable>
-            )}
+              {p.nextAction === 'agent_on_the_way' && <Text style={s.parcelMeta}>Wakala: {p.pickupTask?.agentName || 'Njiani'}</Text>}
+            </View>
+            {act && <Pressable onPress={() => runAction(p,act)} disabled={!!busy} style={s.actionBtn}><Text style={s.actionText}>{working?'…':act==='receive'?'Pokea':act==='agent-handover'?'Pokea':act==='marketplace'?'Pokea oda':'Imefika'}</Text></Pressable>}
           </View>
         );
       })}
+      <Pressable onPress={() => navigation.navigate('OfisiSettings')} style={s.settingsLink}><Text style={s.settingsText}>⚙  Mipangilio ya ofisi</Text><Text style={s.settingsArrow}>→</Text></Pressable>
     </ScrollView>
   );
+}
+
+function Metric({label,value,glyph,tone,ink}:{label:string;value:string;glyph:string;tone:string;ink:string}) {
+  return <View style={s.metric}><View style={[s.metricIcon,{backgroundColor:tone}]}><Text style={{fontSize:19,fontWeight:'800',color:ink}}>{glyph}</Text></View><Text style={s.metricValue}>{value}</Text><Text style={s.metricLabel}>{label}</Text></View>;
+}
+function ActionTile({title,subtitle,glyph,tone,onPress}:{title:string;subtitle:string;glyph:string;tone:string;onPress:()=>void}) {
+  return <Pressable onPress={onPress} accessibilityRole="button" style={({pressed})=>[s.actionTile,pressed&&{opacity:0.8}]}><View style={[s.actionGlyph,{backgroundColor:tone}]}><Text style={s.actionGlyphText}>{glyph}</Text></View><View style={{flex:1,gap:2}}><Text style={s.actionTitle}>{title}</Text><Text style={s.actionSubtitle}>{subtitle}</Text></View><Text style={s.actionChevron}>›</Text></Pressable>;
+}
 }
 
 function JobCard({ word, line, count, color, active, onPress }: { word: string; line: string; count: number; color: string; active: boolean; onPress: () => void }) {
@@ -298,27 +326,41 @@ function JobCard({ word, line, count, color, active, onPress }: { word: string; 
 
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: '#fff', padding: 16, gap: 12 },
-  jobs: { flexDirection: 'row', gap: 10 },
-  job: { flex: 1, borderRadius: 16, padding: 16, minHeight: 150, justifyContent: 'space-between' },
-  jobIdle: { opacity: 0.55 },
-  jobWord: { fontFamily: F.black, fontSize: 26, color: '#fff', letterSpacing: -0.3 },
-  jobLine: { fontFamily: F.regular, fontSize: 13, color: '#fff' },
-  jobCount: { fontFamily: F.black, fontSize: 30, color: '#fff' },
-  officeChoice: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 16, gap: 4 },
-  quick: { marginTop: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 2 },
-  body: { padding: 16, gap: 12, backgroundColor: '#fff' },
-  head: { gap: 2, marginBottom: 4 },
-  brand: { fontFamily: F.black, fontSize: 22, color: colors.ink, letterSpacing: -0.3 },
-  err: { color: colors.danger },
-  banner: { borderRadius: 12, borderWidth: 1, borderColor: colors.danger, padding: 12, gap: 2 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { flexBasis: '47%', flexGrow: 1, borderRadius: 12, backgroundColor: colors.soft, padding: 14 },
-  tileValue: { fontFamily: F.black, fontSize: 24, color: colors.ink },
-  tileLabel: { fontFamily: F.regular, fontSize: 13, color: colors.muted, marginTop: 2 },
-  section: { marginTop: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
-  actionBtn: { backgroundColor: GREEN, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 14, minWidth: 84, alignItems: 'center' },
-  actionText: { color: '#fff', fontFamily: F.bold, fontSize: 14 },
-  notice: { color: GREEN },
+  body:{padding:16,paddingBottom:28,gap:16,backgroundColor:'#F4F7FC'},
+  topbar:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:3},
+  brandMark:{width:42,height:42,borderRadius:14,backgroundColor:'#0D347B',alignItems:'center',justifyContent:'center'},
+  brandMarkText:{fontSize:25,fontWeight:'900',color:'#fff'},
+  brand:{fontFamily:F.black,fontSize:21,color:'#102344',letterSpacing:-0.4},
+  topMeta:{fontSize:12,color:'#66758C',fontFamily:F.regular,marginTop:1},
+  liveDot:{flexDirection:'row',alignItems:'center',gap:5,backgroundColor:'#E8F7EF',paddingHorizontal:10,paddingVertical:6,borderRadius:20},
+  dot:{width:7,height:7,borderRadius:4,backgroundColor:'#16834A'},liveText:{fontSize:11,fontWeight:'700',color:'#16834A'},
+  hero:{backgroundColor:'#092B68',borderRadius:22,padding:20,minHeight:150,flexDirection:'row',alignItems:'center',overflow:'hidden'},
+  heroEyebrow:{fontSize:10,fontWeight:'800',letterSpacing:1.2,color:'#9CC5FF'},
+  heroTitle:{fontFamily:F.black,fontSize:25,color:'#fff',letterSpacing:-0.5},
+  heroLine:{fontSize:13,lineHeight:19,color:'#D8E6FF',maxWidth:230},
+  heroGlyph:{width:62,height:62,borderRadius:20,backgroundColor:'#174B9D',alignItems:'center',justifyContent:'center'},
+  heroGlyphText:{fontSize:34,color:'#fff',fontWeight:'700'},
+  sectionHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:2},
+  sectionTitle:{fontFamily:F.black,fontSize:17,color:'#142744'},sectionHint:{fontSize:11,color:'#8492A6'},
+  metrics:{flexDirection:'row',flexWrap:'wrap',gap:10},
+  metric:{width:'48%',flexGrow:1,backgroundColor:'#fff',borderRadius:17,padding:13,borderWidth:1,borderColor:'#E7EDF5',gap:5},
+  metricIcon:{width:34,height:34,borderRadius:11,alignItems:'center',justifyContent:'center'},
+  metricValue:{fontSize:25,fontFamily:F.black,color:'#13294B'},metricLabel:{fontSize:12,color:'#718096'},
+  actionGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},
+  actionTile:{width:'48%',flexGrow:1,backgroundColor:'#fff',borderRadius:16,padding:12,minHeight:78,flexDirection:'row',alignItems:'center',gap:9,borderWidth:1,borderColor:'#E7EDF5'},
+  actionGlyph:{width:38,height:38,borderRadius:12,alignItems:'center',justifyContent:'center'},
+  actionGlyphText:{fontSize:21,fontWeight:'800',color:'#fff'},
+  actionTitle:{fontSize:14,fontFamily:F.bold,color:'#152944'},actionSubtitle:{fontSize:11,color:'#77869A'},
+  actionChevron:{fontSize:23,color:'#A0ADBE'},
+  parcelCard:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#fff',borderRadius:15,padding:12,borderWidth:1,borderColor:'#E7EDF5'},
+  parcelGlyph:{width:40,height:40,borderRadius:12,backgroundColor:'#EAF2FF',alignItems:'center',justifyContent:'center'},
+  parcelGlyphText:{fontSize:20,color:'#1D4ED8'},parcelCode:{fontSize:14,fontFamily:F.bold,color:'#142744'},parcelMeta:{fontSize:12,color:'#718096'},
+  actionBtn:{backgroundColor:'#1554C0',borderRadius:10,paddingVertical:9,paddingHorizontal:12},actionText:{fontSize:12,fontWeight:'800',color:'#fff'},
+  switchText:{fontSize:12,fontWeight:'700',color:'#1554C0'},
+  empty:{alignItems:'center',padding:22,backgroundColor:'#fff',borderRadius:16,gap:5},emptyGlyph:{fontSize:26,color:'#9BAAC0'},emptyTitle:{fontSize:14,fontWeight:'800',color:'#233A59'},
+  settingsLink:{backgroundColor:'#E8EEF8',borderRadius:14,padding:15,flexDirection:'row',justifyContent:'space-between'},settingsText:{fontSize:14,fontWeight:'700',color:'#24436D'},settingsArrow:{fontSize:18,color:'#24436D'},
+  banner:{borderRadius:12,borderWidth:1,borderColor:colors.danger,padding:12,gap:2,backgroundColor:'#FFF4F4'},
+  notice:{color:'#16834A'},officeChoice:{borderWidth:1,borderColor:colors.line,borderRadius:12,padding:16,gap:4},
+  wrap:{flex:1,backgroundColor:'#F4F7FC',padding:16,gap:12},
+  err:{color:colors.danger},
 });
