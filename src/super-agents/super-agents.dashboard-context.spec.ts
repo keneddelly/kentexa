@@ -41,6 +41,31 @@ describe('Super Agent dashboard active office context', () => {
     expect(result.agent.id).toBe(2);
   });
 
+  it('loads TUMA candidates from the exact active office profile', async () => {
+    const service: any = Object.create(SuperAgentsService.prototype);
+    service.superAgentRepo = { findOne: jest.fn().mockResolvedValue(office(2)) };
+    service.parcelRepo = { find: jest.fn().mockResolvedValue([]) };
+    await service.getBulkShipmentCandidates(user, undefined, {
+      userId: user.id, profileId: 2, roleType: AccountRoleType.SUPER_AGENT, workspaceId: 8,
+    } as any);
+    expect(service.superAgentRepo.findOne).toHaveBeenCalledWith({
+      where: { id: 2, userId: user.id, status: SuperAgentStatus.ACTIVE },
+    });
+    expect(service.parcelRepo.find).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ superAgent: { id: 2 } }),
+    }));
+  });
+
+  it('does not expose TUMA candidates across an office workspace boundary', async () => {
+    const service: any = Object.create(SuperAgentsService.prototype);
+    service.superAgentRepo = { findOne: jest.fn().mockResolvedValue(office(2)) };
+    service.parcelRepo = { find: jest.fn() };
+    await expect(service.getBulkShipmentCandidates(user, undefined, {
+      userId: user.id, profileId: 2, roleType: AccountRoleType.SUPER_AGENT, workspaceId: 999,
+    } as any)).rejects.toThrow('Active Super Agent profile not found');
+    expect(service.parcelRepo.find).not.toHaveBeenCalled();
+  });
+
   it('loads the office profile endpoint from the exact active office context', async () => {
     const selected = office(2);
     const service: any = Object.create(SuperAgentsService.prototype);
