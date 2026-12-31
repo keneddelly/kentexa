@@ -41,10 +41,11 @@ function Tabs({ navigation }: any) {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
-        tabBarShowLabel: false,
-        tabBarActiveTintColor: colors.ink,
+        tabBarShowLabel: OFISI,
+        tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { borderTopColor: colors.line },
+        tabBarStyle: { borderTopColor: '#E7EDF5', backgroundColor: '#fff', height: OFISI ? 68 : undefined, paddingTop: OFISI ? 7 : 0, paddingBottom: OFISI ? 8 : 0, elevation: OFISI ? 10 : 0 },
+        tabBarLabelStyle: { fontFamily: F.bold, fontSize: 10 },
         headerTitleAlign: 'center',
         headerShadowVisible: false,
         headerStyle: { backgroundColor: '#fff' },
