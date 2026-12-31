@@ -19,6 +19,7 @@ import OfisiScreen from '../screens/OfisiScreen';
 import OfisiSettingsScreen from '../screens/OfisiSettingsScreen';
 import OfisiShehenaScreen from '../screens/OfisiShehenaScreen';
 import OfisiTumaScreen from '../screens/OfisiTumaScreen';
+import OfisiCodPickupScreen from '../screens/OfisiCodPickupScreen';
 import { VARIANT } from '../config';
 import type { RootStackParams, TabParams } from './types';
 
@@ -73,6 +74,7 @@ export default function RootNavigator() {
       <Stack.Screen name="OfisiSettings" component={OfisiSettingsScreen} options={{ title: 'Mipangilio ya ofisi' }} />
       <Stack.Screen name="OfisiShehena" component={OfisiShehenaScreen} options={{ title: 'Shehena' }} />
       <Stack.Screen name="OfisiTuma" component={OfisiTumaScreen} options={{ title: 'Tuma mizigo' }} />
+      <Stack.Screen name="OfisiCodPickup" component={OfisiCodPickupScreen} options={{ title: 'COD — Makabidhiano' }} />
       <Stack.Screen name="Thread" component={ThreadScreen} options={{ title: 'Mazungumzo' }} />
       <Stack.Screen name="Web" component={WebScreen} options={{ title: 'KenteXa' }} />
       <Stack.Group screenOptions={{ presentation: 'modal' }}>
