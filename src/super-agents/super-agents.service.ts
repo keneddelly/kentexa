@@ -3673,8 +3673,12 @@ export class SuperAgentsService {
         skipped.push(trackingNumber);
       }
     }
-    if (received > 0 || !check.trackingNumbers.length) await this.shehenaCodes.markArrived(bulkId, check.reason);
-    return { id: bulkId, received, skipped, withCode: check.withCode };
+    // A batch is only complete when every parcel has reached the receiving hub.
+    // Keep partially received batches in the incoming queue so skipped parcels can
+    // be retried; marking the whole batch arrived here would hide those parcels.
+    const complete = skipped.length === 0;
+    if (complete) await this.shehenaCodes.markArrived(bulkId, check.reason);
+    return { id: bulkId, received, skipped, complete, withCode: check.withCode };
   }
 
   /** Transporter on KenteXa: types the code to confirm it took the shehena. */
