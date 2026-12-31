@@ -506,6 +506,18 @@ export class SuperAgentsController {
   }
 
   // ── Shehena hand-over code (owner approved 2026-11-02) ──────────────────
+  // Recover the code if dispatch succeeded but code issuance failed.
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  @Post('shehena/:id/recover-code')
+  recoverShehenaCode(
+    @Request() req,
+    @Param('id') id: string,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.service.recoverShehenaCode(req.user, Number(id), roleContext);
+  }
+
   // Sending office: its dispatched shehena with their codes (to write on the package).
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
   @RequireActiveRole(AccountRoleType.SUPER_AGENT)
