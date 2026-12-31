@@ -68,7 +68,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
 
   useEffect(()=>{
     const q=placeText.trim();
-    if(q.length<2||selectedPlace){setPlaces([]);return;}
+    if(q.length<2||selectedPlace){setPlaces([]);setPlacesLoading(false);return;}
     let live=true;
     const timer=setTimeout(async()=>{
       setPlacesLoading(true);
@@ -80,7 +80,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
   },[placeText,selectedPlace]);
 
   useEffect(()=>{
-    if(!selectedPlace||!form.destinationCity)return;
+    if(!selectedPlace||!form.destinationCity){setHubsLoading(false);setRouteLoading(false);setRoute(null);setPriceEstimate(null);return;}
     let live=true;
     setHubsLoading(true);setHubs([]);setDestinationHubId('');
     api.get<Hub[]>('/super-agents/hubs/'+encodeURIComponent(form.destinationCity))
@@ -109,7 +109,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
   useEffect(()=>{
     const seq=++quoteSequence.current;
     const value=Number(form.declaredValue);
-    if(!officeReady||!selectedPlace||!value||value<=0){setQuote(null);setQuoteError('');return;}
+    if(!officeReady||!selectedPlace||!value||value<=0){setQuote(null);setQuoteError('');setQuoteLoading(false);return;}
     const timer=setTimeout(async()=>{
       setQuoteLoading(true);setQuoteError('');
       try{
