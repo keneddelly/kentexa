@@ -48,9 +48,10 @@ describe('Super Agent Shehena receiving', () => {
       }),
     };
     service.shehenaCodes = { issue: jest.fn().mockResolvedValue('654321') };
+    service.smsService = { sendSms: jest.fn().mockResolvedValue(true) };
 
     await expect(service.recoverShehenaCode(user, 91, roleContext))
-      .resolves.toEqual({ id: 91, handoverCode: '654321' });
+      .resolves.toEqual({ id: 91, handoverCode: '654321', receiverNotified: false });
     expect(service.shehenaCodes.issue).toHaveBeenCalledWith(91);
   });
 
@@ -65,6 +66,7 @@ describe('Super Agent Shehena receiving', () => {
       }),
     };
     service.shehenaCodes = { issue: jest.fn() };
+    service.smsService = { sendSms: jest.fn() };
 
     await expect(service.recoverShehenaCode(user, 91, roleContext)).rejects.toThrow();
     expect(service.shehenaCodes.issue).not.toHaveBeenCalled();
