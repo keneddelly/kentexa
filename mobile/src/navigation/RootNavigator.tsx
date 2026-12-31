@@ -20,6 +20,7 @@ import OfisiSettingsScreen from '../screens/OfisiSettingsScreen';
 import OfisiShehenaScreen from '../screens/OfisiShehenaScreen';
 import OfisiTumaScreen from '../screens/OfisiTumaScreen';
 import OfisiCodPickupScreen from '../screens/OfisiCodPickupScreen';
+import OfisiWalkInScreen from '../screens/OfisiWalkInScreen';
 import { VARIANT } from '../config';
 import type { RootStackParams, TabParams } from './types';
 
