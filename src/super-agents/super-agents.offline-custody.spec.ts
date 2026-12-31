@@ -7,7 +7,7 @@ import { AccountRoleType } from '../role-context/entities/account-role.entity';
 
 describe('offline counter receipt boundary', () => {
   const user = { id: 7, name: 'Agent' };
-  const hub = { id: 12, user: { id: 7 }, city: 'Dar', businessName: 'Origin',
+  const hub = { id: 12, user: { id: 7 }, workspaceId: 5, city: 'Dar', businessName: 'Origin',
     status: SuperAgentStatus.ACTIVE, freeOrdersUsed: 0, freeOrdersGranted: 10,
     totalPlatformFeesCharged: 0, totalPlatformFeesWaived: 0, totalEarnings: 0,
     totalParcelsHandled: 0, paidOrders: 0, outstandingBalance: 0, billingThreshold: 10000 };
@@ -77,6 +77,13 @@ describe('offline counter receipt boundary', () => {
     const { service, sms } = setup(failure);
     await expect(service.createOfflineIntercityOrder(user, dto, context)).rejects.toThrow(`${failure} failed`);
     expect(sms.sendSms).not.toHaveBeenCalled();
+  });
+
+  it('rejects a hub profile from a different active workspace', async () => {
+    const { service, writes } = setup();
+    await expect(service.createOfflineIntercityOrder(user, dto, { ...context, workspaceId: 99 }))
+      .rejects.toThrow('selected workspace');
+    expect(writes).toEqual([]);
   });
 
   it('rejects the wrong active hub before creating an order', async () => {
