@@ -22,7 +22,7 @@ export default function OfisiKaziScreen({ navigation }: NativeStackScreenProps<R
         <Text style={type.meta}>Zana za ofisi yako</Text>
       </View>
       <View style={s.grid}>
-        {TOOLS.map(([title,line,glyph,tone,path,screen]) => (
+        {TOOLS.map(([title,line,glyph,tone,screen]) => (
           <Pressable key={title}
             onPress={() => {
               if (screen) navigation.navigate(screen);
