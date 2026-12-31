@@ -6,13 +6,10 @@ import { colors, type } from '../theme';
 import { WEB_URL } from '../config';
 import type { RootStackParams } from '../navigation/types';
 
-/**
- * Kazi in the KenteXa Ofisi app: only the office's own tools. Nothing from the general app here
- * (no shops, POS, orders or classifieds).
- */
-const TOOLS: Array<[string, string, string | null]> = [
-  ['Mipangilio ya ofisi', 'Jina, mji na hali ya ofisi', null],
-  ['Dashibodi ya ofisi', 'Tuma mzigo kwenye kivinjari', '/p/SuperAgentDashboard'],
+const TOOLS: Array<[string, string, string | null, 'OfisiShehena' | null]> = [
+  ['Shehena', 'Pokea shehena zinazoingia na rejesha namba za shehena ulizotuma', null, 'OfisiShehena'],
+  ['Mipangilio ya ofisi', 'Jina, mji na hali ya ofisi', null, null],
+  ['Dashibodi ya ofisi', 'TUMA, bei na shughuli nyingine kwenye kivinjari', '/p/SuperAgentDashboard', null],
 ];
 
 export default function OfisiKaziScreen({ navigation }: NativeStackScreenProps<RootStackParams>) {
@@ -22,9 +19,13 @@ export default function OfisiKaziScreen({ navigation }: NativeStackScreenProps<R
         <Text style={type.title}>Kazi</Text>
         <Text style={type.meta}>Zana za ofisi yako</Text>
       </View>
-      {TOOLS.map(([title, line, path]) => (
+      {TOOLS.map(([title, line, path, screen]) => (
         <Pressable key={title}
-          onPress={() => (path ? navigation.navigate('Web', { url: `${WEB_URL}${path}`, title }) : navigation.navigate('OfisiSettings'))}
+          onPress={() => {
+            if (screen) navigation.navigate(screen);
+            else if (path) navigation.navigate('Web', { url: WEB_URL + path, title });
+            else navigation.navigate('OfisiSettings');
+          }}
           style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.soft }]} accessibilityRole="button">
           <View style={{ flex: 1 }}>
             <Text style={type.name}>{title}</Text>
