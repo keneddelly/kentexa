@@ -118,10 +118,10 @@ export class SuperAgentsController {
   }
 
   // Get my super agent profile
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
   @Get('my-profile')
-  async getMyProfile(@Request() req) {
-    const profile: any = await this.service.getMyProfile(req.user);
+  async getMyProfile(@Request() req, @CurrentRoleContext() roleContext: RoleContext) {
+    const profile: any = await this.service.getMyProfile(req.user, roleContext);
     const hubLocationComplete = Boolean(profile.locationProviderKey && profile.locationProviderPlaceId && profile.latitude != null && profile.longitude != null);
     return {
       ...profile,
