@@ -72,8 +72,13 @@ export function ShehenaIncoming({ onReceived }) {
     setBusy(true); setError('');
     try {
       const r = await api.post(`/super-agents/shehena/${s.id}/receive`, noCode ? { reason } : { code });
-      const skipped = Array.isArray(r.data?.skipped) ? r.data.skipped.length : 0;
-      setDone(`Shehena kutoka ${s.fromOffice || s.originCity}: vifurushi ${r.data?.received ?? 0} vimepokelewa${skipped ? `, ${skipped} havikupokelewa (angalia kimoja kimoja)` : ''}.`);
+      const skipped = Array.isArray(r.data?.skipped) ? r.data.skipped : [];
+      const received = Number(r.data?.received) || 0;
+      setDone(
+        skipped.length
+          ? `Shehena kutoka ${s.fromOffice || s.originCity}: vifurushi ${received} vimepokelewa. ${skipped.length} bado havijapokelewa: ${skipped.join(', ')}. Shehena itaendelea kuonekana hapa hadi vyote vipokelewe.`
+          : `Shehena kutoka ${s.fromOffice || s.originCity}: vifurushi ${received} vyote vimepokelewa.`,
+      );
       setOpen(null); load(); onReceived?.();
     } catch (err) {
       setError(err?.response?.data?.message || 'Imeshindikana. Jaribu tena.');
