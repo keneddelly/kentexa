@@ -21,6 +21,7 @@ import OfisiShehenaScreen from '../screens/OfisiShehenaScreen';
 import OfisiTumaScreen from '../screens/OfisiTumaScreen';
 import OfisiCodPickupScreen from '../screens/OfisiCodPickupScreen';
 import OfisiWalkInScreen from '../screens/OfisiWalkInScreen';
+import OfisiMapatoScreen from '../screens/OfisiMapatoScreen';
 import { VARIANT } from '../config';
 import type { RootStackParams, TabParams } from './types';
 
@@ -77,6 +78,7 @@ export default function RootNavigator() {
       <Stack.Screen name="OfisiShehena" component={OfisiShehenaScreen} options={{ title: 'Shehena', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="OfisiTuma" component={OfisiTumaScreen} options={{ title: 'Tuma mizigo', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="OfisiCodPickup" component={OfisiCodPickupScreen} options={{ title: 'COD — Makabidhiano', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
+      <Stack.Screen name="OfisiMapato" component={OfisiMapatoScreen} options={{ title: 'Mapato ya ofisi', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="OfisiWalkIn" component={OfisiWalkInScreen} options={{ title: 'Walk-in · Sajili mzigo', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="Thread" component={ThreadScreen} options={{ title: 'Mazungumzo' }} />
       <Stack.Screen name="Web" component={WebScreen} options={{ title: 'KenteXa' }} />
