@@ -14,7 +14,7 @@ type Form = { senderName:string; senderPhone:string; recipientName:string; recip
 const emptyForm = (): Form => ({ senderName:'',senderPhone:'',recipientName:'',recipientPhone:'',destinationCity:'',deliveryAddress:'',description:'',weightKg:'',parcelSize:'small',declaredValue:'',shippingFeeCollected:'',paymentMethod:'cash',notes:'',priceChangeReason:'' });
 const money = (n:any) => 'TZS ' + Number(n || 0).toLocaleString('en-US');
 const makeUuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r=Math.floor(Math.random()*16); return (c==='x'?r:(r&3|8)).toString(16); });
-const norm = (v:string) => String(v||'').toLowerCase().replace(/[-_.,]/g,' ').replace(/\\bmkoa wa\\b|\\bregion\\b|\\bmkoa\\b/g,' ').replace(/\\s+/g,' ').trim();
+const norm = (v:string) => String(v||'').toLowerCase().replace(/[-_.,]/g,' ').replace(/mkoa wa|region|mkoa/g,' ').replace(/ +/g,' ').trim();
 const regionRelation = (a:string,b:string):'same'|'other'|null => { const x=norm(a),y=norm(b); return !x||!y?null:x===y?'same':'other'; };
 const quoteLine = (v:any) => !v || v.status==='not_included' ? 'Haihusiki' : v.status==='free' ? 'Bure' : money(v.amount);
 const Field = ({label,children,hint}:{label:string;children:any;hint?:string}) => <View style={s.field}><Text style={s.label}>{label}</Text>{children}{!!hint&&<Text style={s.hint}>{hint}</Text>}</View>;
