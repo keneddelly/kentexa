@@ -69,7 +69,7 @@ export class ShehenaCodeService {
       `SELECT b.id, b."shipmentCode", b."destinationCity", b."totalParcels", b."handoverCode", b.status::text AS status,
               b."dispatchTime", b."transportCompany", b."transportConfirmedAt", b."arrivedTime"
          FROM public.bulk_shipment b
-        WHERE b."superAgentId" = $1 AND b.status::text IN ('dispatched', 'arrived') AND b."handoverCode" IS NOT NULL
+        WHERE b."superAgentId" = $1 AND b.status::text IN ('dispatched', 'arrived')
         ORDER BY b."dispatchTime" DESC NULLS LAST LIMIT 20`, [officeId]);
     return rows.map((r) => ({ ...r, id: Number(r.id), totalParcels: Number(r.totalParcels) || 0 }));
   }
