@@ -3646,7 +3646,7 @@ export class SuperAgentsService {
     const office = await this.activeOfficeFor(user, roleContext);
     const shipment = await this.bulkRepo.findOne({
       where: { id: bulkId },
-      relations: { superAgent: true },
+      relations: { superAgent: true, lastMileSuperAgent: true },
     });
     if (!shipment) throw new NotFoundException('Shehena haipatikani.');
     if (shipment.superAgent?.id !== office.id) throw new ForbiddenException('Shehena hii si ya ofisi yako.');
@@ -3655,7 +3655,19 @@ export class SuperAgentsService {
     }
     const handoverCode = await this.shehenaCodes.issue(bulkId);
     if (!handoverCode) throw new ConflictException('Namba ya shehena haijawezeshwa kwenye mfumo bado.');
-    return { id: bulkId, handoverCode };
+    const receiverPhone = shipment.lastMileSuperAgent?.phone || shipment.lastMileContactPhone;
+    let receiverNotified = false;
+    if (receiverPhone) {
+      try {
+        receiverNotified = !!(await this.smsService.sendSms(
+          receiverPhone,
+          `KenteXa: Namba ya kupokea shehena ${shipment.shipmentCode || bulkId} kutoka ${office.businessName} ni ${handoverCode}. Itumie kuthibitisha kupokea mzigo. Verified by Kentexa.`,
+        ));
+      } catch (error: any) {
+        console.warn('Shehena recovery SMS failed:', error?.message);
+      }
+    }
+    return { id: bulkId, handoverCode, receiverNotified };
   }
 
   /** Sending office: its dispatched shehena with their codes (to write on the package). */
