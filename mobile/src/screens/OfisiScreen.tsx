@@ -167,9 +167,12 @@ export default function OfisiScreen({ navigation }: P) {
   }
 
   const header = (
-    <View style={s.head}>
-      <Text style={s.brand}>KenteXa <Text style={{ color: GREEN }}>Ofisi</Text></Text>
-      {!!data?.agent?.businessName && <Text style={type.meta}>{data.agent.businessName}{data.agent.city ? ` · ${data.agent.city}` : ''}</Text>}
+    <View style={s.topbar}>
+      <View style={s.brandMark}><Text style={s.brandMarkText}>K</Text></View>
+      <View style={{flex:1}}>
+        <Text style={s.brand}>Kentexa <Text style={{color:colors.brand}}>Ofisi</Text></Text>
+        {!!data?.agent?.businessName && <Text style={s.topMeta}>{data.agent.businessName}{data.agent.city ? ' · '+data.agent.city : ''}</Text>}
+      </View>
     </View>
   );
 
