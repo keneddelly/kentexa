@@ -157,8 +157,10 @@ export default function OfisiWalkInScreen({navigation}:P) {
       requestRef.current=pending?.fingerprint===fingerprint?pending:{fingerprint,key:makeUuid()};
       try{await SecureStore.setItemAsync(storageKey,JSON.stringify(requestRef.current));}catch{}
     }
+    const requestKey=requestRef.current?.key;
+    if(!requestKey){setError('Imeshindikana kuhifadhi utambulisho wa ombi. Jaribu tena.');return;}
     setBusy(true);
-    try{const r=await api.post('/super-agents/offline-intercity',{...payload,requestKey:requestRef.current.key});setResult(r);requestRef.current=null;try{await SecureStore.deleteItemAsync(storageKey);}catch{}}
+    try{const r=await api.post('/super-agents/offline-intercity',{...payload,requestKey});setResult(r);requestRef.current=null;try{await SecureStore.deleteItemAsync(storageKey);}catch{}}
     catch(e:any){setError(e?.message||'Imeshindikana kusajili kifurushi. Jaribu tena.');}
     finally{setBusy(false);}
   };
