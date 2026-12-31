@@ -70,7 +70,7 @@ describe('office names inside SMS', () => {
 
 describe('real counter SMS texts (waybill on, office name with ’ and emoji)', () => {
   const user: any = { id: 9 };
-  const context: any = { userId: 9, roleType: AccountRoleType.SUPER_AGENT };
+  const context: any = { userId: 9, roleType: AccountRoleType.SUPER_AGENT, profileId: 3, workspaceId: null };
   const saved = process.env.WAYBILL_CUSTOMER_FROM;
   let sent: string[];
   let service: any;
@@ -87,6 +87,7 @@ describe('real counter SMS texts (waybill on, office name with ’ and emoji)', 
     sent = [];
     service = Object.create(SuperAgentsService.prototype);
     service.resolveActingSuperAgent = jest.fn(async () => ({ id: 3 }));
+    service.superAgentRepo = { findOne: jest.fn(async () => ({ id: 3, userId: 9, status: 'active', workspaceId: null })) };
     service.smsService = { sendSms: jest.fn(async (_p: string, m: string) => { sent.push(m); return true; }) };
     service.auditLog = { record: jest.fn(async () => undefined) };
     service.invoicesService = { findByOrderId: jest.fn(async () => null) };
