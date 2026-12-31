@@ -311,6 +311,21 @@ export class SuperAgentsController {
     return this.service.updateParcelStatus(req.user, tn, dto, roleContext);
   }
 
+  // Full, paginated COD recipient-pickup queue for the active receiving office.
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  @Get('cod-pickups')
+  getCodRecipientPickupQueue(
+    @Request() req,
+    @Query('limit') limit: string,
+    @Query('offset') offset: string,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.service.getCodRecipientPickupQueue(
+      req.user, roleContext, Number(limit) || 50, Number(offset) || 0,
+    );
+  }
+
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
   @RequireActiveRole(AccountRoleType.SUPER_AGENT)
   @Post('parcels/:trackingNumber/pickup-code')
