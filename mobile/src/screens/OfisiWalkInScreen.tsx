@@ -39,6 +39,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
   const [route,setRoute]=useState<any>(null);
   const [routeLoading,setRouteLoading]=useState(false);
   const [priceEstimate,setPriceEstimate]=useState<any>(null);
+  const [marketRange,setMarketRange]=useState<any>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [result,setResult]=useState<any>(null);
@@ -90,6 +91,16 @@ export default function OfisiWalkInScreen({navigation}:P) {
   },[selectedPlace,form.destinationCity,officeCity,form.weightKg]);
 
   useEffect(()=>{
+    if(servicePath==='local_agent'||!selectedPlace||!form.destinationCity){setMarketRange(null);return;}
+    let live=true;
+    const timer=setTimeout(()=>{
+      api.get('/super-agents/me/route-range',{destinationCity:form.destinationCity,weightKg:form.weightKg?Number(form.weightKg):undefined})
+        .then(r=>{if(live)setMarketRange(r);}).catch(()=>{if(live)setMarketRange(null);});
+    },400);
+    return()=>{live=false;clearTimeout(timer);};
+  },[servicePath,selectedPlace,form.destinationCity,form.weightKg]);
+
+  useEffect(()=>{
     const seq=++quoteSequence.current;
     const value=Number(form.declaredValue);
     if(!officeReady||!selectedPlace||!value||value<=0){setQuote(null);setQuoteError('');return;}
@@ -137,7 +148,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
     catch(e:any){setError(e?.message||'Imeshindikana kusajili kifurushi. Jaribu tena.');}
     finally{setBusy(false);}
   };
-  const reset=()=>{setForm(emptyForm());setPlaceText('');setSelectedPlace(null);setPlaces([]);setHubs([]);setDestinationHubId('');setServicePath('local_agent');setPathOverride(false);setRegionMatch(null);setQuote(null);setRoute(null);setPriceEstimate(null);setResult(null);setError('');requestRef.current=null;manualFeeRef.current=false;quoteTotalRef.current=null;};
+  const reset=()=>{setForm(emptyForm());setPlaceText('');setSelectedPlace(null);setPlaces([]);setHubs([]);setDestinationHubId('');setServicePath('local_agent');setPathOverride(false);setRegionMatch(null);setQuote(null);setRoute(null);setPriceEstimate(null);setMarketRange(null);setResult(null);setError('');requestRef.current=null;manualFeeRef.current=false;quoteTotalRef.current=null;};
 
   if(officeError)return <View style={s.center}><Text style={type.name}>Ofisi haijafunguka</Text><Text style={type.meta}>{officeError}</Text><Pressable style={s.secondary} onPress={()=>navigation.goBack()}><Text style={s.secondaryText}>Rudi</Text></Pressable></View>;
   if(!officeReady)return <View style={s.center}><ActivityIndicator color={colors.brand}/><Text style={type.meta}>Inafungua ofisi…</Text></View>;
@@ -160,7 +171,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
         <Field label="Jina la mpokeaji *"><Input value={form.recipientName} onChangeText={(v:string)=>set('recipientName',v)} placeholder="Amina Hassan"/></Field>
         <Field label="Simu ya mpokeaji *"><Input value={form.recipientPhone} onChangeText={(v:string)=>set('recipientPhone',v)} keyboardType="phone-pad" placeholder="0787654321"/></Field>
         <Field label="Eneo la mpokeaji *" hint="Chagua eneo kutoka kwenye matokeo. Usitumie maandishi yasiyothibitishwa.">
-          <Input value={placeText} onChangeText={(v:string)=>{setPlaceText(v);setSelectedPlace(null);setForm(f=>({...f,destinationCity:'',deliveryAddress:''}));setHubs([]);setDestinationHubId('');setQuote(null);}} placeholder="Tafuta mtaa, kata au wilaya…"/>
+          <Input value={placeText} onChangeText={(v:string)=>{setPlaceText(v);setSelectedPlace(null);setRegionMatch(null);setPathOverride(false);setServicePath('local_agent');setForm(f=>({...f,destinationCity:'',deliveryAddress:''}));setHubs([]);setDestinationHubId('');setRoute(null);setPriceEstimate(null);setMarketRange(null);setQuote(null);}} placeholder="Tafuta mtaa, kata au wilaya…"/>
           {placesLoading&&<Text style={s.hint}>Inatafuta maeneo…</Text>}
           {places.map((p,i)=><Pressable key={p.placeRef?.providerPlaceId||String(i)} onPress={()=>choosePlace(p)} style={s.place}><Text style={s.placeTitle}>{p.displayLabel}</Text><Text style={s.hint}>{[p.wardName,p.districtName,p.regionName].filter(Boolean).join(' · ')}</Text></Pressable>)}
         </Field>
@@ -178,6 +189,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
         </Field>}
         {!!form.destinationCity&&(routeLoading?<Text style={s.hint}>Inatafuta njia…</Text>:route&&<View style={s.info}><Text style={s.infoTitle}>NJIA YA KENTEXA</Text><Text style={s.infoText}>{officeCity} → {form.destinationCity}{route.transitCity?' · kupitia '+route.transitCity:''}{route.estimatedDays?' · siku '+route.estimatedDays:''}</Text></View>)}
         {!!priceEstimate&&!quote&&<View style={s.info}><Text style={s.infoTitle}>{priceEstimate.confidence==='exact'?'Bei halisi':'Makisio ya bei'}</Text><Text style={s.infoText}>{priceEstimate.displayPrice||''} · {priceEstimate.displayNote||''}</Text></View>}
+        {!!marketRange&&servicePath!=='local_agent'&&<View style={s.info}><Text style={s.infoTitle}>BEI SOKONI · {marketRange.destinationCity} · {marketRange.weightKg} kg</Text>{marketRange.range?<><Text style={s.marketMain}>{money(marketRange.range.low)} – {money(marketRange.range.high)}</Text><Text style={s.infoText}>Katikati: {money(marketRange.range.middle)} · Ofisi {marketRange.officeCount}</Text><Text style={s.infoText}>{marketRange.position==='low'?'Bei yako iko chini sokoni':marketRange.position==='middle'?'Bei yako iko katikati ya soko':marketRange.position==='high'?'Bei yako iko juu sokoni':'Hujaweka bei ya kilo ya mji huu.'}</Text></>:<Text style={s.infoText}>Ofisi chache mno kwenye njia hii kuonyesha bei ya soko.</Text>}<Text style={s.hint}>Ni mwongozo tu; unaweza kuweka ada yoyote.</Text></View>}
         <Section title="TAARIFA ZA KIFURUSHI"/>
         <Field label="Maelezo ya kilichomo *"><Input value={form.description} onChangeText={(v:string)=>set('description',v)} placeholder="Nguo, simu, vifaa…"/></Field>
         <View style={s.two}><View style={{flex:1}}><Field label="Uzito (kg)"><Input value={form.weightKg} onChangeText={(v:string)=>set('weightKg',v)} keyboardType="decimal-pad" placeholder="1.5"/></Field></View><View style={{flex:1}}><Field label="Ukubwa"><View style={s.sizeRow}>{['small','medium','large'].map(v=><Pressable key={v} onPress={()=>set('parcelSize',v)} style={[s.size,form.parcelSize===v&&s.sizeActive]}><Text style={[s.sizeText,form.parcelSize===v&&s.sizeTextActive]}>{v==='small'?'Ndogo':v==='medium'?'Kati':'Kubwa'}</Text></Pressable>)}</View></Field></View></View>
@@ -207,7 +219,7 @@ const s=StyleSheet.create({
  field:{gap:5,marginBottom:12},label:{fontSize:13,fontFamily:F.bold,color:'#475569'},hint:{fontSize:12,lineHeight:17,color:'#8290A3'},input:{minHeight:46,borderWidth:1,borderColor:'#D8E1EC',borderRadius:11,paddingHorizontal:12,paddingVertical:10,fontSize:15,color:'#142744',backgroundColor:'#fff'},multiline:{minHeight:76,textAlignVertical:'top'},
  place:{padding:12,borderBottomWidth:1,borderBottomColor:'#EEF2F7',backgroundColor:'#F8FAFD',borderRadius:9,marginTop:5},placeTitle:{fontSize:14,fontFamily:F.bold,color:'#142744'},selected:{backgroundColor:'#ECFDF3',borderRadius:10,padding:11,marginBottom:10},selectedTitle:{fontSize:12,fontFamily:F.black,color:'#16834A'},selectedText:{fontSize:13,color:'#24513B',marginTop:2},
  pathRow:{flexDirection:'row',flexWrap:'wrap',gap:7},path:{padding:10,borderWidth:1,borderColor:'#D8E1EC',borderRadius:10,backgroundColor:'#fff'},pathActive:{borderColor:colors.brand,backgroundColor:colors.brandSoft},pathText:{fontSize:12,fontFamily:F.bold,color:'#64748B'},pathTextActive:{color:colors.brand},link:{fontSize:12,fontFamily:F.bold,color:colors.brand,marginTop:7},
- hub:{padding:11,borderWidth:1,borderColor:'#E1E7EF',borderRadius:10,marginTop:5},hubActive:{borderColor:colors.brand,backgroundColor:colors.brandSoft},hubText:{fontSize:13,fontFamily:F.bold,color:'#233A59'},info:{backgroundColor:'#F0F7FF',borderWidth:1,borderColor:'#D7E8FF',borderRadius:10,padding:11,marginBottom:10},infoTitle:{fontSize:11,fontFamily:F.black,color:colors.brand,marginBottom:4},infoText:{fontSize:13,color:'#334155',lineHeight:19},
+ hub:{padding:11,borderWidth:1,borderColor:'#E1E7EF',borderRadius:10,marginTop:5},hubActive:{borderColor:colors.brand,backgroundColor:colors.brandSoft},hubText:{fontSize:13,fontFamily:F.bold,color:'#233A59'},info:{backgroundColor:'#F0F7FF',borderWidth:1,borderColor:'#D7E8FF',borderRadius:10,padding:11,marginBottom:10},infoTitle:{fontSize:11,fontFamily:F.black,color:colors.brand,marginBottom:4},infoText:{fontSize:13,color:'#334155',lineHeight:19},marketMain:{fontSize:16,fontFamily:F.black,color:'#142744',marginVertical:4},
  two:{flexDirection:'row',gap:10},sizeRow:{flexDirection:'row',flexWrap:'wrap',gap:6},size:{flex:1,padding:9,borderRadius:9,borderWidth:1,borderColor:'#D8E1EC',alignItems:'center'},sizeActive:{borderColor:colors.brand,backgroundColor:colors.brandSoft},sizeText:{fontSize:11,fontFamily:F.bold,color:'#64748B'},sizeTextActive:{color:colors.brand},
  quote:{borderWidth:1,borderColor:'#BFDBFE',borderRadius:12,padding:12,backgroundColor:'#EFF6FF',marginBottom:10},quoteTitle:{fontSize:12,fontFamily:F.black,color:colors.brand,marginBottom:5},row:{flexDirection:'row',justifyContent:'space-between',paddingVertical:5,gap:10},rowLabel:{fontSize:13,color:'#536471'},rowValue:{fontSize:13,fontFamily:F.bold,color:'#142744',textAlign:'right',flexShrink:1},rule:{height:1,backgroundColor:'#D7E3F2',marginVertical:6},usePrice:{marginTop:9,alignSelf:'flex-start',paddingVertical:8,paddingHorizontal:11,borderRadius:8,borderWidth:1,borderColor:colors.brand,backgroundColor:'#fff'},usePriceText:{fontSize:12,fontFamily:F.bold,color:colors.brand},
  error:{backgroundColor:'#FFF1F2',borderRadius:10,padding:12},errorText:{fontSize:13,color:'#B91C1C',lineHeight:18},primary:{minHeight:52,backgroundColor:colors.brand,borderRadius:13,alignItems:'center',justifyContent:'center',padding:14},primaryText:{fontSize:15,fontFamily:F.black,color:'#fff'},secondary:{minHeight:46,borderWidth:1,borderColor:'#D8E1EC',borderRadius:12,alignItems:'center',justifyContent:'center',padding:12},secondaryText:{fontSize:14,fontFamily:F.bold,color:'#34445A'},footer:{fontSize:12,color:'#8290A3',textAlign:'center',lineHeight:17},
