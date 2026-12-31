@@ -1883,6 +1883,60 @@ export class SuperAgentsService {
     };
   }
 
+  /**
+   * Complete receiving-hub COD queue. This is deliberately separate from the
+   * dashboard's recent-parcel preview (50 rows per side), so older eligible
+   * COD parcels cannot disappear behind high-volume office activity.
+   */
+  async getCodRecipientPickupQueue(
+    user: User,
+    roleContext: RoleContext,
+    limit = 50,
+    offset = 0,
+  ) {
+    const hub = await this.receivingPickupHub(user, roleContext);
+    const safeLimit = Math.min(100, Math.max(1, Math.floor(Number(limit) || 50)));
+    const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
+    const query = this.parcelRepo.createQueryBuilder('parcel')
+      .leftJoinAndSelect('parcel.order', 'order')
+      .leftJoinAndSelect('parcel.superAgent', 'originOffice')
+      .where('parcel."destinationSuperAgentId" = :hubId', { hubId: hub.id })
+      .andWhere('parcel.status IN (:...statuses)', {
+        statuses: [ParcelStatus.ARRIVED_AT_HUB, ParcelStatus.AWAITING_BUYER],
+      })
+      .andWhere('order.id IS NOT NULL')
+      .andWhere('order."paymentMethod" = :paymentMethod', { paymentMethod: OrderPaymentMethod.COD })
+      .andWhere('COALESCE(order."codBalanceCollected", FALSE) = FALSE')
+      .andWhere('COALESCE(order."codRemainingBalance", 0) > 0')
+      .orderBy('parcel."createdAt"', 'ASC')
+      .addOrderBy('parcel.id', 'ASC')
+      .skip(safeOffset)
+      .take(safeLimit);
+    const [parcels, total] = await query.getManyAndCount();
+    return {
+      items: parcels.map(parcel => ({
+        id: parcel.id,
+        trackingNumber: parcel.trackingNumber,
+        status: parcel.status,
+        description: parcel.description,
+        buyerName: parcel.recipientName,
+        buyerPhone: parcel.buyerPhone,
+        originCity: parcel.originCity,
+        destinationCity: parcel.destinationCity,
+        createdAt: parcel.createdAt,
+        order: parcel.order ? {
+          paymentMethod: parcel.order.paymentMethod,
+          codRemainingBalance: Number(parcel.order.codRemainingBalance || 0),
+          codBalanceCollected: Boolean(parcel.order.codBalanceCollected),
+        } : null,
+      })),
+      total,
+      limit: safeLimit,
+      offset: safeOffset,
+      hasMore: safeOffset + parcels.length < total,
+    };
+  }
+
   // ── Revenue / Mapato — real daily/weekly/monthly aggregation ────────────
   // The dashboard's "Muhtasari wa Mwezi" card used to just display
   // agent.totalEarnings (an all-time running total) under a "monthly"
