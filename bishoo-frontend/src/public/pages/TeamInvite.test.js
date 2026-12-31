@@ -32,3 +32,15 @@ test('a person who is not signed in is asked to log in or register with the invi
   fireEvent.click(screen.getByText('Jisajili'));
   expect(onNavigate).toHaveBeenCalledWith('Register');
 });
+
+test.each([
+  ['Ingia', 'PublicLogin'],
+  ['Jisajili', 'Register'],
+])('preserves the invitation token when the employee chooses %s', async (label, destination) => {
+  api.get.mockResolvedValue({ data: VIEW });
+  const onNavigate = jest.fn();
+  render(<TeamInvite token="abcdefghijklmnop" isLoggedIn={false} onNavigate={onNavigate} />);
+  fireEvent.click(await screen.findByText(label));
+  expect(localStorage.getItem('kentexa_after_login')).toBe('TeamInvite-abcdefghijklmnop');
+  expect(onNavigate).toHaveBeenCalledWith(destination);
+});
