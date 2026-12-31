@@ -14,8 +14,8 @@ type Form = { senderName:string; senderPhone:string; recipientName:string; recip
 const emptyForm = (): Form => ({ senderName:'',senderPhone:'',recipientName:'',recipientPhone:'',destinationCity:'',deliveryAddress:'',description:'',weightKg:'',parcelSize:'small',declaredValue:'',shippingFeeCollected:'',paymentMethod:'cash',notes:'',priceChangeReason:'' });
 const money = (n:any) => 'TZS ' + Number(n || 0).toLocaleString('en-US');
 const makeUuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r=Math.floor(Math.random()*16); return (c==='x'?r:(r&3|8)).toString(16); });
-const norm = (v:string) => (v||'').toLowerCase().replace(/region|mkoa|city|jiji/g,'').replace(/[^a-z]/g,'').trim();
-const sameRegion = (a:string,b:string) => !!norm(a) && norm(a)===norm(b);
+const norm = (v:string) => String(v||'').toLowerCase().replace(/[-_.,]/g,' ').replace(/\\bmkoa wa\\b|\\bregion\\b|\\bmkoa\\b/g,' ').replace(/\\s+/g,' ').trim();
+const regionRelation = (a:string,b:string):'same'|'other'|null => { const x=norm(a),y=norm(b); return !x||!y?null:x===y?'same':'other'; };
 const quoteLine = (v:any) => !v || v.status==='not_included' ? 'Haihusiki' : v.status==='free' ? 'Bure' : money(v.amount);
 const Field = ({label,children,hint}:{label:string;children:any;hint?:string}) => <View style={s.field}><Text style={s.label}>{label}</Text>{children}{!!hint&&<Text style={s.hint}>{hint}</Text>}</View>;
 const Input = (p:any) => <TextInput placeholderTextColor="#91A0B4" {...p} style={[s.input,p.multiline&&s.multiline,p.style]}/>;
@@ -32,6 +32,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
   const [destinationHubId,setDestinationHubId]=useState('');
   const [servicePath,setServicePath]=useState<'local_agent'|'van'|'intercity'>('local_agent');
   const [pathOverride,setPathOverride]=useState(false);
+  const [regionMatch,setRegionMatch]=useState<'same'|'other'|null>(null);
   const [quote,setQuote]=useState<Quote|null>(null);
   const [quoteLoading,setQuoteLoading]=useState(false);
   const [quoteError,setQuoteError]=useState('');
@@ -114,8 +115,9 @@ export default function OfisiWalkInScreen({navigation}:P) {
     setSelectedPlace(p);setPlaceText(p.displayLabel);setPlaces([]);
     const city=p.regionName||p.districtName||'';
     setForm(f=>({...f,destinationCity:city,deliveryAddress:p.displayLabel}));
-    const same=sameRegion(officeCity,p.regionName||'');
-    setServicePath(same?'local_agent':'intercity');setPathOverride(false);setDestinationHubId('');
+    const relation=regionRelation(officeCity,p.regionName||'');
+    setRegionMatch(relation);
+    setServicePath(relation==='other'?'intercity':'local_agent');setPathOverride(false);setDestinationHubId('');
   };
   const feeDiffers=!!quote&&!quote.noSuggestion&&form.shippingFeeCollected!==''&&Number(form.shippingFeeCollected)!==Number(quote.total);
   const submit=async()=>{
@@ -135,7 +137,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
     catch(e:any){setError(e?.message||'Imeshindikana kusajili kifurushi. Jaribu tena.');}
     finally{setBusy(false);}
   };
-  const reset=()=>{setForm(emptyForm());setPlaceText('');setSelectedPlace(null);setPlaces([]);setHubs([]);setDestinationHubId('');setServicePath('local_agent');setPathOverride(false);setQuote(null);setRoute(null);setPriceEstimate(null);setResult(null);setError('');requestRef.current=null;manualFeeRef.current=false;quoteTotalRef.current=null;};
+  const reset=()=>{setForm(emptyForm());setPlaceText('');setSelectedPlace(null);setPlaces([]);setHubs([]);setDestinationHubId('');setServicePath('local_agent');setPathOverride(false);setRegionMatch(null);setQuote(null);setRoute(null);setPriceEstimate(null);setResult(null);setError('');requestRef.current=null;manualFeeRef.current=false;quoteTotalRef.current=null;};
 
   if(officeError)return <View style={s.center}><Text style={type.name}>Ofisi haijafunguka</Text><Text style={type.meta}>{officeError}</Text><Pressable style={s.secondary} onPress={()=>navigation.goBack()}><Text style={s.secondaryText}>Rudi</Text></Pressable></View>;
   if(!officeReady)return <View style={s.center}><ActivityIndicator color={colors.brand}/><Text style={type.meta}>Inafungua ofisi…</Text></View>;
@@ -166,8 +168,8 @@ export default function OfisiWalkInScreen({navigation}:P) {
         <Field label="Anwani kamili ya mpokeaji *"><Input value={form.deliveryAddress} onChangeText={(v:string)=>set('deliveryAddress',v)} placeholder="Mtaa, jengo au alama muhimu"/></Field>
         <Field label="Njia ya usafirishaji *">
           <View style={s.pathRow}>
-            {(sameRegion(officeCity,selectedPlace?.regionName||'')||pathOverride?['local_agent','van']:[]).map(v=><Path key={v} value={v as any} selected={servicePath===v} onPress={()=>setServicePath(v as any)}/>)}
-            {(!sameRegion(officeCity,selectedPlace?.regionName||'')||pathOverride)&&<Path value="intercity" selected={servicePath==='intercity'} onPress={()=>setServicePath('intercity')}/>}
+            {(regionMatch!=='other'||pathOverride?['local_agent','van']:[]).map(v=><Path key={v} value={v as any} selected={servicePath===v} onPress={()=>setServicePath(v as any)}/>)}
+            {(regionMatch!=='same'||pathOverride)&&<Path value="intercity" selected={servicePath==='intercity'} onPress={()=>setServicePath('intercity')}/>}
           </View>
           {!!selectedPlace&&!pathOverride&&<Pressable onPress={()=>setPathOverride(true)}><Text style={s.link}>Badilisha njia kwa mkono</Text></Pressable>}
         </Field>
