@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
+import { ensureOfficeContext } from '../api/officeContext';
 import { Button, Empty } from '../components/Ui';
 import { colors, type } from '../theme';
 import type { RootStackParams } from '../navigation/types';
@@ -41,6 +42,12 @@ export default function OfisiShehenaScreen(_: P) {
     setLoading(true);
     setError('');
     try {
+      const office = await ensureOfficeContext();
+      if (office.status !== 'ok') {
+        throw new Error(office.status === 'choose'
+          ? 'Rudi Mwanzo uchague ofisi unayotumia kabla ya kufungua Shehena.'
+          : 'Ofisi yako haijawashwa bado.');
+      }
       const [arriving, dispatched] = await Promise.all([
         api.get<Incoming[]>('/super-agents/shehena/incoming'),
         api.get<Sent[]>('/super-agents/shehena/sent'),
