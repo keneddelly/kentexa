@@ -10,6 +10,8 @@ import { readTillCatalogue, refreshTillCatalogue, type PosProduct } from "./src/
 import { NativeCheckout } from "./src/pos/NativeCheckout";
 import { SaleHistory } from "./src/pos/SaleHistory";
 import { POSHomeDashboard } from "./src/pos/POSHomeDashboard";
+import { POSFirstUseGuide } from "./src/pos/POSFirstUseGuide";
+import { CashierManagement } from "./src/pos/CashierManagement";
 
 export default function App() {
   const [language, setLanguage] = useState<PosLanguage>("en");
@@ -38,6 +40,7 @@ export default function App() {
   const [activeScreen, setActiveScreen] = useState<"home" | "products" | "cart" | "shift" | "reports" | "more">("home");
   const [dutyCashier, setDutyCashier] = useState<{userId:number|null; proof:string|null}>({userId:null,proof:null});
   const [roleSwitchLocked, setRoleSwitchLocked] = useState(false);
+  const [cashierInviteOpen, setCashierInviteOpen] = useState(false);
   const reportCashierDuty = useCallback((userId: number | null, proof: string | null) => setDutyCashier({ userId, proof }), []);
 
   useEffect(() => {
@@ -214,14 +217,19 @@ export default function App() {
         {posAccess === "ready" ? <View style={styles.screenBody}>
           {activeScreen === "home" ? <POSHomeDashboard language={language} businessName={businessName} userName={userName} products={products} cashierVerified={Boolean(dutyCashier.proof)} onNavigate={navigate} /> : null}
           <View style={[styles.nativeFlow, activeScreen === "more" && styles.moreFlow, !nativeView && styles.hiddenFlow]}>
-            <NativeCheckout key={scopeKey || "no-scope"} businessName={businessName} language={language} screen={nativeScreen} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onNavigateToCart={() => navigate("cart")} onSaleAccepted={() => {
-              if (scopeKey) refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId).then(setProducts).catch(() => {});
+            <NativeCheckout key={scopeKey || "no-scope"} businessName={businessName} language={language} screen={nativeScreen} products={products} scopeKey={scopeKey || ""} currentUserId={session.activeContext.userId} onCashierDutyChange={reportCashierDuty} onRoleSwitchLockChange={setRoleSwitchLocked} onNavigateToCart={() => navigate("cart")} onSaleAccepted={async () => {
+              if (scopeKey) {
+                const refreshed = await refreshTillCatalogue(scopeKey, session.activeContext.commerceProfileId);
+                setProducts(refreshed);
+              }
             }} />
           </View>
           {activeScreen === "reports" ? <SaleHistory key={scopeKey || "no-scope"} businessName={businessName} language={language} currentUserId={session.activeContext.userId} cashierUserId={dutyCashier.userId} cashierPinProof={dutyCashier.proof} /> : null}
           {activeScreen === "more" ? <ScrollView style={styles.moreSettings} contentContainerStyle={styles.moreSettingsContent}>
             <Text style={styles.sectionHeading}>{t("more")}</Text>
             <Text style={styles.sectionDescription}>{t("businessTools")}</Text>
+            <TouchableOpacity style={styles.moreAction} onPress={() => setCashierInviteOpen(true)}><Text style={styles.moreActionIcon}>＋</Text><View style={styles.moreActionCopy}><Text style={styles.moreActionTitle}>{language === "sw" ? "Ongeza cashier" : language === "fr" ? "Ajouter un caissier" : "Add cashier"}</Text><Text style={styles.moreActionDetail}>{language === "sw" ? "Alika mfanyakazi kutumia POS" : language === "fr" ? "Inviter un employé à utiliser la caisse" : "Invite an employee to use this till"}</Text></View><Text style={styles.moreActionArrow}>›</Text></TouchableOpacity>
+            <POSFirstUseGuide language={language} />
             <View style={styles.moreActions}>
               {([
                 ["products","▦",t("products"),t("manageCatalogue")],
@@ -240,6 +248,7 @@ export default function App() {
               </TouchableOpacity>)}
             </View>
             <TouchableOpacity onPress={signOut} disabled={busy} style={styles.signOutButton}><Text style={styles.signOutText}>{t("signOut")}</Text></TouchableOpacity>
+          <CashierManagement visible={cashierInviteOpen} profileId={session.activeContext.commerceProfileId} language={language} onClose={() => setCashierInviteOpen(false)} />
           </ScrollView> : null}
         </View> : null}
         {posAccess === "ready" ? <View style={styles.bottomNav}>

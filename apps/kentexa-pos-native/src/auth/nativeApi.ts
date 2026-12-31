@@ -126,15 +126,32 @@ function isRecord(value: unknown): value is Json {
 }
 
 function messageFrom(body: unknown, status: number): string {
-  if (isRecord(body) && typeof body.message === "string") return body.message;
+  if (isRecord(body)) {
+    if (typeof body.message === "string" && body.message.trim()) return body.message.trim();
+    if (Array.isArray(body.message)) {
+      const messages = body.message.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+      if (messages.length) return messages.join(" · ");
+    }
+    if (typeof body.error === "string" && body.error.trim()) return body.error.trim();
+  }
   return `Request failed (${status})`;
 }
 
 export const nativeApi = {
   get: <T>(path: string) => request<T>(path),
-  uploadImage: (file: { uri: string; name: string; type: string }) => {
+  uploadImages: async (files: Array<{ uri: string; name: string; type: string }>) => {
     const form = new FormData();
-    form.append("files", { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+    for (const file of files) {
+      // React Native 0.88 no longer accepts the legacy { uri, name, type }
+      // FormData part shape. Resolve the local asset to a Blob and append it
+      // using the standard multipart API instead.
+      const assetResponse = await fetch(file.uri);
+      if (!assetResponse.ok) {
+        throw new Error(`Could not read selected photo (${assetResponse.status})`);
+      }
+      const blob = await assetResponse.blob();
+      form.append("files", blob, file.name);
+    }
     return request<{ urls: string[] }>("/upload/images", { method: "POST", body: form as unknown as BodyInit });
   },
   post: <T>(path: string, payload?: Json) => request<T>(path, { method: "POST", body: JSON.stringify(payload ?? {}) }),

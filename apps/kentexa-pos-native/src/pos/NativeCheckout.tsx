@@ -11,7 +11,7 @@ import { acknowledgeSale, enqueueSale, getScopedMetadata, listQueuedSales, markS
 import { addCartLine, buildSalePayload, calculatePayment, type CartLine, type PaymentPart } from "./checkout";
 import { printPosReceipt, sharePosReceipt, type PosReceipt } from "./receipt";
 
-type Props = { businessName: string; language: PosLanguage; screen: "products" | "cart" | "shift" | "more"; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void; onNavigateToCart?: () => void };
+type Props = { businessName: string; language: PosLanguage; screen: "products" | "cart" | "shift" | "more"; products: PosProduct[]; scopeKey: string; currentUserId: number; onSaleAccepted: () => void | Promise<void>; onCashierDutyChange?: (userId: number | null, proof: string | null) => void; onRoleSwitchLockChange?: (locked: boolean) => void; onNavigateToCart?: () => void };
 type StockLocation = { id: number; label: string };
 type Cashier = { userId: number; name: string; owner: boolean; hasPin: boolean; salt?: string | null; pinHash?: string | null };
 const methods: PaymentPart["method"][] = ["cash", "mpesa", "airtel_money", "tigo_pesa", "halopesa", "bank"];
@@ -27,8 +27,12 @@ export function NativeCheckout({ businessName, language, screen, products, scope
   const [cart, setCart] = useState<CartLine[]>([]);
   const [productQuery, setProductQuery] = useState("");
   const [addProductOpen, setAddProductOpen] = useState(false);
-  const [newProduct, setNewProduct] = useState({ name: "", price: "", cost: "", stock: "0", sku: "", barcode: "", imageUrl: "" });
+  const [newProduct, setNewProduct] = useState<{ name: string; description: string; price: string; cost: string; stock: string; sku: string; barcode: string; imageUrls: string[]; category: string; subcategory: string; weightKg: string }>({ name: "", description: "", price: "", cost: "", stock: "0", sku: "", barcode: "", imageUrls: [], category: "", subcategory: "", weightKg: "" });
+  const [publishOnline, setPublishOnline] = useState(false);
+  const [categorySuggestion, setCategorySuggestion] = useState("");
+  const [categorySuggestionBusy, setCategorySuggestionBusy] = useState(false);
   const [productSaveBusy, setProductSaveBusy] = useState(false);
+  const [photoUploadBusy, setPhotoUploadBusy] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [scannerVisible, setScannerVisible] = useState(false);
   const [productPhotoCameraOpen, setProductPhotoCameraOpen] = useState(false);
@@ -112,54 +116,141 @@ export function NativeCheckout({ businessName, language, screen, products, scope
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [4, 3],
+        allowsEditing: false,
+        allowsMultipleSelection: true,
+        selectionLimit: 5,
         quality: 0.85,
       });
-      if (result.canceled || !result.assets?.[0]?.uri) return;
-      const asset = result.assets[0];
-      setProductSaveBusy(true);
-      const uploaded = await nativeApi.uploadImage({
+      if (result.canceled || !result.assets?.length) return;
+      const remaining = Math.max(0, 5 - newProduct.imageUrls.length);
+      const assets = result.assets.slice(0, remaining);
+      if (!assets.length) { setNotice(t("productImageLimit")); return; }
+      setPhotoUploadBusy(true);
+      const uploaded = await nativeApi.uploadImages(assets.map((asset, index) => ({
         uri: asset.uri,
-        name: asset.fileName || `kentexa-product-${Date.now()}.jpg`,
+        name: asset.fileName || `kentexa-product-${Date.now()}-${index + 1}.jpg`,
         type: asset.mimeType || "image/jpeg",
-      });
-      const url = uploaded.urls?.[0];
-      if (!url || !url.startsWith("https://")) throw new Error(t("productPhotoUploadFailed"));
-      setNewProduct((old) => ({ ...old, imageUrl: url }));
+      })));
+      if (uploaded.urls.length !== assets.length || uploaded.urls.some((url) => !url.startsWith("https://"))) throw new Error(t("productPhotoUploadFailed"));
+      setNewProduct((old) => ({ ...old, imageUrls: [...old.imageUrls, ...uploaded.urls].slice(0, 5) }));
       setNotice(t("productPhotoReady"));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : t("productPhotoUploadFailed"));
     } finally {
-      setProductSaveBusy(false);
+      setPhotoUploadBusy(false);
     }
   };
   const takeAndUploadProductPhoto = async () => {
     try {
+      if (newProduct.imageUrls.length >= 5) { setNotice(t("productImageLimit")); return; }
       const photo = await productCameraRef.current?.takePictureAsync({ quality: 0.82 });
       if (!photo?.uri) return;
-      setProductSaveBusy(true);
-      const uploaded = await nativeApi.uploadImage({ uri: photo.uri, name: `kentexa-product-${Date.now()}.jpg`, type: "image/jpeg" });
+      setPhotoUploadBusy(true);
+      const uploaded = await nativeApi.uploadImages([{ uri: photo.uri, name: `kentexa-product-${Date.now()}.jpg`, type: "image/jpeg" }]);
       const url = uploaded.urls?.[0];
       if (!url || !url.startsWith("https://")) throw new Error(t("productPhotoUploadFailed"));
-      setNewProduct((old) => ({ ...old, imageUrl: url }));
+      setNewProduct((old) => ({ ...old, imageUrls: [...old.imageUrls, url].slice(0, 5) }));
       setProductPhotoCameraOpen(false);
       setNotice(t("productPhotoReady"));
     } catch (error) { setNotice(error instanceof Error ? error.message : t("productPhotoUploadFailed")); }
-    finally { setProductSaveBusy(false); }
+    finally { setPhotoUploadBusy(false); }
   };
-  const saveNewProduct = async () => {
-    const price = Number(newProduct.price);
-    const stock = Number(newProduct.stock);
-    const cost = newProduct.cost.trim() ? Number(newProduct.cost) : undefined;
-    if (!newProduct.name.trim() || !Number.isFinite(price) || price < 1 || !Number.isSafeInteger(stock) || stock < 0 || (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) || !newProduct.imageUrl.trim().startsWith("https://")) { setNotice(t("invalidNewProduct")); return; }
-    setProductSaveBusy(true);
+  const categorySuggestionRequest = useRef(0);
+  const suggestProductCategory = async (force = false) => {
+    const title = newProduct.name.trim();
+    const details = newProduct.description.trim();
+    if (!force && !publishOnline) return;
+    if (title.length < 3) {
+      setCategorySuggestion("");
+      setCategorySuggestionBusy(false);
+      return;
+    }
+    const requestId = ++categorySuggestionRequest.current;
+    setCategorySuggestionBusy(true);
+    setCategorySuggestion("");
     try {
-      await nativeApi.post("/products", { name: newProduct.name.trim(), basePrice: price, stock, images: [newProduct.imageUrl.trim()], isAvailable: true, availableOnline: true, availableInStore: true, productType: "physical", ...(newProduct.cost.trim() ? { costPrice: cost } : {}), ...(newProduct.sku.trim() ? { sku: newProduct.sku.trim() } : {}), ...(newProduct.barcode.trim() ? { barcode: newProduct.barcode.trim() } : {}) });
-      setNewProduct({ name: "", price: "", cost: "", stock: "0", sku: "", barcode: "", imageUrl: "" });
-      setAddProductOpen(false); setNotice(t("productCreated")); onSaleAccepted();
-    } catch (error) { setNotice((error instanceof Error ? error.message : t("productCreateFailed")) + " " + t("checkProductPermission")); }
-    finally { setProductSaveBusy(false); }
+      const suggestion = await nativeApi.post<{ category?: string; subcategory?: string }>("/products/ai/suggest-category", { title, details });
+      if (requestId !== categorySuggestionRequest.current) return;
+      if (!suggestion.category) {
+        setCategorySuggestion("");
+        return;
+      }
+      // Only publish the result belonging to the latest title/description request.
+      setNewProduct((old) => old.name.trim() === title && old.description.trim() === details
+        ? { ...old, category: suggestion.category || "", subcategory: suggestion.subcategory || "" }
+        : old);
+      setCategorySuggestion(suggestion.subcategory ? suggestion.category + " · " + suggestion.subcategory : suggestion.category);
+    } catch {
+      if (requestId === categorySuggestionRequest.current) setCategorySuggestion("");
+    } finally {
+      if (requestId === categorySuggestionRequest.current) setCategorySuggestionBusy(false);
+    }
+  };
+  const productSaveLock = useRef(false);
+  const saveNewProduct = async () => {
+    if (productSaveLock.current || photoUploadBusy) return;
+    productSaveLock.current = true;
+    setProductSaveBusy(true);
+    setNotice("");
+    try {
+      const price = Number(newProduct.price);
+      const stock = Number(newProduct.stock);
+      const cost = newProduct.cost.trim() ? Number(newProduct.cost) : undefined;
+      const weightKg = newProduct.weightKg.trim() ? Number(newProduct.weightKg) : undefined;
+      if (!newProduct.name.trim() || !Number.isFinite(price) || price < 1 || !Number.isSafeInteger(stock) || stock < 0 || (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) || (weightKg !== undefined && (!Number.isFinite(weightKg) || weightKg < 0)) || (publishOnline && newProduct.imageUrls.length === 0) || newProduct.imageUrls.some((url) => !url.startsWith("https://"))) {
+        setNotice(t("invalidNewProduct"));
+        return;
+      }
+      if (publishOnline && !newProduct.category) {
+        setNotice(t("marketplaceCategoryPending"));
+        return;
+      }
+      if (publishOnline && newProduct.category) {
+        const categories = await nativeApi.get<Array<{ key: string; mediaRules?: { minImages?: number } }>>("/categories");
+        const category = categories.find((item) => item.key === newProduct.category);
+        if (!category) {
+          setNotice(t("marketplaceMediaRulesUnavailable"));
+          return;
+        }
+        const minimum = Number(category.mediaRules?.minImages ?? 1);
+        if (newProduct.imageUrls.length < minimum) {
+          setNotice(minimum > 5 ? t("marketplaceCategoryNeedsMorePhotos").replace("{count}", String(minimum)) : t("marketplaceCategoryPhotoMinimum").replace("{count}", String(minimum)));
+          return;
+        }
+      }
+      await nativeApi.post("/products", {
+        name: newProduct.name.trim(),
+        description: newProduct.description.trim(),
+        basePrice: price,
+        stock,
+        images: newProduct.imageUrls,
+        isAvailable: true,
+        availableOnline: publishOnline,
+        availableInStore: true,
+        productType: "physical",
+        ...(publishOnline && newProduct.category ? { category: newProduct.category } : {}),
+        ...(publishOnline && newProduct.subcategory ? { subcategory: newProduct.subcategory } : {}),
+        ...(weightKg !== undefined ? { weightKg } : {}),
+        ...(cost !== undefined ? { costPrice: cost } : {}),
+        ...(newProduct.sku.trim() ? { sku: newProduct.sku.trim() } : {}),
+        ...(newProduct.barcode.trim() ? { barcode: newProduct.barcode.trim() } : {}),
+      });
+      setNewProduct({ name: "", description: "", price: "", cost: "", stock: "0", sku: "", barcode: "", imageUrls: [], category: "", subcategory: "", weightKg: "" });
+      setPublishOnline(false);
+      setCategorySuggestion("");
+      setAddProductOpen(false);
+      setNotice(t("productCreated"));
+      try { await onSaleAccepted(); } catch { setNotice(t("productCreatedRefreshFailed")); }
+    } catch (error) {
+      const status = typeof error === "object" && error !== null && "status" in error
+        ? Number((error as { status?: unknown }).status)
+        : 0;
+      const detail = error instanceof Error ? error.message : t("productCreateFailed");
+      setNotice(status === 403 ? detail + " " + t("checkProductPermission") : detail);
+    } finally {
+      productSaveLock.current = false;
+      setProductSaveBusy(false);
+    }
   };
   const addPaymentPart = () => { const amount = Number(paymentAmount); if (!Number.isSafeInteger(amount) || amount <= 0) { setNotice(t("invalidPaymentAmount")); return; } if (amount > payment.balance + payment.change) { setNotice(t("paymentExceedsBalance")); return; } setPaymentParts((old) => [...old, { method, amount }]); setPaymentAmount(""); setNotice(""); };
   useEffect(() => { let active = true; (async () => { const cached = await getScopedMetadata<{locations: StockLocation[]; managedProductIds: number[]}>(scopeKey, "stock-location-options").catch(() => null); if (active && cached) { setStockLocations(cached.locations || []); setManagedProductIds(cached.managedProductIds || []); setLocationStatus(t("savedStockOptions")); } try { const response = await nativeApi.get<{locations?: StockLocation[]; managedProductIds?: number[]}>("/sales/pos/stock/location/sale-options"); const next = { locations: Array.isArray(response.locations) ? response.locations : [], managedProductIds: Array.isArray(response.managedProductIds) ? response.managedProductIds.map(Number) : [] }; if (active) { setStockLocations(next.locations); setManagedProductIds(next.managedProductIds); setStockLocationId((current) => current && next.locations.some((item) => item.id === current) ? current : null); setLocationStatus(t("stockRefreshed")); } await setScopedMetadata(scopeKey, "stock-location-options", next); } catch { if (active) setLocationStatus(cached ? t("offlineStockOptions") : t("stockUnavailable")); } })(); return () => { active = false; }; }, [scopeKey]);
@@ -523,7 +614,69 @@ export function NativeCheckout({ businessName, language, screen, products, scope
     </View>}
     {screen === "products" && <>
     <View style={styles.catalogueActions}><Text style={styles.sectionLabel}>{t("findProducts")}</Text><TouchableOpacity style={styles.addProductButton} onPress={() => { setAddProductOpen((value) => !value); setNotice(""); }}><Text style={styles.addProductButtonText}>{addProductOpen ? t("cancel") : "＋ " + t("addProduct")}</Text></TouchableOpacity></View>
-    {addProductOpen ? <View style={styles.panel}><Text style={styles.name}>{t("newProduct")}</Text><TextInput style={styles.input} value={newProduct.name} onChangeText={(value) => setNewProduct((old) => ({ ...old, name: value }))} placeholder={t("productName")} /><TextInput style={styles.input} value={newProduct.price} onChangeText={(value) => setNewProduct((old) => ({ ...old, price: value }))} keyboardType="decimal-pad" placeholder={t("sellingPrice")} /><TextInput style={styles.input} value={newProduct.cost} onChangeText={(value) => setNewProduct((old) => ({ ...old, cost: value }))} keyboardType="decimal-pad" placeholder={t("costPriceOptional")} /><TextInput style={styles.input} value={newProduct.stock} onChangeText={(value) => setNewProduct((old) => ({ ...old, stock: value }))} keyboardType="number-pad" placeholder={t("openingStock")} /><TextInput style={styles.input} value={newProduct.sku} onChangeText={(value) => setNewProduct((old) => ({ ...old, sku: value }))} placeholder={t("skuOptional")} autoCapitalize="characters" /><TextInput style={styles.input} value={newProduct.barcode} onChangeText={(value) => setNewProduct((old) => ({ ...old, barcode: value }))} placeholder={t("barcodeOptional")} /><View style={styles.photoActions}><TouchableOpacity style={styles.scanButton} onPress={captureProductPhoto} disabled={productSaveBusy}><Text style={styles.scanButtonText}>▣</Text><Text style={styles.scanButtonText}>{t("takeProductPhoto")}</Text></TouchableOpacity><TouchableOpacity style={styles.galleryButton} onPress={chooseProductPhoto} disabled={productSaveBusy}><Text style={styles.galleryButtonText}>▧</Text><Text style={styles.galleryButtonText}>{t("chooseProductPhoto")}</Text></TouchableOpacity></View>{newProduct.imageUrl ? <Image source={{ uri: newProduct.imageUrl }} style={styles.productPhotoPreview} resizeMode="cover" /> : <Text style={styles.meta}>{t("productPhotoRequired")}</Text>}{productPhotoCameraOpen ? <View style={styles.scannerPanel}><CameraView ref={productCameraRef} style={styles.cameraPreview} facing="back" /><View style={styles.scannerActions}><TouchableOpacity style={styles.scannerAction} disabled={productSaveBusy} onPress={takeAndUploadProductPhoto}><Text style={styles.scannerActionText}>{productSaveBusy ? t("uploadingPhoto") : t("captureAndUpload")}</Text></TouchableOpacity><TouchableOpacity style={styles.scannerClose} onPress={() => setProductPhotoCameraOpen(false)}><Text style={styles.scannerCloseText}>{t("closeScanner")}</Text></TouchableOpacity></View></View> : null}<TouchableOpacity style={[styles.submit, productSaveBusy && styles.disabled]} disabled={productSaveBusy} onPress={saveNewProduct}><Text style={styles.submitText}>{productSaveBusy ? t("processing") : t("saveProduct")}</Text></TouchableOpacity></View> : null}
+    {!addProductOpen && !!notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}{addProductOpen ? <View style={styles.productForm}>
+      <View style={styles.formHeader}>
+        <View style={styles.formHeaderCopy}>
+          <Text style={styles.formEyebrow}>KENTEXA POS</Text>
+          <Text style={styles.formTitle}>{t("newProduct")}</Text>
+          <Text style={styles.formIntro}>Add the essentials first. You can add identifiers and photos afterwards.</Text>
+        </View>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("cancel")} style={styles.formClose} onPress={() => setAddProductOpen(false)}><Text style={styles.formCloseText}>×</Text></TouchableOpacity>
+      </View>
+      <View style={styles.formSection}>
+        <View style={styles.formSectionHead}><Text style={styles.formSectionNumber}>01</Text><View style={styles.formSectionCopy}><Text style={styles.formSectionTitle}>{t("productBasics")}</Text><Text style={styles.formHelper}>Name your product so your team can find it quickly.</Text></View></View>
+        <Text style={styles.fieldLabel}>{t("productName")} *</Text>
+        <TextInput style={styles.fieldInput} value={newProduct.name} onChangeText={(value) => { categorySuggestionRequest.current += 1; setCategorySuggestionBusy(false); setCategorySuggestion(""); setNewProduct((old) => ({ ...old, name: value, category: "", subcategory: "" })); }} placeholder="e.g. Wireless headphones" placeholderTextColor="#98A2B3" returnKeyType="next" onEndEditing={() => void suggestProductCategory()} />
+        <Text style={styles.fieldLabel}>{t("productDescriptionOptional")}</Text>
+        <TextInput style={[styles.fieldInput, styles.descriptionInput]} value={newProduct.description} onChangeText={(value) => { categorySuggestionRequest.current += 1; setCategorySuggestionBusy(false); setCategorySuggestion(""); setNewProduct((old) => ({ ...old, description: value, category: "", subcategory: "" })); }} placeholder="Add details customers or staff should know" placeholderTextColor="#98A2B3" multiline textAlignVertical="top" onEndEditing={() => void suggestProductCategory()} />
+      </View>
+      <View style={styles.formSection}>
+        <View style={styles.formSectionHead}><Text style={styles.formSectionNumber}>02</Text><View style={styles.formSectionCopy}><Text style={styles.formSectionTitle}>{t("productPricingStock")}</Text><Text style={styles.formHelper}>Set the selling price and starting inventory.</Text></View></View>
+        <View style={styles.formFieldRow}>
+          <View style={styles.formFieldHalf}><Text style={styles.fieldLabel}>{t("sellingPrice")} *</Text><TextInput style={styles.fieldInput} value={newProduct.price} onChangeText={(value) => setNewProduct((old) => ({ ...old, price: value }))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor="#98A2B3" /></View>
+          <View style={styles.formFieldHalf}><Text style={styles.fieldLabel}>{t("costPriceOptional")}</Text><TextInput style={styles.fieldInput} value={newProduct.cost} onChangeText={(value) => setNewProduct((old) => ({ ...old, cost: value }))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor="#98A2B3" /></View>
+        </View>
+        <View style={styles.formFieldRow}>
+          <View style={styles.formFieldHalf}><Text style={styles.fieldLabel}>{t("openingStock")} *</Text><TextInput style={styles.fieldInput} value={newProduct.stock} onChangeText={(value) => setNewProduct((old) => ({ ...old, stock: value }))} keyboardType="number-pad" placeholder="0" placeholderTextColor="#98A2B3" /></View>
+          <View style={styles.formFieldHalf}><Text style={styles.fieldLabel}>{t("weightKgOptional")}</Text><TextInput style={styles.fieldInput} value={newProduct.weightKg} onChangeText={(value) => setNewProduct((old) => ({ ...old, weightKg: value }))} keyboardType="decimal-pad" placeholder="kg" placeholderTextColor="#98A2B3" /></View>
+        </View>
+        <Text style={styles.formHelper}>All prices are in Tanzanian shillings (TZS).</Text>
+      </View>
+      <View style={styles.formSection}>
+        <View style={styles.formSectionHead}><Text style={styles.formSectionNumber}>03</Text><View style={styles.formSectionCopy}><Text style={styles.formSectionTitle}>{t("productIdentifiers")}</Text><Text style={styles.formHelper}>Optional codes for scanning and stock tracking.</Text></View></View>
+        <Text style={styles.fieldLabel}>{t("skuOptional")}</Text>
+        <TextInput style={styles.fieldInput} value={newProduct.sku} onChangeText={(value) => setNewProduct((old) => ({ ...old, sku: value }))} placeholder="e.g. BIS-001" placeholderTextColor="#98A2B3" autoCapitalize="characters" />
+        <Text style={styles.fieldLabel}>{t("barcodeOptional")}</Text>
+        <TextInput style={styles.fieldInput} value={newProduct.barcode} onChangeText={(value) => setNewProduct((old) => ({ ...old, barcode: value }))} placeholder="Scan or enter barcode" placeholderTextColor="#98A2B3" />
+      </View>
+      <View style={styles.formSection}>
+        <View style={styles.formSectionHead}><Text style={styles.formSectionNumber}>04</Text><View style={styles.formSectionCopy}><Text style={styles.formSectionTitle}>{t("productPhotos")}</Text><Text style={styles.formHelper}>{publishOnline ? t("productPhotoRequired") : t("photoOptionalForPos")}</Text></View></View>
+        <View style={styles.photoDropArea}>
+          {newProduct.imageUrls.length ? <View style={styles.productPhotoGrid}>{newProduct.imageUrls.map((url, index) => <View key={index} style={styles.productPhotoTile}><Image source={{ uri: url }} style={styles.productPhotoPreview} resizeMode="cover" /><TouchableOpacity accessibilityRole="button" accessibilityLabel={t("remove")} style={styles.removeProductPhoto} onPress={() => setNewProduct((old) => ({ ...old, imageUrls: old.imageUrls.filter((_, photoIndex) => photoIndex !== index) }))}><Text style={styles.removeProductPhotoText}>×</Text></TouchableOpacity></View>)}</View> : <View style={styles.photoEmpty}><Text style={styles.photoEmptyIcon}>▧</Text><Text style={styles.photoEmptyTitle}>No photos added</Text><Text style={styles.formHelper}>Add up to five clear product photos.</Text></View>}
+          <View style={styles.formFieldRow}>
+            <TouchableOpacity style={styles.photoPrimaryAction} onPress={chooseProductPhoto} disabled={productSaveBusy || photoUploadBusy}><Text style={styles.photoPrimaryText}>{photoUploadBusy ? t("uploadingPhoto") : t("chooseProductPhoto")}</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.photoSecondaryAction} onPress={captureProductPhoto} disabled={productSaveBusy || photoUploadBusy}><Text style={styles.photoSecondaryText}>{t("takeProductPhoto")}</Text></TouchableOpacity>
+          </View>
+          <Text style={styles.photoCount}>{newProduct.imageUrls.length} / 5 photos</Text>
+        </View>
+        {photoUploadBusy ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{t("uploadingPhoto")}</Text> : null}
+      </View>
+      <View style={styles.formSection}>
+        <TouchableOpacity activeOpacity={0.85} accessibilityRole="switch" accessibilityState={{ checked: publishOnline }} style={styles.marketplaceToggleRow} onPress={() => { const next = !publishOnline; setPublishOnline(next); if (next) void suggestProductCategory(true); else { categorySuggestionRequest.current += 1; setCategorySuggestionBusy(false); setCategorySuggestion(""); setNewProduct((old) => ({ ...old, category: "", subcategory: "" })); } }}>
+          <View style={styles.formSectionCopy}><Text style={styles.formSectionTitle}>{t("publishToMarketplace")}</Text><Text style={styles.formHelper}>{publishOnline ? t("marketplacePublishHint") : t("posOnlyProductHint")}</Text></View>
+          <View style={[styles.toggleTrack, publishOnline && styles.toggleTrackActive]}><View style={[styles.toggleThumb, publishOnline && styles.toggleThumbActive]} /></View>
+        </TouchableOpacity>
+        {publishOnline ? <View style={styles.marketplaceExpanded}>
+          <Text style={styles.marketplaceExpandedTitle}>Marketplace listing setup</Text>
+          <Text style={styles.formHelper}>Kentexa uses its category and location services. Delivery charges are calculated by Kentexa Logistics at checkout.</Text>
+          {newProduct.name.trim().length < 3 ? <Text style={styles.marketplaceStatus}>Enter a product name above to get an AI category suggestion.</Text> : categorySuggestionBusy ? <Text accessibilityLiveRegion="polite" style={styles.marketplaceStatus}>Finding the best Kentexa category…</Text> : categorySuggestion ? <View style={styles.categorySuggestion}><Text style={styles.categorySuggestionLabel}>{t("suggestedCategory")}</Text><Text style={styles.categorySuggestionValue}>{categorySuggestion}</Text></View> : <View style={styles.categorySuggestion}><Text style={styles.categorySuggestionLabel}>Category suggestion unavailable</Text><Text style={styles.formHelper}>Check your connection and try the category suggestion again.</Text><TouchableOpacity style={styles.retryCategoryButton} onPress={() => void suggestProductCategory(true)}><Text style={styles.retryCategoryText}>Try again</Text></TouchableOpacity></View>}
+        </View> : null}
+      </View>
+      {productPhotoCameraOpen ? <View style={styles.scannerPanel}><CameraView ref={productCameraRef} style={styles.cameraPreview} facing="back" /><View style={styles.scannerActions}><TouchableOpacity style={styles.scannerAction} disabled={productSaveBusy || photoUploadBusy} onPress={takeAndUploadProductPhoto}><Text style={styles.scannerActionText}>{photoUploadBusy ? t("uploadingPhoto") : t("captureAndUpload")}</Text></TouchableOpacity><TouchableOpacity style={styles.scannerClose} onPress={() => setProductPhotoCameraOpen(false)}><Text style={styles.scannerCloseText}>{t("closeScanner")}</Text></TouchableOpacity></View></View> : null}
+      {!!notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
+      <TouchableOpacity style={[styles.formSaveButton, (productSaveBusy || photoUploadBusy) && styles.disabled]} disabled={productSaveBusy || photoUploadBusy} onPress={saveNewProduct}><Text style={styles.formSaveText}>{productSaveBusy ? t("processing") : photoUploadBusy ? t("uploadingPhoto") : t("saveProduct")}</Text></TouchableOpacity>
+      <Text style={styles.formFooterNote}>Your product is saved to your Kentexa business inventory.</Text>
+    </View> : null}
     <View style={styles.searchRow}>
       <TextInput style={[styles.input, styles.searchInput]} value={productQuery} onChangeText={setProductQuery} placeholder={t("searchProducts")} autoCapitalize="none" />
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("scanBarcode")} style={styles.scanButton} onPress={openBarcodeScanner}>
@@ -601,7 +754,7 @@ export function NativeCheckout({ businessName, language, screen, products, scope
 
 const styles = StyleSheet.create({
   receiptBackdrop:{flex:1,backgroundColor:"#10182899",justifyContent:"flex-end"},receiptSheet:{backgroundColor:"#fff",borderTopLeftRadius:24,borderTopRightRadius:24,padding:22,paddingBottom:32},receiptTitle:{fontSize:21,fontWeight:"900",color:"#101828"},receiptMeta:{fontSize:13,color:"#667085",marginTop:7},receiptTotal:{fontSize:29,fontWeight:"900",color:"#1769e0",marginVertical:18},receiptPrimary:{minHeight:48,backgroundColor:"#1769e0",borderRadius:11,alignItems:"center",justifyContent:"center"},receiptPrimaryText:{color:"#fff",fontSize:15,fontWeight:"800"},receiptSecondary:{minHeight:48,borderWidth:1,borderColor:"#d0d5dd",borderRadius:11,alignItems:"center",justifyContent:"center",marginTop:9},receiptSecondaryText:{color:"#182230",fontSize:15,fontWeight:"800"},receiptDone:{minHeight:44,alignItems:"center",justifyContent:"center",marginTop:7},receiptDoneText:{color:"#667085",fontWeight:"700"}, wrap: { flex: 1 }, tabletLayout: { flexDirection: "row" }, scroller: { flex: 1 }, tabletScroller: { flex: 1.7 }, tabletCart: { flex: 1, minWidth: 260, maxWidth: 390, backgroundColor: "#fff", borderLeftWidth: 1, borderColor: "#e6ebf2", padding: 16 }, tabletCartTitle: { color: "#101828", fontSize: 16, fontWeight: "900" }, tabletCartLine: { paddingVertical: 11, borderBottomWidth: 1, borderColor: "#eef1f5" }, tabletCartName: { color: "#344054", fontSize: 13, fontWeight: "700" }, tabletCartPrice: { color: "#1769e0", fontSize: 12, marginTop: 4, fontWeight: "800" }, tabletCartEmpty: { color: "#667085", fontSize: 13, marginTop: 18 }, tabletCartTotal: { borderTopWidth: 1, borderColor: "#e6ebf2", paddingTop: 14, marginTop: 14, flexDirection: "row", justifyContent: "space-between" }, content: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 }, resultCount: { color: "#667085", fontSize: 12, fontWeight: "700", marginTop: 10 }, searchEmpty: { minHeight: 130, alignItems: "center", justifyContent: "center", padding: 20, marginTop: 12, backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: "#e6ebf2" }, searchEmptyTitle: { color: "#182230", fontSize: 16, fontWeight: "800", textAlign: "center" }, searchEmptyText: { color: "#667085", fontSize: 13, textAlign: "center", marginTop: 6 }, noResults: { padding: 20, alignItems: "center" }, noResultsTitle: { color: "#182230", fontSize: 15, fontWeight: "800" }, cartDock: { minHeight: 62, marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 16, borderRadius: 14, backgroundColor: "#1769e0", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, cartDockTitle: { color: "#fff", fontSize: 14, fontWeight: "900" }, cartDockMeta: { color: "#e7f0ff", fontSize: 12, marginTop: 3 }, cartDockAction: { color: "#fff", fontSize: 28, fontWeight: "700" }, heading: { color: "#111827", fontSize: 20, fontWeight: "800", marginBottom: 6 }, sub: { color: "#8290a3", fontSize: 13, marginBottom: 10 }, searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-catalogueActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }, sectionLabel: { color: "#344054", fontSize: 14, fontWeight: "800" }, addProductButton: { backgroundColor: "#eaf2ff", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9 }, addProductButtonText: { color: "#1769e0", fontSize: 12, fontWeight: "900" },
+productForm: { backgroundColor: "#fff", borderRadius: 22, borderWidth: 1, borderColor: "#e4eaf2", padding: 16, marginTop: 14, marginBottom: 18, shadowColor: "#101828", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 5 }, elevation: 3 }, formHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: "#edf1f6" }, formHeaderCopy: { flex: 1, paddingRight: 12 }, formEyebrow: { color: "#1769e0", fontSize: 10, fontWeight: "900", letterSpacing: 1.4, marginBottom: 5 }, formTitle: { color: "#101828", fontSize: 23, fontWeight: "900" }, formIntro: { color: "#667085", fontSize: 13, lineHeight: 19, marginTop: 5 }, formClose: { width: 38, height: 38, borderRadius: 12, backgroundColor: "#f2f4f7", alignItems: "center", justifyContent: "center" }, formCloseText: { color: "#475467", fontSize: 26, lineHeight: 28 }, formSection: { paddingTop: 18, paddingBottom: 17, borderBottomWidth: 1, borderBottomColor: "#edf1f6" }, formSectionHead: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }, formSectionNumber: { width: 30, height: 30, borderRadius: 10, overflow: "hidden", textAlign: "center", textAlignVertical: "center", color: "#1769e0", backgroundColor: "#edf4ff", fontSize: 12, fontWeight: "900", paddingTop: 7 }, formSectionCopy: { flex: 1 }, formSectionTitle: { color: "#1d2939", fontSize: 16, fontWeight: "900" }, formHelper: { color: "#667085", fontSize: 12, lineHeight: 17, marginTop: 3 }, fieldLabel: { color: "#344054", fontSize: 13, fontWeight: "800", marginTop: 12, marginBottom: 5 }, fieldInput: { minHeight: 50, borderRadius: 12, borderWidth: 1, borderColor: "#dce3ec", backgroundColor: "#fbfcfe", paddingHorizontal: 13, paddingVertical: 12, color: "#101828", fontSize: 15 }, descriptionInput: { minHeight: 86 }, formFieldRow: { flexDirection: "row", gap: 10, marginTop: 10 }, formFieldHalf: { flex: 1, minWidth: 0 }, photoDropArea: { borderWidth: 1, borderColor: "#dce3ec", borderStyle: "dashed", borderRadius: 16, padding: 12, backgroundColor: "#fbfcff" }, photoEmpty: { minHeight: 112, alignItems: "center", justifyContent: "center" }, photoEmptyIcon: { color: "#1769e0", fontSize: 30, marginBottom: 4 }, photoEmptyTitle: { color: "#344054", fontSize: 14, fontWeight: "800" }, photoPrimaryAction: { flex: 1, minHeight: 48, borderRadius: 11, backgroundColor: "#1769e0", alignItems: "center", justifyContent: "center", paddingHorizontal: 8 }, photoPrimaryText: { color: "#fff", fontSize: 13, fontWeight: "800", textAlign: "center" }, photoSecondaryAction: { flex: 1, minHeight: 48, borderRadius: 11, borderWidth: 1, borderColor: "#cbd5e1", backgroundColor: "#fff", alignItems: "center", justifyContent: "center", paddingHorizontal: 8 }, photoSecondaryText: { color: "#344054", fontSize: 13, fontWeight: "800", textAlign: "center" }, photoCount: { color: "#667085", fontSize: 12, fontWeight: "700", marginTop: 8, textAlign: "right" }, marketplaceToggleRow: { flexDirection: "row", alignItems: "center", gap: 12 }, toggleTrack: { width: 48, height: 28, borderRadius: 14, padding: 3, backgroundColor: "#d0d5dd", justifyContent: "center" }, toggleTrackActive: { backgroundColor: "#1769e0" }, toggleThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: "#fff" }, toggleThumbActive: { alignSelf: "flex-end" }, categorySuggestion: { marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: "#edf4ff" }, categorySuggestionLabel: { color: "#475467", fontSize: 11, fontWeight: "700" }, categorySuggestionValue: { color: "#175cd3", fontSize: 14, fontWeight: "800", marginTop: 3 }, marketplaceExpanded: { marginTop: 14, padding: 13, borderRadius: 14, borderWidth: 1, borderColor: "#d7e5fb", backgroundColor: "#f7faff", gap: 8 }, marketplaceExpandedTitle: { color: "#1d2939", fontSize: 14, fontWeight: "900" }, marketplaceStatus: { color: "#475467", fontSize: 13, lineHeight: 19, marginTop: 5 }, retryCategoryButton: { alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 9, borderRadius: 9, backgroundColor: "#eaf2ff", marginTop: 8 }, retryCategoryText: { color: "#175cd3", fontSize: 13, fontWeight: "800" }, formSaveButton: { minHeight: 54, borderRadius: 14, backgroundColor: "#1769e0", alignItems: "center", justifyContent: "center", marginTop: 18 }, formSaveText: { color: "#fff", fontSize: 16, fontWeight: "900" }, formFooterNote: { color: "#98a2b3", fontSize: 11, textAlign: "center", marginTop: 9 }, formDivider: { height: 1, backgroundColor: "#eef1f5", marginTop: 16, marginBottom: 8 }, catalogueActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }, sectionLabel: { color: "#344054", fontSize: 14, fontWeight: "800" }, addProductButton: { backgroundColor: "#eaf2ff", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9 }, addProductButtonText: { color: "#1769e0", fontSize: 12, fontWeight: "900" },
 searchInput: { flex: 1, marginBottom: 0 },
 scanButton: { width: 50, height: 48, borderRadius: 12, backgroundColor: "#1769e0", alignItems: "center", justifyContent: "center", marginTop: 10 },
 scanButtonText: { fontSize: 25, color: "#fff", fontWeight: "800" },
@@ -623,10 +776,10 @@ categoryText: { color: "#526174", fontSize: 12, fontWeight: "700" },
 categoryTextActive: { color: "#fff" },
 productGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10, marginTop: 4 },
 product: { minHeight: 190, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e6ebf2", borderRadius: 16, padding: 10, marginBottom: 2 },
-productPhotoPreview: { width: "100%", height: 150, borderRadius: 12, marginTop: 10 },
+productPhotoGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }, productPhotoTile: { width: "31%", position: "relative" }, productPhotoPreview: { width: "100%", height: 92, borderRadius: 10 }, removeProductPhoto: { position: "absolute", top: 3, right: 3, width: 26, height: 26, borderRadius: 13, backgroundColor: "#111827", alignItems: "center", justifyContent: "center" }, removeProductPhotoText: { color: "#fff", fontSize: 20, lineHeight: 22 },
 productImage: { width: "100%", height: 92, borderRadius: 11, backgroundColor: "#f2f4f7", marginBottom: 9 },
 productImageFallback: { width: "100%", height: 92, borderRadius: 11, backgroundColor: "#edf4ff", alignItems: "center", justifyContent: "center", marginBottom: 9 },
 productImageFallbackText: { fontSize: 30, fontWeight: "900", color: "#1769e0" },
 productFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 9 },
 addIcon: { width: 28, height: 28, borderRadius: 9, backgroundColor: "#1769e0", alignItems: "center", justifyContent: "center" },
-addIconText: { color: "#fff", fontSize: 20, lineHeight: 22, fontWeight: "700" }, flex: { flex: 1 }, name: { color: "#111827", fontSize: 14, fontWeight: "600" }, meta: { color: "#8290a3", fontSize: 12, marginTop: 4 }, price: { color: "#1769e0", fontSize: 13, fontWeight: "800" }, panel: { backgroundColor: "#fff", borderRadius: 14, borderWidth: 1, borderColor: "#dce3ec", padding: 14, marginTop: 16 }, line: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7, borderBottomWidth: 1, borderColor: "#eef1f5" }, quantity: { flexDirection: "row", alignItems: "center", gap: 8 }, qtyButton: { width: 32, height: 32, borderRadius: 8, backgroundColor: "#edf3fb", alignItems: "center", justifyContent: "center" }, qtyText: { color: "#1769e0", fontSize: 20, fontWeight: "700" }, qtyValue: { minWidth: 18, textAlign: "center", color: "#111827", fontWeight: "700" }, input: { backgroundColor: "#f7f9fc", borderRadius: 9, padding: 12, color: "#111827", marginTop: 10, fontSize: 15 }, error: { color: "#b42318", fontSize: 12, marginTop: 5 }, total: { color: "#111827", fontSize: 20, fontWeight: "900", marginTop: 14 }, methods: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginVertical: 8 }, chip: { borderWidth: 1, borderColor: "#dce3ec", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 }, chipActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" }, chipText: { color: "#526174", fontSize: 12, textTransform: "capitalize" }, chipTextActive: { color: "#fff" }, submit: { backgroundColor: "#1769e0", minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 10, marginTop: 14 }, submitText: { color: "#fff", fontSize: 15, fontWeight: "800" }, retry: { backgroundColor: "#fff7e8", borderRadius: 9, padding: 12, marginTop: 12, alignItems: "center" }, retryText: { color: "#9a5b00", fontWeight: "700" }, addPayment: { backgroundColor: "#edf3fb", borderRadius: 8, padding: 10, alignItems: "center", marginTop: 8 }, addPaymentText: { color: "#1769e0", fontWeight: "700" }, removeText: { color: "#b42318", fontSize: 12, fontWeight: "700" }, disabled: { opacity: 0.45 }, notice: { color: "#526174", fontSize: 13, marginTop: 10 }, failedSale: { borderTopWidth: 1, borderColor: "#eef1f5", paddingTop: 10, marginTop: 10, gap: 4 } });
+addIconText: { color: "#fff", fontSize: 20, lineHeight: 22, fontWeight: "700" }, flex: { flex: 1 }, name: { color: "#111827", fontSize: 14, fontWeight: "600" }, meta: { color: "#8290a3", fontSize: 12, marginTop: 4 }, price: { color: "#1769e0", fontSize: 13, fontWeight: "800" }, panel: { backgroundColor: "#fff", borderRadius: 14, borderWidth: 1, borderColor: "#dce3ec", padding: 14, marginTop: 16 }, line: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7, borderBottomWidth: 1, borderColor: "#eef1f5" }, quantity: { flexDirection: "row", alignItems: "center", gap: 8 }, qtyButton: { width: 32, height: 32, borderRadius: 8, backgroundColor: "#edf3fb", alignItems: "center", justifyContent: "center" }, qtyText: { color: "#1769e0", fontSize: 20, fontWeight: "700" }, qtyValue: { minWidth: 18, textAlign: "center", color: "#111827", fontWeight: "700" }, input: { backgroundColor: "#f8faff", borderRadius: 12, borderWidth: 1, borderColor: "#e6ebf2", paddingHorizontal: 14, paddingVertical: 13, minHeight: 50, color: "#111827", marginTop: 10, fontSize: 15 }, error: { color: "#b42318", fontSize: 12, marginTop: 5 }, total: { color: "#111827", fontSize: 20, fontWeight: "900", marginTop: 14 }, methods: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginVertical: 8 }, chip: { borderWidth: 1, borderColor: "#dce3ec", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 }, chipActive: { backgroundColor: "#1769e0", borderColor: "#1769e0" }, chipText: { color: "#526174", fontSize: 12, textTransform: "capitalize" }, chipTextActive: { color: "#fff" }, submit: { backgroundColor: "#1769e0", minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 10, marginTop: 14 }, submitText: { color: "#fff", fontSize: 15, fontWeight: "800" }, retry: { backgroundColor: "#fff7e8", borderRadius: 9, padding: 12, marginTop: 12, alignItems: "center" }, retryText: { color: "#9a5b00", fontWeight: "700" }, addPayment: { backgroundColor: "#edf3fb", borderRadius: 8, padding: 10, alignItems: "center", marginTop: 8 }, addPaymentText: { color: "#1769e0", fontWeight: "700" }, removeText: { color: "#b42318", fontSize: 12, fontWeight: "700" }, disabled: { opacity: 0.45 }, notice: { color: "#526174", fontSize: 13, marginTop: 10 }, failedSale: { borderTopWidth: 1, borderColor: "#eef1f5", paddingTop: 10, marginTop: 10, gap: 4 } });

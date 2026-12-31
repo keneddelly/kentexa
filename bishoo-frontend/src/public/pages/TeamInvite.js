@@ -30,8 +30,15 @@ export default function TeamInvite({ token, isLoggedIn, onNavigate }) {
     return () => { alive = false; };
   }, [token]);
 
+  // Authentication navigation replaces the public URL, so persist the exact invitation
+  // destination before leaving this page. It is consumed only after the user returns here.
+  const continueToAuth = (destination) => {
+    try { localStorage.setItem('kentexa_after_login', `TeamInvite-${token}`); } catch { /* storage may be unavailable */ }
+    onNavigate(destination);
+  };
+
   const answer = async (accept) => {
-    if (!isLoggedIn) { onNavigate('PublicLogin'); return; } // the URL keeps the token; login brings them back here
+    if (!isLoggedIn) { continueToAuth('PublicLogin'); return; }
     setBusy(true); setError('');
     try {
       const r = await api.post(`/team-invitations/${encodeURIComponent(token)}/${accept ? 'accept' : 'decline'}`);
@@ -96,8 +103,8 @@ export default function TeamInvite({ token, isLoggedIn, onNavigate }) {
       <>
         <p style={{ margin: 0, fontSize: 14, color: MUTED }}>Ingia kwa namba {view.phoneMasked}. Kama huna akaunti ya KenteXa, jisajili kwa namba hiyo kwanza; utarudi hapa.</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" style={pill(true)} onClick={() => onNavigate('PublicLogin')}>Ingia</button>
-          <button type="button" style={pill(false)} onClick={() => onNavigate('Register')}>Jisajili</button>
+          <button type="button" style={pill(true)} onClick={() => continueToAuth('PublicLogin')}>Ingia</button>
+          <button type="button" style={pill(false)} onClick={() => continueToAuth('Register')}>Jisajili</button>
         </div>
       </>
     )}
