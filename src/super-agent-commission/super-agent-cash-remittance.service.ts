@@ -168,7 +168,7 @@ export class SuperAgentCashRemittanceService {
         r."createdAt", COUNT(a.id)::int AS "collectionCount",
         COALESCE(json_agg(json_build_object(
           'cashCollectionId', a."cashCollectionId",
-          'allocatedAmount', a."allocatedAmount'
+          'allocatedAmount', a."allocatedAmount"
         )) FILTER (WHERE a.id IS NOT NULL), '[]'::json) AS allocations
       FROM public.super_agent_cash_remittance r
       LEFT JOIN public.super_agent_cash_remittance_allocation a
