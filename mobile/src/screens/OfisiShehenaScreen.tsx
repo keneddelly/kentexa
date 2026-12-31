@@ -128,7 +128,7 @@ export default function OfisiShehenaScreen(_: P) {
         <Text style={type.meta}>Pokea shehena zinazoingia na fuatilia ulizotuma.</Text>
       </View>
       {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-      {!!notice && <Text accessibilityRole="status" style={s.notice}>{notice}</Text>}
+      {!!notice && <Text accessibilityLiveRegion="polite" style={s.notice}>{notice}</Text>}
 
       <Text style={type.name}>Shehena zinazoingia ({incoming.length})</Text>
       {incoming.length === 0 && !loading && <Text style={type.meta}>Hakuna shehena inayosubiri kupokelewa.</Text>}
