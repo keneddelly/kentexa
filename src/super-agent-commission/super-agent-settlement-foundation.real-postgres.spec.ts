@@ -698,6 +698,38 @@ suite('Stage 3S-C7 — Payment Validation and Cash-Desk Settlement Foundation, r
     });
   });
 
+  describe('Read-only cash reconciliation', () => {
+    it('reports collected, remitted, held cash and immutable remittance history from ledger allocations', async () => {
+      const hub = await mkSuperAgent();
+      const remitted = await mkCashCollection({ superAgentId: hub.id, amount: 1200 });
+      const held = await mkCashCollection({ superAgentId: hub.id, amount: 800 });
+      await remittanceService.recordRemittance({
+        superAgentId: hub.id, currency: 'TZS', cashCollectionIds: [remitted.id],
+        actorUserId: 1, idempotencyKey: `reconcile-${++idemSeq}`, evidenceRef: 'BANK-REF-001',
+      });
+
+      const result = await remittanceService.getReconciliation(hub.id);
+      expect(result.office.id).toBe(hub.id);
+      expect(result.balances).toEqual([expect.objectContaining({
+        currency: 'TZS', collectionCount: 2, totalCollected: 2000,
+        totalRemitted: 1200, cashHeld: 800, outstandingLiability: 800,
+      })]);
+      expect(result.remittanceHistory).toHaveLength(1);
+      expect(result.remittanceHistory[0]).toEqual(expect.objectContaining({
+        currency: 'TZS', amount: 1200, evidenceRef: 'BANK-REF-001',
+        collectionCount: 1,
+      }));
+      expect(result.remittanceHistory[0].allocations).toEqual([
+        expect.objectContaining({ cashCollectionId: remitted.id, allocatedAmount: '1200.00' }),
+      ]);
+      await expect(remittanceService.getReconciliation(999999)).rejects.toBeInstanceOf(NotFoundException);
+      // Reading the reconciliation must not mutate either immutable ledger.
+      expect(await cashRepo.count()).toBe(2);
+      expect(await remittanceRepo.count()).toBe(1);
+      expect(held.id).toBeDefined();
+    });
+  });
+
   // ── Non-interference with pre-existing financial state ──────────────────
   describe('Non-interference: legacy Super Agent earning fields and COD accounting', () => {
     it('never mutates SuperAgent.totalEarnings/pendingEarnings/withdrawableEarnings/commissionRate, nor codCashHeld/outstandingBalance', async () => {
