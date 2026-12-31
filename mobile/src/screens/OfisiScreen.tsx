@@ -80,6 +80,9 @@ const STATUS_SW: Record<string, string> = {
   in_transit: 'Njiani',
   arrived_at_hub: 'Imefika ofisini',
   delivered: 'Imewasilishwa',
+  awaiting_hub: 'Inasubiri kukabidhiwa na wakala',
+  collected_by_agent: 'Wakala yuko njiani',
+  marketplace_order: 'Oda ya KenteXa',
 };
 
 /**
@@ -265,10 +268,19 @@ export default function OfisiScreen({ navigation }: P) {
               <Text style={type.name}>{p.customerNumber || p.trackingNumber}</Text>
               <Text style={type.small}>{STATUS_SW[p.status] || 'Inaendelea'}</Text>
             </Pressable>
+            {p.nextAction === 'agent_on_the_way' && (
+              <Text style={[type.small, { color: colors.muted, maxWidth: 120, textAlign: 'right' }]}>
+                Wakala: {p.pickupTask?.agentName || 'Njiani'}
+              </Text>
+            )}
             {act && (
               <Pressable onPress={() => runAction(p, act)} disabled={!!busy} accessibilityRole="button"
                 style={({ pressed }) => [s.actionBtn, pressed && { opacity: 0.8 }, !!busy && { opacity: 0.5 }]}>
-                <Text style={s.actionText}>{working ? '…' : act === 'receive' ? 'Pokea' : 'Imefika'}</Text>
+                <Text style={s.actionText}>{working ? '…'
+                  : act === 'receive' ? 'Pokea'
+                  : act === 'agent-handover' ? 'Pokea kwa wakala'
+                  : act === 'marketplace' ? 'Pokea oda'
+                  : 'Imefika'}</Text>
               </Pressable>
             )}
           </View>
