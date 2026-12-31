@@ -70,9 +70,9 @@ describe('SuperAgentsService legacy authority closure', () => {
     it('a staff account active as BUYER cannot act on another hub\'s parcel via admin override', async () => {
       const { service, superAgentRepo, parcelRepo } = buildService();
       parcelRepo.findOne.mockResolvedValue(buildParcel());
-      superAgentRepo.findOne.mockResolvedValue({ id: 999 }); // different hub
+      superAgentRepo.findOne.mockResolvedValue({ id: 999, status: 'active' }); // different hub
       await expect(
-        service.resendSenderSms({ id: 999 } as any, 'TRK-1', { roleType: 'buyer' } as any),
+        service.resendSenderSms({ id: 999 } as any, 'TRK-1', { userId: 999, roleType: 'buyer' } as any),
       ).rejects.toThrow(ForbiddenException);
     });
 
@@ -81,16 +81,16 @@ describe('SuperAgentsService legacy authority closure', () => {
       parcelRepo.findOne.mockResolvedValue(buildParcel());
       superAgentRepo.findOne.mockResolvedValue({ id: 999 }); // different hub
       await expect(
-        service.resendSenderSms({ id: 999 } as any, 'TRK-1', { roleType: 'admin' } as any),
+        service.resendSenderSms({ id: 999 } as any, 'TRK-1', { userId: 999, roleType: 'admin' } as any),
       ).resolves.toBeDefined();
     });
 
     it('the actual owning hub agent can always act on their own hub\'s parcel', async () => {
       const { service, superAgentRepo, parcelRepo } = buildService();
       parcelRepo.findOne.mockResolvedValue(buildParcel());
-      superAgentRepo.findOne.mockResolvedValue({ id: 200 }); // same hub
+      superAgentRepo.findOne.mockResolvedValue({ id: 200, status: 'active' }); // exact active hub
       await expect(
-        service.resendSenderSms({ id: 999 } as any, 'TRK-1', { roleType: 'super_agent' } as any),
+        service.resendSenderSms({ id: 999 } as any, 'TRK-1', { userId: 999, profileId: 200, roleType: 'super_agent' } as any),
       ).resolves.toBeDefined();
     });
   });
