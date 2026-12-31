@@ -471,8 +471,8 @@ export class SuperAgentsController {
   @Get('bulk-shipments/candidates')
   getBulkShipmentCandidates(
     @Request() req,
-    @Query('destinationCity') destinationCity?: string,
     @CurrentRoleContext() roleContext: RoleContext,
+    @Query('destinationCity') destinationCity?: string,
   ) {
     return this.service.getBulkShipmentCandidates(req.user, destinationCity, roleContext);
   }
