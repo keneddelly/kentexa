@@ -122,15 +122,16 @@ export default function OfisiShehenaScreen(_: P) {
 
   return (
     <ScrollView contentContainerStyle={s.body}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor="#15803d" />}>
-      <View style={s.head}>
-        <Text style={type.title}>Shehena</Text>
-        <Text style={type.meta}>Pokea shehena zinazoingia na fuatilia ulizotuma.</Text>
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor="#1554C0" />}>
+      <View style={s.hero}>
+        <Text style={s.eyebrow}>KENTEXA LOGISTICS</Text>
+        <Text style={s.heroTitle}>Usimamizi wa shehena</Text>
+        <Text style={s.heroLine}>Pokea mizigo inayoingia na fuatilia makabidhiano uliyotuma.</Text>
       </View>
       {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
       {!!notice && <Text accessibilityLiveRegion="polite" style={s.notice}>{notice}</Text>}
 
-      <Text style={type.name}>Shehena zinazoingia ({incoming.length})</Text>
+      <Text style={s.sectionTitle}>Zinazoingia <Text style={s.count}>({incoming.length})</Text></Text>
       {incoming.length === 0 && !loading && <Text style={type.meta}>Hakuna shehena inayosubiri kupokelewa.</Text>}
       {incoming.map((row) => (
         <View key={row.id} style={s.card}>
@@ -154,7 +155,7 @@ export default function OfisiShehenaScreen(_: P) {
         </View>
       ))}
 
-      <Text style={[type.name, s.section]}>Shehena nilizotuma ({sent.length})</Text>
+      <Text style={[s.sectionTitle, s.section]}>Nilizotuma <Text style={s.count}>({sent.length})</Text></Text>
       {sent.length === 0 && !loading && <Text style={type.meta}>Bado hujatuma shehena.</Text>}
       {sent.map((row) => (
         <View key={row.id} style={s.card}>
@@ -181,17 +182,20 @@ export default function OfisiShehenaScreen(_: P) {
 }
 
 const s = StyleSheet.create({
-  body: { padding: 16, gap: 12, backgroundColor: '#fff' },
-  head: { gap: 3, marginBottom: 4 },
-  card: { borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, gap: 8 },
-  code: { fontSize: 17, fontWeight: '800', color: colors.ink },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16, color: colors.ink },
-  reason: { minHeight: 68, textAlignVertical: 'top' },
-  secondary: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 12, alignItems: 'center' },
-  secondaryText: { color: colors.ink, fontWeight: '700' },
-  handover: { fontSize: 28, fontWeight: '900', letterSpacing: 6, color: '#15803d' },
-  error: { color: colors.danger, fontSize: 14 },
-  notice: { color: '#15803d', fontSize: 14 },
-  warning: { color: '#b45309', fontSize: 13 },
-  section: { marginTop: 12 },
+  body:{padding:16,paddingBottom:30,gap:13,backgroundColor:'#F4F7FC'},
+  head:{gap:4,marginBottom:4},
+  hero:{backgroundColor:'#092B68',borderRadius:21,padding:20,gap:6,minHeight:130,justifyContent:'center'},
+  eyebrow:{fontSize:10,fontWeight:'800',letterSpacing:1.2,color:'#9CC5FF'},
+  heroTitle:{fontSize:23,fontWeight:'900',color:'#fff'},heroLine:{fontSize:13,lineHeight:19,color:'#D8E6FF'},
+  section:{marginTop:12},sectionTitle:{fontSize:17,fontWeight:'900',color:'#142744'},count:{fontSize:14,color:'#718096'},
+  card:{borderWidth:1,borderColor:'#E5EBF4',borderRadius:17,padding:15,gap:10,backgroundColor:'#fff'},
+  code:{fontSize:17,fontWeight:'900',color:'#142744'},
+  input:{borderWidth:1,borderColor:'#DCE4EF',borderRadius:12,paddingHorizontal:13,paddingVertical:12,fontSize:15,color:'#142744',backgroundColor:'#FBFCFE'},
+  reason:{minHeight:68,textAlignVertical:'top'},
+  secondary:{borderWidth:1,borderColor:'#DCE4EF',borderRadius:11,padding:12,alignItems:'center',backgroundColor:'#F6F8FC'},
+  secondaryText:{color:'#23446F',fontWeight:'800'},
+  handover:{fontSize:29,fontWeight:'900',letterSpacing:6,color:'#167447',backgroundColor:'#EAF8F0',padding:12,borderRadius:12,textAlign:'center'},
+  error:{color:'#B91C1C',fontSize:14,backgroundColor:'#FFF1F1',padding:11,borderRadius:11},
+  notice:{color:'#167447',fontSize:14,backgroundColor:'#EAF8F0',padding:11,borderRadius:11},
+  warning:{color:'#A45A0A',fontSize:13,lineHeight:19,backgroundColor:'#FFF7E8',padding:10,borderRadius:10},
 });
