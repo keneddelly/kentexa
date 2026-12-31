@@ -43,6 +43,11 @@ export class SuperAgentSettlementController {
     return this.settlements.getSettlementDetail(id);
   }
 
+  @Get('super-agents/:superAgentId/cash-reconciliation')
+  getCashReconciliation(@Param('superAgentId', ParseIntPipe) superAgentId: number) {
+    return this.remittances.getReconciliation(superAgentId);
+  }
+
   @Post('super-agents/:superAgentId/remittances')
   recordRemittance(
     @Param('superAgentId', ParseIntPipe) superAgentId: number,
