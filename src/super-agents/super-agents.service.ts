@@ -2651,61 +2651,86 @@ export class SuperAgentsService {
       adminUserId: number;
     },
   ) {
-    const agent = await this.superAgentRepo.findOne({
-      where: { id: superAgentId },
-      relations: { user: true },
-    });
-    if (!agent) throw new NotFoundException('Super Agent not found');
-    const held = Number(agent.codCashHeld);
-    if (params.amount <= 0)
-      throw new BadRequestException('Amount must be greater than zero');
-    if (params.amount > held)
-      throw new BadRequestException(
-        `Payment (TZS ${params.amount}) exceeds COD cash held (TZS ${held})`,
+    const amount = Number(params.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) {
+      throw new BadRequestException('Amount must be a positive value with at most two decimal places');
+    }
+    const paymentMethod = String(params.paymentMethod || '').trim();
+    if (!paymentMethod) throw new BadRequestException('Payment method is required');
+    const reference = String(params.reference || '').trim() || null;
+
+    // Lock the office row before reading its liability. Every concurrent
+    // remittance for this office serializes here, and payment + balance
+    // reduction commit or roll back together.
+    const result = await this.dataSource.transaction(async (manager) => {
+      const rows = await manager.query(
+        'SELECT id, "codCashHeld" FROM public.super_agent WHERE id = $1 FOR UPDATE',
+        [superAgentId],
+      );
+      if (!rows[0]) throw new NotFoundException('Super Agent not found');
+
+      const agent = await manager.getRepository(SuperAgent).findOne({
+        where: { id: superAgentId },
+        relations: { user: true },
+      });
+      if (!agent) throw new NotFoundException('Super Agent not found');
+      const held = Number(rows[0].codCashHeld || 0);
+      if (amount > held) {
+        throw new ConflictException(
+          `Payment (TZS ${amount}) exceeds COD cash held (TZS ${held}); refresh the balance before retrying`,
+        );
+      }
+
+      const payment = await manager.getRepository(Payment).save(
+        manager.getRepository(Payment).create({
+          order: null,
+          user: agent.user || null,
+          phone: agent.phone || agent.user?.phone || '',
+          amount,
+          provider: paymentMethod,
+          status: PaymentStatus.SUCCESS,
+          metadata: JSON.stringify({
+            type: 'super_agent_cod_remittance',
+            superAgentId: agent.id,
+            reference,
+            recordedByAdminId: params.adminUserId,
+          }),
+        } as any),
       );
 
-    const payment = await this.paymentRepo.save(
-      this.paymentRepo.create({
-        order: null,
-        user: agent.user || null,
-        phone: agent.phone || agent.user?.phone || '',
-        amount: params.amount,
-        provider: params.paymentMethod || 'admin_manual',
-        status: PaymentStatus.SUCCESS,
-        metadata: JSON.stringify({
-          type: 'super_agent_cod_remittance',
-          superAgentId: agent.id,
-          reference: params.reference || null,
-          recordedByAdminId: params.adminUserId,
-        }),
-      } as any),
-    );
+      const newHeld = Math.round((held - amount) * 100) / 100;
+      await manager.query(
+        'UPDATE public.super_agent SET "codCashHeld" = $1 WHERE id = $2',
+        [newHeld, superAgentId],
+      );
+      return { agent, held, newHeld, paymentId: (payment as any).id };
+    });
 
-    const newHeld = parseFloat((held - params.amount).toFixed(2));
-    await this.superAgentRepo.update(superAgentId, { codCashHeld: newHeld });
-
+    // Audit only after the financial transaction commits. Audit failure
+    // must not roll back or misrepresent a completed cash remittance.
     await this.auditLog
       .record({
         actorId: params.adminUserId,
         actorRole: 'admin',
         action: 'super_agent.cod_cash_remitted',
         entityType: 'super_agent',
-        entityId: agent.id,
+        entityId: result.agent.id,
         newValue: {
-          amount: params.amount,
-          paymentMethod: params.paymentMethod,
-          reference: params.reference || null,
-          codCashHeldBefore: held,
-          codCashHeldAfter: newHeld,
-          paymentId: (payment as any).id,
+          amount,
+          paymentMethod,
+          reference,
+          codCashHeldBefore: result.held,
+          codCashHeldAfter: result.newHeld,
+          paymentId: result.paymentId,
         },
       })
       .catch(() => {});
 
     return {
       superAgentId,
-      amountRemitted: params.amount,
-      codCashHeld: newHeld,
+      amountRemitted: amount,
+      codCashHeld: result.newHeld,
+      paymentId: result.paymentId,
     };
   }
 
