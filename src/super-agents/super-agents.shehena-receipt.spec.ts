@@ -37,6 +37,39 @@ describe('Super Agent Shehena receiving', () => {
     expect(service.shehenaCodes.markArrived).not.toHaveBeenCalled();
   });
 
+  it('allows the owning office to recover a missing code for a dispatched batch', async () => {
+    const service: any = Object.create(SuperAgentsService.prototype);
+    service.activeOfficeFor = jest.fn().mockResolvedValue({ id: 22, city: 'Mwanza' });
+    service.bulkRepo = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 91,
+        status: 'dispatched',
+        superAgent: { id: 22 },
+      }),
+    };
+    service.shehenaCodes = { issue: jest.fn().mockResolvedValue('654321') };
+
+    await expect(service.recoverShehenaCode(user, 91, roleContext))
+      .resolves.toEqual({ id: 91, handoverCode: '654321' });
+    expect(service.shehenaCodes.issue).toHaveBeenCalledWith(91);
+  });
+
+  it('does not let another office recover the handover code', async () => {
+    const service: any = Object.create(SuperAgentsService.prototype);
+    service.activeOfficeFor = jest.fn().mockResolvedValue({ id: 23, city: 'Arusha' });
+    service.bulkRepo = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 91,
+        status: 'dispatched',
+        superAgent: { id: 22 },
+      }),
+    };
+    service.shehenaCodes = { issue: jest.fn() };
+
+    await expect(service.recoverShehenaCode(user, 91, roleContext)).rejects.toThrow();
+    expect(service.shehenaCodes.issue).not.toHaveBeenCalled();
+  });
+
   it('marks the batch arrived only after every parcel is received', async () => {
     const service = build();
 
