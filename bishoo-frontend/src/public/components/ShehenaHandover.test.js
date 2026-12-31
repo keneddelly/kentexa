@@ -53,12 +53,13 @@ test('sending office can recover a handover code missing after dispatch', async 
   api.get.mockResolvedValue({ data: [
     { id: 12, destinationCity: 'Mwanza', totalParcels: 2, handoverCode: null, status: 'dispatched' },
   ] });
-  api.post.mockResolvedValue({ data: { id: 12, handoverCode: '654321' } });
+  api.post.mockResolvedValue({ data: { id: 12, handoverCode: '654321', receiverNotified: false } });
   await act(async () => { render(<ShehenaSent />); });
   expect(screen.getByTestId('shehena-sent-12')).toHaveTextContent('Namba ya shehena haikupatikana');
   await act(async () => { fireEvent.click(screen.getByText('Rejesha namba ya shehena')); });
   expect(api.post).toHaveBeenCalledWith('/super-agents/shehena/12/recover-code');
   expect(screen.getByTestId('shehena-sent-12')).toHaveTextContent('654321');
+  expect(screen.getByTestId('shehena-sent-12')).toHaveTextContent('SMS haijathibitishwa kufika');
 });
 
 test('transporter confirms with the code', async () => {
