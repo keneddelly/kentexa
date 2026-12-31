@@ -457,8 +457,9 @@ export class SuperAgentsController {
   getBulkShipmentCandidates(
     @Request() req,
     @Query('destinationCity') destinationCity?: string,
+    @CurrentRoleContext() roleContext: RoleContext,
   ) {
-    return this.service.getBulkShipmentCandidates(req.user, destinationCity);
+    return this.service.getBulkShipmentCandidates(req.user, destinationCity, roleContext);
   }
 
   // This agent's own OPEN shipments — so the UI can offer "add to the
@@ -466,8 +467,8 @@ export class SuperAgentsController {
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
   @RequireActiveRole(AccountRoleType.SUPER_AGENT, AccountRoleType.ADMIN)
   @Get('bulk-shipments/open')
-  getMyOpenBulkShipments(@Request() req) {
-    return this.service.getMyOpenBulkShipments(req.user);
+  getMyOpenBulkShipments(@Request() req, @CurrentRoleContext() roleContext: RoleContext) {
+    return this.service.getMyOpenBulkShipments(req.user, roleContext);
   }
 
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
