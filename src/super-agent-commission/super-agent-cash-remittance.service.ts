@@ -49,9 +49,6 @@ export class SuperAgentCashRemittanceService {
     if (!params.cashCollectionIds.length) {
       throw new BadRequestException('At least one cashCollectionId is required');
     }
-    const existing = await this.remittanceRepo.findOne({ where: { idempotencyKey: params.idempotencyKey } });
-    if (existing) return existing; // idempotent retry, no re-validation needed
-
     const uniqueIds = [...new Set(params.cashCollectionIds)];
     if (uniqueIds.length !== params.cashCollectionIds.length) {
       throw new BadRequestException('Duplicate cashCollectionId in the same remittance request');
@@ -68,7 +65,24 @@ export class SuperAgentCashRemittanceService {
       // Re-check idempotency inside the lock -- a concurrent identical retry
       // must still resolve to the same row, not attempt a second insert.
       const existingInTx = await manager.getRepository(SuperAgentCashRemittance).findOne({ where: { idempotencyKey: params.idempotencyKey } });
-      if (existingInTx) return existingInTx;
+      if (existingInTx) {
+        const priorAllocations = await manager.query(
+          `SELECT "cashCollectionId" FROM public.super_agent_cash_remittance_allocation
+            WHERE "remittanceId" = $1 ORDER BY "cashCollectionId"`,
+          [existingInTx.id],
+        );
+        const requestedIds = [...uniqueIds].sort((a, b) => a - b);
+        const priorIds = priorAllocations.map((row: any) => Number(row.cashCollectionId));
+        if (existingInTx.superAgentId !== params.superAgentId ||
+            existingInTx.currency !== params.currency ||
+            existingInTx.actorUserId !== params.actorUserId ||
+            (existingInTx.evidenceRef ?? null) !== (params.evidenceRef ?? null) ||
+            priorIds.length !== requestedIds.length ||
+            priorIds.some((id: number, index: number) => id !== requestedIds[index])) {
+          throw new ConflictException('idempotencyKey was already used for a different remittance request');
+        }
+        return existingInTx;
+      }
 
       const collections = await manager.query(
         `SELECT id, "superAgentId", currency, "collectedAmount" FROM public.super_agent_cash_collection WHERE id = ANY($1::int[])`,
