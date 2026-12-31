@@ -90,7 +90,7 @@ export default function OfisiCodPickupScreen(_: P) {
       <Text style={type.meta}>Thibitisha mpokeaji, fedha taslimu na kukabidhi kifurushi.</Text>
     </View>
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-    {!!notice && <Text accessibilityRole="status" style={s.notice}>{notice}</Text>}
+    {!!notice && <Text accessibilityLiveRegion="polite" style={s.notice}>{notice}</Text>}
     <View style={s.warningBox}>
       <Text style={s.warning}>Usikabidhi kifurushi kabla ya kupokea na kuhesabu fedha. Mfumo utakubali kiasi kinacholingana tu na salio la COD la oda.</Text>
     </View>
