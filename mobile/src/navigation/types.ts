@@ -13,6 +13,7 @@ export type RootStackParams = {
   OfisiShehena: undefined;
   OfisiTuma: undefined;
   OfisiCodPickup: undefined;
+  OfisiWalkIn: undefined;
 };
 
 export type TabParams = {
