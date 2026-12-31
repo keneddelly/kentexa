@@ -3640,6 +3640,24 @@ export class SuperAgentsService {
     return office;
   }
 
+  /** Recover a handover code after dispatch if code issuance previously failed. */
+  async recoverShehenaCode(user: User, bulkId: number, roleContext?: RoleContext) {
+    if (!this.shehenaCodes) throw new ConflictException('Huduma ya namba za shehena haijawezeshwa bado.');
+    const office = await this.activeOfficeFor(user, roleContext);
+    const shipment = await this.bulkRepo.findOne({
+      where: { id: bulkId },
+      relations: { superAgent: true },
+    });
+    if (!shipment) throw new NotFoundException('Shehena haipatikani.');
+    if (shipment.superAgent?.id !== office.id) throw new ForbiddenException('Shehena hii si ya ofisi yako.');
+    if (shipment.status !== BulkShipmentStatus.DISPATCHED) {
+      throw new ConflictException('Namba inaweza kurejeshwa kwa shehena iliyokwisha tumwa tu.');
+    }
+    const handoverCode = await this.shehenaCodes.issue(bulkId);
+    if (!handoverCode) throw new ConflictException('Namba ya shehena haijawezeshwa kwenye mfumo bado.');
+    return { id: bulkId, handoverCode };
+  }
+
   /** Sending office: its dispatched shehena with their codes (to write on the package). */
   async shehenaSent(user: User, roleContext?: RoleContext) {
     const office = await this.activeOfficeFor(user, roleContext);
