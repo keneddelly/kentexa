@@ -272,7 +272,8 @@ export default function OfisiScreen({ navigation }: P) {
         <Text style={s.sectionHint}>Chagua hatua</Text>
       </View>
       <View style={s.actionGrid}>
-        <ActionTile title="Pokea" subtitle="Ingiza mzigo" glyph="↓" tone="#16834A" onPress={() => setGroup('pokea')}/>
+        <ActionTile title="Pokea" subtitle="Mizigo inayosubiri" glyph="↓" tone="#16834A" onPress={() => setGroup('pokea')}/>
+        <ActionTile title="Walk-in" subtitle="Sajili mzigo wa kaunta" glyph="＋" tone="#0F766E" onPress={() => navigation.navigate('OfisiWalkIn')}/>
         <ActionTile title="Tuma" subtitle="Tuma mzigo" glyph="↑" tone="#1D4ED8" onPress={() => navigation.navigate('OfisiTuma')}/>
         <ActionTile title="Shehena" subtitle="Makundi ya mizigo" glyph="▱" tone="#7044C5" onPress={() => navigation.navigate('OfisiShehena')}/>
         <ActionTile title="Mapato" subtitle="COD na fedha" glyph="T" tone="#D97706" onPress={() => openWeb('/p/SuperAgentDashboard','Mapato')}/>
