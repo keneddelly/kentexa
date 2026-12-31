@@ -1898,16 +1898,16 @@ export class SuperAgentsService {
     const safeLimit = Math.min(100, Math.max(1, Math.floor(Number(limit) || 50)));
     const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
     const query = this.parcelRepo.createQueryBuilder('parcel')
-      .leftJoinAndSelect('parcel.order', 'order')
-      .leftJoinAndSelect('parcel.superAgent', 'originOffice')
-      .where('parcel."destinationSuperAgentId" = :hubId', { hubId: hub.id })
+      .leftJoinAndSelect('parcel.order', 'codOrder')
+      .leftJoin('parcel.destinationSuperAgent', 'destinationOffice')
+      .where('destinationOffice.id = :hubId', { hubId: hub.id })
       .andWhere('parcel.status IN (:...statuses)', {
         statuses: [ParcelStatus.ARRIVED_AT_HUB, ParcelStatus.AWAITING_BUYER],
       })
-      .andWhere('order.id IS NOT NULL')
-      .andWhere('order."paymentMethod" = :paymentMethod', { paymentMethod: OrderPaymentMethod.COD })
-      .andWhere('COALESCE(order."codBalanceCollected", FALSE) = FALSE')
-      .andWhere('COALESCE(order."codRemainingBalance", 0) > 0')
+      .andWhere('codOrder.id IS NOT NULL')
+      .andWhere('codOrder."paymentMethod" = :paymentMethod', { paymentMethod: OrderPaymentMethod.COD })
+      .andWhere('COALESCE(codOrder."codBalanceCollected", FALSE) = FALSE')
+      .andWhere('COALESCE(codOrder."codRemainingBalance", 0) > 0')
       .orderBy('parcel."createdAt"', 'ASC')
       .addOrderBy('parcel.id', 'ASC')
       .skip(safeOffset)
