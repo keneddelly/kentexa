@@ -97,8 +97,8 @@ export default function OfisiTumaScreen(_: P) {
     finally { setBusy(false); }
   };
 
-  return <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
-    <View style={s.head}><Text style={type.title}>TUMA</Text><Text style={type.meta}>Chagua vifurushi, ofisi ya kupokea na usafiri.</Text></View>
+  return <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.brand} />}>
+    <View style={s.hero}><Text style={s.eyebrow}>KENTEXA LOGISTICS</Text><Text style={s.heroTitle}>Tuma vifurushi</Text><Text style={s.heroLine}>Panga safari ya mzigo hadi ofisi inayopokea.</Text></View>
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {!!notice && <Text accessibilityLiveRegion="polite" style={s.notice}>{notice}</Text>}
     {!!addTarget ? <View style={s.card}>
@@ -119,23 +119,23 @@ export default function OfisiTumaScreen(_: P) {
       <Button title={busy ? 'Inatuma…' : 'Thibitisha na tuma'} onPress={() => dispatch(batch)} disabled={busy}/>
       <Pressable onPress={() => setBatch(null)} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : <>
-      <Text style={type.name}>Shehena zilizo wazi ({open.length})</Text>
+      <Text style={s.sectionTitle}>Shehena zilizo wazi <Text style={s.count}>({open.length})</Text></Text>
       {open.map(item => <View key={item.id} style={s.card}>
         <Text style={s.code}>{item.shipmentCode || 'Shehena #' + item.id}</Text>
         <Text style={type.meta}>{item.destinationCity} · Vifurushi: {item.totalParcels}</Text>
         <Button title="Ongeza vifurushi" dark={false} onPress={() => { setSelected([]); setAddTarget(item); }}/>
         <Button title="Weka usafiri na tuma" onPress={() => setBatch(item)}/>
       </View>)}
-      <Text style={[type.name, s.section]}>Unda shehena mpya</Text>
-      <Text style={type.small}>Mji wa mwisho</Text>
+      <Text style={[s.sectionTitle, s.section]}>Unda shehena mpya</Text>
+      <Text style={s.fieldLabel}>Mji wa mwisho</Text>
       <View style={s.chips}>{cities.map(city => <Pressable key={city} onPress={() => selectCity(city)} style={[s.chip, destination === city && s.chipOn]}><Text style={{color:destination===city?'#fff':colors.ink}}>{city}</Text></Pressable>)}</View>
       {!!destination && <>
-        <Text style={type.small}>Ofisi ya kupokea · {destination}</Text>
+        <Text style={s.fieldLabel}>Ofisi ya kupokea · {destination}</Text>
         {hubs.map(hub => <Pressable key={hub.id} onPress={() => setHubId(hub.id)} style={[s.hub,hubId===hub.id&&s.hubOn]}>
           <View style={{flex:1}}><Text style={type.name}>{hub.businessName}</Text>{!!hub.address&&<Text style={type.meta}>{hub.address}</Text>}</View>
           <Text>{hubId===hub.id?'●':'○'}</Text>
         </Pressable>)}
-        <Text style={type.small}>Chagua vifurushi ({selected.length})</Text>
+        <Text style={s.fieldLabel}>Chagua vifurushi ({selected.length})</Text>
         {parcels.filter(p=>p.destinationCity===destination).map(p=><Pressable key={p.trackingNumber} onPress={()=>toggle(p.trackingNumber)} style={s.parcel}>
           <Text style={s.mark}>{selected.includes(p.trackingNumber)?'☑':'□'}</Text>
           <View style={{flex:1}}><Text style={s.code}>{p.customerNumber||p.trackingNumber}</Text><Text style={type.meta}>{p.itemDescription||p.destinationCity}</Text></View>
@@ -147,11 +147,17 @@ export default function OfisiTumaScreen(_: P) {
 }
 
 const s=StyleSheet.create({
- body:{padding:16,gap:12,backgroundColor:'#fff'},head:{gap:3},card:{borderWidth:1,borderColor:colors.line,borderRadius:14,padding:14,gap:9},
- section:{marginTop:12},code:{fontSize:16,fontWeight:'800',color:colors.ink},input:{borderWidth:1,borderColor:colors.line,borderRadius:10,padding:12,fontSize:16,color:colors.ink},
- error:{color:colors.danger,fontSize:14},notice:{color:'#15803d',fontSize:14},chips:{flexDirection:'row',flexWrap:'wrap',gap:8},
- chip:{paddingHorizontal:13,paddingVertical:9,borderWidth:1,borderColor:colors.line,borderRadius:20},chipOn:{backgroundColor:colors.ink,borderColor:colors.ink},
- hub:{flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:12},hubOn:{borderColor:colors.ink,backgroundColor:colors.soft},
- parcel:{flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderBottomColor:colors.line,paddingVertical:10},mark:{fontSize:19,paddingHorizontal:8,color:colors.ink},
- cancel:{alignItems:'center',padding:8},
+ body:{padding:16,paddingBottom:30,gap:13,backgroundColor:'#F4F7FC'},
+ head:{gap:4},hero:{backgroundColor:'#092B68',borderRadius:21,padding:20,gap:6,minHeight:130,justifyContent:'center'},
+ eyebrow:{fontSize:10,fontWeight:'800',letterSpacing:1.2,color:'#9CC5FF'},heroTitle:{fontSize:24,fontWeight:'900',color:'#fff'},heroLine:{fontSize:13,color:'#D8E6FF',lineHeight:19},
+ section:{marginTop:10},sectionTitle:{fontSize:17,fontWeight:'900',color:'#142744'},count:{fontSize:14,color:'#718096'},
+ fieldLabel:{fontSize:13,fontWeight:'800',color:'#536780',marginTop:5},
+ card:{borderWidth:1,borderColor:'#E5EBF4',borderRadius:17,padding:15,gap:10,backgroundColor:'#fff'},
+ code:{fontSize:16,fontWeight:'900',color:'#142744'},
+ input:{borderWidth:1,borderColor:'#DCE4EF',borderRadius:12,paddingHorizontal:13,paddingVertical:12,fontSize:15,color:'#142744',backgroundColor:'#FBFCFE'},
+ error:{color:'#B91C1C',fontSize:14,backgroundColor:'#FFF1F1',padding:11,borderRadius:11},notice:{color:'#167447',fontSize:14,backgroundColor:'#EAF8F0',padding:11,borderRadius:11},
+ chips:{flexDirection:'row',flexWrap:'wrap',gap:8},chip:{paddingHorizontal:14,paddingVertical:10,borderWidth:1,borderColor:'#DCE4EF',borderRadius:13,backgroundColor:'#fff'},chipOn:{backgroundColor:'#1554C0',borderColor:'#1554C0'},
+ hub:{flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:'#E0E7F0',borderRadius:13,padding:13,backgroundColor:'#fff'},hubOn:{borderColor:'#1554C0',backgroundColor:'#EEF4FF'},
+ parcel:{flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderBottomColor:'#EDF1F6',paddingVertical:12},mark:{fontSize:21,paddingHorizontal:9,color:'#1554C0'},
+ cancel:{alignItems:'center',padding:11},
 });
