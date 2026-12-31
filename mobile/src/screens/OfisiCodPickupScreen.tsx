@@ -84,17 +84,18 @@ export default function OfisiCodPickupScreen(_: P) {
   };
 
   return <ScrollView contentContainerStyle={s.body}
-    refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor="#15803d" />}>
-    <View style={s.head}>
-      <Text style={type.title}>COD — Makabidhiano</Text>
-      <Text style={type.meta}>Thibitisha mpokeaji, fedha taslimu na kukabidhi kifurushi.</Text>
+    refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor="#1554C0" />}>
+    <View style={s.hero}>
+      <Text style={s.eyebrow}>MALIPO NA MAKABIDHIANO</Text>
+      <Text style={s.heroTitle}>COD pickup</Text>
+      <Text style={s.heroLine}>Thibitisha mpokeaji, hesabu fedha na kabidhi kifurushi.</Text>
     </View>
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {!!notice && <Text accessibilityLiveRegion="polite" style={s.notice}>{notice}</Text>}
     <View style={s.warningBox}>
       <Text style={s.warning}>Usikabidhi kifurushi kabla ya kupokea na kuhesabu fedha. Mfumo utakubali kiasi kinacholingana tu na salio la COD la oda.</Text>
     </View>
-    <Text style={type.name}>Vifurushi vya COD vinavyosubiri ({rows.length})</Text>
+    <Text style={s.sectionTitle}>Vinavyosubiri <Text style={s.count}>({rows.length})</Text></Text>
     {rows.length === 0 && !loading && <Text style={type.meta}>Hakuna kifurushi cha COD kinachosubiri kuchukuliwa kwenye ofisi hii.</Text>}
     {rows.map(row => {
       const expected = Number(row.order?.codRemainingBalance || 0);
@@ -122,14 +123,18 @@ export default function OfisiCodPickupScreen(_: P) {
 }
 
 const s = StyleSheet.create({
-  body: { padding: 16, gap: 12, backgroundColor: '#fff' },
-  head: { gap: 3, marginBottom: 4 },
-  card: { borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, gap: 9 },
-  tracking: { fontSize: 18, fontWeight: '800', color: colors.ink },
-  amount: { fontSize: 17, fontWeight: '800', color: '#15803d' },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16, color: colors.ink },
-  warningBox: { borderWidth: 1, borderColor: '#f59e0b', borderRadius: 12, padding: 12 },
-  warning: { color: '#92400e', fontSize: 14, lineHeight: 20 },
-  error: { color: colors.danger, fontSize: 14 },
-  notice: { color: '#15803d', fontSize: 14 },
+  body:{padding:16,paddingBottom:30,gap:13,backgroundColor:'#F4F7FC'},
+  head:{gap:4,marginBottom:4},
+  hero:{backgroundColor:'#092B68',borderRadius:21,padding:20,gap:6,minHeight:130,justifyContent:'center'},
+  eyebrow:{fontSize:10,fontWeight:'800',letterSpacing:1.2,color:'#9CC5FF'},
+  heroTitle:{fontSize:24,fontWeight:'900',color:'#fff'},heroLine:{fontSize:13,lineHeight:19,color:'#D8E6FF'},
+  sectionTitle:{fontSize:17,fontWeight:'900',color:'#142744'},count:{fontSize:14,color:'#718096'},
+  card:{borderWidth:1,borderColor:'#E5EBF4',borderRadius:17,padding:15,gap:10,backgroundColor:'#fff'},
+  tracking:{fontSize:18,fontWeight:'900',color:'#142744'},
+  amount:{fontSize:17,fontWeight:'900',color:'#167447',backgroundColor:'#EAF8F0',padding:11,borderRadius:11},
+  input:{borderWidth:1,borderColor:'#DCE4EF',borderRadius:12,paddingHorizontal:13,paddingVertical:12,fontSize:15,color:'#142744',backgroundColor:'#FBFCFE'},
+  warningBox:{borderWidth:1,borderColor:'#F1C46B',borderRadius:13,padding:12,backgroundColor:'#FFF7E8'},
+  warning:{color:'#92400E',fontSize:13,lineHeight:19},
+  error:{color:'#B91C1C',fontSize:14,backgroundColor:'#FFF1F1',padding:11,borderRadius:11},
+  notice:{color:'#167447',fontSize:14,backgroundColor:'#EAF8F0',padding:11,borderRadius:11},
 });
