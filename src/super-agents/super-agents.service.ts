@@ -3196,8 +3196,10 @@ export class SuperAgentsService {
   // "select which orders go in this box" step of the consolidated-shipment
   // UI — without it a Super Agent would have to already know every
   // tracking number by heart.
-  async getBulkShipmentCandidates(user: User, destinationCity?: string) {
-    const agent = await this.resolveActingSuperAgent(user.id);
+  async getBulkShipmentCandidates(user: User, destinationCity?: string, roleContext?: RoleContext) {
+    const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT && roleContext.userId === user.id
+      ? await this.superAgentRepo.findOne({ where: { id: roleContext.profileId, userId: user.id, status: SuperAgentStatus.ACTIVE } })
+      : await this.resolveActingSuperAgent(user.id);
     if (!agent) throw new BadRequestException('Super Agent profile not found');
 
     const where: any = {
@@ -3251,10 +3253,10 @@ export class SuperAgentsService {
     },
     roleContext?: RoleContext,
   ) {
-    const agent = await this.resolveActingSuperAgent(user.id);
-    if (!agent || !roleContext || roleContext.userId !== user.id ||
-        roleContext.roleType !== AccountRoleType.SUPER_AGENT ||
-        roleContext.profileId !== agent.id || agent.status !== SuperAgentStatus.ACTIVE) {
+    const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT && roleContext.userId === user.id
+      ? await this.superAgentRepo.findOne({ where: { id: roleContext.profileId, userId: user.id, status: SuperAgentStatus.ACTIVE } })
+      : null;
+    if (!agent || (agent.workspaceId != null && agent.workspaceId !== roleContext?.workspaceId)) {
       throw new ForbiddenException('An active origin hub must create the shipment');
     }
     if (!dto.trackingNumbers?.length) {
@@ -3338,8 +3340,10 @@ export class SuperAgentsService {
     return this.shehenaTransport.forTransporter(user.id);
   }
 
-  async getMyOpenBulkShipments(user: User) {
-    const agent = await this.resolveActingSuperAgent(user.id);
+  async getMyOpenBulkShipments(user: User, roleContext?: RoleContext) {
+    const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT && roleContext.userId === user.id
+      ? await this.superAgentRepo.findOne({ where: { id: roleContext.profileId, userId: user.id, status: SuperAgentStatus.ACTIVE } })
+      : await this.resolveActingSuperAgent(user.id);
     if (!agent) throw new BadRequestException('Super Agent profile not found');
     return this.bulkRepo.find({
       where: { superAgent: { id: agent.id }, status: BulkShipmentStatus.OPEN },
@@ -3791,9 +3795,12 @@ export class SuperAgentsService {
     if (roleContext?.roleType === AccountRoleType.ADMIN) {
       return shipment.superAgent || null;
     }
-    const agent = await this.resolveActingSuperAgent(user.id);
-    if (!agent || shipment.superAgent?.id !== agent.id || roleContext.profileId !== agent.id ||
-        agent.status !== SuperAgentStatus.ACTIVE) {
+    const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT &&
+      roleContext.userId === user.id && roleContext.profileId
+      ? await this.superAgentRepo.findOne({ where: { id: roleContext.profileId, userId: user.id, status: SuperAgentStatus.ACTIVE } })
+      : null;
+    if (!agent || (agent.workspaceId != null && agent.workspaceId !== roleContext?.workspaceId) ||
+        shipment.superAgent?.id !== agent.id) {
       throw new ForbiddenException('Not your consolidated shipment');
     }
     return agent;
