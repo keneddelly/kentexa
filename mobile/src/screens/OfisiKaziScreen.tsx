@@ -5,10 +5,11 @@ import { type } from '../theme';
 import { WEB_URL } from '../config';
 import type { RootStackParams } from '../navigation/types';
 
-const TOOLS: Array<[string,string,string,string | null,'OfisiShehena' | 'OfisiTuma' | 'OfisiCodPickup' | null]> = [
+const TOOLS: Array<[string,string,string,string | null,'OfisiShehena' | 'OfisiTuma' | 'OfisiCodPickup' | 'OfisiMapato' | null]> = [
   ['TUMA','Tuma vifurushi kwa ofisi nyingine','↑','#1D4ED8', 'OfisiTuma'],
   ['Shehena','Pokea na simamia shehena','▱','#7044C5','OfisiShehena'],
   ['COD — Makabidhiano','Thibitisha mpokeaji na fedha','✓','#C2415B','OfisiCodPickup'],
+  ['Mapato','Makusanyo na fedha zilizokabidhiwa','T','#D97706','OfisiMapato'],
   ['Mipangilio ya ofisi','Taarifa na hali ya ofisi','⚙','#536B8B',null],
   ['Dashibodi ya ofisi','Shughuli na huduma nyingine','▦','#0F766E',null],
 ];
