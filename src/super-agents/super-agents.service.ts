@@ -3200,7 +3200,9 @@ export class SuperAgentsService {
     const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT && roleContext.userId === user.id
       ? await this.superAgentRepo.findOne({ where: { id: roleContext.profileId, userId: user.id, status: SuperAgentStatus.ACTIVE } })
       : await this.resolveActingSuperAgent(user.id);
-    if (!agent) throw new BadRequestException('Super Agent profile not found');
+    if (!agent || (roleContext?.roleType === AccountRoleType.SUPER_AGENT && agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId)) {
+      throw new BadRequestException('Active Super Agent profile not found');
+    }
 
     const where: any = {
       superAgent: { id: agent.id },
@@ -3344,7 +3346,9 @@ export class SuperAgentsService {
     const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT && roleContext.userId === user.id
       ? await this.superAgentRepo.findOne({ where: { id: roleContext.profileId, userId: user.id, status: SuperAgentStatus.ACTIVE } })
       : await this.resolveActingSuperAgent(user.id);
-    if (!agent) throw new BadRequestException('Super Agent profile not found');
+    if (!agent || (roleContext?.roleType === AccountRoleType.SUPER_AGENT && agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId)) {
+      throw new BadRequestException('Active Super Agent profile not found');
+    }
     return this.bulkRepo.find({
       where: { superAgent: { id: agent.id }, status: BulkShipmentStatus.OPEN },
       relations: { lastMileSuperAgent: true },
