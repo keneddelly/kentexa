@@ -35,7 +35,12 @@ export function ShehenaSent({ refreshKey = 0 }) {
     setRecovering(id); setError('');
     try {
       const r = await api.post(`/super-agents/shehena/${id}/recover-code`);
-      setRows((current) => current.map((row) => row.id === id ? { ...row, handoverCode: r.data?.handoverCode || null } : row));
+      setRows((current) => current.map((row) => row.id === id ? {
+        ...row,
+        handoverCode: r.data?.handoverCode || null,
+        codeRecovered: true,
+        receiverNotified: !!r.data?.receiverNotified,
+      } : row));
     } catch (err) {
       setError(err?.response?.data?.message || 'Imeshindikana kurejesha namba ya shehena.');
     } finally { setRecovering(null); }
@@ -56,6 +61,11 @@ export function ShehenaSent({ refreshKey = 0 }) {
             <>
               <div style={{ fontSize: 13, color: MUTED }}>Namba ya shehena (iandike kwenye mzigo)</div>
               <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 24, fontWeight: 800, letterSpacing: '0.18em', color: INK }}>{s.handoverCode}</div>
+              {s.codeRecovered && !s.receiverNotified && (
+                <div role="status" style={{ fontSize: 12, color: '#b45309' }}>
+                  Namba imerejeshwa, lakini SMS haijathibitishwa kufika. Wasiliana na mpokeaji umpe namba hii.
+                </div>
+              )}
             </>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
