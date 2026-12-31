@@ -41,6 +41,19 @@ describe('Super Agent dashboard active office context', () => {
     expect(result.agent.id).toBe(2);
   });
 
+  it('loads the office profile endpoint from the exact active office context', async () => {
+    const selected = office(2);
+    const service: any = Object.create(SuperAgentsService.prototype);
+    service.superAgentRepo = { findOne: jest.fn().mockResolvedValue(selected) };
+    const result = await service.getMyProfile(user, {
+      userId: user.id, profileId: 2, roleType: AccountRoleType.SUPER_AGENT, workspaceId: 8,
+    } as any);
+    expect(result.id).toBe(2);
+    expect(service.superAgentRepo.findOne).toHaveBeenCalledWith({
+      where: { id: 2, userId: user.id },
+    });
+  });
+
   it('does not return office data when the active workspace does not match', async () => {
     const service = setup(office(2));
     const context: any = {
