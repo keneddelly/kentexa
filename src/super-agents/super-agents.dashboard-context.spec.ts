@@ -25,6 +25,48 @@ describe('Super Agent dashboard active office context', () => {
     return service;
   }
 
+  it('returns a paginated COD queue scoped to the exact active receiving office', async () => {
+    const selected = office(2);
+    const service: any = Object.create(SuperAgentsService.prototype);
+    service.superAgentRepo = { findOne: jest.fn().mockResolvedValue(selected) };
+    const query: any = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      leftJoin: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      addOrderBy: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getManyAndCount: jest.fn().mockResolvedValue([[{ id: 7, trackingNumber: 'KTX-7' }], 61]),
+    };
+    service.parcelRepo = { createQueryBuilder: jest.fn().mockReturnValue(query) };
+    const context: any = {
+      userId: user.id, profileId: 2, roleType: AccountRoleType.SUPER_AGENT, workspaceId: 8,
+    };
+
+    const result = await service.getCodRecipientPickupQueue(user, context, 25, 50);
+
+    expect(service.superAgentRepo.findOne).toHaveBeenCalledWith({
+      where: { id: 2, userId: user.id, status: SuperAgentStatus.ACTIVE },
+    });
+    expect(query.where).toHaveBeenCalledWith('destinationOffice.id = :hubId', { hubId: 2 });
+    expect(query.take).toHaveBeenCalledWith(25);
+    expect(query.skip).toHaveBeenCalledWith(50);
+    expect(result).toMatchObject({ total: 61, limit: 25, offset: 50, hasMore: true });
+    expect(result.items).toHaveLength(1);
+  });
+
+  it('does not query COD parcels when active office workspace does not match', async () => {
+    const service: any = Object.create(SuperAgentsService.prototype);
+    service.superAgentRepo = { findOne: jest.fn().mockResolvedValue(office(2)) };
+    service.parcelRepo = { createQueryBuilder: jest.fn() };
+    await expect(service.getCodRecipientPickupQueue(user, {
+      userId: user.id, profileId: 2, roleType: AccountRoleType.SUPER_AGENT, workspaceId: 999,
+    } as any)).rejects.toThrow('An active receiving hub is required');
+    expect(service.parcelRepo.createQueryBuilder).not.toHaveBeenCalled();
+  });
+
   it('loads the exact office selected by active RoleContext for multi-office users', async () => {
     const selected = office(2);
     const service = setup(selected);
