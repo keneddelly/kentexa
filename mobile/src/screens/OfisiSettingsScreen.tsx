@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
+import { ensureOfficeContext } from '../api/officeContext';
 import { Empty } from '../components/Ui';
 import { F, colors, type } from '../theme';
 import type { RootStackParams } from '../navigation/types';
@@ -39,6 +40,12 @@ export default function OfisiSettingsScreen(_: P) {
     setLoading(true);
     setError('');
     try {
+      const office = await ensureOfficeContext();
+      if (office.status !== 'ok') {
+        throw new Error(office.status === 'choose'
+          ? 'Rudi Mwanzo uchague ofisi unayotumia.'
+          : 'Ofisi yako haijawashwa bado.');
+      }
       setProfile(await api.get<Profile>('/super-agents/my-profile'));
     } catch (e: any) {
       setError(e?.message || 'Imeshindikana kupakia. Jaribu tena.');
