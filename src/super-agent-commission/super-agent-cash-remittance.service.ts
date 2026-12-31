@@ -120,4 +120,69 @@ export class SuperAgentCashRemittanceService {
       return remittance;
     });
   }
+  /**
+   * Read-only cash-desk reconciliation. The immutable collection and
+   * allocation ledgers are the sole source of truth; the legacy
+   * SuperAgent.codCashHeld field is intentionally not consulted.
+   */
+  async getReconciliation(superAgentId: number) {
+    if (!Number.isSafeInteger(superAgentId) || superAgentId <= 0) {
+      throw new BadRequestException('Valid Super Agent ID required');
+    }
+    const [agent] = await this.dataSource.query(
+      'SELECT id, "businessName", city FROM public.super_agent WHERE id = $1',
+      [superAgentId],
+    );
+    if (!agent) throw new NotFoundException('Super Agent office not found');
+
+    const balances = await this.dataSource.query(`
+      SELECT c.currency,
+        COUNT(c.id)::int AS "collectionCount",
+        COALESCE(SUM(c."collectedAmount"), 0)::numeric(12,2) AS "totalCollected",
+        COALESCE(SUM(CASE WHEN a.id IS NOT NULL THEN c."collectedAmount" ELSE 0 END), 0)::numeric(12,2) AS "totalRemitted",
+        COALESCE(SUM(CASE WHEN a.id IS NULL THEN c."collectedAmount" ELSE 0 END), 0)::numeric(12,2) AS "outstanding"
+      FROM public.super_agent_cash_collection c
+      LEFT JOIN public.super_agent_cash_remittance_allocation a
+        ON a."cashCollectionId" = c.id
+      WHERE c."superAgentId" = $1
+      GROUP BY c.currency
+      ORDER BY c.currency
+    `, [superAgentId]);
+
+    const history = await this.dataSource.query(`
+      SELECT r.id, r.currency, r.amount, r."evidenceRef", r."actorUserId",
+        r."createdAt", COUNT(a.id)::int AS "collectionCount",
+        COALESCE(json_agg(json_build_object(
+          'cashCollectionId', a."cashCollectionId",
+          'allocatedAmount', a."allocatedAmount'
+        )) FILTER (WHERE a.id IS NOT NULL), '[]'::json) AS allocations
+      FROM public.super_agent_cash_remittance r
+      LEFT JOIN public.super_agent_cash_remittance_allocation a
+        ON a."remittanceId" = r.id
+      WHERE r."superAgentId" = $1
+      GROUP BY r.id
+      ORDER BY r."createdAt" DESC, r.id DESC
+      LIMIT 100
+    `, [superAgentId]);
+
+    return {
+      office: agent,
+      balances: balances.map((row: any) => ({
+        currency: row.currency,
+        collectionCount: Number(row.collectionCount),
+        totalCollected: Number(row.totalCollected),
+        totalRemitted: Number(row.totalRemitted),
+        cashHeld: Number(row.outstanding),
+        outstandingLiability: Number(row.outstanding),
+      })),
+      remittanceHistory: history.map((row: any) => ({
+        ...row,
+        amount: Number(row.amount),
+        collectionCount: Number(row.collectionCount),
+        allocations: typeof row.allocations === 'string' ? JSON.parse(row.allocations) : row.allocations,
+      })),
+      historyLimit: 100,
+    };
+  }
+
 }
