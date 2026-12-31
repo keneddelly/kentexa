@@ -1,7 +1,6 @@
 import {
-  ArrayMinSize,
-  IsArray,
   IsBoolean,
+  IsArray,
   IsEnum,
   IsIn,
   IsInt,
@@ -12,11 +11,50 @@ import {
   IsObject,
   ValidateNested,
   Matches,
-  ArrayMaxSize,
-  IsUrl,
+  Validate,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
+  ValidationArguments,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CATEGORY_KEYS } from '../../categories/categories.data';
+import { CATEGORIES, CATEGORY_KEYS } from '../../categories/categories.data';
+
+@ValidatorConstraint({ name: 'validProductImages', async: false })
+class ValidProductImagesConstraint implements ValidatorConstraintInterface {
+  validate(images: unknown, args: ValidationArguments): boolean {
+    const product = args.object as CreateProductDto;
+    const required = product.availableOnline !== false || product.productType === 'digital';
+
+    if (images === undefined || images === null) return !required;
+    if (!Array.isArray(images) || images.length > 20) return false;
+    if (required && images.length < 1) return false;
+    const mediaMinimum = required && product.category
+      ? CATEGORIES[product.category]?.mediaRules?.minImages ?? 1
+      : 1;
+    if (required && images.length < mediaMinimum) return false;
+
+    return images.every((image) => {
+      if (typeof image !== 'string') return false;
+      try {
+        const parsed = new URL(image);
+        return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  defaultMessage(args: ValidationArguments): string {
+    const product = args.object as CreateProductDto;
+    if (product.availableOnline !== false || product.productType === 'digital') {
+      const minimum = product.category
+        ? CATEGORIES[product.category]?.mediaRules?.minImages ?? 1
+        : 1;
+      return `At least ${minimum} valid HTTPS photo(s) are required for this Marketplace category`;
+    }
+    return 'Product photos must be valid HTTPS URLs (maximum 20)';
+  }
+}
 
 export enum ShippingMethod {
   DIRECT = 'direct',
@@ -97,12 +135,10 @@ export class CreateProductDto {
   @IsArray()
   features?: string[];
 
-  // Soko: every product and classified needs at least one photo.
-  @IsArray()
-  @ArrayMinSize(1, { message: 'At least one photo is required' })
-  @ArrayMaxSize(20)
-  @IsUrl({ protocols: ['https'], require_protocol: true }, { each: true })
-  images: string[];
+  // POS-only physical inventory may omit photos. Any supplied photo is still
+  // validated as HTTPS, and Marketplace/digital listings require at least one.
+  @Validate(ValidProductImagesConstraint)
+  images?: string[];
 
   @IsOptional()
   @IsBoolean()

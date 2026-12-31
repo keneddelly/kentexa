@@ -1,0 +1,104 @@
+name: Kentexa POS Native CI
+
+concurrency:
+  group: pos-native-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+    paths:
+      - "apps/kentexa-pos-native/**"
+      - "src/products/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/pos-native-ci.yml"
+  push:
+    branches:
+      - "feature/kentexa-pos-native-foundation"
+    paths:
+      - "apps/kentexa-pos-native/**"
+      - ".github/workflows/pos-native-ci.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/kentexa-pos-native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify Expo SDK package compatibility
+        run: npx expo install --check
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+      - name: Native POS regression tests
+        run: npm test
+      - name: Expo project diagnostics
+        run: npx expo-doctor
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install
+      - name: Configure Java for Android build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Compile Android debug APK (Metro development build)
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Upload Android debug APK (requires Metro)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kentexa-pos-native-debug-apk
+          path: apps/kentexa-pos-native/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Configure standalone test APK signing
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          marker = "buildTypes {"
+          if s.count(marker) != 1:
+              raise SystemExit("Could not safely identify the Android buildTypes block.")
+          s = s.replace(marker, marker + """
+              release {
+                  signingConfig signingConfigs.debug
+              }
+          """, 1)
+          p.write_text(s)
+          PY
+      - name: Compile standalone Android test APK
+        run: cd android && ./gradlew assembleRelease --no-daemon
+      - name: Verify standalone APK
+        run: |
+          test -s android/app/build/outputs/apk/release/app-release.apk
+          APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+      - name: Upload standalone Android test APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kentexa-pos-native-standalone-test-apk
+          path: apps/kentexa-pos-native/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+  backend-product-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install backend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Validate product DTO image rules
+        run: npm test -- --runInBand products/create-product.dto.spec.ts

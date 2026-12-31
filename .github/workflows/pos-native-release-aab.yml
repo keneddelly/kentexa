@@ -1,0 +1,116 @@
+name: Kentexa POS Native Release AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Android versionCode (must be greater than the latest version in Play Console)"
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kentexa-pos-native-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/kentexa-pos-native
+    env:
+      POS_KEYSTORE_BASE64: ${{ secrets.POS_UPLOAD_KEYSTORE_BASE64 }}
+      POS_STORE_PASSWORD: ${{ secrets.POS_UPLOAD_STORE_PASSWORD }}
+      POS_KEY_PASSWORD: ${{ secrets.POS_UPLOAD_KEY_PASSWORD }}
+      POS_KEY_ALIAS: ${{ secrets.POS_UPLOAD_KEY_ALIAS }}
+      POS_VERSION_CODE: ${{ inputs.version_code }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/kentexa-pos-native/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Check signing secrets
+        shell: bash
+        run: |
+          for name in POS_KEYSTORE_BASE64 POS_STORE_PASSWORD POS_KEY_PASSWORD POS_KEY_ALIAS; do
+            if [ -z "${!name}" ]; then echo "Missing required GitHub Actions secret for $name"; exit 1; fi
+          done
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify Expo SDK package compatibility
+        run: npx expo install --check
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+      - name: Native POS regression tests
+        run: npm test
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install
+      - name: Configure release signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$POS_KEYSTORE_BASE64" | base64 --decode > android/pos-upload.jks
+          chmod 600 android/pos-upload.jks
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          if "signingConfigs {" in s:
+              raise SystemExit("Unexpected existing signingConfigs block; refusing to overwrite it.")
+          s = s.replace("android {", """android {
+              signingConfigs {
+                  release {
+                      storeFile file("../pos-upload.jks")
+                      storePassword System.getenv("POS_STORE_PASSWORD")
+                      keyAlias System.getenv("POS_KEY_ALIAS")
+                      keyPassword System.getenv("POS_KEY_PASSWORD")
+                  }
+              }""", 1)
+          marker = "buildTypes {"
+          if marker not in s:
+              raise SystemExit("Could not locate Android buildTypes block.")
+          s = s.replace(marker, marker + """
+                  release {
+                      signingConfig signingConfigs.release
+                  }""", 1)
+          p.write_text(s)
+          PY
+          grep -q 'signingConfig signingConfigs.release' android/app/build.gradle
+      - name: Set Android version code
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          code = int(os.environ["POS_VERSION_CODE"])
+          import re
+          s, n = re.subn(r'\bversionCode\s+\d+', f'versionCode {code}', s, count=1)
+          if n != 1:
+              raise SystemExit("Could not safely set Android versionCode.")
+          p.write_text(s)
+          PY
+      - name: Build signed Android App Bundle
+        run: cd android && chmod +x gradlew && ./gradlew bundleRelease --no-daemon
+      - name: Verify signed AAB output
+        run: |
+          test -s android/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab
+      - name: Upload signed AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: kentexa-pos-native-release-aab
+          path: apps/kentexa-pos-native/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7

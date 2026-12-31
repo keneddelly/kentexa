@@ -552,6 +552,18 @@ function App() {
     if (activeContext?.roleType && menu) { setNavParams(menu.navParams); setPage(menu.page); return; }
     // The installed till (/pos) stays on the till.
     if (activeContext?.roleType && workAppPage(window.location.pathname)) { setPage(workAppPage(window.location.pathname)); return; }
+    // Authentication may replace the original ?teamInvite= URL with /p/PublicLogin
+    // or /p/Register. Restore the invitation destination saved by TeamInvite before
+    // falling back to the active role's home page. Keep it until the invitation is answered.
+    let pendingAfterLogin = null;
+    try {
+      const saved = localStorage.getItem('kentexa_after_login') || '';
+      if (/^TeamInvite-[A-Za-z0-9_-]{16,48}$/.test(saved)) pendingAfterLogin = saved;
+    } catch { /* storage may be unavailable */ }
+    if (activeContext?.roleType && pendingAfterLogin) {
+      setPage(pendingAfterLogin);
+      return;
+    }
     if (activeContext?.roleType) setPage(
       receive && /^KTX-[A-Z0-9-]+$/i.test(receive)
         ? `BuyerParcelAction-${receive}`

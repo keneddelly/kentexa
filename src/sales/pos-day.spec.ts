@@ -43,4 +43,28 @@ describe('POS day and drawer', () => {
     expect(drawer(50000, 210000, 8000, 15000, 252000)).toEqual({ expected: 253000, difference: -1000 });
     expect(drawer(0, 0, 0, 0)).toEqual({ expected: 0, difference: null });
   });
+
+  it('reports every supported payment channel separately, including split tenders', () => {
+    const methods = ['cash', 'mpesa', 'airtel_money', 'tigo_pesa', 'halopesa', 'bank', 'other'];
+    const sales = methods.map((method) => ({
+      total: 7000, paymentMethod: method, amountPaid: 7000, changeDue: 0, balanceDue: 0,
+      payments: [{ method, amount: 7000 }],
+    }));
+    expect(sumByMethod(sales)).toEqual(Object.fromEntries(methods.map((method) => [method, 7000])));
+  });
+
+  it('keeps non-cash tender in day totals but excludes it from the physical shift drawer', () => {
+    const sale = {
+      total: 60000, paymentMethod: 'bank', amountPaid: 60000, changeDue: 0, balanceDue: 0,
+      payments: [
+        { method: 'cash', amount: 10000 }, { method: 'mpesa', amount: 10000 },
+        { method: 'airtel_money', amount: 10000 }, { method: 'tigo_pesa', amount: 10000 },
+        { method: 'halopesa', amount: 10000 }, { method: 'bank', amount: 10000 },
+      ],
+    };
+    expect(sumByMethod([sale])).toEqual({
+      cash: 10000, mpesa: 10000, airtel_money: 10000, tigo_pesa: 10000, halopesa: 10000, bank: 10000,
+    });
+    expect(saleCashForShift(sale)).toBe(10000);
+  });
 });
