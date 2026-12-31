@@ -10,6 +10,7 @@ export type RootStackParams = {
   CreateClassified: undefined;
   Account: undefined;
   OfisiSettings: undefined;
+  OfisiShehena: undefined;
 };
 
 export type TabParams = {
