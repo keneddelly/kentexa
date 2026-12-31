@@ -100,7 +100,7 @@ export default function OfisiTumaScreen(_: P) {
   return <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
     <View style={s.head}><Text style={type.title}>TUMA</Text><Text style={type.meta}>Chagua vifurushi, ofisi ya kupokea na usafiri.</Text></View>
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-    {!!notice && <Text accessibilityRole="status" style={s.notice}>{notice}</Text>}
+    {!!notice && <Text accessibilityLiveRegion="polite" style={s.notice}>{notice}</Text>}
     {!!addTarget ? <View style={s.card}>
       <Text style={type.name}>Ongeza vifurushi · {addTarget.destinationCity}</Text>
       <Text style={type.meta}>Chagua mizigo mingine iliyo tayari kwenda kwenye shehena hii.</Text>
