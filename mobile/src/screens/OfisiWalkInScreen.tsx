@@ -138,7 +138,9 @@ export default function OfisiWalkInScreen({navigation}:P) {
     if(!form.deliveryAddress.trim()||!form.description.trim()){setError('Weka anwani ya mpokeaji na maelezo ya mzigo.');return;}
     if(!Number(form.declaredValue)||Number(form.declaredValue)<=0){setError('Thamani ya mzigo lazima iwe zaidi ya sifuri.');return;}
     if(form.weightKg&&(!Number.isFinite(Number(form.weightKg))||Number(form.weightKg)<=0)){setError('Uzito lazima uwe zaidi ya sifuri.');return;}
+    if(servicePath!=='local_agent'&&hubsLoading){setError('Subiri uthibitisho wa ofisi za eneo la mpokeaji.');return;}
     if(servicePath!=='local_agent'&&hubs.length>1&&!destinationHubId){setError('Chagua ofisi ya kupokea mzigo.');return;}
+    if(quote&&!quote.noSuggestion&&!form.shippingFeeCollected.trim()){setError('Weka ada iliyokusanywa au tumia bei iliyopendekezwa na ofisi.');return;}
     if(feeDiffers&&form.priceChangeReason.trim().length<3){setError('Ada ni tofauti na bei ya ofisi. Andika sababu (angalau herufi 3).');return;}
     const payload:any={...form,destinationSuperAgentId:servicePath!=='local_agent'&&destinationHubId?Number(destinationHubId):undefined,servicePath,originCity:officeCity,weightKg:form.weightKg?Number(form.weightKg):undefined,declaredValue:Number(form.declaredValue),shippingFeeCollected:Number(form.shippingFeeCollected||0),priceChangeReason:feeDiffers?form.priceChangeReason.trim():undefined};
     const fingerprint=JSON.stringify(payload);
