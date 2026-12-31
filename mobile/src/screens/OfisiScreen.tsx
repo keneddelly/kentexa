@@ -311,19 +311,6 @@ function Metric({label,value,glyph,tone,ink}:{label:string;value:string;glyph:st
 function ActionTile({title,subtitle,glyph,tone,onPress}:{title:string;subtitle:string;glyph:string;tone:string;onPress:()=>void}) {
   return <Pressable onPress={onPress} accessibilityRole="button" style={({pressed})=>[s.actionTile,pressed&&{opacity:0.8}]}><View style={[s.actionGlyph,{backgroundColor:tone}]}><Text style={s.actionGlyphText}>{glyph}</Text></View><View style={{flex:1,gap:2}}><Text style={s.actionTitle}>{title}</Text><Text style={s.actionSubtitle}>{subtitle}</Text></View><Text style={s.actionChevron}>›</Text></Pressable>;
 }
-}
-
-function JobCard({ word, line, count, color, active, onPress }: { word: string; line: string; count: number; color: string; active: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }}
-      style={[s.job, { backgroundColor: color }, !active && s.jobIdle]}>
-      <Text style={s.jobWord}>{word}</Text>
-      <Text style={s.jobLine}>{line}</Text>
-      <Text style={s.jobCount}>{count}</Text>
-    </Pressable>
-  );
-}
-
 
 const s = StyleSheet.create({
   body:{padding:16,paddingBottom:28,gap:16,backgroundColor:'#F4F7FC'},
