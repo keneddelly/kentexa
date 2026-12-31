@@ -4,6 +4,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import { ensureOfficeContext } from '../api/officeContext';
+import { useAuth } from '../auth/AuthContext';
 import { colors, F, type } from '../theme';
 import type { RootStackParams } from '../navigation/types';
 
@@ -22,7 +23,9 @@ const Field = ({label,children,hint}:{label:string;children:any;hint?:string}) =
 const Input = (p:any) => <TextInput placeholderTextColor="#91A0B4" {...p} style={[s.input,p.multiline&&s.multiline,p.style]}/>;
 
 export default function OfisiWalkInScreen({navigation}:P) {
+  const {user}=useAuth();
   const [form,setForm]=useState<Form>(emptyForm);
+  useEffect(()=>{if(!user)return;setForm(p=>({...p,senderName:p.senderName||user.name||'',senderPhone:p.senderPhone||user.phone||''}));},[user]);
   const [placeText,setPlaceText]=useState('');
   const [places,setPlaces]=useState<Place[]>([]);
   const [placesLoading,setPlacesLoading]=useState(false);
