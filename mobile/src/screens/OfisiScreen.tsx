@@ -276,7 +276,7 @@ export default function OfisiScreen({ navigation }: P) {
         <ActionTile title="Walk-in" subtitle="Sajili mzigo wa kaunta" glyph="＋" tone="#0F766E" onPress={() => navigation.navigate('OfisiWalkIn')}/>
         <ActionTile title="Tuma" subtitle="Tuma mzigo" glyph="↑" tone="#1D4ED8" onPress={() => navigation.navigate('OfisiTuma')}/>
         <ActionTile title="Shehena" subtitle="Makundi ya mizigo" glyph="▱" tone="#7044C5" onPress={() => navigation.navigate('OfisiShehena')}/>
-        <ActionTile title="Mapato" subtitle="COD na fedha" glyph="T" tone="#D97706" onPress={() => openWeb('/p/SuperAgentDashboard','Mapato')}/>
+        <ActionTile title="Mapato" subtitle="COD na fedha" glyph="T" tone="#D97706" onPress={() => navigation.navigate('OfisiMapato')}/>
         <ActionTile title="Ripoti" subtitle="Takwimu za ofisi" glyph="▥" tone="#0F766E" onPress={() => openWeb('/p/SuperAgentDashboard','Ripoti')}/>
         <ActionTile title="COD pickup" subtitle="Kabidhi mpokeaji" glyph="✓" tone="#C2415B" onPress={() => navigation.navigate('OfisiCodPickup')}/>
       </View>
