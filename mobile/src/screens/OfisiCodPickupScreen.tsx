@@ -61,7 +61,7 @@ export default function OfisiCodPickupScreen(_: P) {
     const rawAmount = (amounts[row.trackingNumber] || '').replace(/,/g, '').trim();
     const amount = Number(rawAmount);
     const expected = Number(row.order?.codRemainingBalance || 0);
-    if (!/^\\d{6}$/.test(code)) { setError('Weka namba sahihi ya tarakimu 6 kutoka kwa mpokeaji.'); return; }
+    if (!/^\d{6}$/.test(code)) { setError('Weka namba sahihi ya tarakimu 6 kutoka kwa mpokeaji.'); return; }
     if (!rawAmount || !Number.isFinite(amount) || amount < 0) { setError('Weka kiasi halisi cha fedha ulichopokea.'); return; }
     if (Math.round(amount * 100) !== Math.round(expected * 100)) {
       setError('Kiasi lazima kilingane na salio la COD: TZS ' + money(expected) + '.'); return;
@@ -101,7 +101,7 @@ export default function OfisiCodPickupScreen(_: P) {
         <Button title={busy === 'issue:' + row.trackingNumber ? 'Inatuma…' : 'Tuma namba kwa mpokeaji'}
           onPress={() => issueCode(row)} disabled={!!busy} />
         <TextInput value={codes[row.trackingNumber] || ''}
-          onChangeText={v => setCodes(old => ({ ...old, [row.trackingNumber]: v.replace(/\\D/g, '').slice(0, 6) }))}
+          onChangeText={v => setCodes(old => ({ ...old, [row.trackingNumber]: v.replace(/\D/g, '').slice(0, 6) }))}
           placeholder="Namba ya mpokeaji (tarakimu 6)" keyboardType="number-pad" maxLength={6}
           style={s.input} accessibilityLabel="Namba ya uthibitisho ya mpokeaji" />
         <TextInput value={amounts[row.trackingNumber] || ''}
