@@ -41,33 +41,44 @@ interface Dashboard {
  * data is read in the office's own context. 'none': no office on this account. 'pending': an office
  * exists but is not switchable yet (application not accepted).
  */
-async function ensureOfficeContext(): Promise<'ok' | 'none' | 'pending'> {
+async function ensureOfficeContext(selectedOfficeId?: number): Promise<{ status: 'ok' | 'none' | 'pending' | 'choose'; offices: any[] }> {
   const roles: any = await api.get('/auth/roles');
   const list: any[] = Array.isArray(roles?.availableRoles) ? roles.availableRoles : [];
-  const mine = list.filter((r) => r.roleType === 'super_agent');
-  if (mine.length === 0) return 'none';
-  const office = mine.find((r) => r.switchable);
-  if (!office) return 'pending';
+  const offices = list.filter((r) => r.roleType === 'super_agent' && r.switchable);
+  const allOfficeRoles = list.filter((r) => r.roleType === 'super_agent');
+  if (allOfficeRoles.length === 0) return { status: 'none', offices: [] };
+  if (offices.length === 0) return { status: 'pending', offices: [] };
+
   const me: any = await api.get('/auth/me');
-  if (Number(me?.activeContext?.accountRoleId) !== Number(office.accountRoleId)) {
-    // Sent directly, not through the shared client: a failed switch must show its own message here,
-    // and must not sign the person out of the app.
-    const res = await fetch(`${API_URL}/auth/switch-role`, {
+  const activeId = Number(me?.activeContext?.accountRoleId);
+  const activeOffice = offices.find((r) => Number(r.accountRoleId) === activeId);
+  if (!selectedOfficeId && me?.activeContext?.roleType === 'super_agent' && activeOffice) {
+    return { status: 'ok', offices: [] };
+  }
+
+  // Never silently choose the first office when one user owns multiple profiles.
+  const selected = selectedOfficeId
+    ? offices.find((r) => Number(r.accountRoleId) === Number(selectedOfficeId))
+    : offices.length === 1 ? offices[0] : null;
+  if (!selected) return { status: 'choose', offices };
+
+  if (activeId !== Number(selected.accountRoleId)) {
+    const res = await fetch(API_URL + '/auth/switch-role', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-kentexa-client': 'app',
-        ...(tokens.access ? { Authorization: `Bearer ${tokens.access}` } : {}),
+        ...(tokens.access ? { Authorization: 'Bearer ' + tokens.access } : {}),
       },
-      body: JSON.stringify({ accountRoleId: Number(office.accountRoleId) }),
+      body: JSON.stringify({ accountRoleId: Number(selected.accountRoleId) }),
     });
     const body: any = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(`Ofisi haikufunguka (${res.status}): ${body?.message || 'jaribu tena'}`);
+    if (!res.ok) throw new Error('Ofisi haikufunguka (' + res.status + '): ' + (body?.message || 'jaribu tena'));
     const refresh = res.headers.get('x-kentexa-refresh');
     if (refresh) await tokens.setRefresh(refresh);
     if (body?.accessToken) await tokens.setAccess(body.accessToken);
   }
-  return 'ok';
+  return { status: 'ok', offices: [] };
 }
 
 /** Plain Swahili for a parcel's state. Unknown states show as "Inaendelea". */
@@ -98,6 +109,7 @@ export default function OfisiScreen({ navigation }: P) {
   const { user } = useAuth();
   const [data, setData] = useState<Dashboard | null>(null);
   const [expected, setExpected] = useState<Parcel[]>([]);
+  const [officeChoices, setOfficeChoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -156,13 +168,15 @@ export default function OfisiScreen({ navigation }: P) {
     ]);
   };
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (selectedOfficeId?: number) => {
     setLoading(true);
     setError('');
     try {
-      const office = await ensureOfficeContext();
-      if (office === 'none') { setData({ status: 'not_applied' }); return; }
-      if (office === 'pending') { setData({ status: 'active_role_required', activeRoleRequired: true }); return; }
+      const office = await ensureOfficeContext(selectedOfficeId);
+      if (office.status === 'none') { setData({ status: 'not_applied' }); setOfficeChoices([]); return; }
+      if (office.status === 'pending') { setData({ status: 'active_role_required', activeRoleRequired: true }); setOfficeChoices([]); return; }
+      if (office.status === 'choose') { setData(null); setOfficeChoices(office.offices); return; }
+      setOfficeChoices([]);
       const [dashboard, hubExpected] = await Promise.all([
         api.get<Dashboard>('/super-agents/dashboard'),
         api.get<Parcel[]>('/pickup-tasks/hub/expected'),
@@ -197,6 +211,23 @@ export default function OfisiScreen({ navigation }: P) {
       {!!data?.agent?.businessName && <Text style={type.meta}>{data.agent.businessName}{data.agent.city ? ` · ${data.agent.city}` : ''}</Text>}
     </View>
   );
+
+  if (officeChoices.length > 1) {
+    return (
+      <ScrollView contentContainerStyle={s.body}>
+        {header}
+        <Text style={type.name}>Chagua ofisi unayotumia</Text>
+        <Text style={type.meta}>Akaunti yako ina ofisi zaidi ya moja. Chagua ofisi sahihi kabla ya kuona mizigo au kuthibitisha makabidhiano.</Text>
+        {officeChoices.map((office) => (
+          <Pressable key={office.accountRoleId} onPress={() => load(Number(office.accountRoleId))}
+            style={s.officeChoice} accessibilityRole="button">
+            <Text style={type.name}>{office.profileName || office.businessName || office.label || 'Ofisi ya KenteXa'}</Text>
+            {!!office.city && <Text style={type.meta}>{office.city}</Text>}
+          </Pressable>
+        ))}
+      </ScrollView>
+    );
+  }
 
   if (!data && error) {
     return (
@@ -310,6 +341,7 @@ const s = StyleSheet.create({
   jobWord: { fontFamily: F.black, fontSize: 26, color: '#fff', letterSpacing: -0.3 },
   jobLine: { fontFamily: F.regular, fontSize: 13, color: '#fff' },
   jobCount: { fontFamily: F.black, fontSize: 30, color: '#fff' },
+  officeChoice: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 16, gap: 4 },
   quick: { marginTop: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 2 },
   body: { padding: 16, gap: 12, backgroundColor: '#fff' },
   head: { gap: 2, marginBottom: 4 },
