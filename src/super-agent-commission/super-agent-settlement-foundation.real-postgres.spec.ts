@@ -741,7 +741,7 @@ suite('Stage 3S-C7 — Payment Validation and Cash-Desk Settlement Foundation, r
         collectionCount: 1,
       }));
       expect(result.remittanceHistory[0].allocations).toEqual([
-        expect.objectContaining({ cashCollectionId: remitted.id, allocatedAmount: '1200.00' }),
+        expect.objectContaining({ cashCollectionId: remitted.id, allocatedAmount: 1200 }),
       ]);
       await expect(remittanceService.getReconciliation(999999)).rejects.toBeInstanceOf(NotFoundException);
       // Reading the reconciliation must not mutate either immutable ledger.
