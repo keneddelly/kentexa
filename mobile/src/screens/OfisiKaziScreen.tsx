@@ -29,7 +29,7 @@ export default function OfisiKaziScreen({ navigation }: NativeStackScreenProps<R
               else navigation.navigate('Web', { url: WEB_URL + '/p/SuperAgentDashboard', title });
             }}
             style={({pressed})=>[s.card,pressed&&{opacity:0.82}]} accessibilityRole="button">
-            <View style={[s.glyph,{backgroundColor:tone}]}><Text style={s.glyphText}>{glyph}</Text></View>
+            <View style={[s.glyph,{backgroundColor:tone ?? '#536B8B'}]}><Text style={s.glyphText}>{glyph}</Text></View>
             <View style={{flex:1,gap:4}}>
               <Text style={s.cardTitle}>{title}</Text>
               <Text style={s.cardLine}>{line}</Text>
