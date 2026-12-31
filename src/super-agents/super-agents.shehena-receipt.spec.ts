@@ -45,14 +45,20 @@ describe('Super Agent Shehena receiving', () => {
         id: 91,
         status: 'dispatched',
         superAgent: { id: 22 },
+        lastMileSuperAgent: { phone: '+255700000001' },
+        shipmentCode: 'SH-91',
       }),
     };
     service.shehenaCodes = { issue: jest.fn().mockResolvedValue('654321') };
     service.smsService = { sendSms: jest.fn().mockResolvedValue(true) };
 
     await expect(service.recoverShehenaCode(user, 91, roleContext))
-      .resolves.toEqual({ id: 91, handoverCode: '654321', receiverNotified: false });
+      .resolves.toEqual({ id: 91, handoverCode: '654321', receiverNotified: true });
     expect(service.shehenaCodes.issue).toHaveBeenCalledWith(91);
+    expect(service.smsService.sendSms).toHaveBeenCalledWith(
+      '+255700000001',
+      expect.stringContaining('654321'),
+    );
   });
 
   it('does not let another office recover the handover code', async () => {
