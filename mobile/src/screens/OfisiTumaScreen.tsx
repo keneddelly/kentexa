@@ -20,6 +20,7 @@ export default function OfisiTumaScreen(_: P) {
   const [destination, setDestination] = useState('');
   const [hubId, setHubId] = useState<number | null>(null);
   const [batch, setBatch] = useState<Batch | null>(null);
+  const [addTarget, setAddTarget] = useState<Batch | null>(null);
   const [company, setCompany] = useState('');
   const [reference, setReference] = useState('');
   const [cost, setCost] = useState('');
@@ -68,6 +69,19 @@ export default function OfisiTumaScreen(_: P) {
     finally { setBusy(false); }
   };
 
+  const addToBatch = async (target: Batch) => {
+    if (!selected.length) return setError('Chagua angalau kifurushi kimoja.');
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result: any = await api.post('/super-agents/bulk-shipments/' + target.id + '/add-parcels', {
+        trackingNumbers: selected,
+      });
+      setNotice('Vifurushi ' + (result?.linkedCount ?? selected.length) + ' vimeongezwa kwenye shehena ' + (target.shipmentCode || target.id) + '.');
+      setSelected([]); setAddTarget(null); await load();
+    } catch (e: any) { setError(e?.message || 'Imeshindwa kuongeza vifurushi kwenye shehena.'); }
+    finally { setBusy(false); }
+  };
+
   const dispatch = async (target: Batch) => {
     if (!company.trim()) return setError('Weka jina la basi au kampuni ya usafiri.');
     setBusy(true); setError(''); setNotice('');
@@ -87,7 +101,16 @@ export default function OfisiTumaScreen(_: P) {
     <View style={s.head}><Text style={type.title}>TUMA</Text><Text style={type.meta}>Chagua vifurushi, ofisi ya kupokea na usafiri.</Text></View>
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {!!notice && <Text accessibilityRole="status" style={s.notice}>{notice}</Text>}
-    {!!batch ? <View style={s.card}>
+    {!!addTarget ? <View style={s.card}>
+      <Text style={type.name}>Ongeza vifurushi · {addTarget.destinationCity}</Text>
+      <Text style={type.meta}>Chagua mizigo mingine iliyo tayari kwenda kwenye shehena hii.</Text>
+      {parcels.filter(p => p.destinationCity === addTarget.destinationCity).map(p => <Pressable key={p.trackingNumber} onPress={() => toggle(p.trackingNumber)} style={s.parcel}>
+        <Text style={s.mark}>{selected.includes(p.trackingNumber) ? '☑' : '□'}</Text>
+        <View style={{flex:1}}><Text style={s.code}>{p.customerNumber || p.trackingNumber}</Text><Text style={type.meta}>{p.itemDescription || p.destinationCity}</Text></View>
+      </Pressable>)}
+      <Button title={busy ? 'Inaongeza…' : 'Ongeza kwenye shehena (' + selected.length + ')'} onPress={() => addToBatch(addTarget)} disabled={busy || !selected.length}/>
+      <Pressable onPress={() => { setAddTarget(null); setSelected([]); }} style={s.cancel}><Text>Rudi</Text></Pressable>
+    </View> : !!batch ? <View style={s.card}>
       <Text style={type.name}>Tuma shehena · {batch.destinationCity}</Text>
       <Text style={type.meta}>Vifurushi: {batch.totalParcels} · {batch.lastMileSuperAgent?.businessName || ''}</Text>
       <TextInput value={company} onChangeText={setCompany} placeholder="Jina la basi / kampuni ya usafiri" style={s.input}/>
@@ -100,6 +123,7 @@ export default function OfisiTumaScreen(_: P) {
       {open.map(item => <View key={item.id} style={s.card}>
         <Text style={s.code}>{item.shipmentCode || 'Shehena #' + item.id}</Text>
         <Text style={type.meta}>{item.destinationCity} · Vifurushi: {item.totalParcels}</Text>
+        <Button title="Ongeza vifurushi" dark={false} onPress={() => { setSelected([]); setAddTarget(item); }}/>
         <Button title="Weka usafiri na tuma" onPress={() => setBatch(item)}/>
       </View>)}
       <Text style={[type.name, s.section]}>Unda shehena mpya</Text>
