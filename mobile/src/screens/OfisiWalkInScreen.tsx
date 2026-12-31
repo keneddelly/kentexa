@@ -155,7 +155,16 @@ export default function OfisiWalkInScreen({navigation}:P) {
       let pending:any=null;
       try{pending=JSON.parse((await SecureStore.getItemAsync(storageKey))||'null');}catch{}
       requestRef.current=pending?.fingerprint===fingerprint?pending:{fingerprint,key:makeUuid()};
-      try{await SecureStore.setItemAsync(storageKey,JSON.stringify(requestRef.current));}catch{}
+      try {
+        const serialized = JSON.stringify(requestRef.current);
+        await SecureStore.setItemAsync(storageKey, serialized);
+        const persisted = await SecureStore.getItemAsync(storageKey);
+        if (persisted !== serialized) throw new Error('Secure storage verification failed');
+      } catch {
+        requestRef.current = null;
+        setError('Imeshindikana kuhifadhi ombi salama kwenye simu. Hakuna kifurushi kilichotumwa; fungua nafasi ya kuhifadhi na ujaribu tena.');
+        return;
+      }
     }
     const requestKey=requestRef.current?.key;
     if(!requestKey){setError('Imeshindikana kuhifadhi utambulisho wa ombi. Jaribu tena.');return;}
