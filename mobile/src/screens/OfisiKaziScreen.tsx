@@ -6,10 +6,11 @@ import { colors, type } from '../theme';
 import { WEB_URL } from '../config';
 import type { RootStackParams } from '../navigation/types';
 
-const TOOLS: Array<[string, string, string | null, 'OfisiShehena' | null]> = [
+const TOOLS: Array<[string, string, string | null, 'OfisiShehena' | 'OfisiTuma' | null]> = [
+  ['TUMA', 'Chagua vifurushi, ofisi ya kupokea na usafiri', null, 'OfisiTuma'],
   ['Shehena', 'Pokea shehena zinazoingia na rejesha namba za shehena ulizotuma', null, 'OfisiShehena'],
   ['Mipangilio ya ofisi', 'Jina, mji na hali ya ofisi', null, null],
-  ['Dashibodi ya ofisi', 'TUMA, bei na shughuli nyingine kwenye kivinjari', '/p/SuperAgentDashboard', null],
+  ['Dashibodi ya ofisi', 'Bei na shughuli nyingine kwenye dashibodi ya wavuti', '/p/SuperAgentDashboard', null],
 ];
 
 export default function OfisiKaziScreen({ navigation }: NativeStackScreenProps<RootStackParams>) {
