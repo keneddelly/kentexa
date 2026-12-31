@@ -9,7 +9,6 @@ import type { RootStackParams } from '../navigation/types';
 
 type P = NativeStackScreenProps<RootStackParams, 'OfisiSettings'>;
 
-const GREEN = '#15803d';
 
 interface Profile {
   businessName?: string | null;
@@ -60,7 +59,8 @@ export default function OfisiSettingsScreen(_: P) {
   if (!profile) return <View style={s.wrap} />;
 
   return (
-    <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={GREEN} />}>
+    <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor="#1554C0" />}>
+      <View style={s.hero}><Text style={s.eyebrow}>OFISI YAKO YA KENTEXA</Text><Text style={s.heroTitle}>Taarifa za ofisi</Text><Text style={s.heroLine}>Muhtasari wa utambulisho na hali ya ofisi yako.</Text></View>
       <Field label="Jina la ofisi" value={profile.businessName || '—'} />
       <Field label="Mji" value={profile.city || '—'} />
       <Field label="Namba ya ofisi" value={profile.agentCode || '—'} />
@@ -88,10 +88,13 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: '#fff' },
-  body: { padding: 16, gap: 4, backgroundColor: '#fff' },
-  field: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line, gap: 2 },
-  value: { fontFamily: F.bold, fontSize: 16, color: colors.ink },
-  notice: { marginTop: 16, borderRadius: 12, backgroundColor: colors.soft, padding: 14, gap: 4 },
-  foot: { marginTop: 16 },
+  wrap:{flex:1,backgroundColor:'#F4F7FC'},
+  body:{padding:16,paddingBottom:30,gap:10,backgroundColor:'#F4F7FC'},
+  hero:{backgroundColor:'#092B68',borderRadius:21,padding:20,gap:6,minHeight:130,justifyContent:'center',marginBottom:4},
+  eyebrow:{fontSize:10,fontWeight:'800',letterSpacing:1.2,color:'#9CC5FF'},
+  heroTitle:{fontSize:23,fontWeight:'900',color:'#fff'},heroLine:{fontSize:13,lineHeight:19,color:'#D8E6FF'},
+  field:{padding:15,borderWidth:1,borderColor:'#E5EBF4',borderRadius:14,backgroundColor:'#fff',gap:5},
+  value:{fontFamily:F.bold,fontSize:16,color:'#142744'},
+  notice:{marginTop:6,borderRadius:14,backgroundColor:'#FFF7E8',borderWidth:1,borderColor:'#F1C46B',padding:14,gap:5},
+  foot:{marginTop:8,padding:12,backgroundColor:'#EAF2FF',borderRadius:12,lineHeight:19},
 });
