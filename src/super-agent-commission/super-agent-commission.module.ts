@@ -40,6 +40,7 @@ import { SuperAgentHandlingEarningPayoutService } from './super-agent-handling-e
 import { ActivityModule } from '../activity/activity.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { SuperAgentSettlementController } from './super-agent-settlement.controller';
+import { SuperAgentOfficeCashController } from './super-agent-office-cash.controller';
 
 @Module({
   imports: [
@@ -70,7 +71,7 @@ import { SuperAgentSettlementController } from './super-agent-settlement.control
       ParcelCustodyEvent,
     ]),
   ],
-  controllers: [SuperAgentSettlementController],
+  controllers: [SuperAgentSettlementController, SuperAgentOfficeCashController],
   providers: [
     SuperAgentHandlingRateService,
     SuperAgentHandlingEarningService,
