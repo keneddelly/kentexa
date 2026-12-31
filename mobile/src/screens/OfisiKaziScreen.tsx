@@ -1,8 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Icon from '../components/Icon';
-import { colors, type } from '../theme';
+import { type } from '../theme';
 import { WEB_URL } from '../config';
 import type { RootStackParams } from '../navigation/types';
 
