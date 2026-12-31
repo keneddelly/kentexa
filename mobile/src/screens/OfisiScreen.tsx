@@ -97,9 +97,9 @@ const STATUS_SW: Record<string, string> = {
 };
 
 /**
- * KenteXa Ofisi, home (MVP). Reads the office's own dashboard (GET /super-agents/dashboard) and shows
- * its parcels. Taking an action on a parcel (receive, dispatch, hand over) opens the office page on
- * kentexa.com, where the full, tested flow already lives. Nothing here changes a parcel by itself.
+ * KenteXa Ofisi home. POKEA uses the backend's source-aware expected queue.
+ * TUMA dispatch and marketplace order receipt with fee/payment details still use the web dashboard
+ * until their full native workflows are implemented.
  */
 /** POKEA: parcels on their way into this office. TUMA: parcels held here to send out. */
 const isPokea = (p: Parcel) => (p.status === 'dispatched' || p.status === 'in_transit') && p.myRole === 'destination';
@@ -173,9 +173,9 @@ export default function OfisiScreen({ navigation }: P) {
     setError('');
     try {
       const office = await ensureOfficeContext(selectedOfficeId);
-      if (office.status === 'none') { setData({ status: 'not_applied' }); setOfficeChoices([]); return; }
-      if (office.status === 'pending') { setData({ status: 'active_role_required', activeRoleRequired: true }); setOfficeChoices([]); return; }
-      if (office.status === 'choose') { setData(null); setOfficeChoices(office.offices); return; }
+      if (office.status === 'none') { setData({ status: 'not_applied' }); setExpected([]); setOfficeChoices([]); return; }
+      if (office.status === 'pending') { setData({ status: 'active_role_required', activeRoleRequired: true }); setExpected([]); setOfficeChoices([]); return; }
+      if (office.status === 'choose') { setData(null); setExpected([]); setOfficeChoices(office.offices); return; }
       setOfficeChoices([]);
       const [dashboard, hubExpected] = await Promise.all([
         api.get<Dashboard>('/super-agents/dashboard'),
@@ -298,6 +298,9 @@ export default function OfisiScreen({ navigation }: P) {
             <Pressable onPress={() => openWeb('/p/SuperAgentDashboard', 'Ofisi')} style={{ flex: 1 }} accessibilityRole="button">
               <Text style={type.name}>{p.customerNumber || p.trackingNumber}</Text>
               <Text style={type.small}>{STATUS_SW[p.status] || 'Inaendelea'}</Text>
+              {!!p.itemDescription && <Text style={type.small} numberOfLines={1}>{p.itemDescription}</Text>}
+              {!!p.sender?.name && <Text style={type.small} numberOfLines={1}>Mtumaji: {p.sender.name}</Text>}
+              {!!p.destinationCity && <Text style={type.small}>Kwenda: {p.destinationCity}</Text>}
             </Pressable>
             {p.nextAction === 'agent_on_the_way' && (
               <Text style={[type.small, { color: colors.muted, maxWidth: 120, textAlign: 'right' }]}>
