@@ -373,6 +373,27 @@ suite('Stage 3S-C7 — Payment Validation and Cash-Desk Settlement Foundation, r
       expect(await remittanceRepo.count()).toBe(1);
     });
 
+    it('rejects reuse of a remittance idempotency key with different economics or allocations', async () => {
+      const hub = await mkSuperAgent();
+      const c1 = await mkCashCollection({ superAgentId: hub.id, amount: 500 });
+      const c2 = await mkCashCollection({ superAgentId: hub.id, amount: 700 });
+      const key = `remit-conflict-${++idemSeq}`;
+      await remittanceService.recordRemittance({
+        superAgentId: hub.id, currency: 'TZS', cashCollectionIds: [c1.id],
+        actorUserId: 1, idempotencyKey: key, evidenceRef: 'REF-A',
+      });
+      await expect(remittanceService.recordRemittance({
+        superAgentId: hub.id, currency: 'TZS', cashCollectionIds: [c2.id],
+        actorUserId: 1, idempotencyKey: key, evidenceRef: 'REF-A',
+      })).rejects.toBeInstanceOf(ConflictException);
+      await expect(remittanceService.recordRemittance({
+        superAgentId: hub.id, currency: 'TZS', cashCollectionIds: [c1.id],
+        actorUserId: 1, idempotencyKey: key, evidenceRef: 'REF-B',
+      })).rejects.toBeInstanceOf(ConflictException);
+      expect(await remittanceRepo.count()).toBe(1);
+      expect(c2.id).toBeDefined();
+    });
+
     it('rejects over-allocation: a collection already allocated to a different remittance can never be allocated again, and the WHOLE new remittance is refused (no partial remittance)', async () => {
       const hub = await mkSuperAgent();
       const c1 = await mkCashCollection({ superAgentId: hub.id, amount: 500 });
