@@ -6,9 +6,10 @@ import { colors, type } from '../theme';
 import { WEB_URL } from '../config';
 import type { RootStackParams } from '../navigation/types';
 
-const TOOLS: Array<[string, string, string | null, 'OfisiShehena' | 'OfisiTuma' | null]> = [
+const TOOLS: Array<[string, string, string | null, 'OfisiShehena' | 'OfisiTuma' | 'OfisiCodPickup' | null]> = [
   ['TUMA', 'Chagua vifurushi, ofisi ya kupokea na usafiri', null, 'OfisiTuma'],
   ['Shehena', 'Pokea shehena zinazoingia na rejesha namba za shehena ulizotuma', null, 'OfisiShehena'],
+  ['COD — Makabidhiano', 'Thibitisha namba ya mpokeaji na fedha za oda za kulipa wakati wa kuchukua', null, 'OfisiCodPickup'],
   ['Mipangilio ya ofisi', 'Jina, mji na hali ya ofisi', null, null],
   ['Dashibodi ya ofisi', 'Bei na shughuli nyingine kwenye dashibodi ya wavuti', '/p/SuperAgentDashboard', null],
 ];
