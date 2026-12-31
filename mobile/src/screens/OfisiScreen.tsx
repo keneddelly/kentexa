@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
-import { tokens } from '../api/tokens';
-import { API_URL } from '../config';
+import { ensureOfficeContext } from '../api/officeContext';
 import { Button, Empty } from '../components/Ui';
 import { useAuth } from '../auth/AuthContext';
 import { WEB_URL } from '../config';
@@ -41,45 +40,7 @@ interface Dashboard {
  * data is read in the office's own context. 'none': no office on this account. 'pending': an office
  * exists but is not switchable yet (application not accepted).
  */
-async function ensureOfficeContext(selectedOfficeId?: number): Promise<{ status: 'ok' | 'none' | 'pending' | 'choose'; offices: any[] }> {
-  const roles: any = await api.get('/auth/roles');
-  const list: any[] = Array.isArray(roles?.availableRoles) ? roles.availableRoles : [];
-  const offices = list.filter((r) => r.roleType === 'super_agent' && r.switchable);
-  const allOfficeRoles = list.filter((r) => r.roleType === 'super_agent');
-  if (allOfficeRoles.length === 0) return { status: 'none', offices: [] };
-  if (offices.length === 0) return { status: 'pending', offices: [] };
 
-  const me: any = await api.get('/auth/me');
-  const activeId = Number(me?.activeContext?.accountRoleId);
-  const activeOffice = offices.find((r) => Number(r.accountRoleId) === activeId);
-  if (!selectedOfficeId && me?.activeContext?.roleType === 'super_agent' && activeOffice) {
-    return { status: 'ok', offices: [] };
-  }
-
-  // Never silently choose the first office when one user owns multiple profiles.
-  const selected = selectedOfficeId
-    ? offices.find((r) => Number(r.accountRoleId) === Number(selectedOfficeId))
-    : offices.length === 1 ? offices[0] : null;
-  if (!selected) return { status: 'choose', offices };
-
-  if (activeId !== Number(selected.accountRoleId)) {
-    const res = await fetch(API_URL + '/auth/switch-role', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-kentexa-client': 'app',
-        ...(tokens.access ? { Authorization: 'Bearer ' + tokens.access } : {}),
-      },
-      body: JSON.stringify({ accountRoleId: Number(selected.accountRoleId) }),
-    });
-    const body: any = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error('Ofisi haikufunguka (' + res.status + '): ' + (body?.message || 'jaribu tena'));
-    const refresh = res.headers.get('x-kentexa-refresh');
-    if (refresh) await tokens.setRefresh(refresh);
-    if (body?.accessToken) await tokens.setAccess(body.accessToken);
-  }
-  return { status: 'ok', offices: [] };
-}
 
 /** Plain Swahili for a parcel's state. Unknown states show as "Inaendelea". */
 const STATUS_SW: Record<string, string> = {
