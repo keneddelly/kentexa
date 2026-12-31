@@ -724,13 +724,18 @@ export class SuperAgentsService {
   ) {
     const superAgent = roleContext?.roleType === AccountRoleType.SUPER_AGENT
       ? await this.superAgentRepo.findOne({
-          where: { id: roleContext.profileId, user: { id: superAgentUser.id } },
+          where: {
+            id: roleContext.profileId,
+            user: { id: superAgentUser.id },
+            status: SuperAgentStatus.ACTIVE,
+          },
         })
       : null;
     if (
       !superAgent || !roleContext || roleContext.roleType !== AccountRoleType.SUPER_AGENT ||
-      roleContext.userId !== superAgentUser.id || roleContext.profileId !== superAgent.id
-    ) throw new ForbiddenException('An active Super Agent hub must register this receipt');
+      roleContext.userId !== superAgentUser.id || roleContext.profileId !== superAgent.id ||
+      (superAgent.workspaceId != null && superAgent.workspaceId !== roleContext.workspaceId)
+    ) throw new ForbiddenException('An active Super Agent hub in the selected workspace must register this receipt');
     // Kufungwa (owner 2026-11-17): an office whose Ada ya KenteXa debt reached the lock level
     // registers no new parcel until it pays (kentexa-fee/paid-up-gate.ts).
     if ((await lockedAccounts(this.dataSource, 'office', [superAgent.id])).has(superAgent.id)) {
