@@ -2035,8 +2035,12 @@ export class SuperAgentsService {
   // figure from the actual parcel records and their real createdAt
   // timestamps, bucketed in Tanzania local time (EAT, UTC+3 year-round —
   // no DST to account for, so a fixed offset is safe here).
-  async getRevenueSummary(user: User) {
-    const agent = await this.resolveActingSuperAgent(user.id);
+  async getRevenueSummary(user: User, roleContext?: RoleContext) {
+    // Office users may own multiple Super Agent profiles. Reports must follow
+    // the explicitly selected active office, not an ambiguous user-level lookup.
+    const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT
+      ? await this.receivingPickupHub(user, roleContext)
+      : await this.resolveActingSuperAgent(user.id);
     if (!agent) throw new BadRequestException('Super Agent profile not found');
 
     const [originParcels, destParcels] = await Promise.all([
