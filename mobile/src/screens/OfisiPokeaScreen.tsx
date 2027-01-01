@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import { ensureOfficeContext } from '../api/officeContext';
@@ -55,6 +55,7 @@ export default function OfisiPokeaScreen({ navigation }: P) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [queueWarning, setQueueWarning] = useState('');
+  const [busy, setBusy] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -91,6 +92,33 @@ export default function OfisiPokeaScreen({ navigation }: P) {
   }, [data, expected]);
 
   const shown = parcels.filter(p => matches(p, filter));
+
+  const receive = (parcel: Parcel) => {
+    const title = parcel.nextAction === 'confirm_agent_handover' ? 'Thibitisha makabidhiano ya wakala?'
+      : parcel.nextAction === 'receive_order' ? 'Pokea oda ya Kentexa?' : isTransit(parcel) ? 'Thibitisha mzigo umefika?' : 'Pokea kifurushi?';
+    Alert.alert(title, labelFor(parcel) + ' — thibitisha tu baada ya mzigo kufika na kukaguliwa.', [
+      { text: 'Ghairi', style: 'cancel' },
+      { text: 'Thibitisha', onPress: async () => {
+        setBusy(parcel.trackingNumber);
+        try {
+          const tracking = encodeURIComponent(parcel.trackingNumber);
+          if (parcel.nextAction === 'confirm_agent_handover') {
+            if (!parcel.pickupTask?.id) throw new Error('Taarifa za makabidhiano hazipo. Onyesha upya.');
+            await api.post('/pickup-tasks/' + parcel.pickupTask.id + '/hub-receive');
+          } else if (isTransit(parcel)) {
+            await api.patch('/super-agents/shipments/' + tracking + '/arrived', { city: data?.agent?.city });
+          } else if (parcel.nextAction === 'receive_order') {
+            throw new Error('Mapokezi ya oda za Kentexa yataendelea kupitia utaratibu wa oda wa ofisi.');
+          } else {
+            await api.patch('/super-agents/parcels/' + tracking + '/status', { status: 'received_at_hub', city: data?.agent?.city });
+          }
+          await load();
+        } catch (e: any) {
+          Alert.alert('Imeshindikana kupokea', e?.message || 'Jaribu tena.');
+        } finally { setBusy(''); }
+      }},
+    ]);
+  };
   const counts = useMemo(() => ({
     all: parcels.length,
     sender: parcels.filter(p => matches(p, 'sender')).length,
@@ -145,6 +173,9 @@ export default function OfisiPokeaScreen({ navigation }: P) {
             {!!parcel.itemDescription && <Text style={s.meta}>{parcel.itemDescription}</Text>}
             {!!parcel.sender?.name && <Text style={s.meta}>Mtumaji: {parcel.sender.name}</Text>}
           </View>
+          <Pressable disabled={!!busy} onPress={() => receive(parcel)} style={[s.receive, !!busy && { opacity: 0.5 }]}>
+            <Text style={s.receiveText}>{busy === parcel.trackingNumber ? '…' : parcel.nextAction === 'agent_on_the_way' ? 'Njiani' : 'Pokea'}</Text>
+          </Pressable>
         </View>
       ))}
     </ScrollView>
@@ -176,6 +207,8 @@ const s = StyleSheet.create({
   parcel: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E5EBF4', borderRadius: 14, padding: 12 },
   parcelMark: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#EAF2FF', alignItems: 'center', justifyContent: 'center' },
   parcelMarkText: { color: '#1554C0', fontSize: 23, fontWeight: '900' },
+  receive: { backgroundColor: '#1554C0', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 11 },
+  receiveText: { color: '#fff', fontSize: 12, fontWeight: '900' },
   code: { fontSize: 14, fontWeight: '900', color: '#142744' },
   meta: { fontSize: 12, color: '#718096' },
 });
