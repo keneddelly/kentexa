@@ -139,9 +139,19 @@ export class ShehenaCodeService {
     else if (!reason) throw new BadRequestException(SHEHENA_CODE_MESSAGES.needCodeOrReason);
     else if (reason.length < 5) throw new BadRequestException(SHEHENA_CODE_MESSAGES.reasonShort);
     const parcels: any[] = await this.db.query(
-      `SELECT "trackingNumber" FROM public.parcel
-        WHERE "bulkShipmentId" = $1 AND status::text IN ('dispatched', 'in_transit', 'arrived_at_hub') ORDER BY id`, [b.id]);
-    return { withCode: !!code, reason: code ? null : reason, trackingNumbers: parcels.map((p) => String(p.trackingNumber)) };
+      `SELECT "trackingNumber", status::text AS status FROM public.parcel
+        WHERE "bulkShipmentId" = $1 ORDER BY id`, [b.id]);
+    // AWAITING_BUYER is the canonical completed destination receipt. Only
+    // dispatched/in-transit/arrived parcels may be newly received; any other
+    // state is surfaced as skipped instead of silently completing the batch.
+    const receivable = new Set(['dispatched', 'in_transit', 'arrived_at_hub']);
+    const trackingNumbers = parcels
+      .filter((p) => receivable.has(String(p.status)))
+      .map((p) => String(p.trackingNumber));
+    const skippedTrackingNumbers = parcels
+      .filter((p) => !receivable.has(String(p.status)) && String(p.status) !== 'awaiting_buyer')
+      .map((p) => String(p.trackingNumber));
+    return { withCode: !!code, reason: code ? null : reason, trackingNumbers, skippedTrackingNumbers };
   }
 
   async markArrived(bulkId: number, reason: string | null) {
