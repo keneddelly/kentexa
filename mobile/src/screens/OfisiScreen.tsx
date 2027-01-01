@@ -200,7 +200,7 @@ export default function OfisiScreen({ navigation }: P) {
       <View style={s.hero}>
         <View style={{flex:1,gap:6}}>
           <Text style={s.heroEyebrow}>SUPER AGENT WORKSPACE</Text>
-          <Text style={s.heroTitle}>Habari, Ofisi 👋</Text>
+          <Text style={s.heroTitle} numberOfLines={2} adjustsFontSizeToFit>Habari, {data.agent?.businessName?.trim() || 'Ofisi'} 👋</Text>
           <Text style={s.heroLine}>Simamia shehena na shughuli zako zote sehemu moja.</Text>
         </View>
         <View style={s.heroGlyph}><Text style={s.heroGlyphText}>↗</Text></View>
