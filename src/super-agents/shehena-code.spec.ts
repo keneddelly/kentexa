@@ -78,6 +78,21 @@ describe('shehena hand-over code', () => {
     await expect(make(null).svc.checkReceive(2, 9, { code: '482913' })).rejects.toThrow(SHEHENA_CODE_MESSAGES.missing);
   });
 
+  it('marks a shehena arrived only when every parcel is already received', async () => {
+    const query = jest.fn().mockResolvedValue([{ id: 9 }]);
+    const svc = new ShehenaCodeService({ query } as any);
+    await expect(svc.markArrived(9, null)).resolves.toBeUndefined();
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("p.status::text <> 'awaiting_buyer'"), [9, null]);
+    expect(query.mock.calls[0][0]).toContain('NOT EXISTS');
+  });
+
+  it('refuses to complete a shehena when the final database check finds an unreceived parcel', async () => {
+    const query = jest.fn().mockResolvedValue([]);
+    const svc = new ShehenaCodeService({ query } as any);
+    await expect(svc.markArrived(9, 'lebo limepotea'))
+      .rejects.toThrow('Shehena bado ina vifurushi ambavyo havijathibitishwa kupokelewa.');
+  });
+
   it('transporter: only the one it was loaded onto confirms, with the code, once', async () => {
     await expect(make({ ...base }).svc.transporterConfirm(70, 9, '482913')).rejects.toThrow(SHEHENA_CODE_MESSAGES.notCarrier);
     const ok = make({ ...base }, { carrier: { id: 5, name: 'Kilimanjaro Cargo' } });
