@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import { ensureOfficeContext } from '../api/officeContext';
 import { Empty } from '../components/Ui';
 import { F, colors, type } from '../theme';
+import { useAuth } from '../auth/AuthContext';
 import type { RootStackParams } from '../navigation/types';
 
 type P = NativeStackScreenProps<RootStackParams, 'OfisiSettings'>;
@@ -31,6 +32,7 @@ const STATUS_SW: Record<string, string> = {
  * (GET /super-agents/my-profile). Changing them stays on the web until the native forms are built.
  */
 export default function OfisiSettingsScreen(_: P) {
+  const { signOut } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -55,8 +57,13 @@ export default function OfisiSettingsScreen(_: P) {
 
   useEffect(() => { load(); }, [load]);
 
-  if (!profile && error) return <Empty title="Mipangilio ya ofisi" text={error} />;
-  if (!profile) return <View style={s.wrap} />;
+  const confirmSignOut = () => Alert.alert('Toka kwenye akaunti?', 'Utaondolewa kwenye akaunti hii ya Kentexa.', [
+    { text: 'Ghairi', style: 'cancel' },
+    { text: 'Toka', style: 'destructive', onPress: () => { signOut().catch(() => Alert.alert('Imeshindikana', 'Jaribu tena kutoka kwenye akaunti.')); } },
+  ]);
+
+  if (!profile && error) return <ScrollView contentContainerStyle={s.body}><Empty title="Mipangilio ya ofisi" text={error} action={<Pressable accessibilityRole="button" onPress={load} style={s.retry}><Text style={s.retryText}>Jaribu tena</Text></Pressable>} /><LogoutButton onPress={confirmSignOut} /></ScrollView>;
+  if (!profile) return <View style={s.wrap}><Text style={type.meta}>Inapakia taarifa za ofisi…</Text><LogoutButton onPress={confirmSignOut} /></View>;
 
   return (
     <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor="#1554C0" />}>
@@ -74,8 +81,13 @@ export default function OfisiSettingsScreen(_: P) {
       )}
 
       <Text style={[type.small, s.foot]}>Kubadilisha taarifa hizi, tumia KenteXa kwenye kivinjari.</Text>
+      <LogoutButton onPress={confirmSignOut} />
     </ScrollView>
   );
+}
+
+function LogoutButton({ onPress }: { onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel="Toka kwenye akaunti" onPress={onPress} style={s.logout}><Text style={s.logoutText}>Toka kwenye akaunti</Text></Pressable>;
 }
 
 function Field({ label, value }: { label: string; value: string }) {
@@ -97,4 +109,7 @@ const s = StyleSheet.create({
   value:{fontFamily:F.bold,fontSize:16,color:'#142744'},
   notice:{marginTop:6,borderRadius:14,backgroundColor:'#FFF7E8',borderWidth:1,borderColor:'#F1C46B',padding:14,gap:5},
   foot:{marginTop:8,padding:12,backgroundColor:'#EAF2FF',borderRadius:12,lineHeight:19},
+  logout:{marginTop:12,minHeight:52,borderRadius:15,borderWidth:1,borderColor:'#F0B8B8',backgroundColor:'#FFF4F4',alignItems:'center',justifyContent:'center',padding:14},
+  logoutText:{fontSize:15,fontWeight:'900',color:'#B42318'},
+  retry:{marginTop:8,backgroundColor:'#1554C0',borderRadius:12,paddingHorizontal:18,paddingVertical:12},retryText:{color:'#fff',fontWeight:'800'},
 });
