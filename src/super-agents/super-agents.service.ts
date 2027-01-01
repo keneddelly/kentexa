@@ -445,6 +445,7 @@ export class SuperAgentsService {
         roleContext.userId === user.id && roleContext.profileId) {
       agent = await this.superAgentRepo.findOne({
         where: { id: roleContext.profileId, userId: user.id },
+        relations: { workspace: { business: true } },
       });
       if (agent && agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId) {
         agent = null;
@@ -1758,6 +1759,7 @@ export class SuperAgentsService {
     } else {
       const owned = await this.superAgentRepo.find({
         where: { user: { id: user.id } },
+        relations: { workspace: { business: true } },
         order: { id: 'ASC' },
       });
       if (owned.length > 1) return { status: 'active_role_required', activeRoleRequired: true };
@@ -1777,7 +1779,6 @@ export class SuperAgentsService {
         relations: {
           order: { buyer: true, seller: true, product: true },
           destinationSuperAgent: true,
-          workspace: { business: true },
         },
         order: { createdAt: 'DESC' } as any,
         take: 50,
@@ -1787,7 +1788,6 @@ export class SuperAgentsService {
         relations: {
           order: { buyer: true, seller: true, product: true },
           superAgent: true,
-          workspace: { business: true },
         },
         order: { createdAt: 'DESC' } as any,
         take: 50,
