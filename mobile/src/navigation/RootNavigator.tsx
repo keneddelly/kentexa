@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,15 +48,19 @@ const OFISI = VARIANT === 'ofisi';
 
 function Tabs({ navigation }: any) {
   const insets = useSafeAreaInsets();
-  const officeBottomInset = Math.max(insets.bottom, 8);
+  // Android 3-button navigation can report a zero safe-area inset while the
+  // system navigation strip still overlays the bottom of the app. Reserve a
+  // real touch/label area so Ofisi tabs remain fully visible on compact phones.
+  const officeBottomInset = Platform.OS === 'android' ? Math.max(insets.bottom, 24) : Math.max(insets.bottom, 8);
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         tabBarShowLabel: OFISI,
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { borderTopColor: '#E7EDF5', backgroundColor: '#fff', height: OFISI ? 58 + officeBottomInset : undefined, paddingTop: OFISI ? 6 : 0, paddingBottom: OFISI ? officeBottomInset : 0, elevation: OFISI ? 10 : 0 },
-        tabBarLabelStyle: { fontFamily: F.bold, fontSize: 10 },
+        tabBarStyle: { borderTopColor: '#E7EDF5', backgroundColor: '#fff', height: OFISI ? 66 + officeBottomInset : undefined, paddingTop: OFISI ? 5 : 0, paddingBottom: OFISI ? officeBottomInset : 0, elevation: OFISI ? 10 : 0 },
+        tabBarLabelStyle: { fontFamily: F.bold, fontSize: 11, marginTop: 1 },
+        tabBarItemStyle: OFISI ? { paddingVertical: 2 } : undefined,
         headerTitleAlign: 'center',
         headerShadowVisible: false,
         headerStyle: { backgroundColor: '#fff' },
