@@ -160,9 +160,13 @@ export default function OfisiWalkInScreen({navigation}:P) {
         await SecureStore.setItemAsync(storageKey, serialized);
         const persisted = await SecureStore.getItemAsync(storageKey);
         if (persisted !== serialized) throw new Error('Secure storage verification failed');
-      } catch {
+      } catch (storageError: any) {
         requestRef.current = null;
-        setError('Imeshindikana kuhifadhi ombi salama kwenye simu. Hakuna kifurushi kilichotumwa; fungua nafasi ya kuhifadhi na ujaribu tena.');
+        const detail = String(storageError?.message || storageError || '').trim();
+        setError(
+          'Hifadhi salama ya simu imeshindwa kuthibitisha ombi. Hakuna kifurushi kilichotumwa. ' +
+          (detail ? 'Maelezo: ' + detail.slice(0, 180) : 'Angalia ruhusa na hifadhi ya simu, kisha jaribu tena.'),
+        );
         return;
       }
     }
