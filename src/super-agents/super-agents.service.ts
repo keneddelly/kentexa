@@ -1997,8 +1997,8 @@ export class SuperAgentsService {
     const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
     const term = String(search || '').trim().slice(0, 120);
     const query = this.parcelRepo.createQueryBuilder('parcel')
-      .leftJoin('parcel.superAgent', 'originOffice')
-      .leftJoin('parcel.destinationSuperAgent', 'destinationOffice')
+      .leftJoinAndSelect('parcel.superAgent', 'originOffice')
+      .leftJoinAndSelect('parcel.destinationSuperAgent', 'destinationOffice')
       .where('(originOffice.id = :hubId OR destinationOffice.id = :hubId)', { hubId: hub.id });
     if (term) {
       query.andWhere('(parcel.trackingNumber ILIKE :term OR parcel.senderName ILIKE :term OR parcel.recipientName ILIKE :term OR parcel.originCity ILIKE :term OR parcel.destinationCity ILIKE :term OR parcel.description ILIKE :term)', { term: `%${term}%` });
