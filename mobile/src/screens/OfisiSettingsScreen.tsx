@@ -84,10 +84,21 @@ export default function OfisiSettingsScreen({ navigation }: P) {
         </View>
       )}
 
-      <Text style={[type.small, s.foot]}>Kubadilisha taarifa hizi, tumia KenteXa kwenye kivinjari.</Text>
+      <Text style={s.sectionTitle}>HUDUMA NA USIMAMIZI</Text>
+      <SettingAction title="Maombi ya bei" description="Pitia maombi ya bei ya mizigo mikubwa na makontena." onPress={() => navigation.navigate('Web', { url: 'https://kentexa.com/p/SuperAgentDashboard', title: 'Maombi ya bei' })} />
+      <SettingAction title="Kodi gari zima" description="Omba au fuatilia bei ya kukodi gari zima kwa msafirishaji." onPress={() => navigation.navigate('Web', { url: 'https://kentexa.com/p/SuperAgentDashboard', title: 'Kodi gari zima' })} />
+      <SettingAction title="Washirika" description="Simamia ofisi na wasafirishaji unaoshirikiana nao; alika washirika wapya." onPress={() => navigation.navigate('Web', { url: 'https://kentexa.com/p/SuperAgentDashboard', title: 'Washirika' })} />
+      <Text style={[type.small, s.foot]}>Kubadilisha taarifa za ofisi na kusimamia huduma hizi, tumia dashibodi rasmi ya Kentexa pale ambapo fomu ya simu bado haijajengwa.</Text>
       <LogoutButton onPress={confirmSignOut} />
     </ScrollView>
   );
+}
+
+function SettingAction({title,description,onPress}:{title:string;description:string;onPress:()=>void}) {
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({pressed})=>[s.action,pressed&&{opacity:0.75}]}>
+    <View style={{flex:1,gap:4}}><Text style={s.actionTitle}>{title}</Text><Text style={s.actionDescription}>{description}</Text></View>
+    <Text style={s.actionArrow}>›</Text>
+  </Pressable>;
 }
 
 function LogoutButton({ onPress }: { onPress: () => void }) {
@@ -112,6 +123,9 @@ const s = StyleSheet.create({
   field:{padding:15,borderWidth:1,borderColor:'#E5EBF4',borderRadius:14,backgroundColor:'#fff',gap:5},
   value:{fontFamily:F.bold,fontSize:16,color:'#142744'},
   notice:{marginTop:6,borderRadius:14,backgroundColor:'#FFF7E8',borderWidth:1,borderColor:'#F1C46B',padding:14,gap:5},
+  sectionTitle:{fontSize:11,fontWeight:'900',letterSpacing:1,color:'#60738D',marginTop:14,marginBottom:2},
+  action:{minHeight:76,flexDirection:'row',alignItems:'center',gap:12,padding:15,borderWidth:1,borderColor:'#E5EBF4',borderRadius:15,backgroundColor:'#fff'},
+  actionTitle:{fontSize:16,fontWeight:'900',color:'#142744'},actionDescription:{fontSize:13,lineHeight:18,color:'#718096'},actionArrow:{fontSize:26,color:'#1554C0'},
   foot:{marginTop:8,padding:12,backgroundColor:'#EAF2FF',borderRadius:12,lineHeight:19},
   logout:{marginTop:12,minHeight:52,borderRadius:15,borderWidth:1,borderColor:'#F0B8B8',backgroundColor:'#FFF4F4',alignItems:'center',justifyContent:'center',padding:14},
   logoutText:{fontSize:15,fontWeight:'900',color:'#B42318'},
