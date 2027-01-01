@@ -96,7 +96,7 @@ export default function OfisiCodPickupScreen(_: P) {
       <Text style={s.warning}>Usikabidhi kifurushi kabla ya kupokea na kuhesabu fedha. Mfumo utakubali kiasi kinacholingana tu na salio la COD la oda.</Text>
     </View>
     <Text style={s.sectionTitle}>Vinavyosubiri <Text style={s.count}>({rows.length})</Text></Text>
-    {rows.length === 0 && !loading && <Text style={type.meta}>Hakuna kifurushi cha COD kinachosubiri kuchukuliwa kwenye ofisi hii.</Text>}
+    {rows.length === 0 && !loading && !error && <Text style={type.meta}>Hakuna kifurushi cha COD kinachosubiri kuchukuliwa kwenye ofisi hii.</Text>}
     {rows.map(row => {
       const expected = Number(row.order?.codRemainingBalance || 0);
       return <View key={row.id} style={s.card}>
