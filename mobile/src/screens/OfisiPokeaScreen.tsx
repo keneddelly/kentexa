@@ -11,6 +11,7 @@ import type { RootStackParams } from '../navigation/types';
 type P = NativeStackScreenProps<RootStackParams, 'OfisiPokea'>;
 type Parcel = {
   trackingNumber: string;
+  waybill?: string | null;
   orderId?: number | null;
   customerNumber?: string;
   status: string;
@@ -38,7 +39,7 @@ const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: 'agent', label: 'Kutoka kwa wakala' },
 ];
 
-const labelFor = (p: Parcel) => p.customerNumber || p.trackingNumber;
+const labelFor = (p: Parcel) => p.waybill || p.customerNumber || p.trackingNumber;
 const isTransit = (p: Parcel) => p.status === 'dispatched' || p.status === 'in_transit';
 const matches = (p: Parcel, filter: Filter) => {
   if (filter === 'all') return true;
@@ -120,6 +121,7 @@ export default function OfisiPokeaScreen({ navigation }: P) {
     setLookupBusy(true); setFound(null); setLookupMessage('');
     try {
       const row = parcels.find(p =>
+        normalizeRef(p.waybill || '') === normalizeRef(typed) ||
         normalizeRef(p.trackingNumber) === normalizeRef(typed) ||
         normalizeRef(p.customerNumber || '') === normalizeRef(typed)
       );
@@ -288,7 +290,7 @@ export default function OfisiPokeaScreen({ navigation }: P) {
         {found?.kind === 'parcel' && (
           <View style={s.foundCard}>
             <Text style={s.foundEyebrow}>MZIGO UMEPATIKANA</Text>
-            <Text style={s.foundTitle}>{found.parcel.customerNumber || found.parcel.trackingNumber}</Text>
+            <Text style={s.foundTitle}>{labelFor(found.parcel)}</Text>
             <Text style={s.foundMeta}>Hali: {found.parcel.status || 'Inasubiri kupokelewa'}</Text>
             {!!found.parcel.itemDescription && <Text style={s.foundMeta}>Mzigo: {found.parcel.itemDescription}</Text>}
             {!!found.parcel.sender?.name && <Text style={s.foundMeta}>Mtumaji: {found.parcel.sender.name}</Text>}
