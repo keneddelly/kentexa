@@ -70,6 +70,7 @@ export default function OfisiScreen({ navigation }: P) {
   const { user } = useAuth();
   const [data, setData] = useState<Dashboard | null>(null);
   const [expected, setExpected] = useState<Parcel[]>([]);
+  const [expectedError, setExpectedError] = useState('');
   const [officeChoices, setOfficeChoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -138,19 +139,25 @@ export default function OfisiScreen({ navigation }: P) {
       if (office.status === 'pending') { setData({ status: 'active_role_required', activeRoleRequired: true }); setExpected([]); setOfficeChoices([]); return; }
       if (office.status === 'choose') { setData(null); setExpected([]); setOfficeChoices(office.offices); return; }
       setOfficeChoices([]);
-      const [dashboard, hubExpected] = await Promise.all([
-        api.get<Dashboard>('/super-agents/dashboard'),
-        api.get<Parcel[]>('/pickup-tasks/hub/expected'),
-      ]);
+      // Load the office dashboard independently. A temporary failure in the source-aware
+      // pickup queue must not blank the whole office workspace or hide origin-office parcels.
+      const dashboard = await api.get<Dashboard>('/super-agents/dashboard');
       setData(dashboard);
-      setExpected(Array.isArray(hubExpected) ? hubExpected.map((item) => ({
-        ...item,
-        status: item.nextAction === 'confirm_agent_handover' ? 'awaiting_hub'
-          : item.nextAction === 'agent_on_the_way' ? 'collected_by_agent'
-          : item.nextAction === 'receive_order' ? 'marketplace_order'
-          : 'pending',
-        myRole: 'destination',
-      })) : []);
+      try {
+        const hubExpected = await api.get<Parcel[]>('/pickup-tasks/hub/expected');
+        setExpected(Array.isArray(hubExpected) ? hubExpected.map((item) => ({
+          ...item,
+          status: item.nextAction === 'confirm_agent_handover' ? 'awaiting_hub'
+            : item.nextAction === 'agent_on_the_way' ? 'collected_by_agent'
+            : item.nextAction === 'receive_order' ? 'marketplace_order'
+            : 'pending',
+          myRole: 'destination',
+        })) : []);
+        setExpectedError('');
+      } catch (queueError: any) {
+        setExpected([]);
+        setExpectedError(queueError?.message || 'Orodha ya makabidhiano ya Pokea haijapatikana.');
+      }
     } catch (e: any) {
       setError(e?.message || 'Imeshindikana kupakia. Jaribu tena.');
     } finally {
@@ -286,6 +293,7 @@ export default function OfisiScreen({ navigation }: P) {
         <Pressable onPress={() => setGroup(group === 'pokea' ? 'tuma' : 'pokea')}><Text style={s.switchText}>{group === 'pokea' ? 'Angalia Tuma' : 'Angalia Pokea'} →</Text></Pressable>
       </View>
       {!!notice && <Text style={[type.meta,s.notice]}>{notice}</Text>}
+      {group === 'pokea' && !!expectedError && <Text style={[type.meta,s.err]}>Sehemu ya makabidhiano ya Pokea: {expectedError}</Text>}
       {shown.length === 0 && <View style={s.empty}><Text style={s.emptyGlyph}>□</Text><Text style={s.emptyTitle}>Hakuna mzigo kwa sasa</Text><Text style={type.meta}>Vifurushi vipya vitaonekana hapa vikifika.</Text></View>}
       {shown.map((p) => {
         const act = actionFor(p);
