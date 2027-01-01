@@ -122,10 +122,10 @@ export default function OfisiScreen({ navigation }: P) {
 
   const header = (
     <View style={s.topbar}>
-      <View style={s.brandMark}><Text style={s.brandMarkText}>K</Text></View>
-      <View style={{flex:1}}>
-        <Text style={s.brand}>Kentexa <Text style={{color:colors.brand}}>Ofisi</Text></Text>
-        {!!data?.agent?.businessName && <Text style={s.topMeta}>{data.agent.businessName}{data.agent.city ? ' · '+data.agent.city : ''}</Text>}
+      {data?.agent?.businessLogoUrl ? <Image source={{uri:data.agent.businessLogoUrl}} style={s.officeLogo} resizeMode="contain"/> : <View style={s.brandMark}><Text style={s.brandMarkText}>{(data?.agent?.businessName || 'O').trim().charAt(0).toUpperCase()}</Text></View>}
+      <View style={s.brandCopy}>
+        <Text style={s.officeBrand} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.72}>{data?.agent?.businessName?.trim() || 'Ofisi yako'}</Text>
+        <Text style={s.platformLabel}>Kentexa Ofisi{data?.agent?.city ? ' · '+data.agent.city : ''}</Text>
       </View>
     </View>
   );
