@@ -19,8 +19,14 @@ function make(bulk: any, extra: { carrier?: any; parcels?: string[] } = {}) {
     transaction: jest.fn(async (work: any) => work({
       query: jest.fn(async (sql: string, params: any[] = []) => {
         calls.push({ sql, params });
-        if (sql.includes('FOR UPDATE')) return bulk ? [{ handoverCode: bulk.handoverCode, codeAttempts: bulk.codeAttempts }] : [];
+        if (sql.includes('FOR UPDATE')) return bulk ? [{
+          id: bulk.id, status: bulk.status, transportProviderId: bulk.transportProviderId,
+          handoverCode: bulk.handoverCode, codeAttempts: bulk.codeAttempts,
+          transportConfirmedAt: bulk.transportConfirmedAt,
+        }] : [];
+        if (sql.includes('FROM public.transport_provider')) return extra.carrier ? [extra.carrier] : [];
         if (sql.includes('SET "codeAttempts" = $2')) { bulk.codeAttempts = params[1]; return []; }
+        if (sql.includes('SET "transportConfirmedAt" = now()')) return [{ transportConfirmedAt: '2026-11-02T18:00:00Z' }];
         return [];
       }),
     })),
