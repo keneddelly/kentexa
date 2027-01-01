@@ -12,7 +12,7 @@ function make(bulk: any, extra: { carrier?: any; parcels?: string[] } = {}) {
       if (sql.includes('"codeAttempts" = "codeAttempts" + 1')) { bulk.codeAttempts += 1; return []; }
       if (sql.includes('FROM public.transport_provider')) return extra.carrier ? [extra.carrier] : [];
       if (sql.includes('SET "transportConfirmedAt"')) return [{ transportConfirmedAt: '2026-11-02T18:00:00Z' }];
-      if (sql.includes('FROM public.parcel')) return (extra.parcels || []).map((t) => ({ trackingNumber: t }));
+      if (sql.includes('FROM public.parcel')) return (extra.parcels || []).map((t) => ({ trackingNumber: t, status: 'dispatched' }));
       if (sql.includes('RETURNING "handoverCode"')) return [{ handoverCode: bulk?.handoverCode ?? params[1] }];
       return [];
     }),
@@ -39,6 +39,12 @@ describe('shehena hand-over code', () => {
   it('receiving office: the right code receives every parcel still on the way', async () => {
     const { svc } = make({ ...base }, { parcels: ['KTX-1', 'KTX-2'] });
     expect(await svc.checkReceive(2, 9, { code: '482913' })).toEqual({ withCode: true, reason: null, trackingNumbers: ['KTX-1', 'KTX-2'] });
+  });
+
+  it('rejects an empty shehena instead of allowing a false arrival', async () => {
+    const { svc } = make({ ...base }, { parcels: [] });
+    await expect(svc.checkReceive(2, 9, { code: '482913' }))
+      .rejects.toThrow('Shehena haina vifurushi vya kupokea.');
   });
 
   it('a wrong code counts; the fifth stops code entry but a reason still works', async () => {
