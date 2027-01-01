@@ -1777,6 +1777,7 @@ export class SuperAgentsService {
         relations: {
           order: { buyer: true, seller: true, product: true },
           destinationSuperAgent: true,
+          workspace: { business: true },
         },
         order: { createdAt: 'DESC' } as any,
         take: 50,
@@ -1786,6 +1787,7 @@ export class SuperAgentsService {
         relations: {
           order: { buyer: true, seller: true, product: true },
           superAgent: true,
+          workspace: { business: true },
         },
         order: { createdAt: 'DESC' } as any,
         take: 50,
@@ -1852,6 +1854,7 @@ export class SuperAgentsService {
         id: agent.id,
         city: agent.city,
         businessName: agent.businessName,
+        businessLogoUrl: agent.workspace?.business?.logo || null,
         agentCode: agent.agentCode,
         status: agent.status,
         commissionRate: Number(agent.commissionRate),
