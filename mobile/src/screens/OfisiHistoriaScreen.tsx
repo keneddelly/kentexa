@@ -1,0 +1,24 @@
+import React,{useCallback,useEffect,useMemo,useState} from 'react';
+import {RefreshControl,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {api} from '../api/client';
+import {ensureOfficeContext} from '../api/officeContext';
+import {Empty} from '../components/Ui';
+type Parcel={id:number;trackingNumber:string;status:string;createdAt?:string;originCity?:string;destinationCity?:string;recipientName?:string;senderName?:string;myRole?:string;description?:string};
+type Dashboard={parcels?:Parcel[]};
+const statusLabel:Record<string,string>={pending:'Inasubiri',received_at_hub:'Imepokelewa ofisini',verified:'Imethibitishwa',ready_for_dispatch:'Tayari kutumwa',dispatched:'Imetumwa',in_transit:'Njiani',arrived_at_hub:'Imefika ofisini',awaiting_buyer:'Inasubiri mnunuzi',out_for_delivery:'Inapelekwa kwa mnunuzi',delivered:'Imewasilishwa',cancelled:'Imeghairiwa'};
+export default function OfisiHistoriaScreen(){
+ const [items,setItems]=useState<Parcel[]>([]),[query,setQuery]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState('');
+ const load=useCallback(async()=>{setLoading(true);setError('');try{const office=await ensureOfficeContext();if(office.status!=='ok')throw new Error(office.status==='choose'?'Chagua ofisi unayotumia kwenye Mwanzo.':'Ofisi yako haijawashwa bado.');const data=await api.get<Dashboard>('/super-agents/dashboard');setItems(Array.isArray(data?.parcels)?data.parcels:[]);}catch(e:any){setError(e?.message||'Imeshindwa kupakia historia ya ofisi.');}finally{setLoading(false);}},[]);
+ useEffect(()=>{load();},[load]);
+ const filtered=useMemo(()=>{const q=query.trim().toLowerCase();return [...items].sort((a,b)=>new Date(b.createdAt||0).getTime()-new Date(a.createdAt||0).getTime()).filter(p=>!q||[p.trackingNumber,p.senderName,p.recipientName,p.originCity,p.destinationCity,p.description].some(v=>String(v||'').toLowerCase().includes(q)));},[items,query]);
+ return <ScrollView style={s.page} contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load}/>}>
+ <View style={s.hero}><Text style={s.eyebrow}>KUMBUKUMBU ZA OFISI</Text><Text style={s.title}>Historia ya mizigo</Text><Text style={s.sub}>Tafuta kwa namba ya mzigo, jina au mji.</Text></View>
+ <TextInput value={query} onChangeText={setQuery} placeholder="Tafuta namba, jina au mji…" placeholderTextColor="#8795A8" style={s.search}/>
+ {!!error&&<Text style={s.error}>{error}</Text>}
+ <Text style={s.count}>{filtered.length} kati ya {items.length} mizigo inayoonekana</Text>
+ {filtered.map(p=><View key={p.id||p.trackingNumber} style={s.card}><View style={s.row}><Text style={s.tracking}>{p.trackingNumber||'Bila namba'}</Text><Text style={s.status}>{statusLabel[p.status]||'Inaendelea'}</Text></View><Text style={s.route}>{p.originCity||'—'}  →  {p.destinationCity||'—'}</Text>{!!(p.senderName||p.recipientName)&&<Text style={s.meta}>{p.senderName||'Mtumaji hajatajwa'}  ·  {p.recipientName||'Mpokeaji hajatajwa'}</Text>}{!!p.description&&<Text style={s.meta} numberOfLines={2}>{p.description}</Text>}<Text style={s.date}>{p.createdAt?new Date(p.createdAt).toLocaleString():'Tarehe haijapatikana'} · {p.myRole==='destination'?'Ofisi ya mpokeaji':p.myRole==='both'?'Ofisi zote mbili':'Ofisi ya mtumaji'}</Text></View>)}
+ {!loading&&!filtered.length&&<Empty title="Hakuna mzigo uliopatikana" text={query?'Badili neno la utafutaji.':'Historia itaonekana baada ya ofisi kushughulikia mizigo.'}/>}
+ <Text style={s.note}>Orodha hii inatumia mizigo ya hivi karibuni inayorejeshwa na dashibodi ya ofisi (hadi rekodi 50 kwa upande wa mtumaji na 50 kwa upande wa mpokeaji). Si historia kamili iliyopaginate.</Text>
+ </ScrollView>;
+}
+const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F4F7FC'},body:{padding:15,paddingBottom:35,gap:11},hero:{backgroundColor:'#092B68',borderRadius:20,padding:19,gap:6},eyebrow:{fontSize:10,fontWeight:'900',letterSpacing:1.2,color:'#9CC5FF'},title:{fontSize:24,fontWeight:'900',color:'#fff'},sub:{fontSize:13,lineHeight:19,color:'#D8E6FF'},search:{minHeight:48,borderWidth:1,borderColor:'#D9E2EF',borderRadius:13,paddingHorizontal:13,fontSize:15,color:'#142744',backgroundColor:'#fff'},count:{fontSize:12,fontWeight:'800',color:'#53647A'},card:{backgroundColor:'#fff',borderRadius:15,borderWidth:1,borderColor:'#E5EBF4',padding:14,gap:7},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},tracking:{fontSize:15,fontWeight:'900',color:'#142744'},status:{fontSize:11,fontWeight:'800',color:'#1554C0',backgroundColor:'#EAF2FF',paddingHorizontal:8,paddingVertical:5,borderRadius:10},route:{fontSize:14,fontWeight:'800',color:'#30445F'},meta:{fontSize:12,color:'#718096'},date:{fontSize:11,color:'#8491A3'},note:{fontSize:11,lineHeight:17,color:'#718096',padding:8},error:{color:'#B42318',backgroundColor:'#FFF1F0',padding:12,borderRadius:12}});
