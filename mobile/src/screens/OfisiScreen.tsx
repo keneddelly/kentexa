@@ -69,6 +69,7 @@ export default function OfisiScreen({ navigation }: P) {
   const { user } = useAuth();
   const { width: windowWidth } = useWindowDimensions();
   const compact = windowWidth < 360;
+  const narrow = windowWidth < 340;
   const [data, setData] = useState<Dashboard | null>(null);
   const [expected, setExpected] = useState<Parcel[]>([]);
   const [expectedError, setExpectedError] = useState('');
@@ -214,7 +215,7 @@ export default function OfisiScreen({ navigation }: P) {
         <Text style={s.sectionTitle}>Muhtasari wa leo</Text>
         <Text style={s.sectionHint}>Shughuli za ofisi</Text>
       </View>
-      <View style={s.metrics}>
+      <View style={[s.metrics, narrow && s.singleColumn]}>
         <Metric label="Zinazosubiri" value={String(pokea.length)} glyph="↓" tone="#EAF2FF" ink="#1D4ED8"/>
         <Metric label="Tayari kutuma" value={String(tuma.length)} glyph="↑" tone="#FFF3E8" ink="#C46B18"/>
         <Metric label="Shehena" value={String(data.stats?.inTransit ?? 0)} glyph="▱" tone="#F0EBFF" ink="#7044C5"/>
@@ -225,7 +226,7 @@ export default function OfisiScreen({ navigation }: P) {
         <Text style={s.sectionTitle}>Kazi za ofisi</Text>
         <Text style={s.sectionHint}>Chagua hatua</Text>
       </View>
-      <View style={s.actionGrid}>
+      <View style={[s.actionGrid, narrow && s.singleColumn]}>
         <ActionTile title="Pokea" subtitle="Mizigo yote inayoingia" glyph="↓" tone="#16834A" onPress={() => navigation.navigate('OfisiPokea')}/>
         <ActionTile title="Tuma" subtitle="Mizigo yote inayotoka" glyph="↑" tone="#1D4ED8" onPress={() => navigation.navigate('OfisiTuma')}/>
         <ActionTile title="Shehena" subtitle="Safari za mizigo ya pamoja" glyph="▱" tone="#7044C5" onPress={() => navigation.navigate('OfisiShehena')}/>
@@ -263,7 +264,8 @@ function ActionTile({title,subtitle,glyph,tone,onPress}:{title:string;subtitle:s
 }
 
 const s = StyleSheet.create({
-  body:{padding:16,paddingBottom:28,gap:16,backgroundColor:'#F4F7FC'},
+  body:{paddingHorizontal:16,paddingTop:16,paddingBottom:104,gap:16,backgroundColor:'#F4F7FC'},
+  singleColumn:{flexDirection:'column'},
   topbar:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:3,minWidth:0},
   topbarCompact:{gap:7},
   officeLogo:{width:48,height:48,borderRadius:14,backgroundColor:'#fff',borderWidth:1,borderColor:'#E7EDF5'},
