@@ -35,7 +35,7 @@ import type { RootStackParams, TabParams } from './types';
 const Stack = createNativeStackNavigator<RootStackParams>();
 const Tab = createBottomTabNavigator<TabParams>();
 
-const TAB_ICONS: Record<keyof TabParams, IconName> = { Mwanzo: 'home', Cod: 'inbox', WalkInShortcut: 'plusBox', Ripoti: 'book', Settings: 'kazi' };
+const TAB_ICONS: Partial<Record<keyof TabParams, IconName>> = { Mwanzo: 'home', Cod: 'inbox', WalkInShortcut: 'plusBox', Ripoti: 'book', Settings: 'kazi', Tafuta: 'search', Ongeza: 'plusBox', Inbox: 'inbox', Kazi: 'kazi' };
 
 /** The Ofisi app (VARIANT=ofisi) is the office's own bar: Mwanzo (the office), Inbox, Kazi. */
 const OFISI = VARIANT === 'ofisi';
@@ -55,7 +55,7 @@ function Tabs({ navigation }: any) {
         headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: colors.ink },
         tabBarIcon: ({ focused }) => (route.name === 'Mwanzo' && focused
           ? <Icon name="homeFill" color={colors.ink} fill={colors.ink} size={26} />
-          : <Icon name={TAB_ICONS[route.name as keyof TabParams]} color={colors.ink} strokeWidth={focused ? 2.6 : 1.8} size={route.name === 'Ongeza' ? 28 : 26} />),
+          : <Icon name={TAB_ICONS[route.name as keyof TabParams] || 'home'} color={colors.ink} strokeWidth={focused ? 2.6 : 1.8} size={route.name === 'Ongeza' ? 28 : 26} />),
         tabBarAccessibilityLabel: route.name === 'Ongeza' ? 'Tengeneza' : route.name,
       })}
     >
