@@ -1999,9 +1999,10 @@ export class SuperAgentsService {
     const query = this.parcelRepo.createQueryBuilder('parcel')
       .leftJoinAndSelect('parcel.superAgent', 'originOffice')
       .leftJoinAndSelect('parcel.destinationSuperAgent', 'destinationOffice')
+      .leftJoinAndSelect('parcel.order', 'linkedOrder')
       .where('(originOffice.id = :hubId OR destinationOffice.id = :hubId)', { hubId: hub.id });
     if (term) {
-      query.andWhere('(parcel.trackingNumber ILIKE :term OR parcel.senderName ILIKE :term OR parcel.recipientName ILIKE :term OR parcel.originCity ILIKE :term OR parcel.destinationCity ILIKE :term OR parcel.description ILIKE :term)', { term: `%${term}%` });
+      query.andWhere('(parcel.trackingNumber ILIKE :term OR parcel."waybillNumber" ILIKE :term OR linkedOrder.trackingNumber ILIKE :term OR parcel.senderName ILIKE :term OR parcel.recipientName ILIKE :term OR parcel.originCity ILIKE :term OR parcel.destinationCity ILIKE :term OR parcel.description ILIKE :term)', { term: `%${term}%` });
     }
     query.orderBy('parcel."createdAt"', 'DESC').addOrderBy('parcel.id', 'DESC')
       .skip(safeOffset).take(safeLimit);
@@ -2017,6 +2018,16 @@ export class SuperAgentsService {
         senderName: parcel.senderName,
         recipientName: parcel.recipientName,
         description: parcel.description,
+        waybillNumber: parcel.waybillNumber ?? null,
+        orderId: parcel.order?.id ?? null,
+        orderTrackingNumber: parcel.order?.trackingNumber ?? null,
+        orderSource: parcel.order?.source ?? null,
+        paymentStatus: parcel.order?.paymentStatus ?? null,
+        paymentMethod: parcel.order?.paymentMethod ?? null,
+        totalAmount: parcel.order?.totalAmount ?? null,
+        shippingFeeCollected: parcel.order?.shippingFeeCollected ?? null,
+        codRemainingBalance: parcel.order?.codRemainingBalance ?? null,
+        codBalanceCollected: parcel.order?.codBalanceCollected ?? null,
         myRole: parcel.superAgent?.id === hub.id
           ? (parcel.destinationSuperAgent?.id === hub.id ? 'both' : 'origin')
           : 'destination',
