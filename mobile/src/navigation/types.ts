@@ -25,4 +25,9 @@ export type TabParams = {
   WalkInShortcut: undefined;
   Ripoti: undefined;
   Settings: undefined;
+  /** Legacy marketplace tabs; not mounted in the Ofisi app variant. */
+  Tafuta?: undefined;
+  Ongeza?: undefined;
+  Inbox?: undefined;
+  Kazi?: undefined;
 };
