@@ -63,7 +63,11 @@ export default function OfisiTumaScreen(_: P) {
       const result: any = await api.post('/super-agents/bulk-shipments', { destinationCity: destination, destinationSuperAgentId: hubId, trackingNumbers: selected });
       const hub = hubs.find(h => h.id === hubId) || null;
       setBatch({ id: Number(result.shipmentId), destinationCity: destination, totalParcels: Number(result.linkedCount || selected.length), lastMileSuperAgent: hub });
-      setSelected([]); setNotice('Shehena imeundwa. Weka taarifa za usafiri ili kuituma.');
+      setSelected([]);
+      const rejected = Array.isArray(result?.notFound) ? result.notFound : [];
+      setNotice(rejected.length
+        ? 'Shehena imeundwa kwa vifurushi ' + (result?.linkedCount ?? selected.length) + '. ' + rejected.length + ' havikuunganishwa kwa sababu haviko tayari au havimilikiwi na ofisi hii: ' + rejected.join(', ') + '. Hakiki kabla ya kutuma.'
+        : 'Shehena imeundwa. Weka taarifa za usafiri ili kuituma.');
       await load();
     } catch (e: any) { setError(e?.message || 'Imeshindwa kuunda shehena.'); }
     finally { setBusy(false); }
