@@ -23,6 +23,7 @@ import OfisiWalkInScreen from '../screens/OfisiWalkInScreen';
 import OfisiMapatoScreen from '../screens/OfisiMapatoScreen';
 import OfisiReportsScreen from '../screens/OfisiReportsScreen';
 import OfisiMenuScreen from '../screens/OfisiMenuScreen';
+import OfisiVanScreen from '../screens/OfisiVanScreen';
 import OfisiPokeaScreen from '../screens/OfisiPokeaScreen';
 import { VARIANT } from '../config';
 import type { RootStackParams, TabParams } from './types';
@@ -97,6 +98,7 @@ export default function RootNavigator() {
       <Stack.Screen name="OfisiMapato" component={OfisiMapatoScreen} options={{ title: 'Mapato ya ofisi', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="OfisiReports" component={OfisiReportsScreen} options={{ title: 'Ripoti za ofisi', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="OfisiMenu" component={OfisiMenuScreen} options={{ title: 'Menyu ya ofisi', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
+      <Stack.Screen name="OfisiVan" component={OfisiVanScreen} options={{ title: 'Dawati la Van', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="OfisiWalkIn" component={OfisiWalkInScreen} options={{ title: 'Walk-in · Sajili mzigo', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="Thread" component={ThreadScreen} options={{ title: 'Mazungumzo' }} />
       <Stack.Screen name="Web" component={WebScreen} options={{ title: 'KenteXa' }} />
