@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import { ensureOfficeContext } from '../api/officeContext';
@@ -12,7 +12,6 @@ import type { RootStackParams } from '../navigation/types';
 type P = NativeStackScreenProps<RootStackParams>;
 
 /** Ofisi green (the KenteXa Ofisi app, owner 2026-11-03). */
-const GREEN = '#15803d';
 
 interface Parcel {
   trackingNumber: string;
@@ -248,7 +247,6 @@ export default function OfisiScreen({ navigation }: P) {
           </View>
         </View>
       ))}
-      <Pressable onPress={() => navigation.navigate('OfisiSettings')} style={s.settingsLink}><Text style={s.settingsText}>⚙  Mipangilio ya ofisi</Text><Text style={s.settingsArrow}>→</Text></Pressable>
     </ScrollView>
   );
 }
