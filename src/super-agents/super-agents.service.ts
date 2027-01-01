@@ -779,8 +779,9 @@ export class SuperAgentsService {
         rawShippingFeeCollected === '' || !Number.isFinite(shippingFeeCollected) || shippingFeeCollected < 0) {
       throw new BadRequestException('Ada iliyokusanywa lazima iwe namba halali isiyo chini ya sifuri');
     }
-    if (dto.weightKg !== undefined && dto.weightKg !== null && dto.weightKg !== '') {
-      const weight = Number(dto.weightKg);
+    const rawWeightKg: unknown = dto.weightKg;
+    if (rawWeightKg !== undefined && rawWeightKg !== null && rawWeightKg !== '') {
+      const weight = Number(rawWeightKg);
       if (!Number.isFinite(weight) || weight <= 0) throw new BadRequestException('Uzito lazima uwe zaidi ya sifuri');
     }
 
