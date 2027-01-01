@@ -759,6 +759,30 @@ export class SuperAgentsService {
     // class-validator DTO on this endpoint — see the controller's
     // `@Body() dto: any`), rather than introducing a second validation
     // mechanism just for this one field.
+    // Validate counter fields before hashing, quoting, or writing records.
+    const requiredText: Array<[string, unknown]> = [
+      ['Jina la mtumaji', dto.senderName], ['Simu ya mtumaji', dto.senderPhone],
+      ['Jina la mpokeaji', dto.recipientName], ['Simu ya mpokeaji', dto.recipientPhone],
+      ['Mji wa mpokeaji', dto.destinationCity], ['Anwani ya mpokeaji', dto.deliveryAddress],
+      ['Maelezo ya mzigo', dto.description],
+    ];
+    for (const [label, value] of requiredText) {
+      if (typeof value !== 'string' || !value.trim()) throw new BadRequestException(`${label} inahitajika`);
+    }
+    const paymentMethod = dto.paymentMethod ?? 'cash';
+    if (!['cash', 'mpesa', 'airtel'].includes(paymentMethod)) {
+      throw new BadRequestException('Njia ya malipo haijatambulika');
+    }
+    const shippingFeeCollected = Number(dto.shippingFeeCollected);
+    if (shippingFeeCollected === undefined || shippingFeeCollected === null ||
+        shippingFeeCollected === '' || !Number.isFinite(shippingFeeCollected) || shippingFeeCollected < 0) {
+      throw new BadRequestException('Ada iliyokusanywa lazima iwe namba halali isiyo chini ya sifuri');
+    }
+    if (dto.weightKg !== undefined && dto.weightKg !== null && dto.weightKg !== '') {
+      const weight = Number(dto.weightKg);
+      if (!Number.isFinite(weight) || weight <= 0) throw new BadRequestException('Uzito lazima uwe zaidi ya sifuri');
+    }
+
     const declaredValue = Number(dto.declaredValue);
     if (!dto.declaredValue || !Number.isFinite(declaredValue) || declaredValue <= 0) {
       throw new BadRequestException(
@@ -776,8 +800,8 @@ export class SuperAgentsService {
       servicePath: dto.servicePath || 'intercity',
       deliveryAddress: dto.deliveryAddress, description: dto.description,
       weightKg: dto.weightKg ?? null, parcelSize: dto.parcelSize ?? null,
-      declaredValue, shippingFeeCollected: Number(dto.shippingFeeCollected),
-      paymentMethod: dto.paymentMethod ?? null, notes: dto.notes ?? null,
+      declaredValue, shippingFeeCollected,
+      paymentMethod, notes: dto.notes ?? null,
       priceChangeReason: dto.priceChangeReason ?? null,
     })).digest('hex');
 
@@ -798,7 +822,7 @@ export class SuperAgentsService {
       });
       let check: { changed: boolean; reason: string | null };
       try {
-        check = checkChargedAmount(quote, Number(dto.shippingFeeCollected), dto.priceChangeReason);
+        check = checkChargedAmount(quote, shippingFeeCollected, dto.priceChangeReason);
       } catch (e: any) {
         if (e?.message === 'REASON_REQUIRED') {
           throw new BadRequestException(
@@ -807,7 +831,7 @@ export class SuperAgentsService {
         }
         throw new BadRequestException('Ada uliyokusanya si sahihi');
       }
-      priceBreakdown = { ...quote, charged: Number(dto.shippingFeeCollected), changed: check.changed, changeReason: check.reason };
+      priceBreakdown = { ...quote, charged: shippingFeeCollected, changed: check.changed, changeReason: check.reason };
     }
 
     const outcome = await this.dataSource.transaction(async (manager) => {
@@ -839,8 +863,8 @@ export class SuperAgentsService {
       deliveryAddress: dto.deliveryAddress,
       phone: dto.recipientPhone,
       quantity: 1,
-      totalAmount: dto.shippingFeeCollected,
-      baseAmount: dto.shippingFeeCollected,
+      totalAmount: shippingFeeCollected,
+      baseAmount: shippingFeeCollected,
       sellerAmount: 0, // no seller
       platformFeeAmount: 0, // KenteXa commission tracked separately on parcel
       deliveryAmount: 0,
@@ -859,7 +883,7 @@ export class SuperAgentsService {
       seller: null,
       notes: dto.notes || null,
       createdByUserId: superAgentUser.id,
-      shippingFeeCollected: dto.shippingFeeCollected,
+      shippingFeeCollected: shippingFeeCollected,
       shippingFeeCollectedByAgentId: superAgent.id,
       shippingFeeCollectedAt: new Date(),
     } as any);
@@ -879,7 +903,7 @@ export class SuperAgentsService {
     // uses the full amount, and made "Mapato" show a number with no real
     // money behind it (an agent who collected TZS 5,000 cash saw TZS 500
     // "earned," 90% short of what was actually in their hand).
-    const agentEarnings = Number(dto.shippingFeeCollected) || 0;
+    const agentEarnings = Number(shippingFeeCollected) || 0;
 
     // A city can contain multiple hubs. Never assign a walk-in parcel to an
     // arbitrary first match; the selected hub must still be active and in
@@ -946,8 +970,8 @@ export class SuperAgentsService {
       description: dto.description,
       declaredValue,
       declaredValueCurrency: 'TZS',
-      estimatedShippingFee: dto.shippingFeeCollected,
-      actualShippingFee: dto.shippingFeeCollected,
+      estimatedShippingFee: shippingFeeCollected,
+      actualShippingFee: shippingFeeCollected,
       superAgentEarnings: agentEarnings,
       platformFeeCharged,
       platformFeeWaived,
@@ -1021,7 +1045,7 @@ export class SuperAgentsService {
     // because of it.
     const linkedShipment = await linkIntakeShipmentWithin(manager, {
       parcelId: savedParcel.id, channel: 'walk_in', actorUserId: superAgentUser.id,
-      deskHub: { superAgentId: superAgent.id, paymentMethod: dto.paymentMethod || 'cash' },
+      deskHub: { superAgentId: superAgent.id, paymentMethod: paymentMethod },
     }, (error) => console.warn('Walk-in Shipment link failed:', (error as any)?.message));
     // The receipt credential is issued once, at the authorized desk, and
     // returned only in this intake response. It must not enter the persistent
@@ -1049,8 +1073,8 @@ export class SuperAgentsService {
     const invoice = await this.invoicesService.recordManualPayment(
       savedOrder,
       {
-        amount: dto.shippingFeeCollected,
-        paymentMethod: dto.paymentMethod || 'cash',
+        amount: shippingFeeCollected,
+        paymentMethod: paymentMethod,
         agentId: superAgent.id,
         payerName: dto.senderName,
         payerPhone: dto.senderPhone,
@@ -1065,14 +1089,14 @@ export class SuperAgentsService {
       // (waybill from WAYBILL_CUSTOMER_FROM on, else KTX-ORD).
       waybillNumber: savedParcel.waybillNumber, customerNumber,
       destinationAgent: destAgent?.businessName || null, declaredValue,
-      shippingFeeCollected: dto.shippingFeeCollected, agentEarnings,
+      shippingFeeCollected: shippingFeeCollected, agentEarnings,
       receiptNumber: invoice.receiptNumber,
       receipt: {
         receiptNumber: invoice.receiptNumber, parcelReference: customerNumber, orderReference: trackingNumber,
         senderName: dto.senderName, senderPhone: dto.senderPhone,
         receiverName: dto.recipientName, receiverPhone: dto.recipientPhone,
-        declaredValue, amountPaid: dto.shippingFeeCollected, priceBreakdown,
-        paymentMethod: dto.paymentMethod || 'cash', superAgentName: superAgent.businessName,
+        declaredValue, amountPaid: shippingFeeCollected, priceBreakdown,
+        paymentMethod: paymentMethod, superAgentName: superAgent.businessName,
         superAgentCity: superAgent.city, status: 'paid', paidAt: invoice.paidAt,
         verifiedByKentexa: true,
       },
@@ -1122,7 +1146,7 @@ export class SuperAgentsService {
       senderSmsSent = await this.smsService.sendSms(
         dto.senderPhone,
         withOfficePhone(`${smsSafeName(superAgent.businessName)}\n\n` +
-          `Habari ${dto.senderName}, malipo yako ya TZS ${dto.shippingFeeCollected.toLocaleString()} yamepokewa kwa kifurushi ${receipt.customerNumber}. ` +
+          `Habari ${dto.senderName}, malipo yako ya TZS ${shippingFeeCollected.toLocaleString()} yamepokewa kwa kifurushi ${receipt.customerNumber}. ` +
           `Thamani ya mzigo: TZS ${declaredValue.toLocaleString()}.\n\n` +
           `Risiti: ${invoice.receiptNumber}\n\n` +
           `Verified by Kentexa`, superAgent),
@@ -1142,7 +1166,7 @@ export class SuperAgentsService {
         entityId: savedParcel.id,
         newValue: {
           receiptNumber: invoice.receiptNumber,
-          amount: dto.shippingFeeCollected,
+          amount: shippingFeeCollected,
           senderPhone: dto.senderPhone,
           senderSmsSent,
           platformFeeCharged,
@@ -5350,7 +5374,7 @@ export class SuperAgentsService {
         if (directAmountPaid > 0) {
           const invoice = await this.invoicesService.recordManualPayment(order, {
             amount: directAmountPaid,
-            paymentMethod: dto.paymentMethod || 'cash',
+            paymentMethod: paymentMethod,
             payerName: buyerName,
             payerPhone: buyerPhone,
           });
@@ -5366,7 +5390,7 @@ export class SuperAgentsService {
         orderAmount = Number(order.totalAmount || 0);
         const invoice = await this.invoicesService.recordManualPayment(order, {
           amount: orderAmount,
-          paymentMethod: dto.paymentMethod || 'cash',
+          paymentMethod: paymentMethod,
           payerName: buyerName,
           payerPhone: buyerPhone,
         });
@@ -5398,7 +5422,7 @@ export class SuperAgentsService {
           entityId: order.id,
           newValue: {
             amount: orderAmount,
-            paymentMethod: dto.paymentMethod || 'cash',
+            paymentMethod: paymentMethod,
             receiptNumber,
             buyerPhone,
             buyerPaymentSmsSent,
@@ -5440,7 +5464,7 @@ export class SuperAgentsService {
       receipt: {
         receiptNumber,
         amount: orderAmount,
-        paymentMethod: dto.paymentMethod || 'cash',
+        paymentMethod: paymentMethod,
         buyerName,
         buyerPhone,
         buyerPaymentSmsSent,
