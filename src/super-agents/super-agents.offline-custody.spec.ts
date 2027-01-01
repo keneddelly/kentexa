@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { SuperAgentsService } from './super-agents.service';
 import { Order } from '../orders/entities/order.entity';
 import { Parcel, ParcelTracking } from './entities/parcel.entity';
@@ -101,8 +102,7 @@ describe('offline counter receipt boundary', () => {
       shippingFeeCollectedByAgentId: hub.id, offlineRequestPayloadHash: 'will-be-replaced',
       offlineReceiptSnapshot: saved });
     // The expected hash is derived by the service from the original request.
-    const crypto = await import('crypto');
-    const expectedHash = crypto.createHash('sha256').update(JSON.stringify({
+    const expectedHash = createHash('sha256').update(JSON.stringify({
       senderName: dto.senderName, senderPhone: dto.senderPhone,
       recipientName: dto.recipientName, recipientPhone: dto.recipientPhone,
       destinationCity: dto.destinationCity, destinationSuperAgentId: null,
