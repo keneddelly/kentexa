@@ -176,7 +176,7 @@ export default function OfisiPokeaScreen({ navigation }: P) {
           if (!p.pickupTask?.id) throw new Error('Taarifa za makabidhiano hazipo. Onyesha upya.');
           await api.post(`/pickup-tasks/${p.pickupTask.id}/hub-receive`);
         } else if (isTransit(p)) {
-          await api.patch(`/super-agents/parcels/${encodeURIComponent(p.trackingNumber)}/status`, { status: 'arrived_at_hub', city: data?.agent?.city });
+          await api.patch(`/super-agents/shipments/${encodeURIComponent(p.trackingNumber)}/arrived`, { city: data?.agent?.city });
         } else {
           await api.patch(`/super-agents/parcels/${encodeURIComponent(p.trackingNumber)}/status`, { status: 'received_at_hub', city: data?.agent?.city });
         }
@@ -202,7 +202,7 @@ export default function OfisiPokeaScreen({ navigation }: P) {
             if (!parcel.pickupTask?.id) throw new Error('Taarifa za makabidhiano hazipo. Onyesha upya.');
             await api.post('/pickup-tasks/' + parcel.pickupTask.id + '/hub-receive');
           } else if (isTransit(parcel)) {
-            await api.patch('/super-agents/parcels/' + tracking + '/status', { status: 'arrived_at_hub', city: data?.agent?.city });
+            await api.patch('/super-agents/shipments/' + tracking + '/arrived', { city: data?.agent?.city });
           } else if (parcel.nextAction === 'receive_order') {
             if (!parcel.orderId) throw new Error('Namba ya oda haipo kwenye taarifa za mzigo. Tafuta kwa namba ya oda.');
             await api.patch(`/orders/${parcel.orderId}/super-agent-receive`, { originCity: data?.agent?.city, destinationCity: parcel.destinationCity });
