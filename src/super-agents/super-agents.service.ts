@@ -774,8 +774,8 @@ export class SuperAgentsService {
       throw new BadRequestException('Njia ya malipo haijatambulika');
     }
     const shippingFeeCollected = Number(dto.shippingFeeCollected);
-    if (shippingFeeCollected === undefined || shippingFeeCollected === null ||
-        shippingFeeCollected === '' || !Number.isFinite(shippingFeeCollected) || shippingFeeCollected < 0) {
+    if (dto.shippingFeeCollected === undefined || dto.shippingFeeCollected === null ||
+        dto.shippingFeeCollected === '' || !Number.isFinite(shippingFeeCollected) || shippingFeeCollected < 0) {
       throw new BadRequestException('Ada iliyokusanywa lazima iwe namba halali isiyo chini ya sifuri');
     }
     if (dto.weightKg !== undefined && dto.weightKg !== null && dto.weightKg !== '') {
