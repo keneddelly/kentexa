@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import { ensureOfficeContext } from '../api/officeContext';
@@ -29,7 +29,7 @@ interface Parcel {
 interface Dashboard {
   status?: string;
   activeRoleRequired?: boolean;
-  agent?: { businessName?: string; city?: string; billing?: { billingBlocked?: boolean } };
+  agent?: { businessName?: string; businessLogoUrl?: string | null; city?: string; billing?: { billingBlocked?: boolean } };
   stats?: { pending: number; receivedAtHub: number; inTransit: number; arrivedAtHub: number; delivered: number };
   parcels?: Parcel[];
 }
@@ -67,6 +67,8 @@ const isTuma = (p: Parcel) => ['pending', 'received_at_hub', 'verified', 'ready_
 
 export default function OfisiScreen({ navigation }: P) {
   const { user } = useAuth();
+  const { width: windowWidth } = useWindowDimensions();
+  const compact = windowWidth < 360;
   const [data, setData] = useState<Dashboard | null>(null);
   const [expected, setExpected] = useState<Parcel[]>([]);
   const [expectedError, setExpectedError] = useState('');
@@ -181,11 +183,13 @@ export default function OfisiScreen({ navigation }: P) {
 
   return (
     <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.brand} />}>
-      <View style={s.topbar}>
-        <View style={s.brandMark}><Text style={s.brandMarkText}>K</Text></View>
-        <View style={{flex:1}}>
-          <Text style={s.brand}>Kentexa <Text style={{color:colors.brand}}>Ofisi</Text></Text>
-          <Text style={s.topMeta}>{data.agent?.businessName || 'Dashibodi ya ofisi'}{data.agent?.city ? ' · '+data.agent.city : ''}</Text>
+      <View style={[s.topbar, compact && s.topbarCompact]}>
+        {data.agent?.businessLogoUrl
+          ? <Image source={{ uri: data.agent.businessLogoUrl }} style={s.officeLogo} resizeMode="contain" />
+          : <View style={s.brandMark}><Text style={s.brandMarkText}>{(data.agent?.businessName || 'O').trim().charAt(0).toUpperCase()}</Text></View>}
+        <View style={s.brandCopy}>
+          <Text style={[s.officeBrand, compact && s.officeBrandCompact]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.72}>{data.agent?.businessName?.trim() || 'Ofisi yako'}</Text>
+          <Text style={s.platformLabel}>Kentexa Ofisi{data.agent?.city ? ' · '+data.agent.city : ''}</Text>
         </View>
         <View style={s.liveDot}><View style={s.dot}/><Text style={s.liveText}>Hai</Text></View>
       </View>
@@ -200,7 +204,7 @@ export default function OfisiScreen({ navigation }: P) {
       <View style={s.hero}>
         <View style={{flex:1,gap:6}}>
           <Text style={s.heroEyebrow}>SUPER AGENT WORKSPACE</Text>
-          <Text style={s.heroTitle} numberOfLines={2} adjustsFontSizeToFit>Habari, {data.agent?.businessName?.trim() || 'Ofisi'} 👋</Text>
+          <Text style={s.heroTitle} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.68}>{data.agent?.businessName?.trim() || 'Ofisi yako'} 👋</Text>
           <Text style={s.heroLine}>Simamia shehena na shughuli zako zote sehemu moja.</Text>
         </View>
         <View style={s.heroGlyph}><Text style={s.heroGlyphText}>↗</Text></View>
@@ -260,10 +264,16 @@ function ActionTile({title,subtitle,glyph,tone,onPress}:{title:string;subtitle:s
 
 const s = StyleSheet.create({
   body:{padding:16,paddingBottom:28,gap:16,backgroundColor:'#F4F7FC'},
-  topbar:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:3},
+  topbar:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:3,minWidth:0},
+  topbarCompact:{gap:7},
+  officeLogo:{width:48,height:48,borderRadius:14,backgroundColor:'#fff',borderWidth:1,borderColor:'#E7EDF5'},
+  brandCopy:{flex:1,minWidth:0,gap:2},
+  officeBrand:{fontFamily:F.black,fontSize:21,color:'#102344',letterSpacing:-0.4},
+  officeBrandCompact:{fontSize:18},
+  platformLabel:{fontSize:12,color:'#66758C',fontFamily:F.regular},
   brandMark:{width:42,height:42,borderRadius:14,backgroundColor:'#0D347B',alignItems:'center',justifyContent:'center'},
   brandMarkText:{fontSize:25,fontWeight:'900',color:'#fff'},
-  brand:{fontFamily:F.black,fontSize:21,color:'#102344',letterSpacing:-0.4},
+
   topMeta:{fontSize:12,color:'#66758C',fontFamily:F.regular,marginTop:1},
   liveDot:{flexDirection:'row',alignItems:'center',gap:5,backgroundColor:'#E8F7EF',paddingHorizontal:10,paddingVertical:6,borderRadius:20},
   dot:{width:7,height:7,borderRadius:4,backgroundColor:'#16834A'},liveText:{fontSize:11,fontWeight:'700',color:'#16834A'},
