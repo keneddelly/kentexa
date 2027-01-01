@@ -35,7 +35,7 @@ import type { RootStackParams, TabParams } from './types';
 const Stack = createNativeStackNavigator<RootStackParams>();
 const Tab = createBottomTabNavigator<TabParams>();
 
-const TAB_ICONS: Record<keyof TabParams, IconName> = { Mwanzo: 'home', Pokea: 'inbox', WalkInShortcut: 'plusBox', Tuma: 'send', Shehena: 'kazi' };
+const TAB_ICONS: Record<keyof TabParams, IconName> = { Mwanzo: 'home', Cod: 'inbox', WalkInShortcut: 'plusBox', Ripoti: 'book', Settings: 'kazi' };
 
 /** The Ofisi app (VARIANT=ofisi) is the office's own bar: Mwanzo (the office), Inbox, Kazi. */
 const OFISI = VARIANT === 'ofisi';
@@ -62,12 +62,12 @@ function Tabs({ navigation }: any) {
       <Tab.Screen name="Mwanzo" component={(OFISI ? OfisiScreen : HomeScreen) as any} options={{ headerShown: false }} />
       {OFISI ? (
         <>
-          <Tab.Screen name="Pokea" component={OfisiPokeaScreen as any} options={{ headerShown: false }} />
+          <Tab.Screen name="Cod" component={OfisiCodPickupScreen as any} options={{ title: 'COD', tabBarLabel: 'COD' }} />
           <Tab.Screen name="WalkInShortcut" component={SearchScreen as any}
             options={{ headerShown: false, tabBarLabel: 'Walk-in', tabBarIcon: () => <Icon name="plusBox" color={colors.brand} size={34} strokeWidth={2.4} /> }}
             listeners={{ tabPress: (e) => { e.preventDefault(); navigation.navigate('OfisiWalkIn'); } }} />
-          <Tab.Screen name="Tuma" component={OfisiTumaScreen as any} options={{ headerShown: false }} />
-          <Tab.Screen name="Shehena" component={OfisiShehenaScreen as any} options={{ headerShown: false }} />
+          <Tab.Screen name="Ripoti" component={OfisiReportsScreen as any} options={{ title: 'Ripoti' }} />
+          <Tab.Screen name="Settings" component={OfisiSettingsScreen as any} options={{ title: 'Mipangilio' }} />
         </>
       ) : (
         <>
