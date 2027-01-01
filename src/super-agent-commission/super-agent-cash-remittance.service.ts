@@ -144,7 +144,7 @@ export class SuperAgentCashRemittanceService {
       throw new BadRequestException('Valid Super Agent ID required');
     }
     const [agent] = await this.dataSource.query(
-      'SELECT id, "businessName", city FROM public.super_agent WHERE id = $1',
+      'SELECT id, "businessName", city, "codCashHeld" FROM public.super_agent WHERE id = $1',
       [superAgentId],
     );
     if (!agent) throw new NotFoundException('Super Agent office not found');
