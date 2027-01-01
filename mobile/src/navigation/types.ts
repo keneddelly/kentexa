@@ -16,12 +16,13 @@ export type RootStackParams = {
   OfisiWalkIn: undefined;
   OfisiMapato: undefined;
   OfisiReports: undefined;
+  OfisiPokea: undefined;
 };
 
 export type TabParams = {
   Mwanzo: undefined;
-  Tafuta: undefined;
-  Ongeza: undefined;
-  Inbox: undefined;
-  Kazi: undefined;
+  Pokea: undefined;
+  WalkInShortcut: undefined;
+  Tuma: undefined;
+  Shehena: undefined;
 };
