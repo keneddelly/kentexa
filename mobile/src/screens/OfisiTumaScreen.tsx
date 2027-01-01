@@ -127,16 +127,11 @@ export default function OfisiTumaScreen(_: P) {
       <Button title={busy ? 'Inatuma…' : 'Thibitisha na tuma'} onPress={() => dispatch(batch)} disabled={busy}/>
       <Pressable onPress={() => setBatch(null)} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : <>
-      <Text style={s.sectionTitle}>Shehena zilizo wazi <Text style={s.count}>({open.length})</Text></Text>
-      {open.map(item => <View key={item.id} style={s.card}>
-        <Text style={s.code}>{item.shipmentCode || 'Shehena #' + item.id}</Text>
-        <Text style={type.meta}>{item.destinationCity} · Vifurushi: {item.totalParcels}</Text>
-        <Button title="Ongeza vifurushi" dark={false} onPress={() => { setSelected([]); setAddTarget(item); }}/>
-        <Button title="Weka usafiri na tuma" onPress={() => setBatch(item)}/>
-      </View>)}
-      <Text style={[s.sectionTitle, s.section]}>Unda shehena mpya</Text>
-      <Text style={s.fieldLabel}>Mji wa mwisho</Text>
-      <View style={s.chips}>{cities.map(city => <Pressable key={city} onPress={() => selectCity(city)} style={[s.chip, destination === city && s.chipOn]}><Text style={{color:destination===city?'#fff':colors.ink}}>{city}</Text></Pressable>)}</View>
+      <Text style={s.sectionTitle}>Vifurushi tayari kutumwa <Text style={s.count}>({parcels.length})</Text></Text>
+      {parcels.length === 0 ? <Text style={type.meta}>Hakuna kifurushi kipya kilichopokelewa na kuthibitishwa kwa sasa.</Text> : <>
+        <Text style={type.meta}>Chagua mji ili kuona vifurushi vya safari hiyo, kisha chagua ofisi ya kupokea.</Text>
+        <View style={s.chips}>{cities.map(city => <Pressable key={city} onPress={() => selectCity(city)} style={[s.chip, destination === city && s.chipOn]}><Text style={{color:destination===city?'#fff':colors.ink}}>{city} · {parcels.filter(p=>p.destinationCity===city).length}</Text></Pressable>)}</View>
+      </>}
       {!!destination && <>
         <Text style={s.fieldLabel}>Ofisi ya kupokea · {destination}</Text>
         {hubs.map(hub => <Pressable key={hub.id} onPress={() => setHubId(hub.id)} style={[s.hub,hubId===hub.id&&s.hubOn]}>
@@ -144,12 +139,19 @@ export default function OfisiTumaScreen(_: P) {
           <Text>{hubId===hub.id?'●':'○'}</Text>
         </Pressable>)}
         <Text style={s.fieldLabel}>Chagua vifurushi ({selected.length})</Text>
-        {parcels.filter(p=>p.destinationCity===destination).map(p=><Pressable key={p.trackingNumber} onPress={()=>toggle(p.trackingNumber)} style={s.parcel}>
+        {parcels.filter(p=>p.destinationCity===destination).map(p=><Pressable key={p.trackingNumber} onPress={() => toggle(p.trackingNumber)} style={s.parcel}>
           <Text style={s.mark}>{selected.includes(p.trackingNumber)?'☑':'□'}</Text>
           <View style={{flex:1}}><Text style={s.code}>{p.customerNumber||p.trackingNumber}</Text><Text style={type.meta}>{p.itemDescription||p.destinationCity}</Text></View>
         </Pressable>)}
-        <Button title={busy?'Inaandaa…':'Unda shehena ('+selected.length+')'} onPress={create} disabled={busy||!selected.length||!hubId}/>
+        <Button title={busy?'Inaandaa…':'Unda safari ya shehena ('+selected.length+')'} onPress={create} disabled={busy||!selected.length||!hubId}/>
       </>}
+      <Text style={[s.sectionTitle, s.section]}>Safari za shehena zilizo wazi <Text style={s.count}>({open.length})</Text></Text>
+      {open.map(item => <View key={item.id} style={s.card}>
+        <Text style={s.code}>{item.shipmentCode || 'Safari #' + item.id}</Text>
+        <Text style={type.meta}>{item.destinationCity} · Vifurushi ndani: {item.totalParcels}</Text>
+        <Button title="Ongeza vifurushi" dark={false} onPress={() => { setSelected([]); setAddTarget(item); }}/>
+        <Button title="Weka usafiri na tuma" onPress={() => setBatch(item)}/>
+      </View>)}    </>}
     </>}
   </ScrollView>;
 }
