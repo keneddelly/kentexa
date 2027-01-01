@@ -87,14 +87,27 @@ export class ShehenaCodeService {
     return rows.map((r) => ({ ...r, id: Number(r.id), totalParcels: Number(r.totalParcels) || 0 }));
   }
 
-  /** A wrong code counts; the fifth stops code entry for this shehena. */
+  /** Serialize code checks so concurrent wrong attempts cannot bypass the five-attempt lock. */
   private async checkCode(bulk: any, code: unknown) {
-    if (Number(bulk.codeAttempts) >= SHEHENA_CODE_MAX_ATTEMPTS) throw new BadRequestException(SHEHENA_CODE_MESSAGES.locked);
-    if (!sameShehenaCode(bulk.handoverCode, code)) {
-      await this.db.query(`UPDATE public.bulk_shipment SET "codeAttempts" = "codeAttempts" + 1 WHERE id = $1`, [bulk.id]);
-      throw new BadRequestException(Number(bulk.codeAttempts) + 1 >= SHEHENA_CODE_MAX_ATTEMPTS
-        ? SHEHENA_CODE_MESSAGES.locked : SHEHENA_CODE_MESSAGES.wrong);
-    }
+    const outcome = await this.db.transaction(async (manager) => {
+      const [current] = await manager.query(
+        `SELECT "handoverCode", "codeAttempts" FROM public.bulk_shipment WHERE id = $1 FOR UPDATE`,
+        [bulk.id],
+      );
+      if (!current) return { missing: true as const };
+      const attempts = Number(current.codeAttempts) || 0;
+      if (attempts >= SHEHENA_CODE_MAX_ATTEMPTS) return { locked: true as const };
+      if (sameShehenaCode(current.handoverCode, code)) return { valid: true as const };
+      const nextAttempts = attempts + 1;
+      await manager.query(
+        `UPDATE public.bulk_shipment SET "codeAttempts" = $2 WHERE id = $1`,
+        [bulk.id, nextAttempts],
+      );
+      return { wrong: true as const, locked: nextAttempts >= SHEHENA_CODE_MAX_ATTEMPTS };
+    });
+    if ('missing' in outcome) throw new NotFoundException(SHEHENA_CODE_MESSAGES.missing);
+    if ('locked' in outcome && outcome.locked) throw new BadRequestException(SHEHENA_CODE_MESSAGES.locked);
+    if ('wrong' in outcome) throw new BadRequestException(SHEHENA_CODE_MESSAGES.wrong);
   }
 
   private async bulk(bulkId: number) {
