@@ -2,16 +2,15 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { type } from '../theme';
-import { WEB_URL } from '../config';
 import type { RootStackParams } from '../navigation/types';
 
-const TOOLS: Array<[string,string,string,string | null,'OfisiShehena' | 'OfisiTuma' | 'OfisiCodPickup' | 'OfisiMapato' | null]> = [
+const TOOLS: Array<[string,string,string,string | null,'OfisiShehena' | 'OfisiTuma' | 'OfisiCodPickup' | 'OfisiMapato' | 'OfisiReports' | null]> = [
   ['TUMA','Tuma vifurushi kwa ofisi nyingine','↑','#1D4ED8', 'OfisiTuma'],
   ['Shehena','Pokea na simamia shehena','▱','#7044C5','OfisiShehena'],
   ['COD — Makabidhiano','Thibitisha mpokeaji na fedha','✓','#C2415B','OfisiCodPickup'],
   ['Mapato','Makusanyo na fedha zilizokabidhiwa','T','#D97706','OfisiMapato'],
+  ['Ripoti','Mapato, oda na mwenendo wa shehena','▥','#0F766E','OfisiReports'],
   ['Mipangilio ya ofisi','Taarifa na hali ya ofisi','⚙','#536B8B',null],
-  ['Dashibodi ya ofisi','Shughuli na huduma nyingine','▦','#0F766E',null],
 ];
 
 export default function OfisiKaziScreen({ navigation }: NativeStackScreenProps<RootStackParams>) {
@@ -27,7 +26,6 @@ export default function OfisiKaziScreen({ navigation }: NativeStackScreenProps<R
             onPress={() => {
               if (screen) navigation.navigate(screen);
               else if (title === 'Mipangilio ya ofisi') navigation.navigate('OfisiSettings');
-              else navigation.navigate('Web', { url: WEB_URL + '/p/SuperAgentDashboard', title });
             }}
             style={({pressed})=>[s.card,pressed&&{opacity:0.82}]} accessibilityRole="button">
             <View style={[s.glyph,{backgroundColor:tone ?? '#536B8B'}]}><Text style={s.glyphText}>{glyph}</Text></View>
