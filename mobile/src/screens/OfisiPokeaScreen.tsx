@@ -197,7 +197,8 @@ export default function OfisiPokeaScreen({ navigation }: P) {
           } else if (isTransit(parcel)) {
             await api.patch('/super-agents/shipments/' + tracking + '/arrived', { city: data?.agent?.city });
           } else if (parcel.nextAction === 'receive_order') {
-            throw new Error('Mapokezi ya oda za Kentexa yataendelea kupitia utaratibu wa oda wa ofisi.');
+            if (!parcel.orderId) throw new Error('Namba ya oda haipo kwenye taarifa za mzigo. Tafuta kwa namba ya oda.');
+            await api.patch(`/orders/${parcel.orderId}/super-agent-receive`, { originCity: data?.agent?.city, destinationCity: parcel.destinationCity });
           } else {
             await api.patch('/super-agents/parcels/' + tracking + '/status', { status: 'received_at_hub', city: data?.agent?.city });
           }
@@ -221,27 +222,45 @@ export default function OfisiPokeaScreen({ navigation }: P) {
 
   return (
     <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.brand} />}>
-      <View style={s.hero}>
-        <Text style={s.eyebrow}>INCOMING OFFICE WORKSPACE</Text>
-        <Text style={s.heroTitle}>Pokea mizigo</Text>
-        <Text style={s.heroLine}>Kila kifurushi kinachoingia kwenye ofisi yako, kutoka kwa mtumaji, Kentexa, mkoa mwingine au wakala.</Text>
-        <View style={s.heroActions}>
-          <Pressable onPress={() => navigation.navigate('OfisiWalkIn')} style={s.walkin}>
-            <Text style={s.walkinText}>＋ Sajili Walk-in mpya</Text>
-          </Pressable>
+      <View style={s.header}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.eyebrow}>USIMAMIZI WA OFISI</Text>
+          <Text style={s.heroTitle}>Pokea mizigo</Text>
+          <Text style={s.headerSub}>{data?.agent?.businessName || data?.agent?.city || 'Ofisi yako'}</Text>
+        </View>
+        <Pressable onPress={() => navigation.navigate('OfisiWalkIn')} style={s.walkin}>
+          <Text style={s.walkinPlus}>＋</Text>
+          <Text style={s.walkinText}>Walk-in</Text>
+        </Pressable>
+      </View>
+      <View style={s.summary}>
+        <View style={s.summaryTop}>
+          <View>
+            <Text style={s.summaryLabel}>VIFURUSHI VINAVYOSUBIRI</Text>
+            <Text style={s.summaryValue}>{parcels.length}</Text>
+          </View>
+          <View style={s.summaryIcon}><Text style={s.summaryIconText}>↓</Text></View>
+        </View>
+        <View style={s.summaryBottom}>
+          <Text style={s.summaryMeta}>Vyanzo vyote vya mapokezi kwenye ofisi yako</Text>
           <Pressable onPress={() => navigation.navigate('OfisiCodPickup')} style={s.cod}>
-            <Text style={s.codText}>COD pickup</Text>
+            <Text style={s.codText}>COD pickup  →</Text>
           </Pressable>
         </View>
       </View>
       <View style={s.lookupCard}>
-        <Text style={s.lookupTitle}>Pokea mzigo uliosajiliwa KenteXa</Text>
-        <Text style={s.lookupHint}>Andika waybill, namba ya kufuatilia au namba ya oda. Taarifa za mzigo zitaonekana kabla ya kuthibitisha mapokezi.</Text>
+        <View style={s.lookupHeading}>
+          <View style={s.lookupGlyph}><Text style={s.lookupGlyphText}>⌕</Text></View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.lookupTitle}>Pokea mzigo wa KenteXa</Text>
+            <Text style={s.lookupHint}>Tafuta kwa waybill, tracking au namba ya oda</Text>
+          </View>
+        </View>
         <View style={s.lookupRow}>
           <TextInput
             value={parcelNumber}
             onChangeText={(value) => { setParcelNumber(value); setFound(null); setLookupMessage(''); }}
-            placeholder="Mfano: KTX 4829 1037 52 au namba ya oda"
+            placeholder="Ingiza namba ya mzigo au oda"
             autoCapitalize="characters"
             autoCorrect={false}
             returnKeyType="search"
@@ -255,6 +274,7 @@ export default function OfisiPokeaScreen({ navigation }: P) {
         {!!lookupMessage && <Text style={s.warning}>{lookupMessage}</Text>}
         {found?.kind === 'order' && (
           <View style={s.foundCard}>
+            <Text style={s.foundEyebrow}>ODA IMEPATIKANA</Text>
             <Text style={s.foundTitle}>Oda #{found.order.orderId}</Text>
             <Text style={s.foundMeta}>{found.order.productName || 'Mzigo'} · {found.order.destinationCity || found.order.deliveryAddress || 'Mahali pa mpokeaji'}</Text>
             <Text style={s.foundMeta}>Muuzaji: {found.order.sellerName || '—'} {found.order.sellerPhone || ''}</Text>
@@ -267,8 +287,9 @@ export default function OfisiPokeaScreen({ navigation }: P) {
         )}
         {found?.kind === 'parcel' && (
           <View style={s.foundCard}>
+            <Text style={s.foundEyebrow}>MZIGO UMEPATIKANA</Text>
             <Text style={s.foundTitle}>{found.parcel.customerNumber || found.parcel.trackingNumber}</Text>
-            <Text style={s.foundMeta}>Hali: {STATUS_SW[found.parcel.status] || 'Inasubiri kupokelewa'}</Text>
+            <Text style={s.foundMeta}>Hali: {found.parcel.status || 'Inasubiri kupokelewa'}</Text>
             {!!found.parcel.itemDescription && <Text style={s.foundMeta}>Mzigo: {found.parcel.itemDescription}</Text>}
             {!!found.parcel.sender?.name && <Text style={s.foundMeta}>Mtumaji: {found.parcel.sender.name}</Text>}
             {!!found.parcel.destinationCity && <Text style={s.foundMeta}>Mkoa wa mpokeaji: {found.parcel.destinationCity}</Text>}
@@ -278,22 +299,18 @@ export default function OfisiPokeaScreen({ navigation }: P) {
           </View>
         )}
       </View>
-      <View style={s.summary}>
-        <Text style={s.summaryValue}>{parcels.length}</Text>
-        <View style={{ flex: 1 }}>
-          <Text style={s.summaryTitle}>Vifurushi vinavyoingia</Text>
-          <Text style={s.summaryMeta}>Ofisi: {data?.agent?.businessName || data?.agent?.city || 'Ofisi yako'}</Text>
-        </View>
+      <View style={s.filterHeader}>
+        <Text style={s.section}>Foleni ya mapokezi</Text>
+        <Text style={s.filterTotal}>{shown.length} mizigo</Text>
       </View>
-      <Text style={s.section}>Chagua aina ya mapokezi</Text>
-      <View style={s.filters}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
         {FILTERS.map(item => (
           <Pressable key={item.key} onPress={() => setFilter(item.key)} style={[s.filter, filter === item.key && s.filterOn]}>
             <Text style={[s.filterText, filter === item.key && s.filterTextOn]}>{item.label}</Text>
             <Text style={[s.filterCount, filter === item.key && s.filterTextOn]}>{counts[item.key]}</Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
       {!!queueWarning && <Text style={s.warning}>{queueWarning}</Text>}
       {!!error && <Text style={s.warning}>{error}</Text>}
       <Text style={s.section}>Vifurushi ({shown.length})</Text>
@@ -311,7 +328,7 @@ export default function OfisiPokeaScreen({ navigation }: P) {
             {!!parcel.itemDescription && <Text style={s.meta}>{parcel.itemDescription}</Text>}
             {!!parcel.sender?.name && <Text style={s.meta}>Mtumaji: {parcel.sender.name}</Text>}
           </View>
-          {parcel.nextAction !== 'agent_on_the_way' && parcel.nextAction !== 'receive_order' && (
+          {parcel.nextAction !== 'agent_on_the_way' && (
             <Pressable disabled={!!busy} onPress={() => receive(parcel)} style={[s.receive, !!busy && { opacity: 0.5 }]}>
               <Text style={s.receiveText}>{busy === parcel.trackingNumber ? '…' : 'Pokea'}</Text>
             </Pressable>
@@ -323,48 +340,58 @@ export default function OfisiPokeaScreen({ navigation }: P) {
 }
 
 const s = StyleSheet.create({
-  body: { padding: 16, paddingBottom: 30, gap: 13, backgroundColor: '#F4F7FC' },
-  hero: { backgroundColor: '#092B68', borderRadius: 21, padding: 20, gap: 7 },
-  eyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, color: '#9CC5FF' },
-  heroTitle: { fontSize: 25, fontWeight: '900', color: '#fff' },
-  heroLine: { fontSize: 13, lineHeight: 19, color: '#D8E6FF' },
-  heroActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 5 },
-  walkin: { backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 },
-  walkinText: { color: '#12366E', fontSize: 13, fontWeight: '900' },
-  cod: { borderWidth: 1, borderColor: '#8FB5F2', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 },
-  codText: { color: '#fff', fontSize: 13, fontWeight: '900' },
-  lookupCard: { backgroundColor: '#fff', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E5EBF4', gap: 9 },
+  body: { padding: 16, paddingBottom: 36, gap: 14, backgroundColor: '#F3F6FB' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 3, paddingBottom: 2 },
+  eyebrow: { fontSize: 10, fontWeight: '900', letterSpacing: 1.25, color: '#64748B' },
+  heroTitle: { fontSize: 27, fontWeight: '900', color: '#102544', marginTop: 2 },
+  headerSub: { fontSize: 12, color: '#718096', marginTop: 2 },
+  walkin: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 13, borderRadius: 13, backgroundColor: '#E8F0FF', borderWidth: 1, borderColor: '#C7D8FA' },
+  walkinPlus: { fontSize: 20, fontWeight: '700', color: '#1554C0' },
+  walkinText: { fontSize: 13, fontWeight: '900', color: '#1554C0' },
+  summary: { backgroundColor: '#0D2D66', borderRadius: 19, padding: 17, gap: 13 },
+  summaryTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  summaryLabel: { fontSize: 10, fontWeight: '900', letterSpacing: 1.1, color: '#B7D0FF' },
+  summaryValue: { fontSize: 38, fontWeight: '900', color: '#FFFFFF', marginTop: 2 },
+  summaryIcon: { width: 48, height: 48, borderRadius: 15, backgroundColor: '#244B8A', alignItems: 'center', justifyContent: 'center' },
+  summaryIconText: { color: '#FFFFFF', fontSize: 29, fontWeight: '800' },
+  summaryBottom: { borderTopWidth: 1, borderTopColor: '#31528A', paddingTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  summaryMeta: { color: '#D2E0F8', fontSize: 11, flex: 1 },
+  cod: { borderWidth: 1, borderColor: '#86A9E8', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8 },
+  codText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  lookupCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 15, borderWidth: 1, borderColor: '#E4EAF3', gap: 11, shadowColor: '#16345B', shadowOpacity: 0.05, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  lookupHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  lookupGlyph: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#EAF1FF', alignItems: 'center', justifyContent: 'center' },
+  lookupGlyphText: { fontSize: 27, color: '#1554C0', lineHeight: 30 },
   lookupTitle: { fontSize: 15, fontWeight: '900', color: '#142744' },
-  lookupHint: { fontSize: 12, lineHeight: 18, color: '#718096' },
+  lookupHint: { fontSize: 11, color: '#718096', marginTop: 2 },
   lookupRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  lookupInput: { flex: 1, minWidth: 0, minHeight: 48, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 11, paddingHorizontal: 12, fontSize: 13, color: '#142744' },
-  lookupButton: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 15, borderRadius: 11, backgroundColor: '#1554C0' },
-  lookupButtonText: { color: '#fff', fontSize: 13, fontWeight: '900' },
-  foundCard: { backgroundColor: '#EFF6FF', borderRadius: 12, borderWidth: 1, borderColor: '#93C5FD', padding: 12, gap: 5 },
-  foundTitle: { fontSize: 15, fontWeight: '900', color: '#12366E' },
-  foundMeta: { fontSize: 12, lineHeight: 17, color: '#334155' },
+  lookupInput: { flex: 1, minWidth: 0, minHeight: 49, borderWidth: 1, borderColor: '#D6DFEB', borderRadius: 12, paddingHorizontal: 12, fontSize: 13, color: '#142744', backgroundColor: '#FAFCFF' },
+  lookupButton: { minHeight: 49, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 12, backgroundColor: '#1554C0' },
+  lookupButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  foundCard: { backgroundColor: '#F1F6FF', borderRadius: 13, borderWidth: 1, borderColor: '#C9D9F8', padding: 13, gap: 6 },
+  foundEyebrow: { fontSize: 9, letterSpacing: 1, color: '#3566B2', fontWeight: '900' },
+  foundTitle: { fontSize: 16, fontWeight: '900', color: '#12366E' },
+  foundMeta: { fontSize: 12, lineHeight: 18, color: '#334155' },
   foundCod: { fontSize: 12, fontWeight: '800', color: '#1D4ED8' },
-  confirmFound: { marginTop: 6, backgroundColor: '#16834A', borderRadius: 10, padding: 12, alignItems: 'center' },
-  confirmFoundText: { color: '#fff', fontSize: 13, fontWeight: '900' },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E5EBF4', padding: 14 },
-  summaryValue: { fontSize: 29, fontWeight: '900', color: '#1554C0' },
-  summaryTitle: { fontSize: 14, fontWeight: '900', color: '#142744' },
-  summaryMeta: { fontSize: 12, color: '#718096', marginTop: 2 },
-  section: { fontSize: 17, fontWeight: '900', color: '#142744', marginTop: 4 },
-  filters: { gap: 8 },
-  filter: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E5EBF4', borderRadius: 13, paddingHorizontal: 13 },
+  confirmFound: { marginTop: 6, backgroundColor: '#16834A', borderRadius: 11, minHeight: 46, padding: 12, alignItems: 'center', justifyContent: 'center' },
+  confirmFoundText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  filterHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  section: { fontSize: 18, fontWeight: '900', color: '#142744' },
+  filterTotal: { fontSize: 11, fontWeight: '700', color: '#718096' },
+  filters: { gap: 8, paddingRight: 4 },
+  filter: { minHeight: 39, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1E8F1', borderRadius: 22, paddingHorizontal: 12 },
   filterOn: { borderColor: '#1554C0', backgroundColor: '#EAF1FF' },
-  filterText: { fontSize: 13, fontWeight: '700', color: '#304761' },
+  filterText: { fontSize: 12, fontWeight: '800', color: '#40536D' },
   filterTextOn: { color: '#1554C0' },
-  filterCount: { fontSize: 13, fontWeight: '900', color: '#718096' },
-  warning: { color: '#9A5A0A', backgroundColor: '#FFF7E8', borderRadius: 11, padding: 11, fontSize: 12, lineHeight: 18 },
-  empty: { backgroundColor: '#fff', borderRadius: 15, padding: 18, gap: 5 },
+  filterCount: { fontSize: 11, fontWeight: '900', color: '#8290A3' },
+  warning: { color: '#94520B', backgroundColor: '#FFF7E8', borderRadius: 11, padding: 11, fontSize: 12, lineHeight: 18 },
+  empty: { backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: '#E5EBF4', padding: 20, gap: 5, alignItems: 'center' },
   emptyTitle: { fontSize: 14, fontWeight: '900', color: '#142744' },
-  parcel: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E5EBF4', borderRadius: 14, padding: 12 },
-  parcelMark: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#EAF2FF', alignItems: 'center', justifyContent: 'center' },
+  parcel: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E5EBF4', borderRadius: 15, padding: 13, shadowColor: '#16345B', shadowOpacity: 0.035, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
+  parcelMark: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#EAF2FF', alignItems: 'center', justifyContent: 'center' },
   parcelMarkText: { color: '#1554C0', fontSize: 23, fontWeight: '900' },
-  receive: { backgroundColor: '#1554C0', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 11 },
-  receiveText: { color: '#fff', fontSize: 12, fontWeight: '900' },
+  receive: { backgroundColor: '#1554C0', borderRadius: 10, minHeight: 40, justifyContent: 'center', paddingVertical: 9, paddingHorizontal: 12 },
+  receiveText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
   code: { fontSize: 14, fontWeight: '900', color: '#142744' },
-  meta: { fontSize: 12, color: '#718096' },
+  meta: { fontSize: 12, lineHeight: 17, color: '#718096' },
 });
