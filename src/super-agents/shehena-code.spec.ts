@@ -46,7 +46,7 @@ describe('shehena hand-over code', () => {
 
   it('receiving office: the right code receives every parcel still on the way', async () => {
     const { svc } = make({ ...base }, { parcels: ['KTX-1', 'KTX-2'] });
-    expect(await svc.checkReceive(2, 9, { code: '482913' })).toEqual({ withCode: true, reason: null, trackingNumbers: ['KTX-1', 'KTX-2'] });
+    expect(await svc.checkReceive(2, 9, { code: '482913' })).toEqual({ withCode: true, reason: null, trackingNumbers: ['KTX-1', 'KTX-2'], skippedTrackingNumbers: [] });
   });
 
   it('rejects an empty shehena instead of allowing a false arrival', async () => {
