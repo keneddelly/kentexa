@@ -73,7 +73,7 @@ export default function OfisiReportsScreen() {
       </View>
       <Text style={s.section}>Utekelezaji wa shehena</Text>
       <View style={s.card}>
-        <Metric label="Oda zenye mapato" value={data.paidOrdersCount} />
+        <Metric label="Vifurushi vyenye mapato" value={data.paidOrdersCount} />
         <Metric label="Zilizosafirishwa" value={data.shippedCount} />
         <Metric label="Zilizokamilika" value={data.completedCount} />
       </View>
