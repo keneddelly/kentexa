@@ -127,7 +127,12 @@ export default function OfisiPokeaScreen({ navigation }: P) {
       );
       if (row) {
         if (row.nextAction === 'receive_order' && row.orderId) {
-          setFound({ kind: 'order', order: { orderId: row.orderId, productName: row.itemDescription, destinationCity: row.destinationCity, sellerName: row.sender?.name, isCod: false } });
+          // Queue rows are deliberately compact. Load the authoritative order
+          // preview before confirmation so COD, recipient, payment and seller
+          // details are never guessed from the parcel list.
+          const order = await api.get<any>(`/orders/${encodeURIComponent(String(row.orderId))}/agent-lookup`);
+          if (!order?.orderId) throw new Error('Taarifa kamili za oda hazijapatikana. Jaribu tena.');
+          setFound({ kind: 'order', order });
         } else setFound({ kind: 'parcel', parcel: row });
         return;
       }
@@ -277,11 +282,13 @@ export default function OfisiPokeaScreen({ navigation }: P) {
         {found?.kind === 'order' && (
           <View style={s.foundCard}>
             <Text style={s.foundEyebrow}>ODA IMEPATIKANA</Text>
-            <Text style={s.foundTitle}>Oda #{found.order.orderId}</Text>
+            <Text style={s.foundTitle}>Oda #{found.order.orderId} · {found.order.source || 'Kentexa'}</Text>
             <Text style={s.foundMeta}>{found.order.productName || 'Mzigo'} · {found.order.destinationCity || found.order.deliveryAddress || 'Mahali pa mpokeaji'}</Text>
             <Text style={s.foundMeta}>Muuzaji: {found.order.sellerName || '—'} {found.order.sellerPhone || ''}</Text>
-            <Text style={s.foundMeta}>Mpokeaji: {found.order.recipientName || found.order.buyerName || '—'}</Text>
-            {!!found.order.isCod && <Text style={s.foundCod}>COD — malipo yanahitajika kwa mpokeaji.</Text>}
+            <Text style={s.foundMeta}>Mpokeaji: {found.order.recipientName || found.order.buyerName || '—'} · {found.order.buyerPhone || '—'}</Text>
+            {!!found.order.isCod && <Text style={s.foundCod}>COD — salio TZS {Number(found.order.codRemainingBalance || 0).toLocaleString()} litakusanywa kwa mpokeaji. {found.order.codBalanceCollected ? 'Tayari imelipwa.' : ''}</Text>}
+            {!!found.order.isOnlinePaid && <Text style={s.foundMeta}>Malipo ya oda: Yamelipwa kupitia KenteXa.</Text>}
+            {!!found.order.directPayment && <Text style={s.foundMeta}>Malipo ya moja kwa moja kwa muuzaji — si fedha zinazoshikiliwa na KenteXa.</Text>}
             <Pressable disabled={!!busy} onPress={confirmFound} style={s.confirmFound}>
               <Text style={s.confirmFoundText}>{busy ? 'Inapokea…' : 'Thibitisha kupokea oda'}</Text>
             </Pressable>
