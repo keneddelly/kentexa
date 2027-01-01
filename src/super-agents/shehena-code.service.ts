@@ -125,6 +125,7 @@ export class ShehenaCodeService {
    * types the code. Returns the shehena's parcels for the waybill note.
    */
   async transporterConfirm(userId: number, bulkId: number, code: unknown) {
+    if (!(await this.ready())) throw new NotFoundException(SHEHENA_CODE_MESSAGES.missing);
     // Lock the shehena across code validation and confirmation. Without one
     // transaction, two concurrent valid requests can both pass checkCode()
     // and both report replay=false; a stale preflight can also race arrival.
