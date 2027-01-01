@@ -202,7 +202,10 @@ describe('walk-in: a fee different from the office price needs a reason', () => 
     const svc: any = Object.create(SuperAgentsService.prototype);
     svc.superAgentRepo = { findOne: jest.fn(async () => office) };
     svc.officePrices = { quoteFor: jest.fn(async () => quoteOfficePrice({ rule: null, kgRate: null, declaredValue: 100000 })) }; // total 10,000
-    svc.dataSource = { transaction: jest.fn(async () => { throw new Error('REACHED_SAVE'); }) };
+    svc.dataSource = {
+      query: jest.fn(async () => []), // fast idempotency lookup before price validation
+      transaction: jest.fn(async () => { throw new Error('REACHED_SAVE'); }),
+    };
     return svc;
   };
   const dto = (over: any = {}) => ({
