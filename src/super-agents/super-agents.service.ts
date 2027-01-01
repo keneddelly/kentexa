@@ -5398,7 +5398,7 @@ export class SuperAgentsService {
         if (directAmountPaid > 0) {
           const invoice = await this.invoicesService.recordManualPayment(order, {
             amount: directAmountPaid,
-            paymentMethod: paymentMethod,
+            paymentMethod: String(dto.paymentMethod ?? 'cash'),
             payerName: buyerName,
             payerPhone: buyerPhone,
           });
@@ -5414,7 +5414,7 @@ export class SuperAgentsService {
         orderAmount = Number(order.totalAmount || 0);
         const invoice = await this.invoicesService.recordManualPayment(order, {
           amount: orderAmount,
-          paymentMethod: paymentMethod,
+          paymentMethod: String(dto.paymentMethod ?? 'cash'),
           payerName: buyerName,
           payerPhone: buyerPhone,
         });
@@ -5446,7 +5446,7 @@ export class SuperAgentsService {
           entityId: order.id,
           newValue: {
             amount: orderAmount,
-            paymentMethod: paymentMethod,
+            paymentMethod: String(dto.paymentMethod ?? 'cash'),
             receiptNumber,
             buyerPhone,
             buyerPaymentSmsSent,
@@ -5488,7 +5488,7 @@ export class SuperAgentsService {
       receipt: {
         receiptNumber,
         amount: orderAmount,
-        paymentMethod: paymentMethod,
+        paymentMethod: String(dto.paymentMethod ?? 'cash'),
         buyerName,
         buyerPhone,
         buyerPaymentSmsSent,
