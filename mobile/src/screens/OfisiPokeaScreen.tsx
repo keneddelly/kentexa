@@ -136,9 +136,14 @@ export default function OfisiPokeaScreen({ navigation }: P) {
         <Text style={s.eyebrow}>INCOMING OFFICE WORKSPACE</Text>
         <Text style={s.heroTitle}>Pokea mizigo</Text>
         <Text style={s.heroLine}>Kila kifurushi kinachoingia kwenye ofisi yako, kutoka kwa mtumaji, Kentexa, mkoa mwingine au wakala.</Text>
-        <Pressable onPress={() => navigation.navigate('OfisiWalkIn')} style={s.walkin}>
-          <Text style={s.walkinText}>＋ Sajili Walk-in mpya</Text>
-        </Pressable>
+        <View style={s.heroActions}>
+          <Pressable onPress={() => navigation.navigate('OfisiWalkIn')} style={s.walkin}>
+            <Text style={s.walkinText}>＋ Sajili Walk-in mpya</Text>
+          </Pressable>
+          <Pressable onPress={() => navigation.navigate('OfisiCodPickup')} style={s.cod}>
+            <Text style={s.codText}>COD pickup</Text>
+          </Pressable>
+        </View>
       </View>
       <View style={s.summary}>
         <Text style={s.summaryValue}>{parcels.length}</Text>
@@ -173,9 +178,11 @@ export default function OfisiPokeaScreen({ navigation }: P) {
             {!!parcel.itemDescription && <Text style={s.meta}>{parcel.itemDescription}</Text>}
             {!!parcel.sender?.name && <Text style={s.meta}>Mtumaji: {parcel.sender.name}</Text>}
           </View>
-          <Pressable disabled={!!busy} onPress={() => receive(parcel)} style={[s.receive, !!busy && { opacity: 0.5 }]}>
-            <Text style={s.receiveText}>{busy === parcel.trackingNumber ? '…' : parcel.nextAction === 'agent_on_the_way' ? 'Njiani' : 'Pokea'}</Text>
-          </Pressable>
+          {parcel.nextAction !== 'agent_on_the_way' && parcel.nextAction !== 'receive_order' && (
+            <Pressable disabled={!!busy} onPress={() => receive(parcel)} style={[s.receive, !!busy && { opacity: 0.5 }]}>
+              <Text style={s.receiveText}>{busy === parcel.trackingNumber ? '…' : 'Pokea'}</Text>
+            </Pressable>
+          )}
         </View>
       ))}
     </ScrollView>
@@ -188,8 +195,11 @@ const s = StyleSheet.create({
   eyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, color: '#9CC5FF' },
   heroTitle: { fontSize: 25, fontWeight: '900', color: '#fff' },
   heroLine: { fontSize: 13, lineHeight: 19, color: '#D8E6FF' },
-  walkin: { alignSelf: 'flex-start', marginTop: 5, backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  heroActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 5 },
+  walkin: { backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 },
   walkinText: { color: '#12366E', fontSize: 13, fontWeight: '900' },
+  cod: { borderWidth: 1, borderColor: '#8FB5F2', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  codText: { color: '#fff', fontSize: 13, fontWeight: '900' },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E5EBF4', padding: 14 },
   summaryValue: { fontSize: 29, fontWeight: '900', color: '#1554C0' },
   summaryTitle: { fontSize: 14, fontWeight: '900', color: '#142744' },
