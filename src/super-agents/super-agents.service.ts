@@ -1990,6 +1990,42 @@ export class SuperAgentsService {
     };
   }
 
+  /** Complete office parcel history, independent of the dashboard's capped preview. */
+  async getOfficeParcelHistory(user: User, roleContext: RoleContext, limit = 50, offset = 0, search = '') {
+    const hub = await this.receivingPickupHub(user, roleContext);
+    const safeLimit = Math.min(100, Math.max(1, Math.floor(Number(limit) || 50)));
+    const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
+    const term = String(search || '').trim().slice(0, 120);
+    const query = this.parcelRepo.createQueryBuilder('parcel')
+      .leftJoin('parcel.superAgent', 'originOffice')
+      .leftJoin('parcel.destinationSuperAgent', 'destinationOffice')
+      .where('(originOffice.id = :hubId OR destinationOffice.id = :hubId)', { hubId: hub.id });
+    if (term) {
+      query.andWhere('(parcel.trackingNumber ILIKE :term OR parcel.senderName ILIKE :term OR parcel.recipientName ILIKE :term OR parcel.originCity ILIKE :term OR parcel.destinationCity ILIKE :term OR parcel.description ILIKE :term)', { term: `%${term}%` });
+    }
+    query.orderBy('parcel."createdAt"', 'DESC').addOrderBy('parcel.id', 'DESC')
+      .skip(safeOffset).take(safeLimit);
+    const [parcels, total] = await query.getManyAndCount();
+    return {
+      items: parcels.map(parcel => ({
+        id: parcel.id,
+        trackingNumber: parcel.trackingNumber,
+        status: parcel.status,
+        createdAt: parcel.createdAt,
+        originCity: parcel.originCity,
+        destinationCity: parcel.destinationCity,
+        senderName: parcel.senderName,
+        recipientName: parcel.recipientName,
+        description: parcel.description,
+        myRole: parcel.superAgent?.id === hub.id
+          ? (parcel.destinationSuperAgent?.id === hub.id ? 'both' : 'origin')
+          : 'destination',
+      })),
+      total, limit: safeLimit, offset: safeOffset,
+      hasMore: safeOffset + parcels.length < total,
+    };
+  }
+
   // ── Revenue / Mapato — real daily/weekly/monthly aggregation ────────────
   // The dashboard's "Muhtasari wa Mwezi" card used to just display
   // agent.totalEarnings (an all-time running total) under a "monthly"
