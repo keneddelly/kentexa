@@ -141,6 +141,9 @@ export class ShehenaCodeService {
     const parcels: any[] = await this.db.query(
       `SELECT "trackingNumber", status::text AS status FROM public.parcel
         WHERE "bulkShipmentId" = $1 ORDER BY id`, [b.id]);
+    if (parcels.length === 0) {
+      throw new ConflictException('Shehena haina vifurushi vya kupokea.');
+    }
     // AWAITING_BUYER is the canonical completed destination receipt. Only
     // dispatched/in-transit/arrived parcels may be newly received; any other
     // state is surfaced as skipped instead of silently completing the batch.
