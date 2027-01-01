@@ -1,7 +1,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { WEB_URL } from '../config';
 import { F } from '../theme';
 import type { RootStackParams } from '../navigation/types';
 
@@ -9,26 +8,18 @@ type P = NativeStackScreenProps<RootStackParams>;
 type Item = { title: string; hint: string; glyph: string; tone: string; action: () => void };
 
 export default function OfisiMenuScreen({ navigation }: P) {
-  const openDashboard = (title: string) => navigation.navigate('Web', {
-    url: `${WEB_URL}/p/SuperAgentDashboard`,
-    title,
-  });
   const items: Item[] = [
     { title: 'Historia', hint: 'Mizigo yote iliyopita ofisini', glyph: '↺', tone: '#1D4ED8', action: () => navigation.navigate('OfisiHistoria') },
     { title: 'Mapato', hint: 'Kiasi ulichopata, kwa siku na kwa mwezi', glyph: 'T', tone: '#D97706', action: () => navigation.navigate('OfisiMapato') },
     { title: 'Bei zangu', hint: 'Bei za safari, kuchukua na kupeleka', glyph: '价', tone: '#0F766E', action: () => navigation.navigate('OfisiBei') },
     { title: 'Van', hint: 'Dawati la Van kwa ofisi zinazohudumiwa Dar es Salaam', glyph: '▱', tone: '#7044C5', action: () => navigation.navigate('OfisiVan') },
-    { title: 'Maombi ya bei', hint: 'Maombi ya bei ya mizigo mikubwa au makontena', glyph: '⌕', tone: '#0F766E', action: () => openDashboard('Maombi ya bei') },
-    { title: 'Kodi gari zima', hint: 'Omba bei ya gari zima kwa wasafirishaji', glyph: '▰', tone: '#1D4ED8', action: () => openDashboard('Kodi gari zima') },
-    { title: 'Washirika', hint: 'Ofisi na wasafirishaji unaofanya nao kazi; alika wapya', glyph: '⇄', tone: '#16834A', action: () => openDashboard('Washirika') },
-    { title: 'Ofisi yangu', hint: 'Jina, simu na mahali pa ofisi', glyph: '⚙', tone: '#536B8B', action: () => navigation.navigate('OfisiSettings') },
   ];
   return (
     <ScrollView style={s.page} contentContainerStyle={s.body}>
       <View style={s.hero}>
         <Text style={s.eyebrow}>KENTEXA OFISI</Text>
         <Text style={s.title}>Menyu ya ofisi</Text>
-        <Text style={s.subtitle}>Usimamizi, bei, washirika na historia ya shughuli zako.</Text>
+        <Text style={s.subtitle}>Historia, mapato, bei na shughuli za usafirishaji za ofisi yako.</Text>
       </View>
       {items.map(item => (
         <Pressable key={item.title} onPress={item.action} accessibilityRole="button"
@@ -41,7 +32,7 @@ export default function OfisiMenuScreen({ navigation }: P) {
           <Text style={s.chevron}>›</Text>
         </Pressable>
       ))}
-      <Text style={s.note}>Vipengele vinavyotumia mtiririko kamili wa wavuti vinafunguliwa kwenye dashibodi rasmi ya Kentexa; hakuna hatua ya fedha inayofanywa kimyakimya kwenye simu.</Text>
+      <Text style={s.note}>Huduma za usimamizi wa ofisi, washirika na maombi ya bei zinapatikana kwenye Mipangilio.</Text>
     </ScrollView>
   );
 }
