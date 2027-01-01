@@ -78,7 +78,6 @@ describe('Super Agent dashboard active office context', () => {
 
     expect(service.superAgentRepo.findOne).toHaveBeenCalledWith({
       where: { id: 2, userId: user.id },
-      relations: { workspace: { business: true } },
     });
     expect(service.superAgentRepo.find).not.toHaveBeenCalled();
     expect(result.agent.id).toBe(2);
