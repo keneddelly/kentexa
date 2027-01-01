@@ -240,19 +240,21 @@ export default function OfisiPokeaScreen({ navigation }: P) {
           <Text style={s.walkinText}>Walk-in</Text>
         </Pressable>
       </View>
-      <View style={s.summary}>
-        <View style={s.summaryTop}>
-          <View>
-            <Text style={s.summaryLabel}>VIFURUSHI VINAVYOSUBIRI</Text>
-            <Text style={s.summaryValue}>{parcels.length}</Text>
+      <View style={s.primaryActions}>
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('OfisiWalkIn')} style={s.walkinPrimary}>
+          <Text style={s.primaryPlus}>＋</Text>
+          <View style={{flex:1}}>
+            <Text style={s.primaryTitle}>Walk-in</Text>
+            <Text style={s.primaryHint}>Sajili mzigo mpya wa mteja</Text>
           </View>
-          <View style={s.summaryIcon}><Text style={s.summaryIconText}>↓</Text></View>
-        </View>
-        <View style={s.summaryBottom}>
-          <Text style={s.summaryMeta}>Vyanzo vyote vya mapokezi kwenye ofisi yako</Text>
-          <Pressable onPress={() => navigation.navigate('OfisiCodPickup')} style={s.cod}>
-            <Text style={s.codText}>COD pickup  →</Text>
-          </Pressable>
+          <Text style={s.primaryArrow}>›</Text>
+        </Pressable>
+        <View style={s.receivePrimary}>
+          <View style={s.receiveIcon}><Text style={s.receiveIconText}>↓</Text></View>
+          <View style={{flex:1}}>
+            <Text style={s.receiveTitle}>Pokea mzigo</Text>
+            <Text style={s.receiveHint}>Tafuta waybill, tracking au namba ya oda hapa chini.</Text>
+          </View>
         </View>
       </View>
       <View style={s.lookupCard}>
@@ -357,16 +359,17 @@ const s = StyleSheet.create({
   walkin: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 13, borderRadius: 13, backgroundColor: '#E8F0FF', borderWidth: 1, borderColor: '#C7D8FA' },
   walkinPlus: { fontSize: 20, fontWeight: '700', color: '#1554C0' },
   walkinText: { fontSize: 13, fontWeight: '900', color: '#1554C0' },
-  summary: { backgroundColor: '#0D2D66', borderRadius: 19, padding: 17, gap: 13 },
-  summaryTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  summaryLabel: { fontSize: 10, fontWeight: '900', letterSpacing: 1.1, color: '#B7D0FF' },
-  summaryValue: { fontSize: 38, fontWeight: '900', color: '#FFFFFF', marginTop: 2 },
-  summaryIcon: { width: 48, height: 48, borderRadius: 15, backgroundColor: '#244B8A', alignItems: 'center', justifyContent: 'center' },
-  summaryIconText: { color: '#FFFFFF', fontSize: 29, fontWeight: '800' },
-  summaryBottom: { borderTopWidth: 1, borderTopColor: '#31528A', paddingTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  summaryMeta: { color: '#D2E0F8', fontSize: 11, flex: 1 },
-  cod: { borderWidth: 1, borderColor: '#86A9E8', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8 },
-  codText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  primaryActions: { gap: 10 },
+  walkinPrimary: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 15, borderRadius: 17, backgroundColor: '#1554C0', borderWidth: 1, borderColor: '#1554C0' },
+  primaryPlus: { fontSize: 30, lineHeight: 34, fontWeight: '700', color: '#FFFFFF' },
+  primaryTitle: { fontSize: 18, fontWeight: '900', color: '#FFFFFF' },
+  primaryHint: { fontSize: 12, color: '#DCE9FF', marginTop: 2 },
+  primaryArrow: { fontSize: 28, color: '#FFFFFF' },
+  receivePrimary: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#B9CDED' },
+  receiveIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: '#EAF2FF', alignItems: 'center', justifyContent: 'center' },
+  receiveIconText: { fontSize: 26, fontWeight: '900', color: '#1554C0' },
+  receiveTitle: { fontSize: 16, fontWeight: '900', color: '#142744' },
+  receiveHint: { fontSize: 12, lineHeight: 17, color: '#718096', marginTop: 2 },
   lookupCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 15, borderWidth: 1, borderColor: '#E4EAF3', gap: 11, shadowColor: '#16345B', shadowOpacity: 0.05, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   lookupHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   lookupGlyph: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#EAF1FF', alignItems: 'center', justifyContent: 'center' },
