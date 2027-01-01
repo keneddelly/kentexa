@@ -17,7 +17,7 @@ export default function OfisiHistoriaScreen(){
  {!!error&&<Text style={s.error}>{error}</Text>}
  <Text style={s.count}>{items.length} kati ya {total} mizigo</Text>
  {items.map(p=><View key={p.id||p.trackingNumber} style={s.card}><View style={s.row}><Text style={s.tracking}>{p.trackingNumber||'Bila namba'}</Text><Text style={s.status}>{statusLabel[p.status]||p.status||'Inaendelea'}</Text></View><Text style={s.route}>{p.originCity||'—'}  →  {p.destinationCity||'—'}</Text>{!!(p.senderName||p.recipientName)&&<Text style={s.meta}>{p.senderName||'Mtumaji hajatajwa'}  ·  {p.recipientName||'Mpokeaji hajatajwa'}</Text>}{!!p.description&&<Text style={s.meta} numberOfLines={2}>{p.description}</Text>}<Text style={s.date}>{p.createdAt?new Date(p.createdAt).toLocaleString():'Tarehe haijapatikana'} · {p.myRole==='destination'?'Ofisi ya mpokeaji':p.myRole==='both'?'Ofisi zote mbili':'Ofisi ya mtumaji'}</Text></View>)}
- {!loading&&!items.length&&<Empty title="Hakuna mzigo uliopatikana" text={appliedQuery?'Badili neno la utafutaji.':'Historia itaonekana baada ya ofisi kushughulikia mizigo.'}/>}
+ {!loading&&!error&&!items.length&&<Empty title="Hakuna mzigo uliopatikana" text={appliedQuery?'Badili neno la utafutaji.':'Historia itaonekana baada ya ofisi kushughulikia mizigo.'}/>}
  {hasMore&&<Pressable disabled={loading} onPress={()=>load(false,appliedQuery)} style={s.more}><Text style={s.moreText}>{loading?'Inapakia…':'Pakia mizigo mingine'}</Text></Pressable>}
  </ScrollView>;
 }
