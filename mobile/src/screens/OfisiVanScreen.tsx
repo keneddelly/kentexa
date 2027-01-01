@@ -6,7 +6,7 @@ import { Empty } from '../components/Ui';
 
 type Parcel = { id:number; trackingNumber:string; destinationCity?:string; recipientName?:string; status?:string; [key:string]:any };
 type Run = { runId:number; transportProviderId:number; loadRunStopId:number; providerName?:string; transportCompany?:string; departureAt?:string; [key:string]:any };
-type Assignment = { id:number; parcel?:Parcel; parcelId?:number; trackingNumber?:string; [key:string]:any };
+type Assignment = { assignmentId:number; parcelId:number; runId:number; trackingNumber?:string; unloadedAt?:string; waitingMinutes?:number; [key:string]:any };
 
 export default function OfisiVanScreen() {
   const [incoming,setIncoming]=useState<Assignment[]>([]);
@@ -52,7 +52,7 @@ export default function OfisiVanScreen() {
     finally{setBusy(null);}
   };
   const confirm=async(item:Assignment)=>{
-    const id=Number(item.id);if(!id)return;
+    const id=Number(item.assignmentId);if(!Number.isInteger(id)||id<=0)return;
     setBusy(id);setError('');
     try{await api.patch(`/van-pilot/assignments/${id}/confirm-receipt`);Alert.alert('Imepokelewa','Custody imehamia kwenye hub yako.');await load();}
     catch(e:any){setError(e?.message||'Imeshindwa kuthibitisha mapokezi.');}
@@ -63,7 +63,7 @@ export default function OfisiVanScreen() {
     <View style={s.hero}><Text style={s.eyebrow}>KENTEXA URBAN LOGISTICS</Text><Text style={s.title}>Dawati la Van</Text><Text style={s.sub}>Ufuatiliaji wa mizigo ya Van na uthibitisho wa makabidhiano ya hub.</Text></View>
     {!!error&&<View style={s.error}><Text style={s.errorText}>{error}</Text></View>}
     <Section title="Inasubiri kupokelewa" hint="Mizigo ya Van inayosubiri uthibitisho wa ofisi." count={incoming.length}/>
-    {incoming.map((x,i)=><View key={x.id||i} style={s.card}><Text style={s.name}>{x.trackingNumber||x.parcel?.trackingNumber||`Assignment #${x.id}`}</Text><Text style={s.meta}>Thibitisha mzigo umefika na kupokelewa na hub.</Text><Action title={busy===x.id?'Inathibitisha…':'Thibitisha mapokezi'} disabled={busy!==null} onPress={()=>confirm(x)}/></View>)}
+    {incoming.map((x,i)=><View key={x.assignmentId||i} style={s.card}><Text style={s.name}>{x.trackingNumber||x.parcel?.trackingNumber||`Assignment #${x.assignmentId}`}</Text><Text style={s.meta}>Thibitisha mzigo umefika na kupokelewa na hub.</Text><Action title={busy===x.assignmentId?'Inathibitisha…':'Thibitisha mapokezi'} disabled={busy!==null} onPress={()=>confirm(x)}/></View>)}
     {!incoming.length&&<Empty title="Hakuna mapokezi yanayosubiri" text="Mizigo itakayoletwa na Van itaonekana hapa."/>}
     <Section title="Inasubiri kukamilishwa" hint="Mizigo ambayo movement yake inahitaji hatua ya ofisi." count={ready.length}/>
     {ready.map((p)=><View key={p.id} style={s.card}><Text style={s.name}>{p.trackingNumber}</Text><Text style={s.meta}>{p.destinationCity||'Safari ya Van'}</Text></View>)}
