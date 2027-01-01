@@ -110,8 +110,10 @@ export default function OfisiWalkInScreen({navigation}:P) {
     const seq=++quoteSequence.current;
     const value=Number(form.declaredValue);
     if(!officeReady||!selectedPlace||!value||value<=0){setQuote(null);setQuoteError('');setQuoteLoading(false);return;}
+    // Invalidate the previous quote immediately when any quote input changes.
+    // Otherwise a quick submit during the debounce window could use a stale price.
+    setQuote(null);setQuoteError('');setQuoteLoading(true);
     const timer=setTimeout(async()=>{
-      setQuoteLoading(true);setQuoteError('');
       try{
         const r:any=await api.post('/super-agents/me/price-quote',{declaredValue:value,weightKg:form.weightKg?Number(form.weightKg):undefined,destinationCity:form.destinationCity,servicePath,deliveryAddress:form.deliveryAddress});
         if(seq!==quoteSequence.current)return;
@@ -144,6 +146,8 @@ export default function OfisiWalkInScreen({navigation}:P) {
     if(!form.deliveryAddress.trim()||!form.description.trim()){setError('Weka anwani ya mpokeaji na maelezo ya mzigo.');return;}
     if(!Number(form.declaredValue)||Number(form.declaredValue)<=0){setError('Thamani ya mzigo lazima iwe zaidi ya sifuri.');return;}
     if(form.weightKg&&(!Number.isFinite(Number(form.weightKg))||Number(form.weightKg)<=0)){setError('Uzito lazima uwe zaidi ya sifuri.');return;}
+    if(quoteLoading){setError('Subiri mfumo uthibitishe bei ya sasa ya ofisi.');return;}
+    if(quoteError||!quote){setError(quoteError?'Bei ya ofisi haikupatikana. Angalia mtandao kisha subiri bei ithibitishwe tena.':'Subiri bei ya sasa ya ofisi ithibitishwe kabla ya kusajili.');return;}
     if(servicePath!=='local_agent'&&hubsLoading){setError('Subiri uthibitisho wa ofisi za eneo la mpokeaji.');return;}
     if(servicePath!=='local_agent'&&hubs.length>1&&!destinationHubId){setError('Chagua ofisi ya kupokea mzigo.');return;}
     if(quote&&!quote.noSuggestion&&!form.shippingFeeCollected.trim()){setError('Weka ada iliyokusanywa au tumia bei iliyopendekezwa na ofisi.');return;}
