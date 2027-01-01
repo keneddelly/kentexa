@@ -84,11 +84,15 @@ export default function OfisiTumaScreen(_: P) {
 
   const dispatch = async (target: Batch) => {
     if (!company.trim()) return setError('Weka jina la basi au kampuni ya usafiri.');
+    const parsedCost = cost.trim() ? Number(cost.trim()) : undefined;
+    if (parsedCost !== undefined && (!Number.isFinite(parsedCost) || parsedCost < 0)) {
+      return setError('Gharama ya usafiri lazima iwe namba halali isiyo chini ya sifuri.');
+    }
     setBusy(true); setError(''); setNotice('');
     try {
       const result: any = await api.patch('/super-agents/bulk-shipments/' + target.id + '/dispatch', {
         transportCompany: company.trim(), transportRef: reference.trim() || undefined,
-        totalShippingCost: cost.trim() ? Number(cost) : undefined,
+        totalShippingCost: parsedCost,
       });
       setNotice('Shehena imetumwa. Vifurushi: ' + (result?.parcelsDispatched ?? target.totalParcels) +
         (result?.handoverCode ? '. Namba ya makabidhiano: ' + result.handoverCode : '. Angalia sehemu ya Shehena kwa namba ya makabidhiano.'));
