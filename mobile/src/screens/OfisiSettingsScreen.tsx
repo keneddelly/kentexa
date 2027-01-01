@@ -32,7 +32,7 @@ const STATUS_SW: Record<string, string> = {
  * (GET /super-agents/my-profile). Changing them stays on the web until the native forms are built.
  */
 export default function OfisiSettingsScreen(_: P) {
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -55,13 +55,17 @@ export default function OfisiSettingsScreen(_: P) {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (user) load();
+    else setProfile(null);
+  }, [user, load]);
 
   const confirmSignOut = () => Alert.alert('Toka kwenye akaunti?', 'Utaondolewa kwenye akaunti hii ya Kentexa.', [
     { text: 'Ghairi', style: 'cancel' },
     { text: 'Toka', style: 'destructive', onPress: () => { signOut().catch(() => Alert.alert('Imeshindikana', 'Jaribu tena kutoka kwenye akaunti.')); } },
   ]);
 
+  if (!user) return <Empty title="Mipangilio ya ofisi" text="Umetoka kwenye akaunti. Ingia tena ili kuona taarifa za ofisi." />;
   if (!profile && error) return <ScrollView contentContainerStyle={s.body}><Empty title="Mipangilio ya ofisi" text={error} action={<Pressable accessibilityRole="button" onPress={load} style={s.retry}><Text style={s.retryText}>Jaribu tena</Text></Pressable>} /><LogoutButton onPress={confirmSignOut} /></ScrollView>;
   if (!profile) return <View style={s.wrap}><Text style={type.meta}>Inapakia taarifa za ofisi…</Text><LogoutButton onPress={confirmSignOut} /></View>;
 
