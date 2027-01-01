@@ -165,8 +165,8 @@ export class ShehenaCodeService {
     if (outcome.kind === 'locked') throw new BadRequestException(SHEHENA_CODE_MESSAGES.locked);
     if (outcome.kind === 'wrong') throw new BadRequestException(SHEHENA_CODE_MESSAGES.wrong);
     if (outcome.kind === 'conflict') throw new ConflictException('Shehena confirmation changed; refresh and try again.');
-    if (outcome.kind === 'replay') return { ...outcome, replay: true };
-    return { ...outcome, replay: false };
+    if (outcome.kind === 'replay') return { id: outcome.id, confirmedAt: outcome.confirmedAt, carrierName: outcome.carrierName, replay: true };
+    return { id: outcome.id, confirmedAt: outcome.confirmedAt, carrierName: outcome.carrierName, replay: false };
   }
 
   /**
