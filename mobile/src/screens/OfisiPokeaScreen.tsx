@@ -81,13 +81,25 @@ export default function OfisiPokeaScreen({ navigation }: P) {
   const parcels = useMemo(() => {
     const map = new Map<string, Parcel>();
     (data?.parcels || []).filter(p => isTransit(p) && p.myRole === 'destination').forEach(p => map.set(p.trackingNumber, p));
-    expected.forEach(p => map.set(p.trackingNumber, {
-      ...p,
-      status: p.nextAction === 'confirm_agent_handover' ? 'awaiting_hub'
-        : p.nextAction === 'agent_on_the_way' ? 'collected_by_agent'
-        : p.nextAction === 'receive_order' ? 'marketplace_order' : 'pending',
-      myRole: 'destination',
-    }));
+    expected.forEach(p => {
+      const existing = map.get(p.trackingNumber);
+      // The expected-intake endpoint calls this field "kind"; normalize it
+      // once here so source filters and detail views use a consistent value.
+      const sourceType = p.sourceType || (
+        (p as any).kind === 'marketplace' ? 'marketplace_order'
+          : (p as any).kind === 'seller' ? 'seller_order'
+          : 'shipment'
+      );
+      map.set(p.trackingNumber, {
+        ...existing,
+        ...p,
+        sourceType,
+        status: p.nextAction === 'confirm_agent_handover' ? 'awaiting_hub'
+          : p.nextAction === 'agent_on_the_way' ? 'collected_by_agent'
+          : p.nextAction === 'receive_order' ? 'marketplace_order' : (existing?.status || 'pending'),
+        myRole: 'destination',
+      });
+    });
     return Array.from(map.values());
   }, [data, expected]);
 
