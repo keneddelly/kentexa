@@ -22,7 +22,7 @@ type Remittance = {
   collectionCount: number;
 };
 type Reconciliation = {
-  office: { businessName?: string; city?: string };
+  office: { businessName?: string; city?: string; codCashHeld?: number | string };
   balances: Balance[];
   remittanceHistory: Remittance[];
   historyLimit: number;
@@ -72,7 +72,12 @@ export default function OfisiMapatoScreen() {
         <Text style={s.noticeTitle}>Muhtasari wa fedha</Text>
         <Text style={s.noticeLine}>Taarifa hizi zinahusu makusanyo yaliyoingia kwenye daftari jipya la fedha na makabidhiano yake. Salio la COD la mfumo wa zamani (codCashHeld) halijajumuishwa hapa. Hakuna fedha inayohamishwa hapa.</Text>
       </View>
-      <Text style={s.sectionTitle}>Salio kwa sarafu</Text>
+      <View style={s.legacyCashCard}>
+        <Text style={s.legacyCashLabel}>COD iliyopo mikononi mwa ofisi · mfumo wa awali</Text>
+        <Text style={s.legacyCashAmount}>TZS {Number(data.office?.codCashHeld || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}</Text>
+        <Text style={s.legacyCashNote}>Hii ni salio la COD linalotunzwa kwenye codCashHeld, likiwemo makabidhiano ya COD ya ofisini. Linaonyeshwa tofauti na daftari jipya hapa chini; usilijumlishe mara ya pili.</Text>
+      </View>
+      <Text style={s.sectionTitle}>Salio kwa sarafu · daftari jipya</Text>
       {data.balances.length === 0 && <Text style={type.meta}>Hakuna makusanyo yaliyorekodiwa bado.</Text>}
       {data.balances.map(row => (
         <View key={row.currency} style={s.card}>
@@ -116,6 +121,10 @@ const s = StyleSheet.create({
   notice:{backgroundColor:'#EAF2FF',borderRadius:14,padding:13,gap:5},
   noticeTitle:{fontSize:14,fontWeight:'900',color:'#17458C'},
   noticeLine:{fontSize:12,lineHeight:18,color:'#365477'},
+  legacyCashCard:{backgroundColor:'#FFF7E8',borderWidth:1,borderColor:'#F1C46B',borderRadius:15,padding:14,gap:5},
+  legacyCashLabel:{fontSize:12,fontWeight:'800',color:'#92400E'},
+  legacyCashAmount:{fontSize:23,fontWeight:'900',color:'#78350F'},
+  legacyCashNote:{fontSize:11,lineHeight:17,color:'#92400E'},
   sectionTitle:{fontSize:17,fontWeight:'900',color:'#142744',marginTop:5},
   card:{backgroundColor:'#fff',borderWidth:1,borderColor:'#E5EBF4',borderRadius:16,padding:15,gap:11},
   currency:{fontSize:15,fontWeight:'900',color:'#142744'},
