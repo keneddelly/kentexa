@@ -16,7 +16,7 @@ export default function OfisiMenuScreen({ navigation }: P) {
   const items: Item[] = [
     { title: 'Historia', hint: 'Mizigo yote iliyopita ofisini', glyph: '↺', tone: '#1D4ED8', action: () => openDashboard('Historia ya ofisi') },
     { title: 'Mapato', hint: 'Kiasi ulichopata, kwa siku na kwa mwezi', glyph: 'T', tone: '#D97706', action: () => navigation.navigate('OfisiMapato') },
-    { title: 'Bei zangu', hint: 'Bei za safari, kuchukua na kupeleka', glyph: '价', tone: '#0F766E', action: () => openDashboard('Bei zangu') },
+    { title: 'Bei zangu', hint: 'Bei za safari, kuchukua na kupeleka', glyph: '价', tone: '#0F766E', action: () => navigation.navigate('OfisiBei') },
     { title: 'Van', hint: 'Dawati la Van kwa ofisi zinazohudumiwa Dar es Salaam', glyph: '▱', tone: '#7044C5', action: () => navigation.navigate('OfisiVan') },
     { title: 'Maombi ya bei', hint: 'Maombi ya bei ya mizigo mikubwa au makontena', glyph: '⌕', tone: '#0F766E', action: () => openDashboard('Maombi ya bei') },
     { title: 'Kodi gari zima', hint: 'Omba bei ya gari zima kwa wasafirishaji', glyph: '▰', tone: '#1D4ED8', action: () => openDashboard('Kodi gari zima') },
