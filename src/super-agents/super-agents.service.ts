@@ -805,6 +805,30 @@ export class SuperAgentsService {
       priceChangeReason: dto.priceChangeReason ?? null,
     })).digest('hex');
 
+    // Fast replay path: a successful counter request must remain replayable even
+    // if the office changes its price rules after the original receipt was issued.
+    // The transaction below keeps its own duplicate check to close concurrent races.
+    const [existingReceipt] = await this.dataSource.query(
+      `SELECT "createdByUserId", "shippingFeeCollectedByAgentId",
+        "offlineRequestPayloadHash", "offlineReceiptSnapshot"
+       FROM public."order" WHERE "offlineRequestKey" = $1`,
+      [dto.requestKey],
+    );
+    if (existingReceipt) {
+      if (existingReceipt.createdByUserId !== superAgentUser.id ||
+          existingReceipt.shippingFeeCollectedByAgentId !== superAgent.id ||
+          existingReceipt.offlineRequestPayloadHash !== payloadHash ||
+          !existingReceipt.offlineReceiptSnapshot) {
+        throw new ConflictException('Parcel request key was already used for different details');
+      }
+      return {
+        ...existingReceipt.offlineReceiptSnapshot,
+        replayed: true,
+        senderSmsSent: false,
+        message: 'Kifurushi hiki tayari kimesajiliwa. Tumia risiti ileile; angalia SMS kabla ya kuituma tena.',
+      };
+    }
+
     const originCity = superAgent.city;
     const destinationCity = dto.destinationCity;
     const weightKg = dto.weightKg || 0.5;
