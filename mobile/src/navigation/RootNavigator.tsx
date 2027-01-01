@@ -23,6 +23,7 @@ import OfisiCodPickupScreen from '../screens/OfisiCodPickupScreen';
 import OfisiWalkInScreen from '../screens/OfisiWalkInScreen';
 import OfisiMapatoScreen from '../screens/OfisiMapatoScreen';
 import OfisiReportsScreen from '../screens/OfisiReportsScreen';
+import OfisiPokeaScreen from '../screens/OfisiPokeaScreen';
 import { VARIANT } from '../config';
 import type { RootStackParams, TabParams } from './types';
 
@@ -35,7 +36,7 @@ import type { RootStackParams, TabParams } from './types';
 const Stack = createNativeStackNavigator<RootStackParams>();
 const Tab = createBottomTabNavigator<TabParams>();
 
-const TAB_ICONS: Record<keyof TabParams, IconName> = { Mwanzo: 'home', Tafuta: 'search', Ongeza: 'plusBox', Inbox: 'inbox', Kazi: 'kazi' };
+const TAB_ICONS: Record<keyof TabParams, IconName> = { Mwanzo: 'home', Pokea: 'inbox', WalkInShortcut: 'plusBox', Tuma: 'send', Shehena: 'kazi' };
 
 /** The Ofisi app (VARIANT=ofisi) is the office's own bar: Mwanzo (the office), Inbox, Kazi. */
 const OFISI = VARIANT === 'ofisi';
@@ -60,11 +61,24 @@ function Tabs({ navigation }: any) {
       })}
     >
       <Tab.Screen name="Mwanzo" component={(OFISI ? OfisiScreen : HomeScreen) as any} options={{ headerShown: false }} />
-      {!OFISI && <Tab.Screen name="Tafuta" component={SearchScreen as any} />}
-      {!OFISI && <Tab.Screen name="Ongeza" component={SearchScreen as any}
-        listeners={{ tabPress: (e) => { e.preventDefault(); navigation.navigate('Create'); } }} />}
-      <Tab.Screen name="Inbox" component={InboxScreen as any} />
-      <Tab.Screen name="Kazi" component={(OFISI ? OfisiKaziScreen : KaziScreen) as any} />
+      {OFISI ? (
+        <>
+          <Tab.Screen name="Pokea" component={OfisiPokeaScreen as any} options={{ headerShown: false }} />
+          <Tab.Screen name="WalkInShortcut" component={SearchScreen as any}
+            options={{ headerShown: false, tabBarLabel: 'Walk-in', tabBarIcon: () => <Icon name="plusBox" color={colors.brand} size={34} strokeWidth={2.4} /> }}
+            listeners={{ tabPress: (e) => { e.preventDefault(); navigation.navigate('OfisiWalkIn'); } }} />
+          <Tab.Screen name="Tuma" component={OfisiTumaScreen as any} options={{ headerShown: false }} />
+          <Tab.Screen name="Shehena" component={OfisiShehenaScreen as any} options={{ headerShown: false }} />
+        </>
+      ) : (
+        <>
+          <Tab.Screen name="Tafuta" component={SearchScreen as any} />
+          <Tab.Screen name="Ongeza" component={SearchScreen as any}
+            listeners={{ tabPress: (e) => { e.preventDefault(); navigation.navigate('Create'); } }} />
+          <Tab.Screen name="Inbox" component={InboxScreen as any} />
+          <Tab.Screen name="Kazi" component={KaziScreen as any} />
+        </>
+      )}
     </Tab.Navigator>
   );
 }
@@ -75,6 +89,7 @@ export default function RootNavigator() {
       <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
       <Stack.Screen name="Post" component={PostScreen} options={{ title: 'Chapisho' }} />
       <Stack.Screen name="CreateClassified" component={CreateClassifiedScreen} options={{ title: 'Weka tangazo' }} />
+      <Stack.Screen name="OfisiPokea" component={OfisiPokeaScreen} options={{ title: "Pokea mizigo", headerStyle: { backgroundColor: "#F4F7FC" }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: "#142744" } }} />
       <Stack.Screen name="OfisiSettings" component={OfisiSettingsScreen} options={{ title: 'Mipangilio ya ofisi', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="OfisiShehena" component={OfisiShehenaScreen} options={{ title: 'Shehena', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="OfisiTuma" component={OfisiTumaScreen} options={{ title: 'Tuma mizigo', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
