@@ -3346,6 +3346,13 @@ export class SuperAgentsService {
     if (!dto.trackingNumbers?.length) {
       throw new BadRequestException('At least one order/parcel is required');
     }
+    if (!String(dto.destinationCity || '').trim()) {
+      throw new BadRequestException('Shipment destination city is required');
+    }
+    const trackingNumbers = [...new Set(dto.trackingNumbers.map(value => String(value || '').trim()).filter(Boolean))];
+    if (!trackingNumbers.length) {
+      throw new BadRequestException('At least one valid tracking number is required');
+    }
 
     const { lastMileAgent, shipmentFields } = await this.resolveLastMile(dto, isTrainingOffice(agent));
     if (lastMileAgent && lastMileAgent.city.trim().toLowerCase() !== dto.destinationCity.trim().toLowerCase()) {
@@ -3366,9 +3373,15 @@ export class SuperAgentsService {
     const result = await this.linkParcelsAndNotifyBuyers(
       agent,
       shipment,
-      dto.trackingNumbers,
+      trackingNumbers,
       lastMileAgent,
     );
+    // Never leave an empty OPEN batch behind when selected parcels became
+    // ineligible between the candidate list and the transactional link.
+    if (result.linkedCount === 0) {
+      await this.bulkRepo.delete({ id: shipment.id, status: BulkShipmentStatus.OPEN });
+      throw new BadRequestException('Hakuna kifurushi kilichoweza kuunganishwa. Pakia upya orodha na uchague mizigo iliyo tayari.');
+    }
 
     return { shipmentId: shipment.id, ...result };
   }
