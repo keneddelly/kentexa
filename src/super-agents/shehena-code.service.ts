@@ -202,8 +202,28 @@ export class ShehenaCodeService {
   }
 
   async markArrived(bulkId: number, reason: string | null) {
-    await this.db.query(
-      `UPDATE public.bulk_shipment SET status = 'arrived', "arrivedTime" = COALESCE("arrivedTime", now()),
-              "receivedWithoutCodeReason" = $2 WHERE id = $1 AND status::text = 'dispatched'`, [bulkId, reason]);
+    // Re-check completion in the write itself. A parcel may have changed after
+    // checkReceive() read the batch, so never hide a partially received shehena.
+    const rows = await this.db.query(
+      `UPDATE public.bulk_shipment b
+          SET status = 'arrived',
+              "arrivedTime" = COALESCE(b."arrivedTime", now()),
+              "receivedWithoutCodeReason" = $2
+        WHERE b.id = $1
+          AND b.status::text = 'dispatched'
+          AND EXISTS (
+            SELECT 1 FROM public.parcel p WHERE p."bulkShipmentId" = b.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM public.parcel p
+             WHERE p."bulkShipmentId" = b.id
+               AND p.status::text <> 'awaiting_buyer'
+          )
+        RETURNING b.id`,
+      [bulkId, reason],
+    );
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new ConflictException('Shehena bado ina vifurushi ambavyo havijathibitishwa kupokelewa. Kagua tena kabla ya kukamilisha.');
+    }
   }
 }
