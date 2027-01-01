@@ -234,6 +234,9 @@ export default function OfisiScreen({ navigation }: P) {
       <View style={s.actionGrid}>
         <ActionTile title="Mapato" subtitle="COD na fedha" glyph="T" tone="#D97706" onPress={() => navigation.navigate('OfisiMapato')}/>
       </View>
+      <View style={s.actionGrid}>
+        <ActionTile title="Menyu ya Ofisi" subtitle="Historia, bei, Van na washirika" glyph="☷" tone="#536B8B" onPress={() => navigation.navigate('OfisiMenu')}/>
+      </View>
 
       <View style={s.sectionHead}>
         <Text style={s.sectionTitle}>Shughuli za hivi karibuni</Text>
