@@ -20,6 +20,7 @@ export type RootStackParams = {
   OfisiMenu: undefined;
   OfisiVan: undefined;
   OfisiBei: undefined;
+  OfisiHistoria: undefined;
 };
 
 export type TabParams = {
