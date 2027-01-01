@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../api/client';
 import { ensureOfficeContext } from '../api/officeContext';
 import { Button } from '../components/Ui';
@@ -44,7 +45,7 @@ export default function OfisiTumaScreen(_: P) {
     } catch (e: any) { setError(e?.message || 'Imeshindwa kupakia TUMA.'); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useFocusEffect(useCallback(() => { load(); return undefined; }, [load]));
 
   const selectCity = async (city: string) => {
     setDestination(city); setSelected([]); setHubId(null); setError('');
