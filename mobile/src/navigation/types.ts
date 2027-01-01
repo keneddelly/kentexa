@@ -21,8 +21,8 @@ export type RootStackParams = {
 
 export type TabParams = {
   Mwanzo: undefined;
-  Pokea: undefined;
+  Cod: undefined;
   WalkInShortcut: undefined;
-  Tuma: undefined;
-  Shehena: undefined;
+  Ripoti: undefined;
+  Settings: undefined;
 };
