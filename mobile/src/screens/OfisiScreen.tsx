@@ -222,9 +222,9 @@ export default function OfisiScreen({ navigation }: P) {
         <Text style={s.sectionHint}>Chagua hatua</Text>
       </View>
       <View style={s.actionGrid}>
-        <ActionTile title="Pokea" subtitle="Mizigo yote inayoingia" glyph="↓" tone="#16834A" onPress={() => navigation.navigate('Tabs', { screen: 'Pokea' })}/>
-        <ActionTile title="Tuma" subtitle="Mizigo yote inayotoka" glyph="↑" tone="#1D4ED8" onPress={() => navigation.navigate('Tabs', { screen: 'Tuma' })}/>
-        <ActionTile title="Shehena" subtitle="Safari za mizigo ya pamoja" glyph="▱" tone="#7044C5" onPress={() => navigation.navigate('Tabs', { screen: 'Shehena' })}/>
+        <ActionTile title="Pokea" subtitle="Mizigo yote inayoingia" glyph="↓" tone="#16834A" onPress={() => navigation.navigate('OfisiPokea')}/>
+        <ActionTile title="Tuma" subtitle="Mizigo yote inayotoka" glyph="↑" tone="#1D4ED8" onPress={() => navigation.navigate('OfisiTuma')}/>
+        <ActionTile title="Shehena" subtitle="Safari za mizigo ya pamoja" glyph="▱" tone="#7044C5" onPress={() => navigation.navigate('OfisiShehena')}/>
       </View>
       <View style={s.actionGrid}>
         <ActionTile title="Mapato" subtitle="COD na fedha" glyph="T" tone="#D97706" onPress={() => navigation.navigate('OfisiMapato')}/>
