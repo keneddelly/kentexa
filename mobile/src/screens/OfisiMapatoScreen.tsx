@@ -70,7 +70,7 @@ export default function OfisiMapatoScreen() {
       </View>
       <View style={s.notice}>
         <Text style={s.noticeTitle}>Muhtasari wa fedha</Text>
-        <Text style={s.noticeLine}>Taarifa hizi zinasomwa kutoka kwenye kumbukumbu rasmi za makusanyo na makabidhiano ya fedha. Hakuna fedha inayohamishwa hapa.</Text>
+        <Text style={s.noticeLine}>Taarifa hizi zinahusu makusanyo yaliyoingia kwenye daftari jipya la fedha na makabidhiano yake. Salio la COD la mfumo wa zamani (codCashHeld) halijajumuishwa hapa. Hakuna fedha inayohamishwa hapa.</Text>
       </View>
       <Text style={s.sectionTitle}>Salio kwa sarafu</Text>
       {data.balances.length === 0 && <Text style={type.meta}>Hakuna makusanyo yaliyorekodiwa bado.</Text>}
@@ -80,7 +80,7 @@ export default function OfisiMapatoScreen() {
           <Metric label="Jumla iliyokusanywa" value={money(row.totalCollected, row.currency)} />
           <Metric label="Iliyokabidhiwa" value={money(row.totalRemitted, row.currency)} />
           <View style={s.balance}>
-            <Text style={s.balanceLabel}>Bado ipo / haijakabidhiwa</Text>
+            <Text style={s.balanceLabel}>Bado haijakabidhiwa (kumbukumbu hizi)</Text>
             <Text style={s.balanceValue}>{money(row.cashHeld, row.currency)}</Text>
           </View>
         </View>
@@ -97,7 +97,7 @@ export default function OfisiMapatoScreen() {
           <Text style={s.historyAmount}>{money(item.amount, item.currency)}</Text>
         </View>
       ))}
-      <Text style={s.footer}>Mwonekano huu ni wa kusoma tu. Kurekodi makabidhiano mapya kutafunguliwa baada ya mtiririko wa uthibitisho wa fedha kukamilika.</Text>
+      <Text style={s.footer}>Mwonekano huu ni wa kusoma tu na unaonyesha daftari jipya la makusanyo pekee; usiutafsiri kama salio lote la COD la ofisi. Kurekodi makabidhiano mapya kutafunguliwa baada ya mtiririko wa uthibitisho wa fedha kukamilika.</Text>
     </ScrollView>
   );
 }
