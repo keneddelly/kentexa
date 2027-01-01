@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon, { IconName } from '../components/Icon';
 import { F, colors } from '../theme';
 import HomeScreen from '../screens/HomeScreen';
@@ -45,13 +46,15 @@ const TAB_ICONS: Partial<Record<keyof TabParams, IconName>> = { Mwanzo: 'home', 
 const OFISI = VARIANT === 'ofisi';
 
 function Tabs({ navigation }: any) {
+  const insets = useSafeAreaInsets();
+  const officeBottomInset = Math.max(insets.bottom, 8);
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         tabBarShowLabel: OFISI,
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { borderTopColor: '#E7EDF5', backgroundColor: '#fff', height: OFISI ? 68 : undefined, paddingTop: OFISI ? 7 : 0, paddingBottom: OFISI ? 8 : 0, elevation: OFISI ? 10 : 0 },
+        tabBarStyle: { borderTopColor: '#E7EDF5', backgroundColor: '#fff', height: OFISI ? 58 + officeBottomInset : undefined, paddingTop: OFISI ? 6 : 0, paddingBottom: OFISI ? officeBottomInset : 0, elevation: OFISI ? 10 : 0 },
         tabBarLabelStyle: { fontFamily: F.bold, fontSize: 10 },
         headerTitleAlign: 'center',
         headerShadowVisible: false,
