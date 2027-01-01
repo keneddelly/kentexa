@@ -218,8 +218,8 @@ export class SuperAgentsController {
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
   @RequireActiveRole(AccountRoleType.SUPER_AGENT, AccountRoleType.ADMIN)
   @Get('revenue')
-  getRevenue(@Request() req) {
-    return this.service.getRevenueSummary(req.user);
+  getRevenue(@Request() req, @CurrentRoleContext() roleContext: RoleContext) {
+    return this.service.getRevenueSummary(req.user, roleContext);
   }
 
   // Set shipping rates
