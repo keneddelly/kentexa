@@ -74,61 +74,6 @@ export default function OfisiScreen({ navigation }: P) {
   const [officeChoices, setOfficeChoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState('');
-  const [notice, setNotice] = useState('');
-  const [group, setGroup] = useState<'pokea' | 'tuma'>('tuma');
-
-  /**
-   * What the office can do right here, per parcel. Same calls the web office page makes:
-   * - pending parcel from a sender: "Pokea" (received at this office);
-   * - parcel on its way to this office: "Imefika" (arrived here).
-   * Sending (dispatch) needs the transport and fare form, so it stays on the web page.
-   */
-  const actionFor = (p: Parcel): 'receive' | 'arrived' | 'agent-handover' | 'marketplace' | null => {
-    if (p.nextAction === 'receive_from_sender') return 'receive';
-    if (p.nextAction === 'confirm_agent_handover') return 'agent-handover';
-    if (p.nextAction === 'receive_order') return 'marketplace';
-    if (p.nextAction === 'agent_on_the_way') return null;
-    if ((p.status === 'dispatched' || p.status === 'in_transit') && p.myRole === 'destination') return 'arrived';
-    return null;
-  };
-
-  const runAction = (p: Parcel, kind: 'receive' | 'arrived' | 'agent-handover' | 'marketplace') => {
-    const city = data?.agent?.city;
-    const label = p.customerNumber || p.trackingNumber;
-    const q = encodeURIComponent(p.trackingNumber);
-    if (kind === 'marketplace') {
-      openWeb('/p/SuperAgentDashboard', 'Pokea oda ya KenteXa');
-      return;
-    }
-    const title = kind === 'receive' ? 'Pokea mzigo?' : kind === 'agent-handover' ? 'Thibitisha makabidhiano?' : 'Mzigo umefika?';
-    const body = kind === 'receive' ? `${label} umepokelewa kutoka kwa mtumaji.`
-      : kind === 'agent-handover' ? `Thibitisha kuwa wakala ${p.pickupTask?.agentName || ''} amekukabidhi ${label}.`
-      : `${label} umefika ofisini kwako.`;
-    Alert.alert(title, body, [
-      { text: 'Hapana', style: 'cancel' },
-      {
-        text: 'Ndiyo',
-        onPress: async () => {
-          setBusy(p.trackingNumber);
-          setNotice('');
-          try {
-            if (kind === 'receive') await api.patch(`/super-agents/parcels/${q}/status`, { status: 'received_at_hub', city });
-            else if (kind === 'agent-handover') {
-              if (!p.pickupTask?.id) throw new Error('Taarifa za makabidhiano ya wakala hazipo. Onyesha upya.');
-              await api.post(`/pickup-tasks/${p.pickupTask.id}/hub-receive`);
-            } else await api.patch(`/super-agents/shipments/${q}/arrived`, { city });
-            setNotice(`${label}: imethibitishwa.`);
-            await load();
-          } catch (e: any) {
-            setNotice(e?.message || 'Imeshindikana. Jaribu tena.');
-          } finally {
-            setBusy('');
-          }
-        },
-      },
-    ]);
-  };
 
   const load = useCallback(async (selectedOfficeId?: number) => {
     setLoading(true);
@@ -234,7 +179,6 @@ export default function OfisiScreen({ navigation }: P) {
   [...dashboardPokea, ...expected].forEach((parcel) => pokeaByTracking.set(parcel.trackingNumber, parcel));
   const pokea = Array.from(pokeaByTracking.values());
   const tuma = parcels.filter(isTuma);
-  const shown = group === 'pokea' ? pokea : tuma;
 
   return (
     <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.brand} />}>
@@ -279,39 +223,31 @@ export default function OfisiScreen({ navigation }: P) {
         <Text style={s.sectionHint}>Chagua hatua</Text>
       </View>
       <View style={s.actionGrid}>
-        <ActionTile title="Pokea" subtitle="Mizigo inayosubiri" glyph="↓" tone="#16834A" onPress={() => setGroup('pokea')}/>
-        <ActionTile title="Walk-in" subtitle="Sajili mzigo wa kaunta" glyph="＋" tone="#0F766E" onPress={() => navigation.navigate('OfisiWalkIn')}/>
-        <ActionTile title="Tuma" subtitle="Tuma mzigo" glyph="↑" tone="#1D4ED8" onPress={() => navigation.navigate('OfisiTuma')}/>
-        <ActionTile title="Shehena" subtitle="Makundi ya mizigo" glyph="▱" tone="#7044C5" onPress={() => navigation.navigate('OfisiShehena')}/>
+        <ActionTile title="Pokea" subtitle="Mizigo yote inayoingia" glyph="↓" tone="#16834A" onPress={() => navigation.navigate('Tabs', { screen: 'Pokea' })}/>
+        <ActionTile title="Tuma" subtitle="Mizigo yote inayotoka" glyph="↑" tone="#1D4ED8" onPress={() => navigation.navigate('Tabs', { screen: 'Tuma' })}/>
+        <ActionTile title="Shehena" subtitle="Safari za mizigo ya pamoja" glyph="▱" tone="#7044C5" onPress={() => navigation.navigate('Tabs', { screen: 'Shehena' })}/>
+      </View>
+      <View style={s.actionGrid}>
         <ActionTile title="Mapato" subtitle="COD na fedha" glyph="T" tone="#D97706" onPress={() => navigation.navigate('OfisiMapato')}/>
         <ActionTile title="Ripoti" subtitle="Takwimu za ofisi" glyph="▥" tone="#0F766E" onPress={() => navigation.navigate('OfisiReports')}/>
-        <ActionTile title="COD pickup" subtitle="Kabidhi mpokeaji" glyph="✓" tone="#C2415B" onPress={() => navigation.navigate('OfisiCodPickup')}/>
+        <ActionTile title="Mipangilio" subtitle="Taarifa za ofisi" glyph="⚙" tone="#536B8B" onPress={() => navigation.navigate('OfisiSettings')}/>
       </View>
 
       <View style={s.sectionHead}>
-        <Text style={s.sectionTitle}>{group === 'pokea' ? 'Mizigo ya kupokea' : 'Mizigo ya kutuma'}</Text>
-        <Pressable onPress={() => setGroup(group === 'pokea' ? 'tuma' : 'pokea')}><Text style={s.switchText}>{group === 'pokea' ? 'Angalia Tuma' : 'Angalia Pokea'} →</Text></Pressable>
+        <Text style={s.sectionTitle}>Shughuli za hivi karibuni</Text>
+        <Text style={s.sectionHint}>Muhtasari wa mizigo</Text>
       </View>
-      {!!notice && <Text style={[type.meta,s.notice]}>{notice}</Text>}
-      {group === 'pokea' && !!expectedError && <Text style={[type.meta,s.err]}>Sehemu ya makabidhiano ya Pokea: {expectedError}</Text>}
-      {shown.length === 0 && <View style={s.empty}><Text style={s.emptyGlyph}>□</Text><Text style={s.emptyTitle}>Hakuna mzigo kwa sasa</Text><Text style={type.meta}>Vifurushi vipya vitaonekana hapa vikifika.</Text></View>}
-      {shown.map((p) => {
-        const act = actionFor(p);
-        const working = busy === p.trackingNumber;
-        return (
-          <View key={p.trackingNumber} style={s.parcelCard}>
-            <View style={s.parcelGlyph}><Text style={s.parcelGlyphText}>▣</Text></View>
-            <View style={{flex:1,gap:3}}>
-              <Text style={s.parcelCode}>{p.customerNumber || p.trackingNumber}</Text>
-              <Text style={s.parcelMeta}>{STATUS_SW[p.status] || 'Inaendelea'}{p.destinationCity ? ' · '+p.destinationCity : ''}</Text>
-              {!!p.itemDescription && <Text style={type.small} numberOfLines={1}>{p.itemDescription}</Text>}
-              {!!p.sender?.name && <Text style={type.small} numberOfLines={1}>Mtumaji: {p.sender.name}</Text>}
-              {p.nextAction === 'agent_on_the_way' && <Text style={s.parcelMeta}>Wakala: {p.pickupTask?.agentName || 'Njiani'}</Text>}
-            </View>
-            {act && <Pressable onPress={() => runAction(p,act)} disabled={!!busy} style={s.actionBtn}><Text style={s.actionText}>{working?'…':act==='receive'?'Pokea':act==='agent-handover'?'Pokea':act==='marketplace'?'Pokea oda':'Imefika'}</Text></Pressable>}
+      {!!expectedError && <Text style={[type.meta,s.err]}>Orodha ya ziada ya makabidhiano: {expectedError}</Text>}
+      {(data.parcels || []).slice(0,5).map((parcel) => (
+        <View key={parcel.trackingNumber} style={s.parcelCard}>
+          <View style={s.parcelGlyph}><Text style={s.parcelGlyphText}>▣</Text></View>
+          <View style={{flex:1,gap:3}}>
+            <Text style={s.parcelCode}>{parcel.customerNumber || parcel.trackingNumber}</Text>
+            <Text style={s.parcelMeta}>{STATUS_SW[parcel.status] || 'Inaendelea'}{parcel.destinationCity ? ' · '+parcel.destinationCity : ''}</Text>
+            {!!parcel.itemDescription && <Text style={type.small} numberOfLines={1}>{parcel.itemDescription}</Text>}
           </View>
-        );
-      })}
+        </View>
+      ))}
       <Pressable onPress={() => navigation.navigate('OfisiSettings')} style={s.settingsLink}><Text style={s.settingsText}>⚙  Mipangilio ya ofisi</Text><Text style={s.settingsArrow}>→</Text></Pressable>
     </ScrollView>
   );
