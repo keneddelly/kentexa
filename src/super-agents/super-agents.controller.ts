@@ -311,6 +311,22 @@ export class SuperAgentsController {
     return this.service.updateParcelStatus(req.user, tn, dto, roleContext);
   }
 
+  // Full parcel history for the active office; never uses the dashboard's 50-row preview.
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  @Get('history')
+  getOfficeParcelHistory(
+    @Request() req,
+    @Query('limit') limit: string,
+    @Query('offset') offset: string,
+    @Query('q') search: string,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.service.getOfficeParcelHistory(
+      req.user, roleContext, Number(limit) || 50, Number(offset) || 0, search || '',
+    );
+  }
+
   // Full, paginated COD recipient-pickup queue for the active receiving office.
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
   @RequireActiveRole(AccountRoleType.SUPER_AGENT)
