@@ -3370,16 +3370,29 @@ export class SuperAgentsService {
       }),
     );
 
-    const result = await this.linkParcelsAndNotifyBuyers(
-      agent,
-      shipment,
-      trackingNumbers,
-      lastMileAgent,
-    );
+    let result: Awaited<ReturnType<SuperAgentsService['linkParcelsAndNotifyBuyers']>>;
+    try {
+      result = await this.linkParcelsAndNotifyBuyers(
+        agent,
+        shipment,
+        trackingNumbers,
+        lastMileAgent,
+      );
+    } catch (error) {
+      // Linking runs in its own transaction. If it aborts, remove only the
+      // still-empty OPEN batch created above; never touch a batch that another
+      // operation has already populated or dispatched.
+      await this.bulkRepo.delete({
+        id: shipment.id,
+        status: BulkShipmentStatus.OPEN,
+        totalParcels: 0,
+      });
+      throw error;
+    }
     // Never leave an empty OPEN batch behind when selected parcels became
     // ineligible between the candidate list and the transactional link.
     if (result.linkedCount === 0) {
-      await this.bulkRepo.delete({ id: shipment.id, status: BulkShipmentStatus.OPEN });
+      await this.bulkRepo.delete({ id: shipment.id, status: BulkShipmentStatus.OPEN, totalParcels: 0 });
       throw new BadRequestException('Hakuna kifurushi kilichoweza kuunganishwa. Pakia upya orodha na uchague mizigo iliyo tayari.');
     }
 
