@@ -17,6 +17,7 @@ export type RootStackParams = {
   OfisiMapato: undefined;
   OfisiReports: undefined;
   OfisiPokea: undefined;
+  OfisiMenu: undefined;
 };
 
 export type TabParams = {
