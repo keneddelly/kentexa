@@ -11,6 +11,7 @@ import type { RootStackParams } from '../navigation/types';
 type P = NativeStackScreenProps<RootStackParams, 'OfisiPokea'>;
 type Parcel = {
   trackingNumber: string;
+  orderId?: number | null;
   customerNumber?: string;
   status: string;
   myRole?: 'origin' | 'destination' | 'both';
@@ -123,7 +124,9 @@ export default function OfisiPokeaScreen({ navigation }: P) {
         normalizeRef(p.customerNumber || '') === normalizeRef(typed)
       );
       if (row) {
-        setFound({ kind: 'parcel', parcel: row });
+        if (row.nextAction === 'receive_order' && row.orderId) {
+          setFound({ kind: 'order', order: { orderId: row.orderId, productName: row.itemDescription, destinationCity: row.destinationCity, sellerName: row.sender?.name, isCod: false } });
+        } else setFound({ kind: 'parcel', parcel: row });
         return;
       }
       // Orders may be brought to the office before they appear in the expected queue.
