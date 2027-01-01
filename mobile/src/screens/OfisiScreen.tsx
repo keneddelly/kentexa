@@ -240,12 +240,6 @@ export default function OfisiScreen({ navigation }: P) {
         <ActionTile title="Tuma" subtitle="Mizigo yote inayotoka" glyph="↑" tone="#1D4ED8" onPress={() => navigation.navigate('OfisiTuma')}/>
         <ActionTile title="Shehena" subtitle="Safari za mizigo ya pamoja" glyph="▱" tone="#7044C5" onPress={() => navigation.navigate('OfisiShehena')}/>
       </View>
-      <View style={s.actionGrid}>
-        <ActionTile title="Mapato" subtitle="COD na fedha" glyph="T" tone="#D97706" onPress={() => navigation.navigate('OfisiMapato')}/>
-      </View>
-      <View style={s.actionGrid}>
-        <ActionTile title="Menyu ya Ofisi" subtitle="Historia, bei, Van na washirika" glyph="☷" tone="#536B8B" onPress={() => navigation.navigate('OfisiMenu')}/>
-      </View>
 
       <View style={s.sectionHead}>
         <Text style={s.sectionTitle}>Shughuli za hivi karibuni</Text>
