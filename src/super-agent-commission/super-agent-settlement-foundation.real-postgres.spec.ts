@@ -722,6 +722,9 @@ suite('Stage 3S-C7 — Payment Validation and Cash-Desk Settlement Foundation, r
   describe('Read-only cash reconciliation', () => {
     it('reports collected, remitted, held cash and immutable remittance history from ledger allocations', async () => {
       const hub = await mkSuperAgent();
+      // The read-only response must expose the separate legacy COD liability
+      // without merging it into the new immutable collection ledger.
+      await ds.query('UPDATE public.super_agent SET "codCashHeld" = 444 WHERE id = $1', [hub.id]);
       const remitted = await mkCashCollection({ superAgentId: hub.id, amount: 1200 });
       const held = await mkCashCollection({ superAgentId: hub.id, amount: 800 });
       await remittanceService.recordRemittance({
@@ -731,6 +734,7 @@ suite('Stage 3S-C7 — Payment Validation and Cash-Desk Settlement Foundation, r
 
       const result = await remittanceService.getReconciliation(hub.id);
       expect(result.office.id).toBe(hub.id);
+      expect(Number(result.office.codCashHeld)).toBe(444);
       expect(result.balances).toEqual([expect.objectContaining({
         currency: 'TZS', collectionCount: 2, totalCollected: 2000,
         totalRemitted: 1200, cashHeld: 800, outstandingLiability: 800,
