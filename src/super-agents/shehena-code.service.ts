@@ -125,17 +125,47 @@ export class ShehenaCodeService {
    * types the code. Returns the shehena's parcels for the waybill note.
    */
   async transporterConfirm(userId: number, bulkId: number, code: unknown) {
-    const b = await this.bulk(bulkId);
-    const [carrier] = b.transportProviderId == null ? [] : await this.db.query(
-      `SELECT id, name FROM public.transport_provider WHERE id = $1 AND "userId" = $2`, [b.transportProviderId, userId]);
-    if (!carrier) throw new ForbiddenException(SHEHENA_CODE_MESSAGES.notCarrier);
-    if (b.transportConfirmedAt) return { id: Number(b.id), confirmedAt: b.transportConfirmedAt, carrierName: carrier.name, replay: true };
-    if (b.status !== 'dispatched') throw new ConflictException(SHEHENA_CODE_MESSAGES.notOnTheWay);
-    await this.checkCode(b, code);
-    const [row] = await this.db.query(
-      `UPDATE public.bulk_shipment SET "transportConfirmedAt" = COALESCE("transportConfirmedAt", now()) WHERE id = $1 RETURNING "transportConfirmedAt"`,
-      [b.id]);
-    return { id: Number(b.id), confirmedAt: row?.transportConfirmedAt ?? new Date(), carrierName: String(carrier.name), replay: false };
+    // Lock the shehena across code validation and confirmation. Without one
+    // transaction, two concurrent valid requests can both pass checkCode()
+    // and both report replay=false; a stale preflight can also race arrival.
+    const outcome = await this.db.transaction(async (manager) => {
+      const [b] = await manager.query(
+        `SELECT id, status::text AS status, "transportProviderId", "handoverCode",
+                "codeAttempts", "transportConfirmedAt"
+           FROM public.bulk_shipment WHERE id = $1 FOR UPDATE`, [bulkId]);
+      if (!b) return { kind: 'missing' as const };
+      const [carrier] = b.transportProviderId == null ? [] : await manager.query(
+        `SELECT id, name FROM public.transport_provider WHERE id = $1 AND "userId" = $2`,
+        [b.transportProviderId, userId]);
+      if (!carrier) return { kind: 'not_carrier' as const };
+      if (b.transportConfirmedAt) {
+        return { kind: 'replay' as const, id: Number(b.id), confirmedAt: b.transportConfirmedAt, carrierName: String(carrier.name) };
+      }
+      if (b.status !== 'dispatched') return { kind: 'not_on_the_way' as const };
+      const attempts = Number(b.codeAttempts) || 0;
+      if (attempts >= SHEHENA_CODE_MAX_ATTEMPTS) return { kind: 'locked' as const };
+      if (!sameShehenaCode(b.handoverCode, code)) {
+        const nextAttempts = attempts + 1;
+        await manager.query(
+          `UPDATE public.bulk_shipment SET "codeAttempts" = $2 WHERE id = $1`,
+          [b.id, nextAttempts]);
+        return { kind: nextAttempts >= SHEHENA_CODE_MAX_ATTEMPTS ? 'locked' as const : 'wrong' as const };
+      }
+      const [row] = await manager.query(
+        `UPDATE public.bulk_shipment SET "transportConfirmedAt" = now()
+          WHERE id = $1 AND "transportConfirmedAt" IS NULL RETURNING "transportConfirmedAt"`,
+        [b.id]);
+      if (!row?.transportConfirmedAt) return { kind: 'conflict' as const };
+      return { kind: 'confirmed' as const, id: Number(b.id), confirmedAt: row.transportConfirmedAt, carrierName: String(carrier.name) };
+    });
+    if (outcome.kind === 'missing') throw new NotFoundException(SHEHENA_CODE_MESSAGES.missing);
+    if (outcome.kind === 'not_carrier') throw new ForbiddenException(SHEHENA_CODE_MESSAGES.notCarrier);
+    if (outcome.kind === 'not_on_the_way') throw new ConflictException(SHEHENA_CODE_MESSAGES.notOnTheWay);
+    if (outcome.kind === 'locked') throw new BadRequestException(SHEHENA_CODE_MESSAGES.locked);
+    if (outcome.kind === 'wrong') throw new BadRequestException(SHEHENA_CODE_MESSAGES.wrong);
+    if (outcome.kind === 'conflict') throw new ConflictException('Shehena confirmation changed; refresh and try again.');
+    if (outcome.kind === 'replay') return { ...outcome, replay: true };
+    return { ...outcome, replay: false };
   }
 
   /**
