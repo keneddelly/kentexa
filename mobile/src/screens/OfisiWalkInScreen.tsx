@@ -154,7 +154,7 @@ export default function OfisiWalkInScreen({navigation}:P) {
     if(feeDiffers&&form.priceChangeReason.trim().length<3){setError('Ada ni tofauti na bei ya ofisi. Andika sababu (angalau herufi 3).');return;}
     const payload:any={...form,destinationSuperAgentId:servicePath!=='local_agent'&&destinationHubId?Number(destinationHubId):undefined,servicePath,originCity:officeCity,weightKg:form.weightKg?Number(form.weightKg):undefined,declaredValue:Number(form.declaredValue),shippingFeeCollected:Number(form.shippingFeeCollected||0),priceChangeReason:feeDiffers?form.priceChangeReason.trim():undefined};
     const fingerprint=JSON.stringify(payload);
-    const storageKey='kentexa-walkin-request:'+String(officeId||'active');
+    const storageKey='kentexa_walkin_request_'+String(officeId||'active').replace(/[^A-Za-z0-9._-]/g, '_');
     if(!requestRef.current||requestRef.current.fingerprint!==fingerprint){
       let pending:any=null;
       try{pending=JSON.parse((await SecureStore.getItemAsync(storageKey))||'null');}catch{}
