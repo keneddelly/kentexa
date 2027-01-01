@@ -4,18 +4,26 @@ import { SHEHENA_CODE_MESSAGES, ShehenaCodeService, newShehenaCode, sameShehenaC
 // closes office -> transport and transport -> receiving office.
 function make(bulk: any, extra: { carrier?: any; parcels?: string[] } = {}) {
   const calls: { sql: string; params: any[] }[] = [];
+  const query = jest.fn(async (sql: string, params: any[] = []) => {
+    calls.push({ sql, params });
+    if (sql.includes('information_schema.columns')) return [{ ok: 1 }];
+    if (sql.includes('FROM public.bulk_shipment WHERE id = $1')) return bulk ? [{ ...bulk }] : [];
+    if (sql.includes('FROM public.transport_provider')) return extra.carrier ? [extra.carrier] : [];
+    if (sql.includes('SET "transportConfirmedAt"')) return [{ transportConfirmedAt: '2026-11-02T18:00:00Z' }];
+    if (sql.includes('FROM public.parcel')) return (extra.parcels || []).map((t) => ({ trackingNumber: t, status: 'dispatched' }));
+    if (sql.includes('RETURNING "handoverCode"')) return [{ handoverCode: bulk?.handoverCode ?? params[1] }];
+    return [];
+  });
   const db = {
-    query: jest.fn(async (sql: string, params: any[] = []) => {
-      calls.push({ sql, params });
-      if (sql.includes('information_schema.columns')) return [{ ok: 1 }];
-      if (sql.includes('FROM public.bulk_shipment WHERE id = $1')) return bulk ? [{ ...bulk }] : [];
-      if (sql.includes('"codeAttempts" = "codeAttempts" + 1')) { bulk.codeAttempts += 1; return []; }
-      if (sql.includes('FROM public.transport_provider')) return extra.carrier ? [extra.carrier] : [];
-      if (sql.includes('SET "transportConfirmedAt"')) return [{ transportConfirmedAt: '2026-11-02T18:00:00Z' }];
-      if (sql.includes('FROM public.parcel')) return (extra.parcels || []).map((t) => ({ trackingNumber: t, status: 'dispatched' }));
-      if (sql.includes('RETURNING "handoverCode"')) return [{ handoverCode: bulk?.handoverCode ?? params[1] }];
-      return [];
-    }),
+    query,
+    transaction: jest.fn(async (work: any) => work({
+      query: jest.fn(async (sql: string, params: any[] = []) => {
+        calls.push({ sql, params });
+        if (sql.includes('FOR UPDATE')) return bulk ? [{ handoverCode: bulk.handoverCode, codeAttempts: bulk.codeAttempts }] : [];
+        if (sql.includes('SET "codeAttempts" = $2')) { bulk.codeAttempts = params[1]; return []; }
+        return [];
+      }),
+    })),
   };
   return { svc: new ShehenaCodeService(db as any), calls, bulk };
 }
