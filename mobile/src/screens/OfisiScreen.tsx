@@ -76,6 +76,7 @@ export default function OfisiScreen({ navigation }: P) {
   const [officeChoices, setOfficeChoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
 
   const load = useCallback(async (selectedOfficeId?: number) => {
     setLoading(true);
@@ -211,16 +212,24 @@ export default function OfisiScreen({ navigation }: P) {
         <View style={s.heroGlyph}><Text style={s.heroGlyphText}>↗</Text></View>
       </View>
 
-      <View style={s.sectionHead}>
-        <Text style={s.sectionTitle}>Muhtasari wa leo</Text>
-        <Text style={s.sectionHint}>Shughuli za ofisi</Text>
-      </View>
-      <View style={[s.metrics, narrow && s.singleColumn]}>
+      <Pressable
+        onPress={() => setSummaryExpanded(value => !value)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: summaryExpanded }}
+        accessibilityLabel={summaryExpanded ? 'Funga muhtasari wa leo' : 'Fungua muhtasari wa leo'}
+        style={s.summaryToggle}>
+        <View style={{flex:1,gap:2}}>
+          <Text style={s.sectionTitle}>Muhtasari wa leo</Text>
+          <Text style={s.sectionHint}>{summaryExpanded ? 'Gusa kuficha takwimu' : 'Gusa kuona takwimu za shughuli za ofisi'}</Text>
+        </View>
+        <Text style={s.summaryChevron}>{summaryExpanded ? '⌃' : '⌄'}</Text>
+      </Pressable>
+      {summaryExpanded && <View style={[s.metrics, narrow && s.singleColumn]}>
         <Metric label="Zinazosubiri" value={String(pokea.length)} glyph="↓" tone="#EAF2FF" ink="#1D4ED8"/>
         <Metric label="Tayari kutuma" value={String(tuma.length)} glyph="↑" tone="#FFF3E8" ink="#C46B18"/>
         <Metric label="Shehena" value={String(data.stats?.inTransit ?? 0)} glyph="▱" tone="#F0EBFF" ink="#7044C5"/>
         <Metric label="Zimewasilishwa" value={String(data.stats?.delivered ?? 0)} glyph="✓" tone="#E8F7EF" ink="#16834A"/>
-      </View>
+      </View>}
 
       <View style={s.sectionHead}>
         <Text style={s.sectionTitle}>Kazi za ofisi</Text>
@@ -287,6 +296,8 @@ const s = StyleSheet.create({
   heroGlyph:{width:62,height:62,borderRadius:20,backgroundColor:'#174B9D',alignItems:'center',justifyContent:'center'},
   heroGlyphText:{fontSize:34,color:'#fff',fontWeight:'700'},
   sectionHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:2},
+  summaryToggle:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',backgroundColor:'#EAF0F8',borderRadius:14,paddingHorizontal:14,paddingVertical:11,marginTop:1},
+  summaryChevron:{fontSize:25,fontWeight:'800',color:'#1554C0',paddingHorizontal:5},
   sectionTitle:{fontFamily:F.black,fontSize:17,color:'#142744'},sectionHint:{fontSize:11,color:'#8492A6'},
   metrics:{flexDirection:'row',flexWrap:'wrap',gap:10},
   metric:{width:'48%',flexGrow:1,backgroundColor:'#fff',borderRadius:17,padding:13,borderWidth:1,borderColor:'#E7EDF5',gap:5},
