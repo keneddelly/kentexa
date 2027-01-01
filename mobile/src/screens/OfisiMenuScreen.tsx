@@ -14,7 +14,7 @@ export default function OfisiMenuScreen({ navigation }: P) {
     title,
   });
   const items: Item[] = [
-    { title: 'Historia', hint: 'Mizigo yote iliyopita ofisini', glyph: '↺', tone: '#1D4ED8', action: () => openDashboard('Historia ya ofisi') },
+    { title: 'Historia', hint: 'Mizigo yote iliyopita ofisini', glyph: '↺', tone: '#1D4ED8', action: () => navigation.navigate('OfisiHistoria') },
     { title: 'Mapato', hint: 'Kiasi ulichopata, kwa siku na kwa mwezi', glyph: 'T', tone: '#D97706', action: () => navigation.navigate('OfisiMapato') },
     { title: 'Bei zangu', hint: 'Bei za safari, kuchukua na kupeleka', glyph: '价', tone: '#0F766E', action: () => navigation.navigate('OfisiBei') },
     { title: 'Van', hint: 'Dawati la Van kwa ofisi zinazohudumiwa Dar es Salaam', glyph: '▱', tone: '#7044C5', action: () => navigation.navigate('OfisiVan') },
