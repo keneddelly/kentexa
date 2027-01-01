@@ -3905,7 +3905,9 @@ export class SuperAgentsService {
       ? `Imefika ${office.city} kwenye shehena (namba imethibitishwa).`
       : `Imefika ${office.city} kwenye shehena bila namba: ${check.reason}`;
     let received = 0;
-    const skipped: string[] = [];
+    const skipped: string[] = Array.isArray((check as any).skippedTrackingNumbers)
+      ? (check as any).skippedTrackingNumbers.map((value: unknown) => String(value))
+      : [];
     for (const trackingNumber of check.trackingNumbers) {
       try {
         await this.confirmShipmentArrived(user, trackingNumber, { note }, roleContext);
