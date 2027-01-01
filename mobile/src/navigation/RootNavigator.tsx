@@ -8,7 +8,6 @@ import PostScreen from '../screens/PostScreen';
 import LoginScreen from '../screens/LoginScreen';
 import WebScreen from '../screens/WebScreen';
 import KaziScreen from '../screens/KaziScreen';
-import OfisiKaziScreen from '../screens/OfisiKaziScreen';
 import { CreateScreen } from '../screens/Placeholders';
 import CreateClassifiedScreen from '../screens/CreateClassifiedScreen';
 import AccountScreen from '../screens/AccountScreen';
