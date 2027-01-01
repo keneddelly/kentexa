@@ -152,7 +152,7 @@ export default function OfisiTumaScreen(_: P) {
         <Text style={type.meta}>{item.destinationCity} · Vifurushi ndani: {item.totalParcels}</Text>
         <Button title="Ongeza vifurushi" dark={false} onPress={() => { setSelected([]); setAddTarget(item); }}/>
         <Button title="Weka usafiri na tuma" onPress={() => setBatch(item)}/>
-      </View>)}    </>}
+      </View>)}
     </>}
   </ScrollView>;
 }
