@@ -3,7 +3,7 @@ import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import { ensureOfficeContext } from '../api/officeContext';
-import { Empty } from '../components/Ui';
+import { Button, Empty } from '../components/Ui';
 import { F, colors, type } from '../theme';
 import { useAuth } from '../auth/AuthContext';
 import type { RootStackParams } from '../navigation/types';
@@ -31,7 +31,7 @@ const STATUS_SW: Record<string, string> = {
  * Mipangilio ya ofisi, read-only in the Ofisi app (MVP). Shows the office's details from the server
  * (GET /super-agents/my-profile). Changing them stays on the web until the native forms are built.
  */
-export default function OfisiSettingsScreen(_: P) {
+export default function OfisiSettingsScreen({ navigation }: P) {
   const { user, signOut } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(false);
@@ -65,7 +65,7 @@ export default function OfisiSettingsScreen(_: P) {
     { text: 'Toka', style: 'destructive', onPress: () => { signOut().catch(() => Alert.alert('Imeshindikana', 'Jaribu tena kutoka kwenye akaunti.')); } },
   ]);
 
-  if (!user) return <Empty title="Mipangilio ya ofisi" text="Umetoka kwenye akaunti. Ingia tena ili kuona taarifa za ofisi." />;
+  if (!user) return <Empty title="Mipangilio ya ofisi" text="Umetoka kwenye akaunti. Ingia tena ili kuona taarifa za ofisi." action={<Button title="Ingia tena" onPress={() => navigation.navigate('Login')} />} />;
   if (!profile && error) return <ScrollView contentContainerStyle={s.body}><Empty title="Mipangilio ya ofisi" text={error} action={<Pressable accessibilityRole="button" onPress={load} style={s.retry}><Text style={s.retryText}>Jaribu tena</Text></Pressable>} /><LogoutButton onPress={confirmSignOut} /></ScrollView>;
   if (!profile) return <View style={s.wrap}><Text style={type.meta}>Inapakia taarifa za ofisi…</Text><LogoutButton onPress={confirmSignOut} /></View>;
 
