@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { ensureOfficeContext } from '../api/officeContext';
 import { Button, Empty } from '../components/Ui';
 import { F, colors, type } from '../theme';
+import { WEB_URL } from '../config';
 import { useAuth } from '../auth/AuthContext';
 import type { RootStackParams } from '../navigation/types';
 
@@ -85,7 +86,7 @@ export default function OfisiSettingsScreen({ navigation }: P) {
       )}
 
       <Text style={s.sectionTitle}>HUDUMA NA USIMAMIZI</Text>
-      <SettingAction title="Maombi ya bei" description="Pitia maombi ya bei ya mizigo mikubwa na makontena." onPress={() => navigation.navigate('Web', { url: 'https://kentexa.com/p/SuperAgentDashboard', title: 'Maombi ya bei' })} />
+      <SettingAction title="Maombi ya bei" description="Pitia maombi ya bei ya mizigo mikubwa na makontena." onPress={() => navigation.navigate('Web', { url: `${WEB_URL}/p/SuperAgentDashboard`, title: 'Maombi ya bei' })} />
       <SettingAction title="Kodi gari zima" description="Omba au fuatilia bei ya kukodi gari zima kwa msafirishaji." onPress={() => navigation.navigate('Web', { url: 'https://kentexa.com/p/SuperAgentDashboard', title: 'Kodi gari zima' })} />
       <SettingAction title="Washirika" description="Simamia ofisi na wasafirishaji unaoshirikiana nao; alika washirika wapya." onPress={() => navigation.navigate('Web', { url: 'https://kentexa.com/p/SuperAgentDashboard', title: 'Washirika' })} />
       <Text style={[type.small, s.foot]}>Kubadilisha taarifa za ofisi na kusimamia huduma hizi, tumia dashibodi rasmi ya Kentexa pale ambapo fomu ya simu bado haijajengwa.</Text>
