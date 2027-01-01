@@ -62,7 +62,7 @@ describe('shehena hand-over code', () => {
     await expect(h.svc.checkReceive(2, 9, { code: '482913' })).rejects.toThrow(SHEHENA_CODE_MESSAGES.locked);
     await expect(h.svc.checkReceive(2, 9, { reason: 'ok' })).rejects.toThrow(SHEHENA_CODE_MESSAGES.reasonShort);
     expect(await h.svc.checkReceive(2, 9, { reason: 'Lebo imepotea njiani' }))
-      .toEqual({ withCode: false, reason: 'Lebo imepotea njiani', trackingNumbers: ['KTX-1'] });
+      .toEqual({ withCode: false, reason: 'Lebo imepotea njiani', trackingNumbers: ['KTX-1'], skippedTrackingNumbers: [] });
   });
 
   it('only the office it was sent to, only while on the way, and a code or a reason is needed', async () => {
