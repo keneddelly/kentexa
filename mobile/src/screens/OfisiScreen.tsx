@@ -245,7 +245,7 @@ export default function OfisiScreen({ navigation }: P) {
         <Text style={s.sectionTitle}>Shughuli za hivi karibuni</Text>
         <Text style={s.sectionHint}>Muhtasari wa mizigo</Text>
       </View>
-      {!!expectedError && <Text style={[type.meta,s.err]}>Orodha ya ziada ya makabidhiano: {expectedError}</Text>}
+      {/* Optional source-aware queue failures are shown in POKEA, not as a raw API error on the home screen. */}
       {(data.parcels || []).slice(0,5).map((parcel) => (
         <View key={parcel.trackingNumber} style={s.parcelCard}>
           <View style={s.parcelGlyph}><Text style={s.parcelGlyphText}>▣</Text></View>
