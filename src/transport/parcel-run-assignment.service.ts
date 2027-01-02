@@ -841,7 +841,13 @@ export class ParcelRunAssignmentService {
       if (Number(assignment.superAgentId) !== Number(context.profileId)) throw new ForbiddenException('This parcel was not unloaded at your office');
       await this.assertSuperAgentAuthority(context.userId, Number(assignment.superAgentId));
       if (assignment.status !== ParcelRunAssignmentStatus.UNLOADED) throw new ConflictException('Exceptions can only be reported for an unloaded parcel awaiting receipt');
-      const inserted = await manager.query('INSERT INTO public.parcel_movement_exception ("assignmentId", "parcelId", "runId", "superAgentId", "reportedByUserId", kind, description) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, "assignmentId", "parcelId", "runId", "superAgentId", "reportedByUserId", kind, description, status, "createdAt"', [assignment.id, assignment.parcelId, assignment.runId, context.profileId, context.userId, dto.kind, description]);
+      let inserted: any[];
+      try {
+        inserted = await manager.query('INSERT INTO public.parcel_movement_exception ("assignmentId", "parcelId", "runId", "superAgentId", "reportedByUserId", kind, description) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, "assignmentId", "parcelId", "runId", "superAgentId", "reportedByUserId", kind, description, status, "createdAt"', [assignment.id, assignment.parcelId, assignment.runId, context.profileId, context.userId, dto.kind, description]);
+      } catch (error: any) {
+        if (error?.code === '23505') throw new ConflictException('An open exception already exists for this parcel movement');
+        throw error;
+      }
       return inserted[0];
     });
   }
