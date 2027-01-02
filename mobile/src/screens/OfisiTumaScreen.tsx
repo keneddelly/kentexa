@@ -33,7 +33,6 @@ export default function OfisiTumaScreen(_: P) {
   const [transportCompany, setTransportCompany] = useState('');
   const [transportReference, setTransportReference] = useState('');
   const [addTarget, setAddTarget] = useState<Batch | null>(null);
-  const [choosingExistingBatchFor, setChoosingExistingBatchFor] = useState<Parcel | null>(null);
   const [company, setCompany] = useState('');
   const [reference, setReference] = useState('');
   const [cost, setCost] = useState('');
@@ -190,17 +189,7 @@ export default function OfisiTumaScreen(_: P) {
       <Text style={type.meta}>Shehena tayari imetumwa. Unaweza kuomba mfumo utoe namba ya makabidhiano tena bila kutuma kifurushi mara ya pili.</Text>
       <Button title={busy ? 'Inatafuta…' : 'Rejesha namba ya makabidhiano'} onPress={recoverHandoverCode} disabled={busy}/>
     </View>}
-    {!!choosingExistingBatchFor ? <View style={s.card}>
-      <Text style={type.name}>Ongeza kifurushi kwenye safari</Text>
-      <Text style={type.meta}>{choosingExistingBatchFor.customerNumber || choosingExistingBatchFor.trackingNumber} · {choosingExistingBatchFor.destinationCity}</Text>
-      <Text style={type.meta}>Chagua safari ya pamoja iliyopo. Kifurushi kitaongezwa kwenye safari hiyo bila kutengeneza safari nyingine.</Text>
-      {open.filter(item => item.destinationCity === choosingExistingBatchFor.destinationCity).map(item => <Pressable key={item.id} style={s.hub} onPress={() => { setAddTarget(item); setSelected([choosingExistingBatchFor.trackingNumber]); setChoosingExistingBatchFor(null); }}>
-        <View style={{flex:1}}><Text style={type.name}>Safari ya {item.destinationCity}</Text><Text style={type.meta}>Vifurushi: {item.totalParcels} · {item.shipmentCode || 'Safari inasubiri usafiri'}</Text></View><Text style={s.code}>Chagua</Text>
-      </Pressable>)}
-      {!open.some(item => item.destinationCity === choosingExistingBatchFor.destinationCity) && <Text style={type.meta}>Hakuna safari ya pamoja iliyo wazi kwa mji huu. Chagua “Panga safari mpya” badala yake.</Text>}
-      <Button title="Panga safari mpya" dark={false} onPress={() => { setChoosingExistingBatchFor(null); setCreatingBatch(true); setDestination(choosingExistingBatchFor.destinationCity); setSelected([choosingExistingBatchFor.trackingNumber]); selectCity(choosingExistingBatchFor.destinationCity); }}/>
-      <Pressable onPress={() => setChoosingExistingBatchFor(null)} style={s.cancel}><Text>Rudi kwenye vifurushi</Text></Pressable>
-    </View> : !!addTarget ? <View style={s.card}>
+    {!!addTarget ? <View style={s.card}>
       <Text style={type.name}>Ongeza vifurushi · {addTarget.destinationCity}</Text>
       <Text style={type.meta}>Chagua mizigo mingine iliyo tayari kwenda kwenye shehena hii.</Text>
       {parcels.filter(p => p.destinationCity === addTarget.destinationCity).map(p => <Pressable key={p.trackingNumber} onPress={() => toggle(p.trackingNumber)} style={s.parcel}>
@@ -248,19 +237,26 @@ export default function OfisiTumaScreen(_: P) {
       <Button title={busy ? 'Inatuma…' : 'Thibitisha na tuma shehena'} onPress={() => dispatch(batch)} disabled={busy}/>
       <Pressable onPress={() => {setCreatingBatch(false);setDestination('');setSelected([]);setHubId(null);}} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : <>
-      <View style={s.sectionHead}><Text style={s.sectionTitle}>Vifurushi vya kutuma <Text style={s.count}>({parcels.length})</Text></Text></View>
+      {open.length > 0 && <>
+        <Text style={s.sectionTitle}>SHEHENA ZILIZO WAZI</Text>
+        {open.map(item => <View key={item.id} style={s.card}>
+          <Text style={type.name}>{item.destinationCity}{item.lastMileSuperAgent?.businessName ? ' ('+item.lastMileSuperAgent.businessName+')' : ''}</Text>
+          <Text style={type.meta}>Vifurushi {item.totalParcels || 0}</Text>
+          <View style={s.batchActions}>
+            <Button title="Ongeza Vifurushi" dark={false} onPress={() => {setAddTarget(item);setSelected([]);}}/>
+            <Button title="Maliza na Tuma" onPress={() => {setBatch(item);setCompany('');setReference('');setCost('');setTransportProviderId(null);}}/>
+          </View>
+        </View>)}
+      </>}
+      <View style={s.sectionHead}><Text style={s.sectionTitle}>MZIGO MMOJA ({parcels.length})</Text></View>
       {parcels.length === 0 ? <Text style={type.meta}>Hakuna kifurushi kilicho tayari kutumwa kwa sasa.</Text> : parcels.map(p => <View key={p.trackingNumber} style={s.parcelCard}>
-        <View style={s.parcelTop}><Text style={s.parcelCode}>{p.customerNumber || p.trackingNumber}</Text><Text style={s.parcelStatus}>Iko ofisini</Text></View>
-        <Text style={s.route}>{'Ofisi yako'}  →  {p.destinationCity}</Text>
+        <View style={s.parcelTop}><Text style={s.parcelCode}>{p.customerNumber || p.trackingNumber}</Text><Text style={s.parcelStatus}>{p.status === 'ready_for_dispatch' ? 'Tayari Kutuma' : p.status === 'verified' ? 'Imethibitishwa' : p.status === 'received_at_hub' ? 'Iko ofisini' : p.status}</Text></View>
+        <Text style={s.route}>{p.originCity || 'Ofisi yako'}  →  {p.destinationCity}</Text>
         {!!p.itemDescription && <Text style={s.parcelMeta}>{p.itemDescription}</Text>}
         <Pressable style={s.sendButton} onPress={() => {setDispatchParcel(p);setTransportCompany('');setTransportReference('');setTransportProviderId(null);setHubId(null);setReceiverMode('office');setManualReceiverName('');setManualReceiverPhone('');selectCity(p.destinationCity);}}>
           <Text style={s.sendButtonText}>Tuma</Text>
         </Pressable>
-        <Pressable style={[s.sendButton,{backgroundColor:'#EEF4FF'}]} onPress={() => {setSelected([]);setChoosingExistingBatchFor(p);setError('');setNotice('');}}>
-          <Text style={[s.sendButtonText,{color:'#1554C0'}]}>Ongeza kwenye safari</Text>
-        </Pressable>
       </View>)}
-      {open.length > 0 && <Text style={s.shehenaHint}>Una safari za pamoja {open.length}. Chagua kifurushi hapo juu kisha “Ongeza kwenye safari” ili kukiunganisha na safari inayofaa.</Text>}
       {creatingBatch && <View style={s.card}>
         <Text style={type.name}>Panga safari ya pamoja · Chagua mji</Text>
         <Text style={type.meta}>Chagua mji wa mwisho, ofisi ya kupokea na vifurushi vya safari hiyo.</Text>
@@ -293,7 +289,7 @@ const s=StyleSheet.create({
  body:{padding:16,paddingBottom:30,gap:13,backgroundColor:'#F4F7FC'},
  head:{gap:4},hero:{backgroundColor:'#092B68',borderRadius:21,padding:20,gap:6,minHeight:130,justifyContent:'center'},
  eyebrow:{fontSize:10,fontWeight:'800',letterSpacing:1.2,color:'#9CC5FF'},heroTitle:{fontSize:28,fontWeight:'900',color:'#fff'},heroLine:{fontSize:13,color:'#D8E6FF',lineHeight:19},
- section:{marginTop:10},sectionHead:{marginTop:2},shehenaHeading:{marginTop:12,gap:3},shehenaHint:{fontSize:12,color:'#718096'},sectionTitle:{fontSize:20,fontWeight:'900',color:'#142744'},count:{fontSize:14,color:'#718096'},
+ section:{marginTop:10},sectionHead:{marginTop:2},shehenaHeading:{marginTop:12,gap:3},batchActions:{gap:8},sectionTitle:{fontSize:20,fontWeight:'900',color:'#142744'},count:{fontSize:14,color:'#718096'},
  fieldLabel:{fontSize:13,fontWeight:'800',color:'#536780',marginTop:5},
  card:{borderWidth:1,borderColor:'#E5EBF4',borderRadius:17,padding:15,gap:10,backgroundColor:'#fff'},
  code:{fontSize:16,fontWeight:'900',color:'#142744'},parcelCard:{backgroundColor:'#fff',borderRadius:15,borderWidth:1,borderColor:'#E5EBF4',padding:14,gap:8},parcelTop:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},parcelCode:{fontSize:15,fontWeight:'900',color:'#1554C0'},parcelStatus:{fontSize:11,fontWeight:'800',color:'#1554C0',backgroundColor:'#EEF4FF',paddingHorizontal:9,paddingVertical:5,borderRadius:10},route:{fontSize:13,color:'#536780'},parcelMeta:{fontSize:12,color:'#718096'},sendButton:{alignSelf:'flex-start',backgroundColor:'#1554C0',borderRadius:11,paddingHorizontal:22,paddingVertical:12,minWidth:94,alignItems:'center'},sendButtonText:{fontSize:15,fontWeight:'900',color:'#fff'},
