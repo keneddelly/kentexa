@@ -432,6 +432,13 @@ export class VanPilotController {
     return this.journey.adminListOperationalExceptions();
   }
 
+  @Get('admin/movement-exceptions')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  adminMovementExceptions(@Query('status') status?: string) {
+    return this.assignments.adminListMovementExceptions(status);
+  }
+
   @Get('admin/parcels/blocked')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
