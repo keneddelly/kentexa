@@ -9,7 +9,7 @@ import { colors, type } from '../theme';
 import type { RootStackParams } from '../navigation/types';
 
 type P = NativeStackScreenProps<RootStackParams, 'OfisiTuma'>;
-type Parcel = { trackingNumber: string; customerNumber?: string; destinationCity: string; originCity?: string; status: string; itemDescription?: string; senderName?: string; recipientName?: string; senderPhone?: string; recipientPhone?: string; orderTrackingNumber?: string };
+type Parcel = { trackingNumber: string; customerNumber?: string; destinationCity: string; originCity?: string; status: string; itemDescription?: string; senderName?: string; recipientName?: string; senderPhone?: string; recipientPhone?: string; buyerPhone?: string; orderTrackingNumber?: string };
 type Hub = { id: number; businessName: string; city: string; address?: string };
 type Batch = { id: number; shipmentCode?: string; destinationCity: string; totalParcels: number; createdAt?: string; lastMileSuperAgent?: Hub | null };
 
@@ -170,7 +170,7 @@ export default function OfisiTumaScreen(_: P) {
       <View style={s.chips}>
         <Pressable onPress={() => setReceiverMode('office')} style={[s.chip,receiverMode==='office'&&s.chipOn]}><Text style={{color:receiverMode==='office'?'#fff':colors.ink}}>Ofisi ya Kentexa</Text></Pressable>
         <Pressable onPress={() => setReceiverMode('manual')} style={[s.chip,receiverMode==='manual'&&s.chipOn]}><Text style={{color:receiverMode==='manual'?'#fff':colors.ink}}>Mtu / ofisi nyingine</Text></Pressable>
-        <Pressable onPress={() => {setReceiverMode('customer');setManualReceiverName(dispatchParcel.recipientName || '');setManualReceiverPhone(dispatchParcel.recipientPhone || dispatchParcel.senderPhone || '');}} style={[s.chip,receiverMode==='customer'&&s.chipOn]}><Text style={{color:receiverMode==='customer'?'#fff':colors.ink}}>Mteja mwenyewe</Text></Pressable>
+        <Pressable onPress={() => {setReceiverMode('customer');setManualReceiverName(dispatchParcel.recipientName || '');setManualReceiverPhone(dispatchParcel.buyerPhone || dispatchParcel.recipientPhone || '');}} style={[s.chip,receiverMode==='customer'&&s.chipOn]}><Text style={{color:receiverMode==='customer'?'#fff':colors.ink}}>Mteja mwenyewe</Text></Pressable>
       </View>
       {receiverMode==='office' && hubs.map(h=><Pressable key={h.id} onPress={()=>setHubId(h.id)} style={[s.hub,hubId===h.id&&s.hubOn]}><Text style={type.name}>{h.businessName} · {h.city} {hubId===h.id?'✓':''}</Text><Text style={type.meta}>{h.address || ''}</Text></Pressable>)}
       {receiverMode!=='office' && <>
