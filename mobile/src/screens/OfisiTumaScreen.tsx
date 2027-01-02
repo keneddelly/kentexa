@@ -191,7 +191,7 @@ export default function OfisiTumaScreen(_: P) {
       </Pressable>)}
       <TextInput value={transportCompany} onChangeText={value=>{setTransportCompany(value);setTransportProviderId(null);}} placeholder="Au andika jina la basi / kampuni" style={s.input}/>
       <TextInput value={transportReference} onChangeText={setTransportReference} placeholder="Namba ya tiketi / rejea (hiari)" style={s.input}/>
-      <Button title={busy ? 'Inatuma…' : 'Unda Shehena ya 1 na tuma'} onPress={dispatchSingle} disabled={busy || !transportCompany.trim() || (receiverMode==='office'&&!hubId) || (receiverMode!=='office'&&(!manualReceiverName.trim()||!manualReceiverPhone.trim()))}/>
+      <Button title={busy ? 'Inatuma…' : 'Unda Shehena ya 1 na tuma'} onPress={dispatchSingle} disabled={busy || (!transportCompany.trim() && !transportProviderId) || (receiverMode==='office'&&!hubId) || (receiverMode!=='office'&&(!manualReceiverName.trim()||!manualReceiverPhone.trim()))}/>
       <Pressable onPress={() => {setDispatchParcel(null);setTransportCompany('');setTransportReference('');setHubId(null);}} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : !!batch ? <View style={s.card}>
       <Text style={type.name}>Tuma shehena · {batch.destinationCity}</Text>
@@ -212,7 +212,7 @@ export default function OfisiTumaScreen(_: P) {
         <View style={s.parcelTop}><Text style={s.parcelCode}>{p.customerNumber || p.trackingNumber}</Text><Text style={s.parcelStatus}>Iko ofisini</Text></View>
         <Text style={s.route}>{'Ofisi yako'}  →  {p.destinationCity}</Text>
         {!!p.itemDescription && <Text style={s.parcelMeta}>{p.itemDescription}</Text>}
-        <Pressable style={s.sendButton} onPress={() => {setDispatchParcel(p);setTransportCompany('');setTransportReference('');setHubId(null);setReceiverMode('office');setManualReceiverName('');setManualReceiverPhone('');selectCity(p.destinationCity);}}>
+        <Pressable style={s.sendButton} onPress={() => {setDispatchParcel(p);setTransportCompany('');setTransportReference('');setTransportProviderId(null);setHubId(null);setReceiverMode('office');setManualReceiverName('');setManualReceiverPhone('');selectCity(p.destinationCity);}}>
           <Text style={s.sendButtonText}>Tuma</Text>
         </Pressable>
       </View>)}
