@@ -30,6 +30,9 @@ export class AllowAuthenticatedTransporterCustodyActor1794500000000 implements M
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
+    // Prevent a concurrent custody insert between the evidence check and
+    // restoring the old actor constraint.
+    await queryRunner.query(`LOCK TABLE public.parcel_custody_event IN ACCESS EXCLUSIVE MODE`);
     // Refuse rollback while authenticated transporter custody exists.
     const rows: { exists: boolean }[] = await queryRunner.query(`
       SELECT EXISTS (SELECT 1 FROM public.parcel_custody_event
