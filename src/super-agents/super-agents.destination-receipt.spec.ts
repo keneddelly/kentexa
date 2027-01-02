@@ -58,7 +58,7 @@ describe('destination arrival routes', () => {
     });
     await expect(service.updateParcelStatus(user, 'KTX-31', {
       status: ParcelStatus.ARRIVED_AT_HUB, city: 'Mwanza',
-    }, { ...context, profileId: 77 })).rejects.toThrow('active receiving hub');
+    }, { ...context, profileId: 77 })).rejects.toThrow('hub ya kupokea pekee');
     expect(service.recordDestinationHubReceipt).not.toHaveBeenCalled();
   });
 
