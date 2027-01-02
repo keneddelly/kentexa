@@ -860,6 +860,17 @@ export class ParcelRunAssignmentService {
     return this.dataSource.query('SELECT e.id, e."assignmentId", e."parcelId", e."runId", e.kind, e.description, e.status, e."resolutionNote", e."createdAt", e."updatedAt", p."trackingNumber", p."recipientName", r."scheduledDeparture", tp."businessName" AS "transportProviderName" FROM public.parcel_movement_exception e JOIN public.parcel p ON p.id=e."parcelId" JOIN public.transport_run r ON r.id=e."runId" JOIN public.transport_provider tp ON tp.id=r."providerId" WHERE e."superAgentId"=$1 AND ($2::varchar IS NULL OR e.status=$2) ORDER BY e."createdAt" DESC, e.id DESC', [context.profileId, status ?? null]);
   }
 
+  /** Read-only platform audit queue; never changes parcel or custody state. */
+  async adminListMovementExceptions(status?: string): Promise<any[]> {
+    if (status && !['open', 'investigating', 'resolved', 'closed'].includes(status)) {
+      throw new BadRequestException('Unsupported exception status');
+    }
+    return this.dataSource.query(
+      'SELECT e.id, e."assignmentId", e."parcelId", e."runId", e."superAgentId", e."reportedByUserId", e.kind, e.description, e.status, e."resolutionNote", e."resolvedByUserId", e."resolvedAt", e."createdAt", e."updatedAt", p."trackingNumber", sa."businessName" AS "officeName", tp."businessName" AS "transportProviderName" FROM public.parcel_movement_exception e JOIN public.parcel p ON p.id=e."parcelId" JOIN public.super_agent sa ON sa.id=e."superAgentId" JOIN public.transport_run r ON r.id=e."runId" JOIN public.transport_provider tp ON tp.id=r."providerId" WHERE ($1::varchar IS NULL OR e.status=$1) ORDER BY e."createdAt" ASC, e.id ASC',
+      [status ?? null],
+    );
+  }
+
   async confirmReceipt(context: RoleContext, assignmentId: number): Promise<ParcelRunAssignment> {
     const result = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(ParcelRunAssignment);
