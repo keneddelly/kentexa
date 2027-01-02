@@ -752,6 +752,34 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       })).toBe(1);
     });
 
+    it('refuses a Super Agent movement tender for a closed Run', async () => {
+      const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+      await assignmentService.confirmReceipt(mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id);
+
+      const route = await mkRoute(provider.id);
+      await addStop(userId, route.id, 0, 'Bunju', { superAgentId: destHub.id });
+      await addStop(userId, route.id, 1, 'Mbagala');
+      const run = await runService.createRun(userId, {
+        routeId: route.id, scheduledDeparture: new Date(Date.now() + 86400000),
+      });
+      const stops = await runService.getRunStops(run.id);
+      const loadStop = stops.find((stop) => stop.locationLabel === 'Bunju')!;
+      await ds.query(`UPDATE public.transport_run SET status='closed' WHERE id=$1`, [run.id]);
+
+      await expect(assignmentService.tenderFromSuperAgent(
+        mkSuperAgentRoleContext(destHub.userId, destHub.id),
+        {
+          parcelId: parcel.id, transportProviderId: provider.id, runId: run.id,
+          loadRunStopId: loadStop.id, idempotencyKey: `closed-run-release:${parcel.id}:${run.id}`,
+        },
+      )).rejects.toThrow(ConflictException);
+
+      expect(await ds.query(
+        `SELECT id FROM public.parcel_movement_tender WHERE "parcelId"=$1 AND "runId"=$2`,
+        [parcel.id, run.id],
+      )).toHaveLength(0);
+    });
+
     it('confirmed receipt writes the real qualifying custody event and automatically generates the correct earning', async () => {
       await rateService.configureRate({ commissionType: 'handling', amount: 500, effectiveFrom: new Date(Date.now() - 1000), createdByUserId: null });
       const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
