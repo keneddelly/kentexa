@@ -25,6 +25,12 @@ function make(bulk: any, extra: { carrier?: any; parcels?: string[] } = {}) {
           transportConfirmedAt: bulk.transportConfirmedAt,
         }] : [];
         if (sql.includes('FROM public.transport_provider')) return extra.carrier ? [extra.carrier] : [];
+        if (sql.includes('FROM public.parcel WHERE "bulkShipmentId"')) {
+          return (extra.parcels || ['KTX-1']).map((trackingNumber, index) => ({
+            id: index + 1, trackingNumber, status: 'dispatched', superAgentId: 1,
+          }));
+        }
+        if (sql.includes('INSERT INTO public.parcel_custody_event')) return [];
         if (sql.includes('SET "codeAttempts" = $2')) { bulk.codeAttempts = params[1]; return []; }
         if (sql.includes('SET "transportConfirmedAt" = now()')) return [{ transportConfirmedAt: '2026-11-02T18:00:00Z' }];
         return [];
@@ -99,6 +105,9 @@ describe('shehena hand-over code', () => {
     await expect(ok.svc.transporterConfirm(70, 9, '000000')).rejects.toThrow(SHEHENA_CODE_MESSAGES.wrong);
     expect(await ok.svc.transporterConfirm(70, 9, '482913'))
       .toEqual({ id: 9, confirmedAt: '2026-11-02T18:00:00Z', carrierName: 'Kilimanjaro Cargo', replay: false });
+    expect(ok.calls.filter((call) => call.sql.includes('INSERT INTO public.parcel_custody_event'))).toHaveLength(1);
+    expect(ok.calls.find((call) => call.sql.includes('INSERT INTO public.parcel_custody_event'))?.params)
+      .toEqual([1, 'shehena-transporter-collected:9:5', 1, 5, 70, 'shehena:9']);
     const again = make({ ...base, transportConfirmedAt: '2026-11-02T17:00:00Z' }, { carrier: { id: 5, name: 'Kilimanjaro Cargo' } });
     expect((await again.svc.transporterConfirm(70, 9, 'anything')).replay).toBe(true);
   });
