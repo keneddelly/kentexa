@@ -4177,34 +4177,54 @@ export class SuperAgentsService {
           where: { parcelId: parcel.id }, order: { recordedAt: 'DESC', id: 'DESC' },
         });
         let carrierAssignment: TransportAssignment | null = null;
+        let shehenaCarrierId: number | null = null;
         if (previous?.eventKind === 'transport_provider_collected') {
-          if (previous.toCustodianType !== 'transport_provider' ||
-              previous.toCustodianId == null || previous.assignmentId == null) {
+          if (previous.toCustodianType !== 'transport_provider' || previous.toCustodianId == null) {
             throw new ConflictException('Carrier custody evidence is incomplete');
           }
-          await manager.query('SELECT id FROM public.transport_assignment WHERE id=$1 FOR UPDATE', [previous.assignmentId]);
-          carrierAssignment = await manager.getRepository(TransportAssignment).findOne({
-            where: { id: previous.assignmentId },
-          });
-          if (!carrierAssignment || carrierAssignment.parcelRefId !== current.id ||
-              carrierAssignment.providerId !== previous.toCustodianId ||
-              ![AssignmentStatus.COLLECTED, AssignmentStatus.DEPARTED,
-                AssignmentStatus.ARRIVED, AssignmentStatus.COMPLETED].includes(carrierAssignment.status) ||
-              carrierAssignment.toCity?.trim().toLowerCase() !== hub.city.trim().toLowerCase()) {
-            throw new ConflictException('Carrier assignment does not match destination receipt');
+          if (previous.evidenceRef?.startsWith('shehena:')) {
+            const batchId = Number(previous.evidenceRef.slice('shehena:'.length));
+            if (!Number.isSafeInteger(batchId) || batchId <= 0 || current.bulkShipmentId !== batchId) {
+              throw new ConflictException('Shehena carrier evidence does not match this parcel');
+            }
+            const [batch] = await manager.query(
+              `SELECT id, "transportProviderId", "transportConfirmedAt", "lastMileSuperAgentId", "destinationCity"
+                 FROM public.bulk_shipment WHERE id = $1 FOR UPDATE`, [batchId]);
+            if (!batch || Number(batch.transportProviderId) !== previous.toCustodianId ||
+                !batch.transportConfirmedAt || Number(batch.lastMileSuperAgentId) !== hub.id ||
+                String(batch.destinationCity || '').trim().toLowerCase() !== hub.city.trim().toLowerCase() ||
+                previous.actorProviderId !== previous.toCustodianId) {
+              throw new ConflictException('Shehena carrier confirmation does not match destination receipt');
+            }
+            shehenaCarrierId = previous.toCustodianId;
+          } else {
+            if (previous.assignmentId == null) {
+              throw new ConflictException('Carrier custody evidence is incomplete');
+            }
+            await manager.query('SELECT id FROM public.transport_assignment WHERE id=$1 FOR UPDATE', [previous.assignmentId]);
+            carrierAssignment = await manager.getRepository(TransportAssignment).findOne({
+              where: { id: previous.assignmentId },
+            });
+            if (!carrierAssignment || carrierAssignment.parcelRefId !== current.id ||
+                carrierAssignment.providerId !== previous.toCustodianId ||
+                ![AssignmentStatus.COLLECTED, AssignmentStatus.DEPARTED,
+                  AssignmentStatus.ARRIVED, AssignmentStatus.COMPLETED].includes(carrierAssignment.status) ||
+                carrierAssignment.toCity?.trim().toLowerCase() !== hub.city.trim().toLowerCase()) {
+              throw new ConflictException('Carrier assignment does not match destination receipt');
+            }
           }
         }
         await manager.getRepository(ParcelCustodyEvent).insert({
           parcelId: parcel.id, eventKind: 'destination_hub_received',
           operationKey: `destination-hub-received:${hub.id}`,
-          fromCustodianType: carrierAssignment ? 'transport_provider' : null,
-          fromCustodianId: carrierAssignment?.providerId ?? null,
+          fromCustodianType: carrierAssignment || shehenaCarrierId ? 'transport_provider' : null,
+          fromCustodianId: carrierAssignment?.providerId ?? shehenaCarrierId,
           toCustodianType: 'super_agent', toCustodianId: hub.id,
           actorSource: 'account_role', actorUserId: user.id,
           actorAccountRoleId: roleContext.accountRoleId, actorRoleType: roleContext.roleType,
           actorWorkspaceId: roleContext.workspaceId ?? null,
           actorProviderId: null, hubId: hub.id,
-          assignmentId: carrierAssignment?.id ?? null, evidenceRef: null,
+          assignmentId: carrierAssignment?.id ?? null, evidenceRef: shehenaCarrierId ? `shehena:${current.bulkShipmentId}` : null,
         });
         await manager.getRepository(ParcelTracking).insert({
           parcel: current, status: ParcelStatus.ARRIVED_AT_HUB, city: hub.city,
