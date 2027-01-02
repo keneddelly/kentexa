@@ -1001,6 +1001,19 @@ export class ParcelRunAssignmentService {
       assignment.status = ParcelRunAssignmentStatus.RECEIVED;
       assignment.receivedAt = new Date();
       const saved = await repo.save(assignment);
+      // A previously reported exception is resolved only by this office's
+      // independent physical receipt confirmation. Investigation/report
+      // history remains intact; no generic admin override can release it.
+      await manager.query(
+        `UPDATE public.parcel_movement_exception
+            SET status='resolved',
+                "resolutionNote"=COALESCE("resolutionNote", 'Physical receipt independently confirmed by the assigned receiving office'),
+                "resolvedByUserId"=$1,
+                "resolvedAt"=now(),
+                "updatedAt"=now()
+          WHERE "assignmentId"=$2 AND status IN ('open','investigating')`,
+        [context.userId, assignment.id],
+      );
       return { assignment: saved, custodyEventId: (custody as any).id as number, obligationId: obligation.id };
     });
 
