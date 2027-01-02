@@ -692,6 +692,29 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       return { userId, provider, destHub, run, parcel, assignment: a };
     };
 
+    it('intermediate hub receipt records the handoff but does not claim final-destination arrival', async () => {
+      const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+      const finalHub = await mkSuperAgent();
+      await ds.query('UPDATE public.parcel SET "destinationSuperAgentId"=$1 WHERE id=$2', [finalHub.id, parcel.id]);
+
+      const received = await assignmentService.confirmReceipt(
+        mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id,
+      );
+      expect(received.status).toBe(ParcelRunAssignmentStatus.RECEIVED);
+
+      const parcelRow = (await ds.query(
+        'SELECT status,"destinationSuperAgentId" FROM public.parcel WHERE id=$1', [parcel.id],
+      ))[0];
+      expect(parcelRow.destinationSuperAgentId).toBe(finalHub.id);
+      expect(parcelRow.status).toBe('pending');
+      expect(await ds.getRepository(ParcelCustodyEvent).count({
+        where: { parcelId: parcel.id, eventKind: 'destination_hub_received' },
+      })).toBe(0);
+      expect(await ds.getRepository(ParcelCustodyEvent).count({
+        where: { parcelId: parcel.id, eventKind: 'parcel_run_received' },
+      })).toBe(1);
+    });
+
     it('confirmed receipt writes the real qualifying custody event and automatically generates the correct earning', async () => {
       await rateService.configureRate({ commissionType: 'handling', amount: 500, effectiveFrom: new Date(Date.now() - 1000), createdByUserId: null });
       const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
