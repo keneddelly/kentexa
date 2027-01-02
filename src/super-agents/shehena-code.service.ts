@@ -169,16 +169,20 @@ export class ShehenaCodeService {
         [b.id]);
       if (!row?.transportConfirmedAt) return { kind: 'conflict' as const };
       for (const parcel of parcels) {
-        await manager.query(
+        const inserted = await manager.query(
           `INSERT INTO public.parcel_custody_event
             ("parcelId", "eventKind", "operationKey", "fromCustodianType", "fromCustodianId",
              "toCustodianType", "toCustodianId", "actorSource", "actorUserId",
              "actorProviderId", "hubId", "evidenceRef", "recordedAt")
            VALUES ($1, 'transport_provider_collected', $2, 'super_agent', $3,
                    'transport_provider', $4, 'transport_provider', $5, $4, $3, $6, now())
-           ON CONFLICT ("parcelId", "operationKey") DO NOTHING`,
+           ON CONFLICT ("parcelId", "operationKey") DO NOTHING
+           RETURNING id`,
           [parcel.id, `shehena-transporter-collected:${b.id}:${carrier.id}`,
             parcel.superAgentId, carrier.id, userId, `shehena:${b.id}`]);
+        if (!inserted?.length) {
+          throw new ConflictException('Parcel already has conflicting Shehena custody evidence');
+        }
       }
       return { kind: 'confirmed' as const, id: Number(b.id), confirmedAt: row.transportConfirmedAt, carrierName: String(carrier.name) };
     });
