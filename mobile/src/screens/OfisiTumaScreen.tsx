@@ -58,7 +58,7 @@ export default function OfisiTumaScreen(_: P) {
       setNotice('Namba ya makabidhiano ya ' + recovery.label + ': ' + result.handoverCode);
       setRecovery(null);
     } catch (e: any) {
-      setError(e?.message || 'Imeshindwa kurejesha namba ya makabidhiano.');
+      setError(String(e?.message || '').includes('Cannot POST') ? 'Huduma ya kurejesha namba bado haijawezeshwa kwenye seva. Kifurushi kimetumwa; usitume tena.' : (e?.message || 'Imeshindwa kurejesha namba ya makabidhiano.'));
     } finally { setBusy(false); }
   };
 
@@ -152,7 +152,7 @@ export default function OfisiTumaScreen(_: P) {
       });
       const parcelLabel = dispatchParcel.customerNumber || dispatchParcel.trackingNumber;
       setNotice('Kifurushi ' + parcelLabel + ' kimetumwa kupitia Shehena. ' +
-        (sent?.handoverCode ? 'Namba ya makabidhiano: ' + sent.handoverCode : 'Usafirishaji umethibitishwa; namba ya makabidhiano haikupatikana.'));
+        (sent?.handoverCode ? 'Namba ya makabidhiano (kwa ofisi inayopokea): ' + sent.handoverCode : 'Usafirishaji umethibitishwa; namba ya makabidhiano haikupatikana.'));
       setRecovery(sent?.handoverCode ? null : { id: Number(created.shipmentId), label: parcelLabel });
       setDispatchParcel(null); setTransportCompany(''); setTransportReference(''); setTransportProviderId(null);
       setManualReceiverName(''); setManualReceiverPhone(''); setHubId(null); await load();
