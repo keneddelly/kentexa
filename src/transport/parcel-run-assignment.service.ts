@@ -951,7 +951,18 @@ export class ParcelRunAssignmentService {
         throw new ConflictException('Only a scheduled assignment can be cancelled');
       }
       assignment.status = ParcelRunAssignmentStatus.CANCELLED;
-      return repo.save(assignment);
+      const saved = await repo.save(assignment);
+      // A scheduled assignment has not taken physical custody. Releasing it
+      // must return only the tender consumed by THIS assignment to the open
+      // pool; otherwise shipment-derived deterministic tenders remain consumed
+      // forever and a legitimate replacement assignment cannot be created.
+      await manager.query(
+        `UPDATE public.parcel_movement_tender
+            SET status='open', "consumedByParcelRunAssignmentId"=NULL, "consumedAt"=NULL
+          WHERE "consumedByParcelRunAssignmentId"=$1 AND status='consumed'`,
+        [assignment.id],
+      );
+      return saved;
     });
   }
 
