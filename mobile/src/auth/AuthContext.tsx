@@ -14,10 +14,11 @@ type Auth = {
   ready: boolean;
   user: User | null;
   signIn: (identifier: string, password: string) => Promise<void>;
+  acceptVerifiedSession: (accessToken: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
-const Ctx = createContext<Auth>({ ready: false, user: null, signIn: async () => {}, signOut: async () => {} });
+const Ctx = createContext<Auth>({ ready: false, user: null, signIn: async () => {}, acceptVerifiedSession: async () => {}, signOut: async () => {} });
 export const useAuth = () => useContext(Ctx);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -60,6 +61,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     registerForPush();
   }, [loadMe]);
 
+  const acceptVerifiedSession = useCallback(async (accessToken: string) => {
+    if (!accessToken) throw new Error('Imeshindikana kuthibitisha akaunti.');
+    await tokens.setAccess(accessToken);
+    try {
+      await loadMe();
+    } catch (error) {
+      await tokens.clear();
+      setUser(null);
+      throw error;
+    }
+    registerForPush();
+  }, [loadMe]);
+
   const signOut = useCallback(async () => {
     await unregisterPush();
     const credential = await tokens.refresh();
@@ -70,6 +84,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ ready, user, signIn, signOut }), [ready, user, signIn, signOut]);
+  const value = useMemo(() => ({ ready, user, signIn, acceptVerifiedSession, signOut }), [ready, user, signIn, acceptVerifiedSession, signOut]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
