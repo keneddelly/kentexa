@@ -152,11 +152,34 @@ export class ShehenaCodeService {
           [b.id, nextAttempts]);
         return { kind: nextAttempts >= SHEHENA_CODE_MAX_ATTEMPTS ? 'locked' as const : 'wrong' as const };
       }
+      // Lock every parcel in the batch and verify the whole set before recording
+      // custody. The batch confirmation and parcel-level custody evidence must
+      // commit together; otherwise the carrier could appear confirmed while
+      // the receiving hub has no auditable previous custodian.
+      const parcels: any[] = await manager.query(
+        `SELECT id, status::text AS status, "superAgentId", "trackingNumber"
+           FROM public.parcel WHERE "bulkShipmentId" = $1 ORDER BY id FOR UPDATE`,
+        [b.id]);
+      if (!parcels.length || parcels.some((p) =>
+        !['dispatched', 'in_transit'].includes(String(p.status)) ||
+        p.superAgentId == null)) return { kind: 'conflict' as const };
       const [row] = await manager.query(
         `UPDATE public.bulk_shipment SET "transportConfirmedAt" = now()
           WHERE id = $1 AND "transportConfirmedAt" IS NULL RETURNING "transportConfirmedAt"`,
         [b.id]);
       if (!row?.transportConfirmedAt) return { kind: 'conflict' as const };
+      for (const parcel of parcels) {
+        await manager.query(
+          `INSERT INTO public.parcel_custody_event
+            ("parcelId", "eventKind", "operationKey", "fromCustodianType", "fromCustodianId",
+             "toCustodianType", "toCustodianId", "actorSource", "actorUserId",
+             "actorProviderId", "hubId", "evidenceRef", "recordedAt")
+           VALUES ($1, 'transport_provider_collected', $2, 'super_agent', $3,
+                   'transport_provider', $4, 'transport_provider', $5, $4, $3, $6, now())
+           ON CONFLICT ("parcelId", "operationKey") DO NOTHING`,
+          [parcel.id, `shehena-transporter-collected:${b.id}:${carrier.id}`,
+            parcel.superAgentId, carrier.id, userId, `shehena:${b.id}`]);
+      }
       return { kind: 'confirmed' as const, id: Number(b.id), confirmedAt: row.transportConfirmedAt, carrierName: String(carrier.name) };
     });
     if (outcome.kind === 'missing') throw new NotFoundException(SHEHENA_CODE_MESSAGES.missing);
