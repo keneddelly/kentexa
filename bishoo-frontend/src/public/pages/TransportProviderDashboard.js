@@ -458,8 +458,8 @@ const TransportProviderDashboard = ({ onNavigate, onOpenMoment, inboxUnread }) =
   // A Kentexa transporter confirms custody of a whole office Shehena once,
   // using the six-digit code written on the parcel by the sending office.
   const confirmOfficeShehena = async (item) => {
-    const code = String(shehenaCodes[item.id] || '').replace(/\\s+/g, '');
-    if (!/^\\d{6}$/.test(code)) return alert('Weka namba sahihi ya tarakimu 6 iliyoandikwa kwenye shehena.');
+    const code = String(shehenaCodes[item.id] || '').replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(code)) return alert('Weka namba sahihi ya tarakimu 6 iliyoandikwa kwenye shehena.');
     setShehenaBusy(item.id);
     try {
       await api.post(`/super-agents/shehena/as-transport/${item.id}/confirm`, { code });
@@ -604,7 +604,7 @@ const TransportProviderDashboard = ({ onNavigate, onOpenMoment, inboxUnread }) =
                 ) : (
                   <div style={{ marginTop: 10, padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
                     <div style={{ fontSize: 13, fontWeight: 800, color: TRANSPORT_COLORS.ink, marginBottom: 7 }}>Thibitisha kupokea shehena</div>
-                    <input aria-label={`Namba ya makabidhiano ${x.code || x.id}`} inputMode="numeric" maxLength={6} value={shehenaCodes[x.id] || ''} onChange={e => setShehenaCodes(current => ({ ...current, [x.id]: e.target.value.replace(/\\D/g, '').slice(0, 6) }))} placeholder="Namba ya tarakimu 6" style={{ ...inp, fontSize: 16, letterSpacing: 3, marginBottom: 8 }} />
+                    <input aria-label={`Namba ya makabidhiano ${x.code || x.id}`} inputMode="numeric" maxLength={6} value={shehenaCodes[x.id] || ''} onChange={e => setShehenaCodes(current => ({ ...current, [x.id]: e.target.value.replace(/\D/g, '').slice(0, 6) }))} placeholder="Namba ya tarakimu 6" style={{ ...inp, fontSize: 16, letterSpacing: 3, marginBottom: 8 }} />
                     <button type="button" disabled={shehenaBusy === x.id || (shehenaCodes[x.id] || '').length !== 6} onClick={() => confirmOfficeShehena(x)} style={{ ...pill(true), width: '100%', opacity: shehenaBusy === x.id || (shehenaCodes[x.id] || '').length !== 6 ? .55 : 1 }}>
                       {shehenaBusy === x.id ? 'Inathibitisha…' : 'Thibitisha nimepokea'}
                     </button>
