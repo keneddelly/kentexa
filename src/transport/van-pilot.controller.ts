@@ -358,6 +358,13 @@ export class VanPilotController {
     return this.assignments.listMovementExceptionsForSuperAgent(ctx, status);
   }
 
+  @Get('desk/incoming-wrong-office-reports')
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  listIncomingWrongOfficeReports(@CurrentRoleContext() ctx: RoleContext, @Query('status') status?: string) {
+    return this.assignments.listIncomingWrongOfficeReports(ctx, status);
+  }
+
   // ── SUPER AGENT: receiving desk ──────────────────────────────────────────
   @Patch('assignments/:assignmentId/confirm-receipt')
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
