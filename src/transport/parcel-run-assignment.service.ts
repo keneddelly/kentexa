@@ -796,6 +796,35 @@ export class ParcelRunAssignmentService {
   // physical receipt confirmation from succeeding; unlike a bare try/catch,
   // durability of the RETRY here no longer depends on this post-commit step
   // succeeding at anything at all -- the obligation row already committed.
+  /**
+   * Super Agent recovery inbox: provider-reported unloads at this hub that
+   * still require independent physical receipt confirmation. This is
+   * intentionally read-only; it never repairs custody or releases a parcel.
+   */
+  async listPendingReceiptsForSuperAgent(context: RoleContext): Promise<any[]> {
+    if (context.roleType !== 'super_agent' || context.profileId == null) {
+      throw new ForbiddenException('Super Agent role required');
+    }
+    await this.assertSuperAgentAuthority(context.userId, context.profileId);
+    return this.dataSource.query(
+      `SELECT a.id AS "assignmentId", a."parcelId", a."runId",
+              a."unloadedAt", p."trackingNumber", p."destinationCity",
+              p."recipientName", p."buyerPhone", p.description,
+              r."scheduledDeparture", ls."locationLabel" AS "loadLocation",
+              us."locationLabel" AS "unloadLocation",
+              tp."businessName" AS "transportProviderName"
+         FROM public.parcel_run_assignment a
+         JOIN public.transport_run r ON r.id=a."runId"
+         JOIN public.transport_provider tp ON tp.id=r."providerId"
+         JOIN public.transport_run_stop us ON us.id=a."unloadRunStopId"
+         JOIN public.transport_run_stop ls ON ls.id=a."loadRunStopId"
+         JOIN public.parcel p ON p.id=a."parcelId"
+        WHERE a.status='unloaded' AND us."superAgentId"=$1
+        ORDER BY a."unloadedAt" ASC, a.id ASC`,
+      [context.profileId],
+    );
+  }
+
   async confirmReceipt(context: RoleContext, assignmentId: number): Promise<ParcelRunAssignment> {
     const result = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(ParcelRunAssignment);
