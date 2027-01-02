@@ -11,7 +11,7 @@ type P = NativeStackScreenProps<RootStackParams, 'Register'>;
 
 /** Native account creation. Uses the same Kentexa register + OTP endpoints as the website. */
 export default function RegisterScreen({ navigation }: P) {
-  const { signIn } = useAuth();
+  const { acceptVerifiedSession } = useAuth();
   const [name, setName] = useState('');
   const [method, setMethod] = useState<'phone' | 'email'>('phone');
   const [contact, setContact] = useState('');
@@ -40,9 +40,9 @@ export default function RegisterScreen({ navigation }: P) {
     if (!/^\d{6}$/.test(otp)) return setError('Weka namba 6 za uthibitisho.');
     setBusy(true); setError('');
     try {
-      await api.post('/auth/verify-otp', { identifier, otp });
-      // Establish the native app's normal authenticated session and verify /auth/me.
-      await signIn(identifier, password);
+      const verified: any = await api.post('/auth/verify-otp', { identifier, otp });
+      // OTP verification already creates the authenticated server session; use its token directly.
+      await acceptVerifiedSession(verified?.accessToken || verified?.access_token);
       navigation.reset({ index: 0, routes: [{ name: 'Tabs' }] });
     } catch (e: any) { setError(e?.message || 'Namba ya uthibitisho si sahihi.'); }
     finally { setBusy(false); }
