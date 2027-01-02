@@ -1022,7 +1022,9 @@ export class ParcelRunAssignmentService {
                 "resolvedByUserId"=$1,
                 "resolvedAt"=now(),
                 "updatedAt"=now()
-          WHERE "assignmentId"=$2 AND status IN ('open','investigating')`,
+          WHERE "assignmentId"=$2
+            AND kind='missing'
+            AND status IN ('open','investigating')`,
         [context.userId, assignment.id],
       );
       return { assignment: saved, custodyEventId: (custody as any).id as number, obligationId: obligation.id };
