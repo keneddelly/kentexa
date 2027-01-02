@@ -439,6 +439,43 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     await expect(assignmentService.markLoaded(mkRoleContext(userId, provider.id), a2.id)).rejects.toThrow(ConflictException);
   });
 
+  it('cancelling a scheduled assignment releases its consumed tender for a replacement assignment', async () => {
+    const { userId, provider } = await mkProviderWithUser();
+    const { run, stops } = await mkPilotRun(userId, provider.id);
+    const parcel = await mkParcel();
+    const [tender] = await ds.query(
+      `INSERT INTO public.parcel_movement_tender
+        ("parcelId","transportProviderId","runId","loadRunStopId","source","status","issuedByUserId","issuedByRoleType","idempotencyKey")
+       VALUES ($1,$2,$3,$4,'shipment_provider_booking','open',$5,'transport_provider',$6) RETURNING id`,
+      [parcel.id, provider.id, run.id, stops.mbagala.id, userId, `cancel-retry:${parcel.id}`],
+    );
+    const first = await assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+    });
+    const [consumed] = await ds.query(
+      `SELECT status, "consumedByParcelRunAssignmentId" FROM public.parcel_movement_tender WHERE id=$1`, [tender.id],
+    );
+    expect(consumed.status).toBe('consumed');
+    expect(Number(consumed.consumedByParcelRunAssignmentId)).toBe(first.id);
+
+    await assignmentService.cancelAssignment(userId, first.id);
+    const [released] = await ds.query(
+      `SELECT status, "consumedByParcelRunAssignmentId", "consumedAt" FROM public.parcel_movement_tender WHERE id=$1`, [tender.id],
+    );
+    expect(released.status).toBe('open');
+    expect(released.consumedByParcelRunAssignmentId).toBeNull();
+    expect(released.consumedAt).toBeNull();
+
+    const second = await assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.mbezi.id,
+    });
+    expect(second.id).not.toBe(first.id);
+    const [reconsumed] = await ds.query(
+      `SELECT status, "consumedByParcelRunAssignmentId" FROM public.parcel_movement_tender WHERE id=$1`, [tender.id],
+    );
+    expect(reconsumed.status).toBe('consumed');
+    expect(Number(reconsumed.consumedByParcelRunAssignmentId)).toBe(second.id);
+  });
   it('cancelAssignment refuses a LOADED assignment (only scheduled can be retracted this way)', async () => {
     const { userId, provider } = await mkProviderWithUser();
     const { run, stops } = await mkPilotRun(userId, provider.id);
