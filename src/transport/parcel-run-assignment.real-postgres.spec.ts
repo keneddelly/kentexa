@@ -523,6 +523,28 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     expect(unchanged.consumedByParcelRunAssignmentId).toBeNull();
   });
 
+  it('tender expiry after acceptance does not block the already-authorized physical load', async () => {
+    const { userId, provider } = await mkProviderWithUser();
+    const { run, stops } = await mkPilotRun(userId, provider.id);
+    const parcel = await mkParcel();
+    const [tender] = await ds.query(
+      `INSERT INTO public.parcel_movement_tender
+        ("parcelId","transportProviderId","runId","loadRunStopId","source","status","issuedByUserId","issuedByRoleType","idempotencyKey","expiresAt")
+       VALUES ($1,$2,$3,$4,'super_agent_release','open',$5,'super_agent',$6,now()+interval '1 hour') RETURNING id`,
+      [parcel.id, provider.id, run.id, stops.mbagala.id, userId, `accepted-before-expiry:${parcel.id}`],
+    );
+    const assignment = await assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+    });
+    await ds.query(
+      `UPDATE public.parcel_movement_tender SET "expiresAt"=now()-interval '1 minute' WHERE id=$1`,
+      [tender.id],
+    );
+
+    const loaded = await assignmentService.markLoaded(mkRoleContext(userId, provider.id), assignment.id);
+    expect(loaded.status).toBe(ParcelRunAssignmentStatus.LOADED);
+  });
+
   it('cancelAssignment refuses a LOADED assignment (only scheduled can be retracted this way)', async () => {
     const { userId, provider } = await mkProviderWithUser();
     const { run, stops } = await mkPilotRun(userId, provider.id);
