@@ -38,6 +38,12 @@ export class AddParcelMovementException1794600000000 implements MigrationInterfa
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`LOCK TABLE public.parcel_movement_exception IN ACCESS EXCLUSIVE MODE`);
+    const rows: { exists: boolean }[] = await queryRunner.query(`
+      SELECT EXISTS (SELECT 1 FROM public.parcel_movement_exception) AS "exists"`);
+    if (rows[0]?.exists) {
+      throw new Error('Cannot drop parcel movement exception evidence while reports exist');
+    }
     await queryRunner.query('DROP TABLE IF EXISTS public.parcel_movement_exception');
   }
 }
