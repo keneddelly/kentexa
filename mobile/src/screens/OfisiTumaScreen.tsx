@@ -65,10 +65,12 @@ export default function OfisiTumaScreen(_: P) {
   const toggle = (tn: string) => setSelected(current => current.includes(tn) ? current.filter(x => x !== tn) : [...current, tn]);
 
   const create = async () => {
-    if (!destination || !hubId || !selected.length) return setError('Chagua mji, ofisi ya kupokea na angalau mzigo mmoja.');
+    if (!destination || !selected.length) return setError('Chagua mji na angalau mzigo mmoja.');
+    if (receiverMode === 'office' && !hubId) return setError('Chagua ofisi ya kupokea.');
+    if (receiverMode !== 'office' && (!manualReceiverName.trim() || !manualReceiverPhone.trim())) return setError('Weka jina na simu ya atakayepokea.');
     setBusy(true); setError(''); setNotice('');
     try {
-      const result: any = await api.post('/super-agents/bulk-shipments', { destinationCity: destination, destinationSuperAgentId: hubId, trackingNumbers: selected });
+      const result: any = await api.post('/super-agents/bulk-shipments', { destinationCity: destination, destinationSuperAgentId: receiverMode === 'office' ? hubId : undefined, manualContactName: receiverMode === 'office' ? undefined : manualReceiverName.trim(), manualContactPhone: receiverMode === 'office' ? undefined : manualReceiverPhone.trim(), manualContactCity: destination, trackingNumbers: selected });
       const hub = hubs.find(h => h.id === hubId) || null;
       setBatch({ id: Number(result.shipmentId), destinationCity: destination, totalParcels: Number(result.linkedCount ?? selected.length), lastMileSuperAgent: hub });
       setSelected([]); setCreatingBatch(false);
@@ -213,9 +215,19 @@ export default function OfisiTumaScreen(_: P) {
         <Text style={type.name}>Anzisha shehena · Chagua mji</Text>
         <Text style={type.meta}>Chagua mji wa mwisho, ofisi ya kupokea na vifurushi vya safari hiyo.</Text>
         <View style={s.chips}>{cities.map(city=><Pressable key={city} onPress={()=>selectCity(city)} style={[s.chip,destination===city&&s.chipOn]}><Text style={{color:destination===city?'#fff':colors.ink}}>{city}</Text></Pressable>)}</View>
-        {!!destination && hubs.map(h=><Pressable key={h.id} onPress={()=>setHubId(h.id)} style={[s.hub,hubId===h.id&&s.hubOn]}><Text style={type.name}>{h.businessName} {hubId===h.id?'✓':''}</Text></Pressable>)}
+        {!!destination && <>
+          <Text style={s.fieldLabel}>Atakayepokea shehena</Text>
+          <View style={s.chips}>
+            <Pressable onPress={()=>setReceiverMode('office')} style={[s.chip,receiverMode==='office'&&s.chipOn]}><Text style={{color:receiverMode==='office'?'#fff':colors.ink}}>Ofisi ya Kentexa</Text></Pressable>
+            <Pressable onPress={()=>setReceiverMode('manual')} style={[s.chip,receiverMode==='manual'&&s.chipOn]}><Text style={{color:receiverMode==='manual'?'#fff':colors.ink}}>Mtu / ofisi nyingine</Text></Pressable>
+          </View>
+          {receiverMode==='office' ? hubs.map(h=><Pressable key={h.id} onPress={()=>setHubId(h.id)} style={[s.hub,hubId===h.id&&s.hubOn]}><Text style={type.name}>{h.businessName} · {h.city} {hubId===h.id?'✓':''}</Text><Text style={type.meta}>{h.address || ''}</Text></Pressable>) : <>
+            <TextInput value={manualReceiverName} onChangeText={setManualReceiverName} placeholder="Jina la mpokeaji" style={s.input}/>
+            <TextInput value={manualReceiverPhone} onChangeText={setManualReceiverPhone} placeholder="Namba ya simu ya mpokeaji" keyboardType="phone-pad" style={s.input}/>
+          </>}
+        </>}
         {parcels.filter(p=>p.destinationCity===destination).map(p=><Pressable key={p.trackingNumber} onPress={()=>toggle(p.trackingNumber)} style={s.parcel}><Text style={s.mark}>{selected.includes(p.trackingNumber)?'☑':'□'}</Text><View style={{flex:1}}><Text style={s.code}>{p.customerNumber||p.trackingNumber}</Text><Text style={type.meta}>{p.itemDescription||p.destinationCity}</Text></View></Pressable>)}
-        <Button title={busy?'Inaandaa…':'Unda shehena ('+selected.length+')'} onPress={create} disabled={busy||!selected.length||!hubId}/>
+        <Button title={busy?'Inaandaa…':'Unda shehena ('+selected.length+')'} onPress={create} disabled={busy||!selected.length||!destination||(receiverMode==='office'&&!hubId)||(receiverMode!=='office'&&(!manualReceiverName.trim()||!manualReceiverPhone.trim()))}/>
       </View>}
     </>}
   </ScrollView>;
