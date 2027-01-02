@@ -11,11 +11,14 @@ import type { RootStackParams } from '../navigation/types';
 type P = NativeStackScreenProps<RootStackParams, 'OfisiTuma'>;
 type Parcel = { trackingNumber: string; customerNumber?: string; destinationCity: string; originCity?: string; status: string; itemDescription?: string; senderName?: string; recipientName?: string; senderPhone?: string; recipientPhone?: string; buyerPhone?: string; orderTrackingNumber?: string };
 type Hub = { id: number; businessName: string; city: string; address?: string };
+type Transport = { id: number; name: string; type?: string | null; phone?: string | null; relation: 'own' | 'partner' };
 type Batch = { id: number; shipmentCode?: string; destinationCity: string; totalParcels: number; createdAt?: string; lastMileSuperAgent?: Hub | null };
 
 export default function OfisiTumaScreen(_: P) {
   const [parcels, setParcels] = useState<Parcel[]>([]);
   const [hubs, setHubs] = useState<Hub[]>([]);
+  const [transporters, setTransporters] = useState<Transport[]>([]);
+  const [transportProviderId, setTransportProviderId] = useState<number | null>(null);
   const [open, setOpen] = useState<Batch[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [destination, setDestination] = useState('');
@@ -43,11 +46,13 @@ export default function OfisiTumaScreen(_: P) {
     try {
       const office = await ensureOfficeContext();
       if (office.status !== 'ok') throw new Error(office.status === 'choose' ? 'Rudi Mwanzo uchague ofisi unayotumia.' : 'Ofisi yako haijawashwa bado.');
-      const [candidateRows, openRows] = await Promise.all([
+      const [candidateRows, openRows, transportResult] = await Promise.all([
         api.get<Parcel[]>('/super-agents/bulk-shipments/candidates'),
         api.get<Batch[]>('/super-agents/bulk-shipments/open'),
+        api.get<any>('/super-agents/shehena/transport').catch(() => ({ transport: [] })),
       ]);
       setParcels(Array.isArray(candidateRows) ? candidateRows : []);
+      setTransporters(Array.isArray(transportResult?.transport) ? transportResult.transport : []);
       setOpen(Array.isArray(openRows) ? [...openRows].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()) : []);
     } catch (e: any) { setError(e?.message || 'Imeshindwa kupakia TUMA.'); }
     finally { setLoading(false); }
@@ -104,7 +109,7 @@ export default function OfisiTumaScreen(_: P) {
     if (receiverMode !== 'office' && (!manualReceiverName.trim() || !manualReceiverPhone.trim())) {
       return setError('Weka jina na simu ya atakayepokea.');
     }
-    if (!transportCompany.trim()) return setError('Weka jina la basi au kampuni ya usafiri.');
+    if (!transportCompany.trim() && !transportProviderId) return setError('Chagua msafirishaji au andika jina la basi/kampuni.');
     setBusy(true); setError(''); setNotice('');
     try {
       const created: any = await api.post('/super-agents/bulk-shipments', {
@@ -119,19 +124,20 @@ export default function OfisiTumaScreen(_: P) {
         throw new Error('Shehena haikuundwa kikamilifu kwa kifurushi hiki. Hakiki orodha kabla ya kujaribu tena.');
       }
       const sent: any = await api.patch('/super-agents/bulk-shipments/' + created.shipmentId + '/dispatch', {
-        transportCompany: transportCompany.trim(),
+        transportCompany: transportCompany.trim() || transporters.find(t => t.id === transportProviderId)?.name,
+        transportProviderId: transportProviderId || undefined,
         transportRef: transportReference.trim() || undefined,
       });
       setNotice('Kifurushi ' + (dispatchParcel.customerNumber || dispatchParcel.trackingNumber) +
         ' kimetumwa kupitia Shehena. ' + (sent?.handoverCode ? 'Namba ya makabidhiano: ' + sent.handoverCode : 'Angalia Historia ya Shehena kwa taarifa za makabidhiano.'));
-      setDispatchParcel(null); setTransportCompany(''); setTransportReference('');
+      setDispatchParcel(null); setTransportCompany(''); setTransportReference(''); setTransportProviderId(null);
       setManualReceiverName(''); setManualReceiverPhone(''); setHubId(null); await load();
     } catch (e: any) { setError(e?.message || 'Imeshindwa kutuma kifurushi kupitia Shehena.'); }
     finally { setBusy(false); }
   };
 
   const dispatch = async (target: Batch) => {
-    if (!company.trim()) return setError('Weka jina la basi au kampuni ya usafiri.');
+    if (!company.trim() && !transportProviderId) return setError('Chagua msafirishaji au andika jina la basi/kampuni.');
     const parsedCost = cost.trim() ? Number(cost.trim()) : undefined;
     if (parsedCost !== undefined && (!Number.isFinite(parsedCost) || parsedCost < 0)) {
       return setError('Gharama ya usafiri lazima iwe namba halali isiyo chini ya sifuri.');
@@ -139,12 +145,12 @@ export default function OfisiTumaScreen(_: P) {
     setBusy(true); setError(''); setNotice('');
     try {
       const result: any = await api.patch('/super-agents/bulk-shipments/' + target.id + '/dispatch', {
-        transportCompany: company.trim(), transportRef: reference.trim() || undefined,
+        transportCompany: company.trim() || transporters.find(t => t.id === transportProviderId)?.name, transportProviderId: transportProviderId || undefined, transportRef: reference.trim() || undefined,
         totalShippingCost: parsedCost,
       });
       setNotice('Shehena imetumwa. Vifurushi: ' + (result?.parcelsDispatched ?? target.totalParcels) +
         (result?.handoverCode ? '. Namba ya makabidhiano: ' + result.handoverCode : '. Angalia sehemu ya Shehena kwa namba ya makabidhiano.'));
-      setBatch(null); setCompany(''); setReference(''); setCost(''); await load();
+      setBatch(null); setCompany(''); setReference(''); setCost(''); setTransportProviderId(null); await load();
     } catch (e: any) { setError(e?.message || 'Imeshindwa kutuma shehena.'); }
     finally { setBusy(false); }
   };
@@ -178,14 +184,24 @@ export default function OfisiTumaScreen(_: P) {
         <TextInput value={manualReceiverPhone} onChangeText={setManualReceiverPhone} placeholder="Namba ya simu ya mpokeaji" keyboardType="phone-pad" style={s.input}/>
       </>}
       <Text style={s.fieldLabel}>Usafiri</Text>
-      <TextInput value={transportCompany} onChangeText={setTransportCompany} placeholder="Jina la basi / kampuni ya usafiri" style={s.input}/>
+      <Text style={s.fieldLabel}>Msafirishaji wa Kentexa (hiari)</Text>
+      {transporters.map(t=><Pressable key={t.id} onPress={()=>{setTransportProviderId(transportProviderId===t.id?null:t.id);if(transportProviderId!==t.id)setTransportCompany(t.name);}} style={[s.hub,transportProviderId===t.id&&s.hubOn]}>
+        <View style={{flex:1}}><Text style={type.name}>{t.name}</Text><Text style={type.meta}>{t.relation==='own'?'Msafirishaji wa ofisi yako':'Mshirika wa ofisi'}{t.phone?' · '+t.phone:''}</Text></View>
+        {transportProviderId===t.id&&<Text style={s.code}>✓</Text>}
+      </Pressable>)}
+      <TextInput value={transportCompany} onChangeText={value=>{setTransportCompany(value);setTransportProviderId(null);}} placeholder="Au andika jina la basi / kampuni" style={s.input}/>
       <TextInput value={transportReference} onChangeText={setTransportReference} placeholder="Namba ya tiketi / rejea (hiari)" style={s.input}/>
       <Button title={busy ? 'Inatuma…' : 'Unda Shehena ya 1 na tuma'} onPress={dispatchSingle} disabled={busy || !transportCompany.trim() || (receiverMode==='office'&&!hubId) || (receiverMode!=='office'&&(!manualReceiverName.trim()||!manualReceiverPhone.trim()))}/>
       <Pressable onPress={() => {setDispatchParcel(null);setTransportCompany('');setTransportReference('');setHubId(null);}} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : !!batch ? <View style={s.card}>
       <Text style={type.name}>Tuma shehena · {batch.destinationCity}</Text>
       <Text style={type.meta}>Vifurushi: {batch.totalParcels} · {batch.lastMileSuperAgent?.businessName || ''}</Text>
-      <TextInput value={company} onChangeText={setCompany} placeholder="Jina la basi au kampuni ya usafiri" style={s.input}/>
+      <Text style={s.fieldLabel}>Msafirishaji wa Kentexa (hiari)</Text>
+      {transporters.map(t=><Pressable key={t.id} onPress={()=>{setTransportProviderId(transportProviderId===t.id?null:t.id);if(transportProviderId!==t.id)setCompany(t.name);}} style={[s.hub,transportProviderId===t.id&&s.hubOn]}>
+        <View style={{flex:1}}><Text style={type.name}>{t.name}</Text><Text style={type.meta}>{t.relation==='own'?'Msafirishaji wa ofisi yako':'Mshirika wa ofisi'}{t.phone?' · '+t.phone:''}</Text></View>
+        {transportProviderId===t.id&&<Text style={s.code}>✓</Text>}
+      </Pressable>)}
+      <TextInput value={company} onChangeText={value=>{setCompany(value);setTransportProviderId(null);}} placeholder="Au andika jina la basi / kampuni" style={s.input}/>
       <TextInput value={reference} onChangeText={setReference} placeholder="Namba ya tiketi / waybill (si lazima)" style={s.input}/>
       <TextInput value={cost} onChangeText={setCost} placeholder="Gharama ya usafiri TZS (si lazima)" keyboardType="decimal-pad" style={s.input}/>
       <Button title={busy ? 'Inatuma…' : 'Thibitisha na tuma shehena'} onPress={() => dispatch(batch)} disabled={busy}/>
@@ -204,7 +220,7 @@ export default function OfisiTumaScreen(_: P) {
         <Text style={s.sectionTitle}>Shehena <Text style={s.count}>({open.length})</Text></Text>
         <Text style={s.shehenaHint}>Kusanya vifurushi vingi vinavyosafiri njia moja.</Text>
       </View>
-      <Button title="＋ Unda shehena ya vifurushi vingi" dark={false} onPress={() => {setDestination('');setSelected([]);setHubId(null);setBatch(null);setAddTarget(null);setCreatingBatch(true);setError('');}}/>
+      <Button title="＋ Unda shehena ya vifurushi vingi" dark={false} onPress={() => {setDestination('');setSelected([]);setHubId(null);setBatch(null);setAddTarget(null);setCreatingBatch(true);setTransportProviderId(null);setReceiverMode('office');setError('');}}/>
       {open.map(item => <View key={item.id} style={s.card}>
         <Text style={s.code}>{'Shehena ya ' + item.destinationCity}</Text>
         <Text style={type.meta}>{item.destinationCity} · Vifurushi ndani: {item.totalParcels}</Text>
