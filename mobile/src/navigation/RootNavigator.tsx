@@ -9,6 +9,7 @@ import HomeScreen from '../screens/HomeScreen';
 import PostScreen from '../screens/PostScreen';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
+import OfisiApplicationScreen from '../screens/OfisiApplicationScreen';
 import WebScreen from '../screens/WebScreen';
 import KaziScreen from '../screens/KaziScreen';
 import { CreateScreen } from '../screens/Placeholders';
@@ -113,6 +114,7 @@ export default function RootNavigator() {
       <Stack.Screen name="OfisiBei" component={OfisiBeiScreen} options={{ title: 'Bei zangu', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="OfisiHistoria" component={OfisiHistoriaScreen} options={{ title: 'Historia ya ofisi', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="OfisiWalkIn" component={OfisiWalkInScreen} options={{ title: 'Walk-in · Sajili mzigo', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
+      <Stack.Screen name="OfisiApplication" component={OfisiApplicationScreen} options={{ title: 'Ombi la ofisi', headerStyle: { backgroundColor: '#F4F7FC' }, headerTitleStyle: { fontFamily: F.black, fontSize: 17, color: '#142744' } }} />
       <Stack.Screen name="Thread" component={ThreadScreen} options={{ title: 'Mazungumzo' }} />
       <Stack.Screen name="Web" component={WebScreen} options={{ title: 'KenteXa' }} />
       <Stack.Group screenOptions={{ presentation: 'modal' }}>
