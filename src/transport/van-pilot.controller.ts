@@ -331,6 +331,14 @@ export class VanPilotController {
     return this.assignments.tenderFromSuperAgent(ctx, dto);
   }
 
+  // ── SUPER AGENT: pending physical receipt recovery inbox ────────────────
+  @Get('desk/pending-run-receipts')
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  listPendingRunReceipts(@CurrentRoleContext() ctx: RoleContext) {
+    return this.assignments.listPendingReceiptsForSuperAgent(ctx);
+  }
+
   // ── SUPER AGENT: receiving desk ──────────────────────────────────────────
   @Patch('assignments/:assignmentId/confirm-receipt')
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
