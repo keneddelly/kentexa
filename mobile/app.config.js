@@ -46,7 +46,7 @@ module.exports = {
       supportsTablet: false,
     },
     extra: {
-      apiUrl: process.env.KENTEXA_API_URL || 'https://bishoo-backend.onrender.com',
+      apiUrl: process.env.KENTEXA_API_URL || 'https://api.kentexa.com',
       webUrl: 'https://kentexa.com',
       variant,
     },

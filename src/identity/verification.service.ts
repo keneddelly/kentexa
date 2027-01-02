@@ -23,6 +23,30 @@ import { IDENTITY_VERIFICATION_PROVIDER } from './identity.tokens';
 import { ActivityEventService } from '../activity/activity-event.service';
 import { ActivityCategory } from '../activity/entities/activity-event.entity';
 
+function normalizeDateOfBirth(value: string): string {
+  const raw = String(value || '').trim();
+  let year: number;
+  let month: number;
+  let day: number;
+
+  const iso = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(raw);
+  const local = /^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})$/.exec(raw);
+  if (iso) {
+    year = Number(iso[1]); month = Number(iso[2]); day = Number(iso[3]);
+  } else if (local) {
+    day = Number(local[1]); month = Number(local[2]); year = Number(local[3]);
+  } else {
+    throw new ConflictException('Tarehe ya kuzaliwa iwe DD/MM/YYYY au YYYY-MM-DD.');
+  }
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (year < 1900 || year > new Date().getUTCFullYear() || date.getUTCFullYear() !== year
+    || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    throw new ConflictException('Tarehe ya kuzaliwa si sahihi.');
+  }
+  return `${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+}
+
 const LEVEL_LABEL: Record<number, string> = {
   0: 'Basic Account',
   1: 'Verified Individual',
@@ -193,13 +217,14 @@ export class VerificationService {
     if (profile?.status === IdentityVerificationStatus.VERIFIED) return profile;
     const previousStatus = profile?.status || IdentityVerificationStatus.NOT_SUBMITTED;
 
-    const result = await this.provider.submit(data);
+    const normalizedData = { ...data, dateOfBirth: normalizeDateOfBirth(data.dateOfBirth) };
+    const result = await this.provider.submit(normalizedData);
 
     if (!profile) {
       profile = this.identityRepo.create({ user });
     }
     profile.legalName = data.legalName;
-    profile.dateOfBirth = data.dateOfBirth;
+    profile.dateOfBirth = normalizedData.dateOfBirth;
     profile.idType = data.idType;
     profile.idNumber = data.idNumber;
     profile.idDocumentImageUrl = data.idDocumentImageUrl;

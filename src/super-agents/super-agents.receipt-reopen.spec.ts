@@ -6,8 +6,8 @@ import { AccountRoleType } from '../role-context/entities/account-role.entity';
 // re-opening must never create or charge anything.
 describe('re-open a walk-in receipt', () => {
   const user: any = { id: 9 };
-  const ownHub: any = { id: 3, userId: 9 };
-  const context: any = { userId: 9, roleType: AccountRoleType.SUPER_AGENT };
+  const ownHub: any = { id: 3, userId: 9, status: 'active' };
+  const context: any = { userId: 9, profileId: 3, roleType: AccountRoleType.SUPER_AGENT };
   const snapshot = {
     success: true, orderId: 41, trackingNumber: 'KTX-ORD-41', receiptNumber: 'RCP-0041',
     receipt: { receiptNumber: 'RCP-0041', parcelReference: 'KTX-ORD-41', amountPaid: 15000 },
@@ -24,7 +24,7 @@ describe('re-open a walk-in receipt', () => {
     service.orderRepo = { update: jest.fn(), save: jest.fn() };
     service.dataSource = { query: jest.fn(), transaction: jest.fn() };
     service.smsService = { sendSms: jest.fn() };
-    service.resolveActingSuperAgent = jest.fn(async () => ownHub);
+    service.superAgentRepo = { findOne: jest.fn(async () => ownHub) };
   });
 
   it('returns the saved receipt to the hub that registered the parcel, with the waybill', async () => {
@@ -46,13 +46,12 @@ describe('re-open a walk-in receipt', () => {
   });
 
   it('refuses another office', async () => {
-    service.resolveActingSuperAgent = jest.fn(async () => ({ id: 77 }));
+    service.superAgentRepo.findOne = jest.fn(async () => ({ id: 77, status: 'active' }));
     await expect(service.getParcelReceipt(user, 'KTX-ORD-41', context))
       .rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('lets an admin (active admin role) open any receipt', async () => {
-    service.resolveActingSuperAgent = jest.fn(async () => null);
     await expect(service.getParcelReceipt(user, 'KTX-ORD-41',
       { ...context, roleType: AccountRoleType.ADMIN })).resolves.toMatchObject({ reopened: true });
   });

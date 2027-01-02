@@ -1,18 +1,16 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Icon from '../components/Icon';
-import { colors, type } from '../theme';
-import { WEB_URL } from '../config';
+import { type } from '../theme';
 import type { RootStackParams } from '../navigation/types';
 
-/**
- * Kazi in the KenteXa Ofisi app: only the office's own tools. Nothing from the general app here
- * (no shops, POS, orders or classifieds).
- */
-const TOOLS: Array<[string, string, string | null]> = [
-  ['Mipangilio ya ofisi', 'Jina, mji na hali ya ofisi', null],
-  ['Dashibodi ya ofisi', 'Tuma mzigo kwenye kivinjari', '/p/SuperAgentDashboard'],
+const TOOLS: Array<[string,string,string,string | null,'OfisiShehena' | 'OfisiTuma' | 'OfisiCodPickup' | 'OfisiMapato' | 'OfisiReports' | null]> = [
+  ['TUMA','Tuma vifurushi kwa ofisi nyingine','↑','#1D4ED8', 'OfisiTuma'],
+  ['Shehena','Pokea na simamia shehena','▱','#7044C5','OfisiShehena'],
+  ['COD — Makabidhiano','Thibitisha mpokeaji na fedha','✓','#C2415B','OfisiCodPickup'],
+  ['Mapato','Makusanyo na fedha zilizokabidhiwa','T','#D97706','OfisiMapato'],
+  ['Ripoti','Mapato, oda na mwenendo wa shehena','▥','#0F766E','OfisiReports'],
+  ['Mipangilio ya ofisi','Taarifa na hali ya ofisi','⚙','#536B8B',null],
 ];
 
 export default function OfisiKaziScreen({ navigation }: NativeStackScreenProps<RootStackParams>) {
@@ -22,22 +20,34 @@ export default function OfisiKaziScreen({ navigation }: NativeStackScreenProps<R
         <Text style={type.title}>Kazi</Text>
         <Text style={type.meta}>Zana za ofisi yako</Text>
       </View>
-      {TOOLS.map(([title, line, path]) => (
-        <Pressable key={title}
-          onPress={() => (path ? navigation.navigate('Web', { url: `${WEB_URL}${path}`, title }) : navigation.navigate('OfisiSettings'))}
-          style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.soft }]} accessibilityRole="button">
-          <View style={{ flex: 1 }}>
-            <Text style={type.name}>{title}</Text>
-            <Text style={type.meta}>{line}</Text>
-          </View>
-          <Icon name="chevron" size={20} color={colors.muted} />
-        </Pressable>
-      ))}
+      <View style={s.grid}>
+        {TOOLS.map(([title,line,glyph,tone,screen]) => (
+          <Pressable key={title}
+            onPress={() => {
+              if (screen) navigation.navigate(screen);
+              else if (title === 'Mipangilio ya ofisi') navigation.navigate('OfisiSettings');
+            }}
+            style={({pressed})=>[s.card,pressed&&{opacity:0.82}]} accessibilityRole="button">
+            <View style={[s.glyph,{backgroundColor:tone ?? '#536B8B'}]}><Text style={s.glyphText}>{glyph}</Text></View>
+            <View style={{flex:1,gap:4}}>
+              <Text style={s.cardTitle}>{title}</Text>
+              <Text style={s.cardLine}>{line}</Text>
+            </View>
+            <Text style={s.chevron}>›</Text>
+          </Pressable>
+        ))}
+      </View>
     </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  head: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8, gap: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
+  head:{paddingHorizontal:18,paddingTop:20,paddingBottom:16,gap:5},
+  grid:{paddingHorizontal:16,paddingBottom:24,gap:11},
+  card:{minHeight:82,flexDirection:'row',alignItems:'center',gap:12,padding:14,borderRadius:17,backgroundColor:'#fff',borderWidth:1,borderColor:'#E7EDF5'},
+  glyph:{width:44,height:44,borderRadius:14,alignItems:'center',justifyContent:'center'},
+  glyphText:{fontSize:22,fontWeight:'800',color:'#fff'},
+  cardTitle:{fontSize:15,fontWeight:'800',color:'#142744'},
+  cardLine:{fontSize:12,color:'#718096'},
+  chevron:{fontSize:25,color:'#A0ADBE'},
 });

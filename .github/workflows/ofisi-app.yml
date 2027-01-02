@@ -1,0 +1,73 @@
+# Dedicated KenteXa Ofisi Android build. Kept separate from the consumer/test app.
+name: KenteXa Ofisi APK
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/ofisi-app.yml'
+  push:
+    branches: [worktree-service-provider-profiles]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/ofisi-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ofisi-apk:
+    name: Build Ofisi APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      APP_VARIANT: ofisi
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+          npx expo install --fix
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Expo check
+        run: npx expo-doctor
+      - name: Prebuild Android
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build Ofisi APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Upload Ofisi APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kentexa-ofisi-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
+      - name: Publish Ofisi APK
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        working-directory: mobile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FILE=kentexa-ofisi.apk
+          TAG=app-ofisi
+          cp android/app/build/outputs/apk/release/app-release.apk "$FILE"
+          NOTE="KenteXa Ofisi (app ya ofisi, majaribio). Build ${VERSION_CODE}, commit ${GITHUB_SHA::7}."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber
+            gh release edit "$TAG" --notes "$NOTE"
+          else
+            gh release create "$TAG" "$FILE" --prerelease --title "KenteXa Ofisi APK" --notes "$NOTE" --target "$GITHUB_SHA"
+          fi

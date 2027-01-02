@@ -14,10 +14,11 @@ type Auth = {
   ready: boolean;
   user: User | null;
   signIn: (identifier: string, password: string) => Promise<void>;
+  acceptVerifiedSession: (accessToken: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
-const Ctx = createContext<Auth>({ ready: false, user: null, signIn: async () => {}, signOut: async () => {} });
+const Ctx = createContext<Auth>({ ready: false, user: null, signIn: async () => {}, acceptVerifiedSession: async () => {}, signOut: async () => {} });
 export const useAuth = () => useContext(Ctx);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -47,8 +48,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const token = r?.accessToken || r?.access_token;
     if (!token) throw new Error('Imeshindikana kuingia.');
     await tokens.setAccess(token);
-    setUser((r?.user || null) as User);
-    loadMe().catch(() => {});
+    // Do not return to the Ofisi screen until the server has confirmed this session.
+    // A fire-and-forget /auth/me request previously allowed the UI to remain in guest
+    // state when that request failed or was still pending after navigation.goBack().
+    try {
+      await loadMe();
+    } catch (error) {
+      await tokens.clear();
+      setUser(null);
+      throw error;
+    }
+    registerForPush();
+  }, [loadMe]);
+
+  const acceptVerifiedSession = useCallback(async (accessToken: string) => {
+    if (!accessToken) throw new Error('Imeshindikana kuthibitisha akaunti.');
+    await tokens.setAccess(accessToken);
+    try {
+      await loadMe();
+    } catch (error) {
+      await tokens.clear();
+      setUser(null);
+      throw error;
+    }
     registerForPush();
   }, [loadMe]);
 
@@ -62,6 +84,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ ready, user, signIn, signOut }), [ready, user, signIn, signOut]);
+  const value = useMemo(() => ({ ready, user, signIn, acceptVerifiedSession, signOut }), [ready, user, signIn, acceptVerifiedSession, signOut]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

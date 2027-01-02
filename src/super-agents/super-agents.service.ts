@@ -439,8 +439,20 @@ export class SuperAgentsService {
     return Object.assign(saved, { message: OFFICE_SIGNUP_MESSAGES.submitted });
   }
 
-  async getMyProfile(user: User) {
-    const agent = await this.resolveActingSuperAgent(user.id);
+  async getMyProfile(user: User, roleContext?: RoleContext) {
+    let agent: SuperAgent | null = null;
+    if (roleContext?.roleType === AccountRoleType.SUPER_AGENT &&
+        roleContext.userId === user.id && roleContext.profileId) {
+      agent = await this.superAgentRepo.findOne({
+        where: { id: roleContext.profileId, userId: user.id },
+        relations: { workspace: { business: true } },
+      });
+      if (agent && agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId) {
+        agent = null;
+      }
+    } else {
+      agent = await this.resolveActingSuperAgent(user.id);
+    }
     if (!agent) throw new NotFoundException('Super agent profile not found');
     return agent;
   }
@@ -724,13 +736,18 @@ export class SuperAgentsService {
   ) {
     const superAgent = roleContext?.roleType === AccountRoleType.SUPER_AGENT
       ? await this.superAgentRepo.findOne({
-          where: { id: roleContext.profileId, user: { id: superAgentUser.id } },
+          where: {
+            id: roleContext.profileId,
+            user: { id: superAgentUser.id },
+            status: SuperAgentStatus.ACTIVE,
+          },
         })
       : null;
     if (
       !superAgent || !roleContext || roleContext.roleType !== AccountRoleType.SUPER_AGENT ||
-      roleContext.userId !== superAgentUser.id || roleContext.profileId !== superAgent.id
-    ) throw new ForbiddenException('An active Super Agent hub must register this receipt');
+      roleContext.userId !== superAgentUser.id || roleContext.profileId !== superAgent.id ||
+      (superAgent.workspaceId != null && superAgent.workspaceId !== roleContext.workspaceId)
+    ) throw new ForbiddenException('An active Super Agent hub in the selected workspace must register this receipt');
     // Kufungwa (owner 2026-11-17): an office whose Ada ya KenteXa debt reached the lock level
     // registers no new parcel until it pays (kentexa-fee/paid-up-gate.ts).
     if ((await lockedAccounts(this.dataSource, 'office', [superAgent.id])).has(superAgent.id)) {
@@ -742,6 +759,32 @@ export class SuperAgentsService {
     // class-validator DTO on this endpoint — see the controller's
     // `@Body() dto: any`), rather than introducing a second validation
     // mechanism just for this one field.
+    // Validate counter fields before hashing, quoting, or writing records.
+    const requiredText: Array<[string, unknown]> = [
+      ['Jina la mtumaji', dto.senderName], ['Simu ya mtumaji', dto.senderPhone],
+      ['Jina la mpokeaji', dto.recipientName], ['Simu ya mpokeaji', dto.recipientPhone],
+      ['Mji wa mpokeaji', dto.destinationCity], ['Anwani ya mpokeaji', dto.deliveryAddress],
+      ['Maelezo ya mzigo', dto.description],
+    ];
+    for (const [label, value] of requiredText) {
+      if (typeof value !== 'string' || !value.trim()) throw new BadRequestException(`${label} inahitajika`);
+    }
+    const paymentMethod = dto.paymentMethod ?? 'cash';
+    if (!['cash', 'mpesa', 'airtel'].includes(paymentMethod)) {
+      throw new BadRequestException('Njia ya malipo haijatambulika');
+    }
+    const rawShippingFeeCollected: unknown = dto.shippingFeeCollected;
+    const shippingFeeCollected = Number(rawShippingFeeCollected);
+    if (rawShippingFeeCollected === undefined || rawShippingFeeCollected === null ||
+        rawShippingFeeCollected === '' || !Number.isFinite(shippingFeeCollected) || shippingFeeCollected < 0) {
+      throw new BadRequestException('Ada iliyokusanywa lazima iwe namba halali isiyo chini ya sifuri');
+    }
+    const rawWeightKg: unknown = dto.weightKg;
+    if (rawWeightKg !== undefined && rawWeightKg !== null && rawWeightKg !== '') {
+      const weight = Number(rawWeightKg);
+      if (!Number.isFinite(weight) || weight <= 0) throw new BadRequestException('Uzito lazima uwe zaidi ya sifuri');
+    }
+
     const declaredValue = Number(dto.declaredValue);
     if (!dto.declaredValue || !Number.isFinite(declaredValue) || declaredValue <= 0) {
       throw new BadRequestException(
@@ -759,10 +802,34 @@ export class SuperAgentsService {
       servicePath: dto.servicePath || 'intercity',
       deliveryAddress: dto.deliveryAddress, description: dto.description,
       weightKg: dto.weightKg ?? null, parcelSize: dto.parcelSize ?? null,
-      declaredValue, shippingFeeCollected: Number(dto.shippingFeeCollected),
-      paymentMethod: dto.paymentMethod ?? null, notes: dto.notes ?? null,
+      declaredValue, shippingFeeCollected,
+      paymentMethod, notes: dto.notes ?? null,
       priceChangeReason: dto.priceChangeReason ?? null,
     })).digest('hex');
+
+    // Fast replay path: a successful counter request must remain replayable even
+    // if the office changes its price rules after the original receipt was issued.
+    // The transaction below keeps its own duplicate check to close concurrent races.
+    const [existingReceipt] = await this.dataSource.query(
+      `SELECT "createdByUserId", "shippingFeeCollectedByAgentId",
+        "offlineRequestPayloadHash", "offlineReceiptSnapshot"
+       FROM public."order" WHERE "offlineRequestKey" = $1`,
+      [dto.requestKey],
+    );
+    if (existingReceipt) {
+      if (existingReceipt.createdByUserId !== superAgentUser.id ||
+          existingReceipt.shippingFeeCollectedByAgentId !== superAgent.id ||
+          existingReceipt.offlineRequestPayloadHash !== payloadHash ||
+          !existingReceipt.offlineReceiptSnapshot) {
+        throw new ConflictException('Parcel request key was already used for different details');
+      }
+      return {
+        ...existingReceipt.offlineReceiptSnapshot,
+        replayed: true,
+        senderSmsSent: false,
+        message: 'Kifurushi hiki tayari kimesajiliwa. Tumia risiti ileile; angalia SMS kabla ya kuituma tena.',
+      };
+    }
 
     const originCity = superAgent.city;
     const destinationCity = dto.destinationCity;
@@ -781,7 +848,7 @@ export class SuperAgentsService {
       });
       let check: { changed: boolean; reason: string | null };
       try {
-        check = checkChargedAmount(quote, Number(dto.shippingFeeCollected), dto.priceChangeReason);
+        check = checkChargedAmount(quote, shippingFeeCollected, dto.priceChangeReason);
       } catch (e: any) {
         if (e?.message === 'REASON_REQUIRED') {
           throw new BadRequestException(
@@ -790,7 +857,7 @@ export class SuperAgentsService {
         }
         throw new BadRequestException('Ada uliyokusanya si sahihi');
       }
-      priceBreakdown = { ...quote, charged: Number(dto.shippingFeeCollected), changed: check.changed, changeReason: check.reason };
+      priceBreakdown = { ...quote, charged: shippingFeeCollected, changed: check.changed, changeReason: check.reason };
     }
 
     const outcome = await this.dataSource.transaction(async (manager) => {
@@ -822,8 +889,8 @@ export class SuperAgentsService {
       deliveryAddress: dto.deliveryAddress,
       phone: dto.recipientPhone,
       quantity: 1,
-      totalAmount: dto.shippingFeeCollected,
-      baseAmount: dto.shippingFeeCollected,
+      totalAmount: shippingFeeCollected,
+      baseAmount: shippingFeeCollected,
       sellerAmount: 0, // no seller
       platformFeeAmount: 0, // KenteXa commission tracked separately on parcel
       deliveryAmount: 0,
@@ -842,7 +909,7 @@ export class SuperAgentsService {
       seller: null,
       notes: dto.notes || null,
       createdByUserId: superAgentUser.id,
-      shippingFeeCollected: dto.shippingFeeCollected,
+      shippingFeeCollected: shippingFeeCollected,
       shippingFeeCollectedByAgentId: superAgent.id,
       shippingFeeCollectedAt: new Date(),
     } as any);
@@ -862,7 +929,7 @@ export class SuperAgentsService {
     // uses the full amount, and made "Mapato" show a number with no real
     // money behind it (an agent who collected TZS 5,000 cash saw TZS 500
     // "earned," 90% short of what was actually in their hand).
-    const agentEarnings = Number(dto.shippingFeeCollected) || 0;
+    const agentEarnings = Number(shippingFeeCollected) || 0;
 
     // A city can contain multiple hubs. Never assign a walk-in parcel to an
     // arbitrary first match; the selected hub must still be active and in
@@ -929,8 +996,8 @@ export class SuperAgentsService {
       description: dto.description,
       declaredValue,
       declaredValueCurrency: 'TZS',
-      estimatedShippingFee: dto.shippingFeeCollected,
-      actualShippingFee: dto.shippingFeeCollected,
+      estimatedShippingFee: shippingFeeCollected,
+      actualShippingFee: shippingFeeCollected,
       superAgentEarnings: agentEarnings,
       platformFeeCharged,
       platformFeeWaived,
@@ -1004,7 +1071,7 @@ export class SuperAgentsService {
     // because of it.
     const linkedShipment = await linkIntakeShipmentWithin(manager, {
       parcelId: savedParcel.id, channel: 'walk_in', actorUserId: superAgentUser.id,
-      deskHub: { superAgentId: superAgent.id, paymentMethod: dto.paymentMethod || 'cash' },
+      deskHub: { superAgentId: superAgent.id, paymentMethod: paymentMethod },
     }, (error) => console.warn('Walk-in Shipment link failed:', (error as any)?.message));
     // The receipt credential is issued once, at the authorized desk, and
     // returned only in this intake response. It must not enter the persistent
@@ -1032,8 +1099,8 @@ export class SuperAgentsService {
     const invoice = await this.invoicesService.recordManualPayment(
       savedOrder,
       {
-        amount: dto.shippingFeeCollected,
-        paymentMethod: dto.paymentMethod || 'cash',
+        amount: shippingFeeCollected,
+        paymentMethod: paymentMethod,
         agentId: superAgent.id,
         payerName: dto.senderName,
         payerPhone: dto.senderPhone,
@@ -1048,14 +1115,14 @@ export class SuperAgentsService {
       // (waybill from WAYBILL_CUSTOMER_FROM on, else KTX-ORD).
       waybillNumber: savedParcel.waybillNumber, customerNumber,
       destinationAgent: destAgent?.businessName || null, declaredValue,
-      shippingFeeCollected: dto.shippingFeeCollected, agentEarnings,
+      shippingFeeCollected: shippingFeeCollected, agentEarnings,
       receiptNumber: invoice.receiptNumber,
       receipt: {
         receiptNumber: invoice.receiptNumber, parcelReference: customerNumber, orderReference: trackingNumber,
         senderName: dto.senderName, senderPhone: dto.senderPhone,
         receiverName: dto.recipientName, receiverPhone: dto.recipientPhone,
-        declaredValue, amountPaid: dto.shippingFeeCollected, priceBreakdown,
-        paymentMethod: dto.paymentMethod || 'cash', superAgentName: superAgent.businessName,
+        declaredValue, amountPaid: shippingFeeCollected, priceBreakdown,
+        paymentMethod: paymentMethod, superAgentName: superAgent.businessName,
         superAgentCity: superAgent.city, status: 'paid', paidAt: invoice.paidAt,
         verifiedByKentexa: true,
       },
@@ -1105,7 +1172,7 @@ export class SuperAgentsService {
       senderSmsSent = await this.smsService.sendSms(
         dto.senderPhone,
         withOfficePhone(`${smsSafeName(superAgent.businessName)}\n\n` +
-          `Habari ${dto.senderName}, malipo yako ya TZS ${dto.shippingFeeCollected.toLocaleString()} yamepokewa kwa kifurushi ${receipt.customerNumber}. ` +
+          `Habari ${dto.senderName}, malipo yako ya TZS ${shippingFeeCollected.toLocaleString()} yamepokewa kwa kifurushi ${receipt.customerNumber}. ` +
           `Thamani ya mzigo: TZS ${declaredValue.toLocaleString()}.\n\n` +
           `Risiti: ${invoice.receiptNumber}\n\n` +
           `Verified by Kentexa`, superAgent),
@@ -1125,7 +1192,7 @@ export class SuperAgentsService {
         entityId: savedParcel.id,
         newValue: {
           receiptNumber: invoice.receiptNumber,
-          amount: dto.shippingFeeCollected,
+          amount: shippingFeeCollected,
           senderPhone: dto.senderPhone,
           senderSmsSent,
           platformFeeCharged,
@@ -1728,12 +1795,31 @@ export class SuperAgentsService {
   }
 
   async getDashboard(user: User, roleContext?: RoleContext) {
-    const agent = await this.resolveActingSuperAgent(user.id);
+    let agent: SuperAgent | null = null;
+    if (roleContext?.roleType === AccountRoleType.SUPER_AGENT &&
+        roleContext.userId === user.id && roleContext.profileId) {
+      // A user can own multiple offices. The active role's profileId is the
+      // authority; never fall back to the ambiguous single-office resolver.
+      agent = await this.superAgentRepo.findOne({
+        where: { id: roleContext.profileId, userId: user.id },
+      });
+      if (agent && agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId) {
+        return { status: agent.status, activeRoleRequired: true };
+      }
+    } else {
+      const owned = await this.superAgentRepo.find({
+        where: { user: { id: user.id } },
+        relations: { workspace: { business: true } },
+        order: { id: 'ASC' },
+      });
+      if (owned.length > 1) return { status: 'active_role_required', activeRoleRequired: true };
+      agent = owned[0] || null;
+    }
     if (!agent) return { status: 'not_applied' };
     const isActiveAsSuperAgent =
       roleContext?.roleType === AccountRoleType.SUPER_AGENT ||
       roleContext?.roleType === AccountRoleType.ADMIN;
-    if (!isActiveAsSuperAgent) {
+    if (!isActiveAsSuperAgent || agent.status !== SuperAgentStatus.ACTIVE) {
       return { status: agent.status, activeRoleRequired: true };
     }
 
@@ -1818,6 +1904,7 @@ export class SuperAgentsService {
         id: agent.id,
         city: agent.city,
         businessName: agent.businessName,
+        businessLogoUrl: agent.workspace?.business?.logo || null,
         agentCode: agent.agentCode,
         status: agent.status,
         commissionRate: Number(agent.commissionRate),
@@ -1849,6 +1936,107 @@ export class SuperAgentsService {
     };
   }
 
+  /**
+   * Complete receiving-hub COD queue. This is deliberately separate from the
+   * dashboard's recent-parcel preview (50 rows per side), so older eligible
+   * COD parcels cannot disappear behind high-volume office activity.
+   */
+  async getCodRecipientPickupQueue(
+    user: User,
+    roleContext: RoleContext,
+    limit = 50,
+    offset = 0,
+  ) {
+    const hub = await this.receivingPickupHub(user, roleContext);
+    const safeLimit = Math.min(100, Math.max(1, Math.floor(Number(limit) || 50)));
+    const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
+    const query = this.parcelRepo.createQueryBuilder('parcel')
+      .leftJoinAndSelect('parcel.order', 'codOrder')
+      .leftJoin('parcel.destinationSuperAgent', 'destinationOffice')
+      .where('destinationOffice.id = :hubId', { hubId: hub.id })
+      .andWhere('parcel.status IN (:...statuses)', {
+        statuses: [ParcelStatus.ARRIVED_AT_HUB, ParcelStatus.AWAITING_BUYER],
+      })
+      .andWhere('codOrder.id IS NOT NULL')
+      .andWhere('codOrder."paymentMethod" = :paymentMethod', { paymentMethod: OrderPaymentMethod.COD })
+      .andWhere('COALESCE(codOrder."codBalanceCollected", FALSE) = FALSE')
+      .andWhere('COALESCE(codOrder."codRemainingBalance", 0) > 0')
+      .orderBy('parcel."createdAt"', 'ASC')
+      .addOrderBy('parcel.id', 'ASC')
+      .skip(safeOffset)
+      .take(safeLimit);
+    const [parcels, total] = await query.getManyAndCount();
+    return {
+      items: parcels.map(parcel => ({
+        id: parcel.id,
+        trackingNumber: parcel.trackingNumber,
+        status: parcel.status,
+        description: parcel.description,
+        buyerName: parcel.recipientName,
+        buyerPhone: parcel.buyerPhone,
+        originCity: parcel.originCity,
+        destinationCity: parcel.destinationCity,
+        createdAt: parcel.createdAt,
+        order: parcel.order ? {
+          paymentMethod: parcel.order.paymentMethod,
+          codRemainingBalance: Number(parcel.order.codRemainingBalance || 0),
+          codBalanceCollected: Boolean(parcel.order.codBalanceCollected),
+        } : null,
+      })),
+      total,
+      limit: safeLimit,
+      offset: safeOffset,
+      hasMore: safeOffset + parcels.length < total,
+    };
+  }
+
+  /** Complete office parcel history, independent of the dashboard's capped preview. */
+  async getOfficeParcelHistory(user: User, roleContext: RoleContext, limit = 50, offset = 0, search = '') {
+    const hub = await this.receivingPickupHub(user, roleContext);
+    const safeLimit = Math.min(100, Math.max(1, Math.floor(Number(limit) || 50)));
+    const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
+    const term = String(search || '').trim().slice(0, 120);
+    const query = this.parcelRepo.createQueryBuilder('parcel')
+      .leftJoinAndSelect('parcel.superAgent', 'originOffice')
+      .leftJoinAndSelect('parcel.destinationSuperAgent', 'destinationOffice')
+      .leftJoinAndSelect('parcel.order', 'linkedOrder')
+      .where('(originOffice.id = :hubId OR destinationOffice.id = :hubId)', { hubId: hub.id });
+    if (term) {
+      query.andWhere('(parcel.trackingNumber ILIKE :term OR parcel."waybillNumber" ILIKE :term OR linkedOrder.trackingNumber ILIKE :term OR parcel.senderName ILIKE :term OR parcel.recipientName ILIKE :term OR parcel.originCity ILIKE :term OR parcel.destinationCity ILIKE :term OR parcel.description ILIKE :term)', { term: `%${term}%` });
+    }
+    query.orderBy('parcel."createdAt"', 'DESC').addOrderBy('parcel.id', 'DESC')
+      .skip(safeOffset).take(safeLimit);
+    const [parcels, total] = await query.getManyAndCount();
+    return {
+      items: parcels.map(parcel => ({
+        id: parcel.id,
+        trackingNumber: parcel.trackingNumber,
+        status: parcel.status,
+        createdAt: parcel.createdAt,
+        originCity: parcel.originCity,
+        destinationCity: parcel.destinationCity,
+        senderName: parcel.senderName,
+        recipientName: parcel.recipientName,
+        description: parcel.description,
+        waybillNumber: parcel.waybillNumber ?? null,
+        orderId: parcel.order?.id ?? null,
+        orderTrackingNumber: parcel.order?.trackingNumber ?? null,
+        orderSource: parcel.order?.source ?? null,
+        paymentStatus: parcel.order?.paymentStatus ?? null,
+        paymentMethod: parcel.order?.paymentMethod ?? null,
+        totalAmount: parcel.order?.totalAmount ?? null,
+        shippingFeeCollected: parcel.order?.shippingFeeCollected ?? null,
+        codRemainingBalance: parcel.order?.codRemainingBalance ?? null,
+        codBalanceCollected: parcel.order?.codBalanceCollected ?? null,
+        myRole: parcel.superAgent?.id === hub.id
+          ? (parcel.destinationSuperAgent?.id === hub.id ? 'both' : 'origin')
+          : 'destination',
+      })),
+      total, limit: safeLimit, offset: safeOffset,
+      hasMore: safeOffset + parcels.length < total,
+    };
+  }
+
   // ── Revenue / Mapato — real daily/weekly/monthly aggregation ────────────
   // The dashboard's "Muhtasari wa Mwezi" card used to just display
   // agent.totalEarnings (an all-time running total) under a "monthly"
@@ -1858,8 +2046,12 @@ export class SuperAgentsService {
   // figure from the actual parcel records and their real createdAt
   // timestamps, bucketed in Tanzania local time (EAT, UTC+3 year-round —
   // no DST to account for, so a fixed offset is safe here).
-  async getRevenueSummary(user: User) {
-    const agent = await this.resolveActingSuperAgent(user.id);
+  async getRevenueSummary(user: User, roleContext?: RoleContext) {
+    // Office users may own multiple Super Agent profiles. Reports must follow
+    // the explicitly selected active office, not an ambiguous user-level lookup.
+    const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT
+      ? await this.receivingPickupHub(user, roleContext)
+      : await this.resolveActingSuperAgent(user.id);
     if (!agent) throw new BadRequestException('Super Agent profile not found');
 
     const [originParcels, destParcels] = await Promise.all([
@@ -2294,14 +2486,27 @@ export class SuperAgentsService {
     parcel: Parcel,
     roleContext?: RoleContext,
   ) {
-    const agent = await this.resolveActingSuperAgent(user.id);
-    // Active-role authority, never the legacy user.role/activeRoles fields —
-    // an admin operating as another role loses this cross-hub override
-    // until they switch back.
-    const isAdmin = roleContext?.roleType === AccountRoleType.ADMIN;
-    if (!isAdmin && parcel.superAgent?.id !== agent?.id) {
+    if (!roleContext || roleContext.userId !== user.id) {
+      throw new ForbiddenException('An active role context is required');
+    }
+    // Admin override must come from this caller's active role context.
+    if (roleContext.roleType === AccountRoleType.ADMIN) return null;
+    if (roleContext.roleType !== AccountRoleType.SUPER_AGENT || !roleContext.profileId) {
+      throw new ForbiddenException('An active Super Agent office is required');
+    }
+    // Resolve the exact active office profile. A user with multiple offices
+    // must not be forced through the ambiguous single-office fallback.
+    const agent = await this.superAgentRepo.findOne({
+      where: {
+        id: roleContext.profileId,
+        userId: user.id,
+        status: SuperAgentStatus.ACTIVE,
+      },
+    });
+    if (!agent || (agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId) ||
+        parcel.superAgent?.id !== agent.id) {
       throw new ForbiddenException(
-        'You can only act on parcels registered under your own hub.',
+        'You can only act on parcels registered under your active hub.',
       );
     }
     return agent;
@@ -2550,61 +2755,86 @@ export class SuperAgentsService {
       adminUserId: number;
     },
   ) {
-    const agent = await this.superAgentRepo.findOne({
-      where: { id: superAgentId },
-      relations: { user: true },
-    });
-    if (!agent) throw new NotFoundException('Super Agent not found');
-    const held = Number(agent.codCashHeld);
-    if (params.amount <= 0)
-      throw new BadRequestException('Amount must be greater than zero');
-    if (params.amount > held)
-      throw new BadRequestException(
-        `Payment (TZS ${params.amount}) exceeds COD cash held (TZS ${held})`,
+    const amount = Number(params.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) {
+      throw new BadRequestException('Amount must be a positive value with at most two decimal places');
+    }
+    const paymentMethod = String(params.paymentMethod || '').trim();
+    if (!paymentMethod) throw new BadRequestException('Payment method is required');
+    const reference = String(params.reference || '').trim() || null;
+
+    // Lock the office row before reading its liability. Every concurrent
+    // remittance for this office serializes here, and payment + balance
+    // reduction commit or roll back together.
+    const result = await this.dataSource.transaction(async (manager) => {
+      const rows = await manager.query(
+        'SELECT id, "codCashHeld" FROM public.super_agent WHERE id = $1 FOR UPDATE',
+        [superAgentId],
+      );
+      if (!rows[0]) throw new NotFoundException('Super Agent not found');
+
+      const agent = await manager.getRepository(SuperAgent).findOne({
+        where: { id: superAgentId },
+        relations: { user: true },
+      });
+      if (!agent) throw new NotFoundException('Super Agent not found');
+      const held = Number(rows[0].codCashHeld || 0);
+      if (amount > held) {
+        throw new ConflictException(
+          `Payment (TZS ${amount}) exceeds COD cash held (TZS ${held}); refresh the balance before retrying`,
+        );
+      }
+
+      const payment = await manager.getRepository(Payment).save(
+        manager.getRepository(Payment).create({
+          order: null,
+          user: agent.user || null,
+          phone: agent.phone || agent.user?.phone || '',
+          amount,
+          provider: paymentMethod,
+          status: PaymentStatus.SUCCESS,
+          metadata: JSON.stringify({
+            type: 'super_agent_cod_remittance',
+            superAgentId: agent.id,
+            reference,
+            recordedByAdminId: params.adminUserId,
+          }),
+        } as any),
       );
 
-    const payment = await this.paymentRepo.save(
-      this.paymentRepo.create({
-        order: null,
-        user: agent.user || null,
-        phone: agent.phone || agent.user?.phone || '',
-        amount: params.amount,
-        provider: params.paymentMethod || 'admin_manual',
-        status: PaymentStatus.SUCCESS,
-        metadata: JSON.stringify({
-          type: 'super_agent_cod_remittance',
-          superAgentId: agent.id,
-          reference: params.reference || null,
-          recordedByAdminId: params.adminUserId,
-        }),
-      } as any),
-    );
+      const newHeld = Math.round((held - amount) * 100) / 100;
+      await manager.query(
+        'UPDATE public.super_agent SET "codCashHeld" = $1 WHERE id = $2',
+        [newHeld, superAgentId],
+      );
+      return { agent, held, newHeld, paymentId: (payment as any).id };
+    });
 
-    const newHeld = parseFloat((held - params.amount).toFixed(2));
-    await this.superAgentRepo.update(superAgentId, { codCashHeld: newHeld });
-
+    // Audit only after the financial transaction commits. Audit failure
+    // must not roll back or misrepresent a completed cash remittance.
     await this.auditLog
       .record({
         actorId: params.adminUserId,
         actorRole: 'admin',
         action: 'super_agent.cod_cash_remitted',
         entityType: 'super_agent',
-        entityId: agent.id,
+        entityId: result.agent.id,
         newValue: {
-          amount: params.amount,
-          paymentMethod: params.paymentMethod,
-          reference: params.reference || null,
-          codCashHeldBefore: held,
-          codCashHeldAfter: newHeld,
-          paymentId: (payment as any).id,
+          amount,
+          paymentMethod,
+          reference,
+          codCashHeldBefore: result.held,
+          codCashHeldAfter: result.newHeld,
+          paymentId: result.paymentId,
         },
       })
       .catch(() => {});
 
     return {
       superAgentId,
-      amountRemitted: params.amount,
-      codCashHeld: newHeld,
+      amountRemitted: amount,
+      codCashHeld: result.newHeld,
+      paymentId: result.paymentId,
     };
   }
 
@@ -3149,9 +3379,13 @@ export class SuperAgentsService {
   // "select which orders go in this box" step of the consolidated-shipment
   // UI — without it a Super Agent would have to already know every
   // tracking number by heart.
-  async getBulkShipmentCandidates(user: User, destinationCity?: string) {
-    const agent = await this.resolveActingSuperAgent(user.id);
-    if (!agent) throw new BadRequestException('Super Agent profile not found');
+  async getBulkShipmentCandidates(user: User, destinationCity?: string, roleContext?: RoleContext) {
+    const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT && roleContext.userId === user.id
+      ? await this.superAgentRepo.findOne({ where: { id: roleContext.profileId, userId: user.id, status: SuperAgentStatus.ACTIVE } })
+      : await this.resolveActingSuperAgent(user.id);
+    if (!agent || (roleContext?.roleType === AccountRoleType.SUPER_AGENT && agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId)) {
+      throw new BadRequestException('Active Super Agent profile not found');
+    }
 
     const where: any = {
       superAgent: { id: agent.id },
@@ -3166,7 +3400,9 @@ export class SuperAgentsService {
 
     const candidates = await this.parcelRepo.find({
       where,
-      order: { createdAt: 'ASC' } as any,
+      // Show the most recently received/registered parcels first in the
+      // office dispatch queue; older waiting parcels remain below.
+      order: { createdAt: 'DESC' } as any,
     });
     return candidates.map((p) => ({ ...p, customerNumber: customerParcelNumber(p) }));
   }
@@ -3204,14 +3440,21 @@ export class SuperAgentsService {
     },
     roleContext?: RoleContext,
   ) {
-    const agent = await this.resolveActingSuperAgent(user.id);
-    if (!agent || !roleContext || roleContext.userId !== user.id ||
-        roleContext.roleType !== AccountRoleType.SUPER_AGENT ||
-        roleContext.profileId !== agent.id || agent.status !== SuperAgentStatus.ACTIVE) {
+    const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT && roleContext.userId === user.id
+      ? await this.superAgentRepo.findOne({ where: { id: roleContext.profileId, userId: user.id, status: SuperAgentStatus.ACTIVE } })
+      : null;
+    if (!agent || (agent.workspaceId != null && agent.workspaceId !== roleContext?.workspaceId)) {
       throw new ForbiddenException('An active origin hub must create the shipment');
     }
     if (!dto.trackingNumbers?.length) {
       throw new BadRequestException('At least one order/parcel is required');
+    }
+    if (!String(dto.destinationCity || '').trim()) {
+      throw new BadRequestException('Shipment destination city is required');
+    }
+    const trackingNumbers = [...new Set(dto.trackingNumbers.map(value => String(value || '').trim()).filter(Boolean))];
+    if (!trackingNumbers.length) {
+      throw new BadRequestException('At least one valid tracking number is required');
     }
 
     const { lastMileAgent, shipmentFields } = await this.resolveLastMile(dto, isTrainingOffice(agent));
@@ -3230,12 +3473,31 @@ export class SuperAgentsService {
       }),
     );
 
-    const result = await this.linkParcelsAndNotifyBuyers(
-      agent,
-      shipment,
-      dto.trackingNumbers,
-      lastMileAgent,
-    );
+    let result: Awaited<ReturnType<SuperAgentsService['linkParcelsAndNotifyBuyers']>>;
+    try {
+      result = await this.linkParcelsAndNotifyBuyers(
+        agent,
+        shipment,
+        trackingNumbers,
+        lastMileAgent,
+      );
+    } catch (error) {
+      // Linking runs in its own transaction. If it aborts, remove only the
+      // still-empty OPEN batch created above; never touch a batch that another
+      // operation has already populated or dispatched.
+      await this.bulkRepo.delete({
+        id: shipment.id,
+        status: BulkShipmentStatus.OPEN,
+        totalParcels: 0,
+      });
+      throw error;
+    }
+    // Never leave an empty OPEN batch behind when selected parcels became
+    // ineligible between the candidate list and the transactional link.
+    if (result.linkedCount === 0) {
+      await this.bulkRepo.delete({ id: shipment.id, status: BulkShipmentStatus.OPEN, totalParcels: 0 });
+      throw new BadRequestException('Hakuna kifurushi kilichoweza kuunganishwa. Pakia upya orodha na uchague mizigo iliyo tayari.');
+    }
 
     return { shipmentId: shipment.id, ...result };
   }
@@ -3291,9 +3553,13 @@ export class SuperAgentsService {
     return this.shehenaTransport.forTransporter(user.id);
   }
 
-  async getMyOpenBulkShipments(user: User) {
-    const agent = await this.resolveActingSuperAgent(user.id);
-    if (!agent) throw new BadRequestException('Super Agent profile not found');
+  async getMyOpenBulkShipments(user: User, roleContext?: RoleContext) {
+    const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT && roleContext.userId === user.id
+      ? await this.superAgentRepo.findOne({ where: { id: roleContext.profileId, userId: user.id, status: SuperAgentStatus.ACTIVE } })
+      : await this.resolveActingSuperAgent(user.id);
+    if (!agent || (roleContext?.roleType === AccountRoleType.SUPER_AGENT && agent.workspaceId != null && agent.workspaceId !== roleContext.workspaceId)) {
+      throw new BadRequestException('Active Super Agent profile not found');
+    }
     return this.bulkRepo.find({
       where: { superAgent: { id: agent.id }, status: BulkShipmentStatus.OPEN },
       relations: { lastMileSuperAgent: true },
@@ -3466,6 +3732,12 @@ export class SuperAgentsService {
     const carrier = dto.transportProviderId != null && this.shehenaTransport && shipment.superAgent?.id
       ? await this.shehenaTransport.assertUsable(shipment.superAgent.id, Number(dto.transportProviderId))
       : null;
+    // A selected Kentexa transporter must be durably linked in the same
+    // transaction as dispatch. Do not dispatch first and silently lose the
+    // assignment if a later best-effort UPDATE fails.
+    if (carrier && !(await this.shehenaTransport!.ready())) {
+      throw new ConflictException('Usafiri wa Kentexa haujawezeshwa kikamilifu. Hakuna kilichotumwa; jaribu tena baadaye.');
+    }
     if (carrier && !String(dto.transportCompany || '').trim()) dto = { ...dto, transportCompany: carrier.name };
 
     const lastMileAgent = (shipment as any).lastMileSuperAgent as SuperAgent | null;
@@ -3509,6 +3781,12 @@ export class SuperAgentsService {
         courierCostReceipt: dto.courierCostReceipt || null,
         notes: dto.notes || shipment.notes,
       });
+      if (carrier) {
+        await manager.query(
+          'UPDATE public.bulk_shipment SET "transportProviderId" = $2 WHERE id = $1',
+          [shipmentId, carrier.id],
+        );
+      }
       for (const parcel of locked) {
         await manager.getRepository(Parcel).update(parcel.id, {
           status: ParcelStatus.DISPATCHED, dispatchTime: dispatchedAt,
@@ -3545,8 +3823,8 @@ export class SuperAgentsService {
     const handoverCode = this.shehenaCodes ? await this.shehenaCodes.issue(shipmentId).catch(() => null) : null;
 
     if (carrier && this.shehenaTransport) {
-      await this.shehenaTransport.link(shipmentId, carrier.id).catch((e) => console.warn('Shehena transport link failed:', e?.message));
-      // The transporter sees it on its dashboard (in-app only: no KenteXa SMS spent).
+      // The transporter sees the transactionally linked shehena on its dashboard
+      // (in-app only: no KenteXa SMS spent).
       const [owner] = await this.dataSource.query(`SELECT "userId" FROM public.transport_provider WHERE id = $1`, [carrier.id]).catch(() => []);
       if (owner?.userId) {
         this.inAppNotif.notify({
@@ -3640,6 +3918,36 @@ export class SuperAgentsService {
     return office;
   }
 
+  /** Recover a handover code after dispatch if code issuance previously failed. */
+  async recoverShehenaCode(user: User, bulkId: number, roleContext?: RoleContext) {
+    if (!this.shehenaCodes) throw new ConflictException('Huduma ya namba za shehena haijawezeshwa bado.');
+    const office = await this.activeOfficeFor(user, roleContext);
+    const shipment = await this.bulkRepo.findOne({
+      where: { id: bulkId },
+      relations: { superAgent: true, lastMileSuperAgent: true },
+    });
+    if (!shipment) throw new NotFoundException('Shehena haipatikani.');
+    if (shipment.superAgent?.id !== office.id) throw new ForbiddenException('Shehena hii si ya ofisi yako.');
+    if (shipment.status !== BulkShipmentStatus.DISPATCHED) {
+      throw new ConflictException('Namba inaweza kurejeshwa kwa shehena iliyokwisha tumwa tu.');
+    }
+    const handoverCode = await this.shehenaCodes.issue(bulkId);
+    if (!handoverCode) throw new ConflictException('Namba ya shehena haijawezeshwa kwenye mfumo bado.');
+    const receiverPhone = shipment.lastMileSuperAgent?.phone || shipment.lastMileContactPhone;
+    let receiverNotified = false;
+    if (receiverPhone) {
+      try {
+        receiverNotified = !!(await this.smsService.sendSms(
+          receiverPhone,
+          `KenteXa: Namba ya kupokea shehena ${shipment.shipmentCode || bulkId} kutoka ${office.businessName} ni ${handoverCode}. Itumie kuthibitisha kupokea mzigo. Verified by Kentexa.`,
+        ));
+      } catch (error: any) {
+        console.warn('Shehena recovery SMS failed:', error?.message);
+      }
+    }
+    return { id: bulkId, handoverCode, receiverNotified };
+  }
+
   /** Sending office: its dispatched shehena with their codes (to write on the package). */
   async shehenaSent(user: User, roleContext?: RoleContext) {
     const office = await this.activeOfficeFor(user, roleContext);
@@ -3664,7 +3972,9 @@ export class SuperAgentsService {
       ? `Imefika ${office.city} kwenye shehena (namba imethibitishwa).`
       : `Imefika ${office.city} kwenye shehena bila namba: ${check.reason}`;
     let received = 0;
-    const skipped: string[] = [];
+    const skipped: string[] = Array.isArray((check as any).skippedTrackingNumbers)
+      ? (check as any).skippedTrackingNumbers.map((value: unknown) => String(value))
+      : [];
     for (const trackingNumber of check.trackingNumbers) {
       try {
         await this.confirmShipmentArrived(user, trackingNumber, { note }, roleContext);
@@ -3673,8 +3983,12 @@ export class SuperAgentsService {
         skipped.push(trackingNumber);
       }
     }
-    if (received > 0 || !check.trackingNumbers.length) await this.shehenaCodes.markArrived(bulkId, check.reason);
-    return { id: bulkId, received, skipped, withCode: check.withCode };
+    // A batch is only complete when every parcel has reached the receiving hub.
+    // Keep partially received batches in the incoming queue so skipped parcels can
+    // be retried; marking the whole batch arrived here would hide those parcels.
+    const complete = skipped.length === 0;
+    if (complete) await this.shehenaCodes.markArrived(bulkId, check.reason);
+    return { id: bulkId, received, skipped, complete, withCode: check.withCode };
   }
 
   /** Transporter on KenteXa: types the code to confirm it took the shehena. */
@@ -3710,9 +4024,12 @@ export class SuperAgentsService {
     if (roleContext?.roleType === AccountRoleType.ADMIN) {
       return shipment.superAgent || null;
     }
-    const agent = await this.resolveActingSuperAgent(user.id);
-    if (!agent || shipment.superAgent?.id !== agent.id || roleContext.profileId !== agent.id ||
-        agent.status !== SuperAgentStatus.ACTIVE) {
+    const agent = roleContext?.roleType === AccountRoleType.SUPER_AGENT &&
+      roleContext.userId === user.id && roleContext.profileId
+      ? await this.superAgentRepo.findOne({ where: { id: roleContext.profileId, userId: user.id, status: SuperAgentStatus.ACTIVE } })
+      : null;
+    if (!agent || (agent.workspaceId != null && agent.workspaceId !== roleContext?.workspaceId) ||
+        shipment.superAgent?.id !== agent.id) {
       throw new ForbiddenException('Not your consolidated shipment');
     }
     return agent;
@@ -3860,34 +4177,54 @@ export class SuperAgentsService {
           where: { parcelId: parcel.id }, order: { recordedAt: 'DESC', id: 'DESC' },
         });
         let carrierAssignment: TransportAssignment | null = null;
+        let shehenaCarrierId: number | null = null;
         if (previous?.eventKind === 'transport_provider_collected') {
-          if (previous.toCustodianType !== 'transport_provider' ||
-              previous.toCustodianId == null || previous.assignmentId == null) {
+          if (previous.toCustodianType !== 'transport_provider' || previous.toCustodianId == null) {
             throw new ConflictException('Carrier custody evidence is incomplete');
           }
-          await manager.query('SELECT id FROM public.transport_assignment WHERE id=$1 FOR UPDATE', [previous.assignmentId]);
-          carrierAssignment = await manager.getRepository(TransportAssignment).findOne({
-            where: { id: previous.assignmentId },
-          });
-          if (!carrierAssignment || carrierAssignment.parcelRefId !== current.id ||
-              carrierAssignment.providerId !== previous.toCustodianId ||
-              ![AssignmentStatus.COLLECTED, AssignmentStatus.DEPARTED,
-                AssignmentStatus.ARRIVED, AssignmentStatus.COMPLETED].includes(carrierAssignment.status) ||
-              carrierAssignment.toCity?.trim().toLowerCase() !== hub.city.trim().toLowerCase()) {
-            throw new ConflictException('Carrier assignment does not match destination receipt');
+          if (previous.evidenceRef?.startsWith('shehena:')) {
+            const batchId = Number(previous.evidenceRef.slice('shehena:'.length));
+            if (!Number.isSafeInteger(batchId) || batchId <= 0 || current.bulkShipmentId !== batchId) {
+              throw new ConflictException('Shehena carrier evidence does not match this parcel');
+            }
+            const [batch] = await manager.query(
+              `SELECT id, "transportProviderId", "transportConfirmedAt", "lastMileSuperAgentId", "destinationCity"
+                 FROM public.bulk_shipment WHERE id = $1 FOR UPDATE`, [batchId]);
+            if (!batch || Number(batch.transportProviderId) !== previous.toCustodianId ||
+                !batch.transportConfirmedAt || Number(batch.lastMileSuperAgentId) !== hub.id ||
+                String(batch.destinationCity || '').trim().toLowerCase() !== hub.city.trim().toLowerCase() ||
+                previous.actorProviderId !== previous.toCustodianId) {
+              throw new ConflictException('Shehena carrier confirmation does not match destination receipt');
+            }
+            shehenaCarrierId = previous.toCustodianId;
+          } else {
+            if (previous.assignmentId == null) {
+              throw new ConflictException('Carrier custody evidence is incomplete');
+            }
+            await manager.query('SELECT id FROM public.transport_assignment WHERE id=$1 FOR UPDATE', [previous.assignmentId]);
+            carrierAssignment = await manager.getRepository(TransportAssignment).findOne({
+              where: { id: previous.assignmentId },
+            });
+            if (!carrierAssignment || carrierAssignment.parcelRefId !== current.id ||
+                carrierAssignment.providerId !== previous.toCustodianId ||
+                ![AssignmentStatus.COLLECTED, AssignmentStatus.DEPARTED,
+                  AssignmentStatus.ARRIVED, AssignmentStatus.COMPLETED].includes(carrierAssignment.status) ||
+                carrierAssignment.toCity?.trim().toLowerCase() !== hub.city.trim().toLowerCase()) {
+              throw new ConflictException('Carrier assignment does not match destination receipt');
+            }
           }
         }
         await manager.getRepository(ParcelCustodyEvent).insert({
           parcelId: parcel.id, eventKind: 'destination_hub_received',
           operationKey: `destination-hub-received:${hub.id}`,
-          fromCustodianType: carrierAssignment ? 'transport_provider' : null,
-          fromCustodianId: carrierAssignment?.providerId ?? null,
+          fromCustodianType: carrierAssignment || shehenaCarrierId ? 'transport_provider' : null,
+          fromCustodianId: carrierAssignment?.providerId ?? shehenaCarrierId,
           toCustodianType: 'super_agent', toCustodianId: hub.id,
           actorSource: 'account_role', actorUserId: user.id,
           actorAccountRoleId: roleContext.accountRoleId, actorRoleType: roleContext.roleType,
           actorWorkspaceId: roleContext.workspaceId ?? null,
           actorProviderId: null, hubId: hub.id,
-          assignmentId: carrierAssignment?.id ?? null, evidenceRef: null,
+          assignmentId: carrierAssignment?.id ?? null, evidenceRef: shehenaCarrierId ? `shehena:${current.bulkShipmentId}` : null,
         });
         await manager.getRepository(ParcelTracking).insert({
           parcel: current, status: ParcelStatus.ARRIVED_AT_HUB, city: hub.city,
@@ -5150,7 +5487,7 @@ export class SuperAgentsService {
         if (directAmountPaid > 0) {
           const invoice = await this.invoicesService.recordManualPayment(order, {
             amount: directAmountPaid,
-            paymentMethod: dto.paymentMethod || 'cash',
+            paymentMethod: String(dto.paymentMethod ?? 'cash'),
             payerName: buyerName,
             payerPhone: buyerPhone,
           });
@@ -5166,7 +5503,7 @@ export class SuperAgentsService {
         orderAmount = Number(order.totalAmount || 0);
         const invoice = await this.invoicesService.recordManualPayment(order, {
           amount: orderAmount,
-          paymentMethod: dto.paymentMethod || 'cash',
+          paymentMethod: String(dto.paymentMethod ?? 'cash'),
           payerName: buyerName,
           payerPhone: buyerPhone,
         });
@@ -5198,7 +5535,7 @@ export class SuperAgentsService {
           entityId: order.id,
           newValue: {
             amount: orderAmount,
-            paymentMethod: dto.paymentMethod || 'cash',
+            paymentMethod: String(dto.paymentMethod ?? 'cash'),
             receiptNumber,
             buyerPhone,
             buyerPaymentSmsSent,
@@ -5240,7 +5577,7 @@ export class SuperAgentsService {
       receipt: {
         receiptNumber,
         amount: orderAmount,
-        paymentMethod: dto.paymentMethod || 'cash',
+        paymentMethod: String(dto.paymentMethod ?? 'cash'),
         buyerName,
         buyerPhone,
         buyerPaymentSmsSent,

@@ -331,6 +331,47 @@ export class VanPilotController {
     return this.assignments.tenderFromSuperAgent(ctx, dto);
   }
 
+  // ── SUPER AGENT: pending physical receipt recovery inbox ────────────────
+  @Get('desk/pending-run-receipts')
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  listPendingRunReceipts(@CurrentRoleContext() ctx: RoleContext) {
+    return this.assignments.listPendingReceiptsForSuperAgent(ctx);
+  }
+
+  // ── SUPER AGENT: parcel movement exception reporting ─────────────────────
+  @Post('assignments/:assignmentId/exceptions')
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  reportMovementException(
+    @CurrentRoleContext() ctx: RoleContext,
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Body() dto: { kind: 'missing' | 'damaged' | 'wrong_office' | 'other'; description: string; actualHoldingSuperAgentId?: number | null },
+  ) {
+    return this.assignments.reportMovementException(ctx, assignmentId, dto);
+  }
+
+  @Get('desk/movement-exceptions')
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  listMovementExceptions(@CurrentRoleContext() ctx: RoleContext, @Query('status') status?: string) {
+    return this.assignments.listMovementExceptionsForSuperAgent(ctx, status);
+  }
+
+  @Get('desk/incoming-wrong-office-reports')
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  listIncomingWrongOfficeReports(@CurrentRoleContext() ctx: RoleContext, @Query('status') status?: string) {
+    return this.assignments.listIncomingWrongOfficeReports(ctx, status);
+  }
+
+  @Patch('desk/incoming-wrong-office-reports/:exceptionId/accept-custody')
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  acceptWrongOfficeRecovery(@CurrentRoleContext() ctx: RoleContext, @Param('exceptionId', ParseIntPipe) exceptionId: number) {
+    return this.assignments.acceptWrongOfficeRecovery(ctx, exceptionId);
+  }
+
   // ── SUPER AGENT: receiving desk ──────────────────────────────────────────
   @Patch('assignments/:assignmentId/confirm-receipt')
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
@@ -403,6 +444,13 @@ export class VanPilotController {
   @Roles(UserRole.ADMIN)
   adminOperationalExceptions() {
     return this.journey.adminListOperationalExceptions();
+  }
+
+  @Get('admin/movement-exceptions')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  adminMovementExceptions(@Query('status') status?: string) {
+    return this.assignments.adminListMovementExceptions(status);
   }
 
   @Get('admin/parcels/blocked')

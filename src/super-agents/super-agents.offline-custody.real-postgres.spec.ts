@@ -102,11 +102,16 @@ const config = getB5BTestConnectionConfig();
     service.activityEvents = { record: () => undefined };
     service.smsService = { sendSms: async () => true };
     service.invoicesService = invoices;
-    service.dataSource = { transaction: (fn: any) => db.transaction(async manager => {
+    service.dataSource = {
+      // The production path performs an idempotency preflight before opening
+      // the transaction; route that query to the same real PostgreSQL test DB.
+      query: (...args: any[]) => db.query(...args),
+      transaction: (fn: any) => db.transaction(async manager => {
       const proxy: any = Object.create(manager);
       proxy.getRepository = (entity: any) => adapter(entity, manager);
       return fn(proxy);
-    }) };
+      }),
+    };
     return service;
   }
 

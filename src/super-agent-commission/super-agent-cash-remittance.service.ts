@@ -49,9 +49,6 @@ export class SuperAgentCashRemittanceService {
     if (!params.cashCollectionIds.length) {
       throw new BadRequestException('At least one cashCollectionId is required');
     }
-    const existing = await this.remittanceRepo.findOne({ where: { idempotencyKey: params.idempotencyKey } });
-    if (existing) return existing; // idempotent retry, no re-validation needed
-
     const uniqueIds = [...new Set(params.cashCollectionIds)];
     if (uniqueIds.length !== params.cashCollectionIds.length) {
       throw new BadRequestException('Duplicate cashCollectionId in the same remittance request');
@@ -68,7 +65,24 @@ export class SuperAgentCashRemittanceService {
       // Re-check idempotency inside the lock -- a concurrent identical retry
       // must still resolve to the same row, not attempt a second insert.
       const existingInTx = await manager.getRepository(SuperAgentCashRemittance).findOne({ where: { idempotencyKey: params.idempotencyKey } });
-      if (existingInTx) return existingInTx;
+      if (existingInTx) {
+        const priorAllocations = await manager.query(
+          `SELECT "cashCollectionId" FROM public.super_agent_cash_remittance_allocation
+            WHERE "remittanceId" = $1 ORDER BY "cashCollectionId"`,
+          [existingInTx.id],
+        );
+        const requestedIds = [...uniqueIds].sort((a, b) => a - b);
+        const priorIds = priorAllocations.map((row: any) => Number(row.cashCollectionId));
+        if (existingInTx.superAgentId !== params.superAgentId ||
+            existingInTx.currency !== params.currency ||
+            existingInTx.actorUserId !== params.actorUserId ||
+            (existingInTx.evidenceRef ?? null) !== (params.evidenceRef ?? null) ||
+            priorIds.length !== requestedIds.length ||
+            priorIds.some((id: number, index: number) => id !== requestedIds[index])) {
+          throw new ConflictException('idempotencyKey was already used for a different remittance request');
+        }
+        return existingInTx;
+      }
 
       const collections = await manager.query(
         `SELECT id, "superAgentId", currency, "collectedAmount" FROM public.super_agent_cash_collection WHERE id = ANY($1::int[])`,
@@ -120,4 +134,97 @@ export class SuperAgentCashRemittanceService {
       return remittance;
     });
   }
+  /**
+   * Read-only cash-desk reconciliation. The immutable collection and
+   * allocation ledgers are the sole source of truth; the legacy
+   * SuperAgent.codCashHeld field is intentionally not consulted.
+   */
+  async getReconciliation(superAgentId: number) {
+    if (!Number.isSafeInteger(superAgentId) || superAgentId <= 0) {
+      throw new BadRequestException('Valid Super Agent ID required');
+    }
+    const [agent] = await this.dataSource.query(
+      'SELECT id, "businessName", city, "codCashHeld" FROM public.super_agent WHERE id = $1',
+      [superAgentId],
+    );
+    if (!agent) throw new NotFoundException('Super Agent office not found');
+
+    const balances = await this.dataSource.query(`
+      SELECT c.currency,
+        COUNT(c.id)::int AS "collectionCount",
+        COALESCE(SUM(c."collectedAmount"), 0)::numeric(12,2) AS "totalCollected",
+        COALESCE(SUM(CASE WHEN a.id IS NOT NULL THEN c."collectedAmount" ELSE 0 END), 0)::numeric(12,2) AS "totalRemitted",
+        COALESCE(SUM(CASE WHEN a.id IS NULL THEN c."collectedAmount" ELSE 0 END), 0)::numeric(12,2) AS "outstanding"
+      FROM public.super_agent_cash_collection c
+      LEFT JOIN public.super_agent_cash_remittance_allocation a
+        ON a."cashCollectionId" = c.id
+      WHERE c."superAgentId" = $1
+      GROUP BY c.currency
+      ORDER BY c.currency
+    `, [superAgentId]);
+
+    const history = await this.dataSource.query(`
+      SELECT r.id, r.currency, r.amount, r."evidenceRef", r."actorUserId",
+        r."createdAt", COUNT(a.id)::int AS "collectionCount",
+        COALESCE(json_agg(json_build_object(
+          'cashCollectionId', a."cashCollectionId",
+          'allocatedAmount', a."allocatedAmount"
+        )) FILTER (WHERE a.id IS NOT NULL), '[]'::json) AS allocations
+      FROM public.super_agent_cash_remittance r
+      LEFT JOIN public.super_agent_cash_remittance_allocation a
+        ON a."remittanceId" = r.id
+      WHERE r."superAgentId" = $1
+      GROUP BY r.id
+      ORDER BY r."createdAt" DESC, r.id DESC
+      LIMIT 100
+    `, [superAgentId]);
+
+    return {
+      office: agent,
+      balances: balances.map((row: any) => ({
+        currency: row.currency,
+        collectionCount: Number(row.collectionCount),
+        totalCollected: Number(row.totalCollected),
+        totalRemitted: Number(row.totalRemitted),
+        cashHeld: Number(row.outstanding),
+        outstandingLiability: Number(row.outstanding),
+      })),
+      remittanceHistory: history.map((row: any) => ({
+        ...row,
+        amount: Number(row.amount),
+        collectionCount: Number(row.collectionCount),
+        allocations: typeof row.allocations === 'string' ? JSON.parse(row.allocations) : row.allocations,
+      })),
+      historyLimit: 100,
+    };
+  }
+
+  /**
+   * Office-scoped reconciliation. The office ID is derived exclusively from
+   * the server-resolved active role context, never from a client parameter.
+   * Workspace-bound offices must still match the active workspace.
+   */
+  async getOfficeReconciliation(roleContext: {
+    roleType: string;
+    profileType: string;
+    profileId: number;
+    workspaceId?: number | null;
+  }) {
+    if (roleContext?.roleType !== 'super_agent' ||
+        roleContext?.profileType !== 'super_agent' ||
+        !Number.isSafeInteger(roleContext?.profileId) ||
+        roleContext.profileId <= 0) {
+      throw new BadRequestException('An active Super Agent office context is required');
+    }
+    const [office] = await this.dataSource.query(
+      'SELECT id, "workspaceId" FROM public.super_agent WHERE id = $1',
+      [roleContext.profileId],
+    );
+    if (!office) throw new NotFoundException('Super Agent office not found');
+    if (office.workspaceId != null && office.workspaceId !== (roleContext.workspaceId ?? null)) {
+      throw new ConflictException('Active office workspace does not match its profile');
+    }
+    return this.getReconciliation(roleContext.profileId);
+  }
+
 }

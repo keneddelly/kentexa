@@ -33,7 +33,7 @@ export default function LoginScreen({ navigation }: NativeStackScreenProps<RootS
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         <Button title="Ingia" onPress={submit} busy={busy} />
         <View style={s.links}>
-          <Pressable onPress={() => navigation.navigate('Web', { url: `${WEB_URL}/p/Register`, title: 'Jisajili' })}><Text style={s.link}>Fungua akaunti</Text></Pressable>
+          <Pressable onPress={() => navigation.navigate('Register')}><Text style={s.link}>Fungua akaunti</Text></Pressable>
           <Pressable onPress={() => navigation.navigate('Web', { url: `${WEB_URL}/p/PublicLogin`, title: 'Nenosiri' })}><Text style={s.link}>Umesahau nenosiri?</Text></Pressable>
         </View>
       </ScrollView>

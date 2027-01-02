@@ -24,24 +24,58 @@ const digitsOnly = (v) => String(v || '').replace(/\D/g, '').slice(0, 6);
 /** Sending office: shehena still on the way, each with its code. */
 export function ShehenaSent({ refreshKey = 0 }) {
   const [rows, setRows] = useState([]);
+  const [recovering, setRecovering] = useState(null);
+  const [error, setError] = useState('');
   useEffect(() => {
     let alive = true;
     api.get('/super-agents/shehena/sent').then((r) => { if (alive) setRows(Array.isArray(r.data) ? r.data : []); }).catch(() => { if (alive) setRows([]); });
     return () => { alive = false; };
   }, [refreshKey]);
+  const recoverCode = async (id) => {
+    setRecovering(id); setError('');
+    try {
+      const r = await api.post(`/super-agents/shehena/${id}/recover-code`);
+      setRows((current) => current.map((row) => row.id === id ? {
+        ...row,
+        handoverCode: r.data?.handoverCode || null,
+        codeRecovered: true,
+        receiverNotified: !!r.data?.receiverNotified,
+      } : row));
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Imeshindikana kurejesha namba ya shehena.');
+    } finally { setRecovering(null); }
+  };
   const onTheWay = rows.filter((s) => s.status === 'dispatched');
   if (!onTheWay.length) return null;
   return (
     <section data-testid="shehena-sent" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
       <div style={{ fontSize: 13, fontWeight: 800, color: MUTED, letterSpacing: '0.04em' }}>SHEHENA ZILIZO NJIANI ({onTheWay.length})</div>
+      {error && <div role="alert" style={{ ...card, color: '#b42318', fontSize: 13 }}>{error}</div>}
       {onTheWay.map((s) => (
         <div key={s.id} style={card} data-testid={`shehena-sent-${s.id}`}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
             <strong style={{ fontSize: 15, color: INK }}>Kwenda {s.destinationCity} · vifurushi {s.totalParcels}</strong>
             <span style={{ fontSize: 12, color: MUTED }}>{when(s.dispatchTime)}</span>
           </div>
-          <div style={{ fontSize: 13, color: MUTED }}>Namba ya shehena (iandike kwenye mzigo)</div>
-          <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 24, fontWeight: 800, letterSpacing: '0.18em', color: INK }}>{s.handoverCode}</div>
+          {s.handoverCode ? (
+            <>
+              <div style={{ fontSize: 13, color: MUTED }}>Namba ya shehena (iandike kwenye mzigo)</div>
+              <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 24, fontWeight: 800, letterSpacing: '0.18em', color: INK }}>{s.handoverCode}</div>
+              {s.codeRecovered && !s.receiverNotified && (
+                <div role="status" style={{ fontSize: 12, color: '#b45309' }}>
+                  Namba imerejeshwa, lakini SMS haijathibitishwa kufika. Wasiliana na mpokeaji umpe namba hii.
+                </div>
+              )}
+            </>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+              <div style={{ fontSize: 13, color: '#b45309' }}>Namba ya shehena haikupatikana wakati wa kutuma.</div>
+              <button type="button" disabled={recovering === s.id} onClick={() => recoverCode(s.id)}
+                style={{ ...btn(recovering !== s.id), opacity: recovering === s.id ? 0.65 : 1 }}>
+                {recovering === s.id ? 'Inarejesha…' : 'Rejesha namba ya shehena'}
+              </button>
+            </div>
+          )}
           <div style={{ fontSize: 13, color: s.transportConfirmedAt ? GREEN : MUTED }}>
             {s.transportConfirmedAt ? `Usafiri umethibitisha kupokea · ${when(s.transportConfirmedAt)}` : (s.transportCompany ? `Usafiri: ${s.transportCompany}` : 'Usafiri bado haujathibitisha')}
           </div>
@@ -72,8 +106,13 @@ export function ShehenaIncoming({ onReceived }) {
     setBusy(true); setError('');
     try {
       const r = await api.post(`/super-agents/shehena/${s.id}/receive`, noCode ? { reason } : { code });
-      const skipped = Array.isArray(r.data?.skipped) ? r.data.skipped.length : 0;
-      setDone(`Shehena kutoka ${s.fromOffice || s.originCity}: vifurushi ${r.data?.received ?? 0} vimepokelewa${skipped ? `, ${skipped} havikupokelewa (angalia kimoja kimoja)` : ''}.`);
+      const skipped = Array.isArray(r.data?.skipped) ? r.data.skipped : [];
+      const received = Number(r.data?.received) || 0;
+      setDone(
+        skipped.length
+          ? `Shehena kutoka ${s.fromOffice || s.originCity}: vifurushi ${received} vimepokelewa. ${skipped.length} bado havijapokelewa: ${skipped.join(', ')}. Shehena itaendelea kuonekana hapa hadi vyote vipokelewe.`
+          : `Shehena kutoka ${s.fromOffice || s.originCity}: vifurushi ${received} vimepokelewa vyote.`,
+      );
       setOpen(null); load(); onReceived?.();
     } catch (err) {
       setError(err?.response?.data?.message || 'Imeshindikana. Jaribu tena.');

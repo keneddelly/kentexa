@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { SuperAgentsService } from './super-agents.service';
 import { Order } from '../orders/entities/order.entity';
 import { Parcel, ParcelTracking } from './entities/parcel.entity';
@@ -7,7 +8,7 @@ import { AccountRoleType } from '../role-context/entities/account-role.entity';
 
 describe('offline counter receipt boundary', () => {
   const user = { id: 7, name: 'Agent' };
-  const hub = { id: 12, user: { id: 7 }, city: 'Dar', businessName: 'Origin',
+  const hub = { id: 12, user: { id: 7 }, workspaceId: 5, city: 'Dar', businessName: 'Origin',
     status: SuperAgentStatus.ACTIVE, freeOrdersUsed: 0, freeOrdersGranted: 10,
     totalPlatformFeesCharged: 0, totalPlatformFeesWaived: 0, totalEarnings: 0,
     totalParcelsHandled: 0, paidOrders: 0, outstandingBalance: 0, billingThreshold: 10000 };
@@ -55,7 +56,10 @@ describe('offline counter receipt boundary', () => {
     service.commerceProfiles = { findForUserByType: jest.fn() };
     service.activityEvents = { record: jest.fn() };
     service.smsService = sms;
-    service.dataSource = { transaction: (callback: any) => callback(manager) };
+    service.dataSource = {
+      query: jest.fn(async () => prior ? [prior] : []),
+      transaction: (callback: any) => callback(manager),
+    };
     service.invoicesService = { recordManualPayment: jest.fn(async (_o, _p, m) => {
       expect(m).toBe(manager);
       if (failAt === 'invoice') throw new Error('invoice failed');
@@ -79,10 +83,41 @@ describe('offline counter receipt boundary', () => {
     expect(sms.sendSms).not.toHaveBeenCalled();
   });
 
+  it('rejects a hub profile from a different active workspace', async () => {
+    const { service, writes } = setup();
+    await expect(service.createOfflineIntercityOrder(user, dto, { ...context, workspaceId: 99 }))
+      .rejects.toThrow('selected workspace');
+    expect(writes).toEqual([]);
+  });
+
   it('rejects the wrong active hub before creating an order', async () => {
     const { service, writes } = setup();
     await expect(service.createOfflineIntercityOrder(user, dto, { ...context, profileId: 99 })).rejects.toThrow();
     expect(writes).toEqual([]);
+  });
+
+  it('replays the saved receipt before recalculating a changed office price', async () => {
+    const saved = { success: true, trackingNumber: 'KTX-ORD-44', receiptNumber: 'RCP-0044' };
+    const { service, writes, sms } = setup(undefined, { createdByUserId: user.id,
+      shippingFeeCollectedByAgentId: hub.id, offlineRequestPayloadHash: 'will-be-replaced',
+      offlineReceiptSnapshot: saved });
+    // The expected hash is derived by the service from the original request.
+    const expectedHash = createHash('sha256').update(JSON.stringify({
+      senderName: dto.senderName, senderPhone: dto.senderPhone,
+      recipientName: dto.recipientName, recipientPhone: dto.recipientPhone,
+      destinationCity: dto.destinationCity, destinationSuperAgentId: null,
+      servicePath: 'intercity', deliveryAddress: dto.deliveryAddress,
+      description: dto.description, weightKg: null, parcelSize: null,
+      declaredValue: dto.declaredValue, shippingFeeCollected: dto.shippingFeeCollected,
+      paymentMethod: 'cash', notes: null, priceChangeReason: null,
+    })).digest('hex');
+    service.dataSource.query.mockResolvedValueOnce([{ createdByUserId: user.id,
+      shippingFeeCollectedByAgentId: hub.id, offlineRequestPayloadHash: expectedHash,
+      offlineReceiptSnapshot: saved }]);
+    const result = await service.createOfflineIntercityOrder(user, dto, context);
+    expect(result).toMatchObject({ ...saved, replayed: true, senderSmsSent: false });
+    expect(writes).toEqual([]);
+    expect(sms.sendSms).not.toHaveBeenCalled();
   });
 
   it('rejects a key reused with different details without creating another receipt', async () => {

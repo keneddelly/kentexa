@@ -373,6 +373,27 @@ suite('Stage 3S-C7 — Payment Validation and Cash-Desk Settlement Foundation, r
       expect(await remittanceRepo.count()).toBe(1);
     });
 
+    it('rejects reuse of a remittance idempotency key with different economics or allocations', async () => {
+      const hub = await mkSuperAgent();
+      const c1 = await mkCashCollection({ superAgentId: hub.id, amount: 500 });
+      const c2 = await mkCashCollection({ superAgentId: hub.id, amount: 700 });
+      const key = `remit-conflict-${++idemSeq}`;
+      await remittanceService.recordRemittance({
+        superAgentId: hub.id, currency: 'TZS', cashCollectionIds: [c1.id],
+        actorUserId: 1, idempotencyKey: key, evidenceRef: 'REF-A',
+      });
+      await expect(remittanceService.recordRemittance({
+        superAgentId: hub.id, currency: 'TZS', cashCollectionIds: [c2.id],
+        actorUserId: 1, idempotencyKey: key, evidenceRef: 'REF-A',
+      })).rejects.toBeInstanceOf(ConflictException);
+      await expect(remittanceService.recordRemittance({
+        superAgentId: hub.id, currency: 'TZS', cashCollectionIds: [c1.id],
+        actorUserId: 1, idempotencyKey: key, evidenceRef: 'REF-B',
+      })).rejects.toBeInstanceOf(ConflictException);
+      expect(await remittanceRepo.count()).toBe(1);
+      expect(c2.id).toBeDefined();
+    });
+
     it('rejects over-allocation: a collection already allocated to a different remittance can never be allocated again, and the WHOLE new remittance is refused (no partial remittance)', async () => {
       const hub = await mkSuperAgent();
       const c1 = await mkCashCollection({ superAgentId: hub.id, amount: 500 });
@@ -695,6 +716,42 @@ suite('Stage 3S-C7 — Payment Validation and Cash-Desk Settlement Foundation, r
       await expect(ds.query(`DELETE FROM public.super_agent_handling_earning_payout WHERE id = $1`, [payout.id])).rejects.toThrow();
       const alloc = await ds.query(`SELECT id FROM public.super_agent_handling_earning_payout_allocation WHERE "payoutId" = $1`, [payout.id]);
       await expect(ds.query(`DELETE FROM public.super_agent_handling_earning_payout_allocation WHERE id = $1`, [alloc[0].id])).rejects.toThrow();
+    });
+  });
+
+  describe('Read-only cash reconciliation', () => {
+    it('reports collected, remitted, held cash and immutable remittance history from ledger allocations', async () => {
+      const hub = await mkSuperAgent();
+      // The read-only response must expose the separate legacy COD liability
+      // without merging it into the new immutable collection ledger.
+      await ds.query('UPDATE public.super_agent SET "codCashHeld" = 444 WHERE id = $1', [hub.id]);
+      const remitted = await mkCashCollection({ superAgentId: hub.id, amount: 1200 });
+      const held = await mkCashCollection({ superAgentId: hub.id, amount: 800 });
+      await remittanceService.recordRemittance({
+        superAgentId: hub.id, currency: 'TZS', cashCollectionIds: [remitted.id],
+        actorUserId: 1, idempotencyKey: `reconcile-${++idemSeq}`, evidenceRef: 'BANK-REF-001',
+      });
+
+      const result = await remittanceService.getReconciliation(hub.id);
+      expect(result.office.id).toBe(hub.id);
+      expect(Number(result.office.codCashHeld)).toBe(444);
+      expect(result.balances).toEqual([expect.objectContaining({
+        currency: 'TZS', collectionCount: 2, totalCollected: 2000,
+        totalRemitted: 1200, cashHeld: 800, outstandingLiability: 800,
+      })]);
+      expect(result.remittanceHistory).toHaveLength(1);
+      expect(result.remittanceHistory[0]).toEqual(expect.objectContaining({
+        currency: 'TZS', amount: 1200, evidenceRef: 'BANK-REF-001',
+        collectionCount: 1,
+      }));
+      expect(result.remittanceHistory[0].allocations).toEqual([
+        expect.objectContaining({ cashCollectionId: remitted.id, allocatedAmount: 1200 }),
+      ]);
+      await expect(remittanceService.getReconciliation(999999)).rejects.toBeInstanceOf(NotFoundException);
+      // Reading the reconciliation must not mutate either immutable ledger.
+      expect(await cashRepo.count()).toBe(2);
+      expect(await remittanceRepo.count()).toBe(1);
+      expect(held.id).toBeDefined();
     });
   });
 

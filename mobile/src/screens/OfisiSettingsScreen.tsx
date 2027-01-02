@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
-import { Empty } from '../components/Ui';
+import { ensureOfficeContext } from '../api/officeContext';
+import { Button, Empty } from '../components/Ui';
 import { F, colors, type } from '../theme';
+import { WEB_URL } from '../config';
+import { useAuth } from '../auth/AuthContext';
 import type { RootStackParams } from '../navigation/types';
 
 type P = NativeStackScreenProps<RootStackParams, 'OfisiSettings'>;
 
-const GREEN = '#15803d';
 
 interface Profile {
   businessName?: string | null;
@@ -30,7 +32,8 @@ const STATUS_SW: Record<string, string> = {
  * Mipangilio ya ofisi, read-only in the Ofisi app (MVP). Shows the office's details from the server
  * (GET /super-agents/my-profile). Changing them stays on the web until the native forms are built.
  */
-export default function OfisiSettingsScreen(_: P) {
+export default function OfisiSettingsScreen({ navigation }: P) {
+  const { user, signOut } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -39,6 +42,12 @@ export default function OfisiSettingsScreen(_: P) {
     setLoading(true);
     setError('');
     try {
+      const office = await ensureOfficeContext();
+      if (office.status !== 'ok') {
+        throw new Error(office.status === 'choose'
+          ? 'Rudi Mwanzo uchague ofisi unayotumia.'
+          : 'Ofisi yako haijawashwa bado.');
+      }
       setProfile(await api.get<Profile>('/super-agents/my-profile'));
     } catch (e: any) {
       setError(e?.message || 'Imeshindikana kupakia. Jaribu tena.');
@@ -47,13 +56,23 @@ export default function OfisiSettingsScreen(_: P) {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (user) load();
+    else setProfile(null);
+  }, [user, load]);
 
-  if (!profile && error) return <Empty title="Mipangilio ya ofisi" text={error} />;
-  if (!profile) return <View style={s.wrap} />;
+  const confirmSignOut = () => Alert.alert('Toka kwenye akaunti?', 'Utaondolewa kwenye akaunti hii ya Kentexa.', [
+    { text: 'Ghairi', style: 'cancel' },
+    { text: 'Toka', style: 'destructive', onPress: () => { signOut().catch(() => Alert.alert('Imeshindikana', 'Jaribu tena kutoka kwenye akaunti.')); } },
+  ]);
+
+  if (!user) return <Empty title="Mipangilio ya ofisi" text="Umetoka kwenye akaunti. Ingia tena ili kuona taarifa za ofisi." action={<Button title="Ingia tena" onPress={() => navigation.navigate('Login')} />} />;
+  if (!profile && error) return <ScrollView contentContainerStyle={s.body}><Empty title="Mipangilio ya ofisi" text={error} action={<Pressable accessibilityRole="button" onPress={load} style={s.retry}><Text style={s.retryText}>Jaribu tena</Text></Pressable>} /><LogoutButton onPress={confirmSignOut} /></ScrollView>;
+  if (!profile) return <View style={s.wrap}><Text style={type.meta}>Inapakia taarifa za ofisi…</Text><LogoutButton onPress={confirmSignOut} /></View>;
 
   return (
-    <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={GREEN} />}>
+    <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor="#1554C0" />}>
+      <View style={s.hero}><Text style={s.eyebrow}>OFISI YAKO YA KENTEXA</Text><Text style={s.heroTitle}>Taarifa za ofisi</Text><Text style={s.heroLine}>Muhtasari wa utambulisho na hali ya ofisi yako.</Text></View>
       <Field label="Jina la ofisi" value={profile.businessName || '—'} />
       <Field label="Mji" value={profile.city || '—'} />
       <Field label="Namba ya ofisi" value={profile.agentCode || '—'} />
@@ -66,9 +85,25 @@ export default function OfisiSettingsScreen(_: P) {
         </View>
       )}
 
-      <Text style={[type.small, s.foot]}>Kubadilisha taarifa hizi, tumia KenteXa kwenye kivinjari.</Text>
+      <Text style={s.sectionTitle}>HUDUMA NA USIMAMIZI</Text>
+      <SettingAction title="Maombi ya bei" description="Pitia maombi ya bei ya mizigo mikubwa na makontena." onPress={() => navigation.navigate('Web', { url: `${WEB_URL}/p/SuperAgentDashboard`, title: 'Maombi ya bei' })} />
+      <SettingAction title="Kodi gari zima" description="Omba au fuatilia bei ya kukodi gari zima kwa msafirishaji." onPress={() => navigation.navigate('Web', { url: `${WEB_URL}/p/SuperAgentDashboard`, title: 'Kodi gari zima' })} />
+      <SettingAction title="Washirika" description="Simamia ofisi na wasafirishaji unaoshirikiana nao; alika washirika wapya." onPress={() => navigation.navigate('Web', { url: 'https://kentexa.com/p/SuperAgentDashboard', title: 'Washirika' })} />
+      <Text style={[type.small, s.foot]}>Kubadilisha taarifa za ofisi na kusimamia huduma hizi, tumia dashibodi rasmi ya Kentexa pale ambapo fomu ya simu bado haijajengwa.</Text>
+      <LogoutButton onPress={confirmSignOut} />
     </ScrollView>
   );
+}
+
+function SettingAction({title,description,onPress}:{title:string;description:string;onPress:()=>void}) {
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({pressed})=>[s.action,pressed&&{opacity:0.75}]}>
+    <View style={{flex:1,gap:4}}><Text style={s.actionTitle}>{title}</Text><Text style={s.actionDescription}>{description}</Text></View>
+    <Text style={s.actionArrow}>›</Text>
+  </Pressable>;
+}
+
+function LogoutButton({ onPress }: { onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel="Toka kwenye akaunti" onPress={onPress} style={s.logout}><Text style={s.logoutText}>Toka kwenye akaunti</Text></Pressable>;
 }
 
 function Field({ label, value }: { label: string; value: string }) {
@@ -81,10 +116,19 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: '#fff' },
-  body: { padding: 16, gap: 4, backgroundColor: '#fff' },
-  field: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line, gap: 2 },
-  value: { fontFamily: F.bold, fontSize: 16, color: colors.ink },
-  notice: { marginTop: 16, borderRadius: 12, backgroundColor: colors.soft, padding: 14, gap: 4 },
-  foot: { marginTop: 16 },
+  wrap:{flex:1,backgroundColor:'#F4F7FC'},
+  body:{padding:16,paddingBottom:30,gap:10,backgroundColor:'#F4F7FC'},
+  hero:{backgroundColor:'#092B68',borderRadius:21,padding:20,gap:6,minHeight:130,justifyContent:'center',marginBottom:4},
+  eyebrow:{fontSize:10,fontWeight:'800',letterSpacing:1.2,color:'#9CC5FF'},
+  heroTitle:{fontSize:28,fontWeight:'900',color:'#fff'},heroLine:{fontSize:13,lineHeight:19,color:'#D8E6FF'},
+  field:{padding:15,borderWidth:1,borderColor:'#E5EBF4',borderRadius:14,backgroundColor:'#fff',gap:5},
+  value:{fontFamily:F.bold,fontSize:16,color:'#142744'},
+  notice:{marginTop:6,borderRadius:14,backgroundColor:'#FFF7E8',borderWidth:1,borderColor:'#F1C46B',padding:14,gap:5},
+  sectionTitle:{fontSize:13,fontWeight:'900',letterSpacing:1,color:'#1554C0',marginTop:14,marginBottom:2},
+  action:{minHeight:82,flexDirection:'row',alignItems:'center',gap:12,padding:15,borderWidth:1.5,borderColor:'#C8D7EC',borderRadius:15,backgroundColor:'#fff'},
+  actionTitle:{fontSize:17,fontWeight:'900',color:'#1554C0'},actionDescription:{fontSize:11,lineHeight:16,color:'#718096'},actionArrow:{fontSize:26,color:'#1554C0'},
+  foot:{marginTop:8,padding:12,backgroundColor:'#EAF2FF',borderRadius:12,lineHeight:19},
+  logout:{marginTop:12,minHeight:52,borderRadius:15,borderWidth:1,borderColor:'#F0B8B8',backgroundColor:'#FFF4F4',alignItems:'center',justifyContent:'center',padding:14},
+  logoutText:{fontSize:15,fontWeight:'900',color:'#B42318'},
+  retry:{marginTop:8,backgroundColor:'#1554C0',borderRadius:12,paddingHorizontal:18,paddingVertical:12},retryText:{color:'#fff',fontWeight:'800'},
 });

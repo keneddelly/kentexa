@@ -186,6 +186,18 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       "consumedByParcelRunAssignmentId" integer NULL UNIQUE, "consumedAt" timestamp NULL,
       "createdAt" timestamp NOT NULL DEFAULT now()
     )`);
+    await ds.query(`CREATE TABLE public.parcel_movement_exception (
+      id SERIAL PRIMARY KEY, "assignmentId" integer NOT NULL, "parcelId" integer NOT NULL,
+      "runId" integer NOT NULL, "superAgentId" integer NOT NULL, "reportedByUserId" integer NOT NULL,
+      "actualHoldingSuperAgentId" integer NULL,
+      kind varchar(32) NOT NULL CHECK (kind IN ('missing','damaged','wrong_office','other')),
+      description text NOT NULL CHECK (length(trim(description)) BETWEEN 3 AND 4000),
+      status varchar(20) NOT NULL DEFAULT 'open' CHECK (status IN ('open','investigating','resolved','closed')),
+      "resolutionNote" text NULL, "resolvedByUserId" integer NULL, "resolvedAt" timestamptz NULL,
+      "createdAt" timestamptz NOT NULL DEFAULT now(), "updatedAt" timestamptz NOT NULL DEFAULT now()
+    )`);
+    await ds.query(`CREATE UNIQUE INDEX "UQ_parcel_movement_exception_open_assignment"
+      ON public.parcel_movement_exception ("assignmentId") WHERE status IN ('open','investigating')`);
     await new MakeShipmentProviderTenderGenerationSafe1788289200000().up(ds.createQueryRunner() as any);
 
     providers = ds.getRepository(TransportProvider);
@@ -437,6 +449,112 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     const a2 = await assignmentService.createAssignment(userId, { runId: run.id, parcelId: parcel2.id, loadRunStopId: stops.kariakoo.id, unloadRunStopId: stops.mbezi.id });
     await assignmentService.cancelAssignment(userId, a2.id);
     await expect(assignmentService.markLoaded(mkRoleContext(userId, provider.id), a2.id)).rejects.toThrow(ConflictException);
+  });
+
+  it('cancelling a scheduled assignment releases its consumed tender for a replacement assignment', async () => {
+    const { userId, provider } = await mkProviderWithUser();
+    const { run, stops } = await mkPilotRun(userId, provider.id);
+    const parcel = await mkParcel();
+    const [tender] = await ds.query(
+      `INSERT INTO public.parcel_movement_tender
+        ("parcelId","transportProviderId","runId","loadRunStopId","source","status","issuedByUserId","issuedByRoleType","idempotencyKey")
+       VALUES ($1,$2,$3,$4,'shipment_provider_booking','open',$5,'transport_provider',$6) RETURNING id`,
+      [parcel.id, provider.id, run.id, stops.mbagala.id, userId, `cancel-retry:${parcel.id}`],
+    );
+    const first = await assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+    });
+    const [consumed] = await ds.query(
+      `SELECT status, "consumedByParcelRunAssignmentId" FROM public.parcel_movement_tender WHERE id=$1`, [tender.id],
+    );
+    expect(consumed.status).toBe('consumed');
+    expect(Number(consumed.consumedByParcelRunAssignmentId)).toBe(first.id);
+
+    await assignmentService.cancelAssignment(userId, first.id);
+    const [released] = await ds.query(
+      `SELECT status, "consumedByParcelRunAssignmentId", "consumedAt" FROM public.parcel_movement_tender WHERE id=$1`, [tender.id],
+    );
+    expect(released.status).toBe('open');
+    expect(released.consumedByParcelRunAssignmentId).toBeNull();
+    expect(released.consumedAt).toBeNull();
+
+    const second = await assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.mbezi.id,
+    });
+    expect(second.id).not.toBe(first.id);
+    const [reconsumed] = await ds.query(
+      `SELECT status, "consumedByParcelRunAssignmentId" FROM public.parcel_movement_tender WHERE id=$1`, [tender.id],
+    );
+    expect(reconsumed.status).toBe('consumed');
+    expect(Number(reconsumed.consumedByParcelRunAssignmentId)).toBe(second.id);
+  });
+  it('cancelling an assignment on a closed Run does not reopen its consumed tender', async () => {
+    const { userId, provider } = await mkProviderWithUser();
+    const { run, stops } = await mkPilotRun(userId, provider.id);
+    const parcel = await mkParcel();
+    const [tender] = await ds.query(
+      `INSERT INTO public.parcel_movement_tender
+        ("parcelId","transportProviderId","runId","loadRunStopId","source","status","issuedByUserId","issuedByRoleType","idempotencyKey")
+       VALUES ($1,$2,$3,$4,'shipment_provider_booking','open',$5,'transport_provider',$6) RETURNING id`,
+      [parcel.id, provider.id, run.id, stops.mbagala.id, userId, `closed-run-cancel:${parcel.id}`],
+    );
+    const assignment = await assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+    });
+    await ds.query(`UPDATE public.transport_run SET status='closed' WHERE id=$1`, [run.id]);
+
+    await assignmentService.cancelAssignment(userId, assignment.id);
+    const [result] = await ds.query(
+      `SELECT status, "consumedByParcelRunAssignmentId" FROM public.parcel_movement_tender WHERE id=$1`,
+      [tender.id],
+    );
+    expect(result.status).toBe('cancelled');
+    expect(Number(result.consumedByParcelRunAssignmentId)).toBe(assignment.id);
+  });
+
+  it('an expired open tender cannot authorize a new Run assignment', async () => {
+    const { userId, provider } = await mkProviderWithUser();
+    const { run, stops } = await mkPilotRun(userId, provider.id);
+    const parcel = await mkParcel();
+    const [tender] = await ds.query(
+      `INSERT INTO public.parcel_movement_tender
+        ("parcelId","transportProviderId","runId","loadRunStopId","source","status","issuedByUserId","issuedByRoleType","idempotencyKey","expiresAt")
+       VALUES ($1,$2,$3,$4,'super_agent_release','open',$5,'super_agent',$6,now()-interval '1 minute') RETURNING id`,
+      [parcel.id, provider.id, run.id, stops.mbagala.id, userId, `expired-assignment:${parcel.id}`],
+    );
+
+    await expect(assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+    })).rejects.toThrow(ForbiddenException);
+
+    const [unchanged] = await ds.query(
+      `SELECT status, "consumedByParcelRunAssignmentId" FROM public.parcel_movement_tender WHERE id=$1`,
+      [tender.id],
+    );
+    expect(unchanged.status).toBe('open');
+    expect(unchanged.consumedByParcelRunAssignmentId).toBeNull();
+  });
+
+  it('tender expiry after acceptance does not block the already-authorized physical load', async () => {
+    const { userId, provider } = await mkProviderWithUser();
+    const { run, stops } = await mkPilotRun(userId, provider.id);
+    const parcel = await mkParcel();
+    const [tender] = await ds.query(
+      `INSERT INTO public.parcel_movement_tender
+        ("parcelId","transportProviderId","runId","loadRunStopId","source","status","issuedByUserId","issuedByRoleType","idempotencyKey","expiresAt")
+       VALUES ($1,$2,$3,$4,'super_agent_release','open',$5,'super_agent',$6,now()+interval '1 hour') RETURNING id`,
+      [parcel.id, provider.id, run.id, stops.mbagala.id, userId, `accepted-before-expiry:${parcel.id}`],
+    );
+    const assignment = await assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+    });
+    await ds.query(
+      `UPDATE public.parcel_movement_tender SET "expiresAt"=now()-interval '1 minute' WHERE id=$1`,
+      [tender.id],
+    );
+
+    const loaded = await assignmentService.markLoaded(mkRoleContext(userId, provider.id), assignment.id);
+    expect(loaded.status).toBe(ParcelRunAssignmentStatus.LOADED);
   });
 
   it('cancelAssignment refuses a LOADED assignment (only scheduled can be retracted this way)', async () => {
@@ -692,6 +810,399 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       return { userId, provider, destHub, run, parcel, assignment: a };
     };
 
+    it('Super Agent pending-receipt inbox lists only unloaded parcels assigned to that hub', async () => {
+    const first = await mkUnloadedAssignmentAtSuperAgentStop();
+    const second = await mkUnloadedAssignmentAtSuperAgentStop();
+
+    const firstInbox = await assignmentService.listPendingReceiptsForSuperAgent(
+      mkSuperAgentRoleContext(first.destHub.userId, first.destHub.id),
+    );
+    const secondInbox = await assignmentService.listPendingReceiptsForSuperAgent(
+      mkSuperAgentRoleContext(second.destHub.userId, second.destHub.id),
+    );
+
+    expect(firstInbox.map((row) => Number(row.assignmentId))).toContain(first.assignment.id);
+    expect(firstInbox.map((row) => Number(row.assignmentId))).not.toContain(second.assignment.id);
+    expect(secondInbox.map((row) => Number(row.assignmentId))).toContain(second.assignment.id);
+    expect(secondInbox.map((row) => Number(row.assignmentId))).not.toContain(first.assignment.id);
+  });
+
+  it('reports a missing parcel without confirming receipt or changing custody', async () => {
+    const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const beforeEvents = await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id } });
+    const report = await assignmentService.reportMovementException(
+      mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id,
+      { kind: 'missing', description: 'Carrier reports unload but parcel is not physically present' },
+    );
+    expect(report.kind).toBe('missing');
+    expect(report.status).toBe('open');
+    const persisted = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
+    expect(persisted.status).toBe(ParcelRunAssignmentStatus.UNLOADED);
+    expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id } })).toBe(beforeEvents);
+    expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id, eventKind: 'parcel_run_received' } })).toBe(0);
+    expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id, eventKind: 'destination_hub_received' } })).toBe(0);
+    const queue = await assignmentService.listMovementExceptionsForSuperAgent(
+      mkSuperAgentRoleContext(destHub.userId, destHub.id), 'open',
+    );
+    expect(queue.map((row) => Number(row.id))).toContain(Number(report.id));
+    const adminQueue = await assignmentService.adminListMovementExceptions('open');
+    expect(adminQueue.map((row) => Number(row.id))).toContain(Number(report.id));
+    expect(adminQueue.find((row) => Number(row.id) === Number(report.id)).officeName).toBe('Hub');
+  });
+
+  it('resolves an open exception only when the receiving office confirms physical receipt', async () => {
+    const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const ctx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    const report = await assignmentService.reportMovementException(ctx, assignment.id,
+      { kind: 'missing', description: 'Parcel not initially found at the receiving office' });
+    const before = await ds.query('SELECT status FROM public.parcel_movement_exception WHERE id=$1', [report.id]);
+    expect(before[0].status).toBe('open');
+
+    await assignmentService.confirmReceipt(ctx, assignment.id);
+    const after = await ds.query('SELECT status, "resolutionNote", "resolvedByUserId", "resolvedAt" FROM public.parcel_movement_exception WHERE id=$1', [report.id]);
+    expect(after[0].status).toBe('resolved');
+    expect(after[0].resolutionNote).toContain('Physical receipt independently confirmed');
+    expect(Number(after[0].resolvedByUserId)).toBe(ctx.userId);
+    expect(after[0].resolvedAt).not.toBeNull();
+    const assignmentAfter = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
+    expect(assignmentAfter.status).toBe(ParcelRunAssignmentStatus.RECEIVED);
+    expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id, eventKind: 'parcel_run_received' } })).toBe(1);
+  });
+
+  it('does not auto-resolve a damaged report merely because the receiving office confirms custody', async () => {
+    const { destHub, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const ctx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    const report = await assignmentService.reportMovementException(ctx, assignment.id,
+      { kind: 'damaged', description: 'Parcel arrived with visible damage to the outer packaging' });
+
+    await assignmentService.confirmReceipt(ctx, assignment.id);
+
+    const after = await ds.query(
+      'SELECT status, "resolutionNote", "resolvedAt" FROM public.parcel_movement_exception WHERE id=$1',
+      [report.id],
+    );
+    expect(after[0].status).toBe('open');
+    expect(after[0].resolutionNote).toBeNull();
+    expect(after[0].resolvedAt).toBeNull();
+  });
+
+  it('does not auto-resolve a wrong-office report without a documented custody correction', async () => {
+    const { destHub, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const actualHub = await mkSuperAgent();
+    const ctx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    const report = await assignmentService.reportMovementException(ctx, assignment.id,
+      { kind: 'wrong_office', description: 'Carrier reports delivery to a different office', actualHoldingSuperAgentId: actualHub.id });
+    expect(Number(report.actualHoldingSuperAgentId)).toBe(actualHub.id);
+    const incoming = await assignmentService.listIncomingWrongOfficeReports(
+      mkSuperAgentRoleContext(actualHub.userId, actualHub.id),
+    );
+    expect(incoming.map((row) => Number(row.id))).toContain(Number(report.id));
+    const unrelatedIncoming = await assignmentService.listIncomingWrongOfficeReports(ctx);
+    expect(unrelatedIncoming.map((row) => Number(row.id))).not.toContain(Number(report.id));
+
+    await assignmentService.confirmReceipt(ctx, assignment.id);
+
+    const after = await ds.query(
+      'SELECT status, "resolutionNote", "resolvedAt" FROM public.parcel_movement_exception WHERE id=$1',
+      [report.id],
+    );
+    expect(after[0].status).toBe('open');
+    expect(after[0].resolutionNote).toBeNull();
+    expect(after[0].resolvedAt).toBeNull();
+  });
+
+  it('accepts wrong-office custody only at the reported holding office and redirects the original assignment without claiming destination receipt', async () => {
+    const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const actualHub = await mkSuperAgent();
+    const expectedCtx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    const actualCtx = mkSuperAgentRoleContext(actualHub.userId, actualHub.id);
+    const report = await assignmentService.reportMovementException(expectedCtx, assignment.id, {
+      kind: 'wrong_office',
+      description: 'Carrier delivered parcel to another Kentexa office',
+      actualHoldingSuperAgentId: actualHub.id,
+    });
+
+    await expect(assignmentService.acceptWrongOfficeRecovery(expectedCtx, report.id))
+      .rejects.toBeInstanceOf(ForbiddenException);
+
+    const accepted = await assignmentService.acceptWrongOfficeRecovery(actualCtx, report.id);
+    expect(accepted.status).toBe(ParcelRunAssignmentStatus.REDIRECTED);
+    expect(accepted.destinationReceiptConfirmed).toBe(false);
+
+    const reread = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
+    expect(reread.status).toBe(ParcelRunAssignmentStatus.REDIRECTED);
+    const exception = (await ds.query(
+      'SELECT status, "resolvedByUserId", "resolutionNote" FROM public.parcel_movement_exception WHERE id=$1',
+      [report.id],
+    ))[0];
+    expect(exception.status).toBe('resolved');
+    expect(Number(exception.resolvedByUserId)).toBe(actualHub.userId);
+    expect(exception.resolutionNote).toContain('Final-destination receipt remains unconfirmed');
+
+    const events = await ds.query(
+      'SELECT "eventKind", "toCustodianType", "toCustodianId", "assignmentId" FROM public.parcel_custody_event WHERE "parcelId"=$1 ORDER BY id ASC',
+      [parcel.id],
+    );
+    expect(events.map((event: any) => event.eventKind)).toContain('parcel_run_unloaded');
+    const recovery = events.find((event: any) => event.eventKind === 'wrong_office_recovery_received');
+    expect(recovery).toBeDefined();
+    expect(recovery.toCustodianType).toBe('super_agent');
+    expect(Number(recovery.toCustodianId)).toBe(actualHub.id);
+    expect(Number(recovery.assignmentId)).toBe(assignment.id);
+    expect(events.map((event: any) => event.eventKind)).not.toContain('destination_hub_received');
+    expect(await ds.getRepository(ParcelCustodyEvent).count({
+      where: { parcelId: parcel.id, eventKind: 'wrong_office_recovery_received' },
+    })).toBe(1);
+
+    await expect(assignmentService.acceptWrongOfficeRecovery(actualCtx, report.id))
+      .rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('allows the verified wrong-office holding hub to release the redirected parcel onto a new destination-bound Run', async () => {
+    const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const actualHub = await mkSuperAgent();
+    const expectedCtx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    const actualCtx = mkSuperAgentRoleContext(actualHub.userId, actualHub.id);
+    const report = await assignmentService.reportMovementException(expectedCtx, assignment.id, {
+      kind: 'wrong_office',
+      description: 'Parcel physically delivered to the alternate office',
+      actualHoldingSuperAgentId: actualHub.id,
+    });
+    await assignmentService.acceptWrongOfficeRecovery(actualCtx, report.id);
+
+    const nextRoute = await mkRoute(provider.id);
+    await addStop(userId, nextRoute.id, 0, 'Alternate holding office', { superAgentId: actualHub.id });
+    await addStop(userId, nextRoute.id, 1, 'Original destination office', { superAgentId: destHub.id });
+    const nextRun = await runService.createRun(userId, {
+      routeId: nextRoute.id, scheduledDeparture: new Date(Date.now() + 172800000),
+    });
+    const stops = await runService.getRunStops(nextRun.id);
+    const loadStop = stops.find((stop) => stop.locationLabel === 'Alternate holding office')!;
+    const unloadStop = stops.find((stop) => stop.locationLabel === 'Original destination office')!;
+
+    const tender = await assignmentService.tenderFromSuperAgent(actualCtx, {
+      parcelId: parcel.id, transportProviderId: provider.id, runId: nextRun.id,
+      loadRunStopId: loadStop.id, idempotencyKey: 'wrong-office-recovery:' + report.id + ':next-leg',
+    });
+    expect(tender.source).toBe('super_agent_release');
+    expect(Number(tender.releasingSuperAgentId)).toBe(actualHub.id);
+
+    const nextAssignment = await assignmentService.createAssignment(userId, {
+      runId: nextRun.id, parcelId: parcel.id, loadRunStopId: loadStop.id, unloadRunStopId: unloadStop.id,
+    });
+    expect(nextAssignment.status).toBe(ParcelRunAssignmentStatus.SCHEDULED);
+    expect(nextAssignment.id).not.toBe(assignment.id);
+    const original = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
+    expect(original.status).toBe(ParcelRunAssignmentStatus.REDIRECTED);
+
+    // Complete the second physical leg and independently confirm receipt.
+    const providerCtx = mkRoleContext(userId, provider.id);
+    await assignmentService.markLoaded(providerCtx, nextAssignment.id);
+    await assignmentService.markUnloaded(providerCtx, nextAssignment.id);
+    const received = await assignmentService.confirmReceipt(
+      mkSuperAgentRoleContext(destHub.userId, destHub.id),
+      nextAssignment.id,
+    );
+    expect(received.status).toBe(ParcelRunAssignmentStatus.RECEIVED);
+    expect(received.receivedAt).not.toBeNull();
+
+    const finalEvents = await ds.query(
+      'SELECT "eventKind", "assignmentId" FROM public.parcel_custody_event WHERE "parcelId"=$1 ORDER BY id ASC',
+      [parcel.id],
+    );
+    expect(finalEvents.filter((event: any) => event.eventKind === 'wrong_office_recovery_received')).toHaveLength(1);
+    expect(finalEvents.filter((event: any) => event.eventKind === 'parcel_run_received')).toHaveLength(1);
+    expect(finalEvents.filter((event: any) => event.eventKind === 'destination_hub_received')).toHaveLength(1);
+    expect(Number(finalEvents.find((event: any) => event.eventKind === 'destination_hub_received').assignmentId)).toBe(nextAssignment.id);
+  });
+  it('keeps an exception-reported parcel blocked from a new Run until receipt is resolved', async () => {
+    const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    await assignmentService.reportMovementException(
+      mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id,
+      { kind: 'missing', description: 'Parcel not present at the receiving counter' },
+    );
+    const nextRoute = await mkRoute(provider.id);
+    await addStop(userId, nextRoute.id, 0, 'Bunju', { superAgentId: destHub.id });
+    await addStop(userId, nextRoute.id, 1, 'Mbagala');
+    const nextRun = await runService.createRun(userId, {
+      routeId: nextRoute.id, scheduledDeparture: new Date(Date.now() + 172800000),
+    });
+    const stops = await runService.getRunStops(nextRun.id);
+    const loadStop = stops.find((stop) => stop.locationLabel === 'Bunju')!;
+    const unloadStop = stops.find((stop) => stop.locationLabel === 'Mbagala')!;
+    await expect(assignmentService.createAssignment(userId, {
+      runId: nextRun.id, parcelId: parcel.id, loadRunStopId: loadStop.id, unloadRunStopId: unloadStop.id,
+    })).rejects.toBeInstanceOf(ConflictException);
+    const unchanged = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
+    expect(unchanged.status).toBe(ParcelRunAssignmentStatus.UNLOADED);
+  });
+
+  it('rejects a duplicate open exception for the same assignment', async () => {
+    const { destHub, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const ctx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    await assignmentService.reportMovementException(ctx, assignment.id,
+      { kind: 'damaged', description: 'Parcel packaging visibly damaged' });
+    await expect(assignmentService.reportMovementException(ctx, assignment.id,
+      { kind: 'missing', description: 'Parcel cannot be located' })).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('does not allow another Super Agent office to report or view an exception', async () => {
+    const { destHub, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const otherHub = await mkSuperAgent();
+    const otherCtx = mkSuperAgentRoleContext(otherHub.userId, otherHub.id);
+    await expect(assignmentService.reportMovementException(otherCtx, assignment.id,
+      { kind: 'wrong_office', description: 'Parcel delivered to another office', actualHoldingSuperAgentId: destHub.id })).rejects.toBeInstanceOf(ForbiddenException);
+    const actualHub = await mkSuperAgent();
+    const report = await assignmentService.reportMovementException(
+      mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id,
+      { kind: 'wrong_office', description: 'Parcel delivered to another office', actualHoldingSuperAgentId: actualHub.id },
+    );
+    const otherQueue = await assignmentService.listMovementExceptionsForSuperAgent(otherCtx);
+    expect(otherQueue.map((row) => Number(row.id))).not.toContain(Number(report.id));
+  });
+
+  it('intermediate hub receipt records the handoff but does not claim final-destination arrival', async () => {
+      const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+      const finalHub = await mkSuperAgent();
+      await ds.query('UPDATE public.parcel SET "destinationSuperAgentId"=$1 WHERE id=$2', [finalHub.id, parcel.id]);
+
+      const received = await assignmentService.confirmReceipt(
+        mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id,
+      );
+      expect(received.status).toBe(ParcelRunAssignmentStatus.RECEIVED);
+
+      const parcelRow = (await ds.query(
+        'SELECT status,"destinationSuperAgentId" FROM public.parcel WHERE id=$1', [parcel.id],
+      ))[0];
+      expect(parcelRow.destinationSuperAgentId).toBe(finalHub.id);
+      expect(parcelRow.status).toBe('pending');
+      expect(await ds.getRepository(ParcelCustodyEvent).count({
+        where: { parcelId: parcel.id, eventKind: 'destination_hub_received' },
+      })).toBe(0);
+      expect(await ds.getRepository(ParcelCustodyEvent).count({
+        where: { parcelId: parcel.id, eventKind: 'parcel_run_received' },
+      })).toBe(1);
+    });
+
+    it('cancelling a Run closes its open hub movement tenders', async () => {
+      const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+      await assignmentService.confirmReceipt(mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id);
+
+      const route = await mkRoute(provider.id);
+      await addStop(userId, route.id, 0, 'Bunju', { superAgentId: destHub.id });
+      await addStop(userId, route.id, 1, 'Mbagala');
+      const run = await runService.createRun(userId, {
+        routeId: route.id, scheduledDeparture: new Date(Date.now() + 86400000),
+      });
+      const loadStop = (await runService.getRunStops(run.id)).find((stop) => stop.locationLabel === 'Bunju')!;
+      const tender = await assignmentService.tenderFromSuperAgent(
+        mkSuperAgentRoleContext(destHub.userId, destHub.id),
+        {
+          parcelId: parcel.id, transportProviderId: provider.id, runId: run.id,
+          loadRunStopId: loadStop.id, idempotencyKey: `cancel-run-release:${parcel.id}:${run.id}`,
+        },
+      );
+
+      const cancelled = await runService.cancelRun(userId, run.id);
+      expect(cancelled.status).toBe('cancelled');
+      const rows = await ds.query(
+        `SELECT status FROM public.parcel_movement_tender WHERE id=$1`, [tender.id],
+      );
+      expect(rows[0].status).toBe('cancelled');
+      expect(await assignmentService.listOpenTendersForProvider(userId)).toHaveLength(0);
+    });
+
+    it('refuses Run cancellation after a parcel has been physically loaded', async () => {
+      const { userId, provider } = await mkProviderWithUser();
+      const { run, stops } = await mkPilotRun(userId, provider.id);
+      const parcel = await mkParcel();
+      const assignment = await assignmentService.createAssignment(userId, {
+        runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+      });
+      await assignmentService.markLoaded(mkRoleContext(userId, provider.id), assignment.id);
+
+      await expect(runService.cancelRun(userId, run.id)).rejects.toThrow(ConflictException);
+      const [persistedRun] = await ds.query(`SELECT status FROM public.transport_run WHERE id=$1`, [run.id]);
+      const [persistedAssignment] = await ds.query(
+        `SELECT status FROM public.parcel_run_assignment WHERE id=$1`, [assignment.id],
+      );
+      expect(persistedRun.status).not.toBe('cancelled');
+      expect(persistedAssignment.status).toBe(ParcelRunAssignmentStatus.LOADED);
+    });
+
+    it('refuses Run cancellation after a parcel is unloaded and awaiting hub receipt', async () => {
+      const { userId, provider } = await mkProviderWithUser();
+      const { run, stops } = await mkPilotRun(userId, provider.id);
+      const parcel = await mkParcel();
+      const assignment = await assignmentService.createAssignment(userId, {
+        runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+      });
+      await assignmentService.markLoaded(mkRoleContext(userId, provider.id), assignment.id);
+      await assignmentService.markUnloaded(mkRoleContext(userId, provider.id), assignment.id);
+
+      await expect(runService.cancelRun(userId, run.id)).rejects.toThrow(ConflictException);
+      const [persistedRun] = await ds.query(`SELECT status FROM public.transport_run WHERE id=$1`, [run.id]);
+      const [persistedAssignment] = await ds.query(
+        `SELECT status FROM public.parcel_run_assignment WHERE id=$1`, [assignment.id],
+      );
+      expect(persistedRun.status).not.toBe('cancelled');
+      expect(persistedAssignment.status).toBe(ParcelRunAssignmentStatus.UNLOADED);
+    });
+
+    it('refuses a Super Agent movement tender for a closed Run', async () => {
+      const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+      await assignmentService.confirmReceipt(mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id);
+
+      const route = await mkRoute(provider.id);
+      await addStop(userId, route.id, 0, 'Bunju', { superAgentId: destHub.id });
+      await addStop(userId, route.id, 1, 'Mbagala');
+      const run = await runService.createRun(userId, {
+        routeId: route.id, scheduledDeparture: new Date(Date.now() + 86400000),
+      });
+      const stops = await runService.getRunStops(run.id);
+      const loadStop = stops.find((stop) => stop.locationLabel === 'Bunju')!;
+      await ds.query(`UPDATE public.transport_run SET status='closed' WHERE id=$1`, [run.id]);
+
+      await expect(assignmentService.tenderFromSuperAgent(
+        mkSuperAgentRoleContext(destHub.userId, destHub.id),
+        {
+          parcelId: parcel.id, transportProviderId: provider.id, runId: run.id,
+          loadRunStopId: loadStop.id, idempotencyKey: `closed-run-release:${parcel.id}:${run.id}`,
+        },
+      )).rejects.toThrow(ConflictException);
+
+      expect(await ds.query(
+        `SELECT id FROM public.parcel_movement_tender WHERE "parcelId"=$1 AND "runId"=$2`,
+        [parcel.id, run.id],
+      )).toHaveLength(0);
+    });
+
+    it('does not replay an expired Super Agent tender as a successful release', async () => {
+      const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+      await assignmentService.confirmReceipt(mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id);
+
+      const route = await mkRoute(provider.id);
+      await addStop(userId, route.id, 0, 'Bunju', { superAgentId: destHub.id });
+      await addStop(userId, route.id, 1, 'Mbagala');
+      const run = await runService.createRun(userId, {
+        routeId: route.id, scheduledDeparture: new Date(Date.now() + 86400000),
+      });
+      const loadStop = (await runService.getRunStops(run.id)).find((stop) => stop.locationLabel === 'Bunju')!;
+      const key = `expired-release:${parcel.id}:${run.id}`;
+      await ds.query(
+        `INSERT INTO public.parcel_movement_tender
+          ("parcelId","transportProviderId","runId","loadRunStopId","releasingSuperAgentId","source","status",
+           "issuedByUserId","issuedByRoleType","idempotencyKey","expiresAt")
+         VALUES ($1,$2,$3,$4,$5,'super_agent_release','open',$6,'super_agent',$7,now()-interval '1 minute')`,
+        [parcel.id,provider.id,run.id,loadStop.id,destHub.id,destHub.userId,key],
+      );
+
+      await expect(assignmentService.tenderFromSuperAgent(
+        mkSuperAgentRoleContext(destHub.userId, destHub.id),
+        { parcelId: parcel.id, transportProviderId: provider.id, runId: run.id, loadRunStopId: loadStop.id, idempotencyKey: key },
+      )).rejects.toThrow(ConflictException);
+    });
+
     it('confirmed receipt writes the real qualifying custody event and automatically generates the correct earning', async () => {
       await rateService.configureRate({ commissionType: 'handling', amount: 500, effectiveFrom: new Date(Date.now() - 1000), createdByUserId: null });
       const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
@@ -726,6 +1237,20 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
         `SELECT count(*)::int AS n FROM public.parcel_custody_event WHERE "parcelId" = $1 AND "eventKind" = 'parcel_run_received'`, [parcel.id]);
       expect(events[0].n).toBe(1);
       expect(await earningRepo.count({ where: { parcelId: parcel.id, superAgentId: destHub.id } })).toBe(1);
+
+      // The final-destination projection is part of the same idempotency
+      // contract: replay must not append a second ARRIVED_AT_HUB history row
+      // or duplicate the canonical destination custody signal.
+      const destinationEvents = await ds.query(
+        `SELECT count(*)::int AS n FROM public.parcel_custody_event
+          WHERE "parcelId"=$1 AND "eventKind"='destination_hub_received'`, [parcel.id],
+      );
+      const arrivalTracking = await ds.query(
+        `SELECT count(*)::int AS n FROM public.parcel_tracking
+          WHERE "parcelId"=$1 AND status=$2`, [parcel.id, ParcelStatus.ARRIVED_AT_HUB],
+      );
+      expect(destinationEvents[0].n).toBe(1);
+      expect(arrivalTracking[0].n).toBe(1);
     });
 
     it('rejects confirming receipt before the provider has even unloaded it', async () => {
@@ -1314,6 +1839,29 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     });
   });
 
+  it('markLoaded rolls back custody, tracking and assignment status together when tracking projection fails', async () => {
+    const { userId, provider } = await mkProviderWithUser();
+    const { run, stops } = await mkPilotRun(userId, provider.id);
+    const parcel = await mkParcel();
+    const assignment = await assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+    });
+    await ds.query(`CREATE OR REPLACE FUNCTION public.test_reject_parcel_tracking_insert() RETURNS trigger AS $
+      BEGIN RAISE EXCEPTION 'simulated parcel tracking failure'; END; $ LANGUAGE plpgsql`);
+    await ds.query(`CREATE TRIGGER test_reject_parcel_tracking_insert BEFORE INSERT ON public.parcel_tracking
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_parcel_tracking_insert()`);
+    try {
+      await expect(assignmentService.markLoaded(mkRoleContext(userId, provider.id), assignment.id)).rejects.toThrow('simulated parcel tracking failure');
+    } finally {
+      await ds.query(`DROP TRIGGER IF EXISTS test_reject_parcel_tracking_insert ON public.parcel_tracking`);
+      await ds.query(`DROP FUNCTION IF EXISTS public.test_reject_parcel_tracking_insert()`);
+    }
+    const unchanged = await ds.getRepository(ParcelRunAssignment).findOneOrFail({ where: { id: assignment.id } });
+    expect(unchanged.status).toBe(ParcelRunAssignmentStatus.SCHEDULED);
+    expect(unchanged.loadedAt).toBeNull();
+    expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id, eventKind: 'parcel_run_loaded' } })).toBe(0);
+    expect((await ds.query(`SELECT count(*)::int AS n FROM public.parcel_tracking WHERE "parcelId"=$1`, [parcel.id]))[0].n).toBe(0);
+  });
   it('repeated markLoaded/markUnloaded calls never create a second custody event for the same operation', async () => {
     const { userId, provider } = await mkProviderWithUser();
     const { run, stops } = await mkPilotRun(userId, provider.id);

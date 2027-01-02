@@ -118,10 +118,10 @@ export class SuperAgentsController {
   }
 
   // Get my super agent profile
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RoleContextGuard)
   @Get('my-profile')
-  async getMyProfile(@Request() req) {
-    const profile: any = await this.service.getMyProfile(req.user);
+  async getMyProfile(@Request() req, @CurrentRoleContext() roleContext: RoleContext) {
+    const profile: any = await this.service.getMyProfile(req.user, roleContext);
     const hubLocationComplete = Boolean(profile.locationProviderKey && profile.locationProviderPlaceId && profile.latitude != null && profile.longitude != null);
     return {
       ...profile,
@@ -218,8 +218,8 @@ export class SuperAgentsController {
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
   @RequireActiveRole(AccountRoleType.SUPER_AGENT, AccountRoleType.ADMIN)
   @Get('revenue')
-  getRevenue(@Request() req) {
-    return this.service.getRevenueSummary(req.user);
+  getRevenue(@Request() req, @CurrentRoleContext() roleContext: RoleContext) {
+    return this.service.getRevenueSummary(req.user, roleContext);
   }
 
   // Set shipping rates
@@ -309,6 +309,37 @@ export class SuperAgentsController {
     @CurrentRoleContext() roleContext: RoleContext,
   ) {
     return this.service.updateParcelStatus(req.user, tn, dto, roleContext);
+  }
+
+  // Full parcel history for the active office; never uses the dashboard's 50-row preview.
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  @Get('history')
+  getOfficeParcelHistory(
+    @Request() req,
+    @Query('limit') limit: string,
+    @Query('offset') offset: string,
+    @Query('q') search: string,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.service.getOfficeParcelHistory(
+      req.user, roleContext, Number(limit) || 50, Number(offset) || 0, search || '',
+    );
+  }
+
+  // Full, paginated COD recipient-pickup queue for the active receiving office.
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  @Get('cod-pickups')
+  getCodRecipientPickupQueue(
+    @Request() req,
+    @Query('limit') limit: string,
+    @Query('offset') offset: string,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.service.getCodRecipientPickupQueue(
+      req.user, roleContext, Number(limit) || 50, Number(offset) || 0,
+    );
   }
 
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
@@ -456,9 +487,10 @@ export class SuperAgentsController {
   @Get('bulk-shipments/candidates')
   getBulkShipmentCandidates(
     @Request() req,
+    @CurrentRoleContext() roleContext: RoleContext,
     @Query('destinationCity') destinationCity?: string,
   ) {
-    return this.service.getBulkShipmentCandidates(req.user, destinationCity);
+    return this.service.getBulkShipmentCandidates(req.user, destinationCity, roleContext);
   }
 
   // This agent's own OPEN shipments — so the UI can offer "add to the
@@ -466,8 +498,8 @@ export class SuperAgentsController {
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
   @RequireActiveRole(AccountRoleType.SUPER_AGENT, AccountRoleType.ADMIN)
   @Get('bulk-shipments/open')
-  getMyOpenBulkShipments(@Request() req) {
-    return this.service.getMyOpenBulkShipments(req.user);
+  getMyOpenBulkShipments(@Request() req, @CurrentRoleContext() roleContext: RoleContext) {
+    return this.service.getMyOpenBulkShipments(req.user, roleContext);
   }
 
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
@@ -506,6 +538,18 @@ export class SuperAgentsController {
   }
 
   // ── Shehena hand-over code (owner approved 2026-11-02) ──────────────────
+  // Recover the code if dispatch succeeded but code issuance failed.
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  @Post('shehena/:id/recover-code')
+  recoverShehenaCode(
+    @Request() req,
+    @Param('id') id: string,
+    @CurrentRoleContext() roleContext: RoleContext,
+  ) {
+    return this.service.recoverShehenaCode(req.user, Number(id), roleContext);
+  }
+
   // Sending office: its dispatched shehena with their codes (to write on the package).
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
   @RequireActiveRole(AccountRoleType.SUPER_AGENT)
