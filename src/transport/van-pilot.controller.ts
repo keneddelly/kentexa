@@ -346,7 +346,7 @@ export class VanPilotController {
   reportMovementException(
     @CurrentRoleContext() ctx: RoleContext,
     @Param('assignmentId', ParseIntPipe) assignmentId: number,
-    @Body() dto: { kind: 'missing' | 'damaged' | 'wrong_office' | 'other'; description: string },
+    @Body() dto: { kind: 'missing' | 'damaged' | 'wrong_office' | 'other'; description: string; actualHoldingSuperAgentId?: number | null },
   ) {
     return this.assignments.reportMovementException(ctx, assignmentId, dto);
   }
