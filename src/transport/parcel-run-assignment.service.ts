@@ -933,7 +933,7 @@ export class ParcelRunAssignmentService {
       }
 
       const custodyRepo = manager.getRepository(ParcelCustodyEvent);
-      const [custody] = await custodyRepo.save([custodyRepo.create({
+      const custody = await custodyRepo.save({
         parcelId: Number(report.parcelId),
         eventKind: 'wrong_office_recovery_received',
         operationKey: `wrong-office-recovery-received:${report.exceptionId}`,
@@ -951,7 +951,7 @@ export class ParcelRunAssignmentService {
         assignmentId: Number(report.assignmentId),
         assignmentType: 'parcel_run_assignment',
         evidenceRef: `parcel_movement_exception:${report.exceptionId}`,
-      } as any)]);
+      } as any);
 
       await manager.query(
         'UPDATE public.parcel_run_assignment SET status=$2, "updatedAt"=now() WHERE id=$1',
