@@ -365,6 +365,13 @@ export class VanPilotController {
     return this.assignments.listIncomingWrongOfficeReports(ctx, status);
   }
 
+  @Patch('desk/incoming-wrong-office-reports/:exceptionId/accept-custody')
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  acceptWrongOfficeRecovery(@CurrentRoleContext() ctx: RoleContext, @Param('exceptionId', ParseIntPipe) exceptionId: number) {
+    return this.assignments.acceptWrongOfficeRecovery(ctx, exceptionId);
+  }
+
   // ── SUPER AGENT: receiving desk ──────────────────────────────────────────
   @Patch('assignments/:assignmentId/confirm-receipt')
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
