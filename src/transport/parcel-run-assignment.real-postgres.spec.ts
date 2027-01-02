@@ -958,6 +958,43 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       .rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('allows the verified wrong-office holding hub to release the redirected parcel onto a new destination-bound Run', async () => {
+    const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const actualHub = await mkSuperAgent();
+    const expectedCtx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    const actualCtx = mkSuperAgentRoleContext(actualHub.userId, actualHub.id);
+    const report = await assignmentService.reportMovementException(expectedCtx, assignment.id, {
+      kind: 'wrong_office',
+      description: 'Parcel physically delivered to the alternate office',
+      actualHoldingSuperAgentId: actualHub.id,
+    });
+    await assignmentService.acceptWrongOfficeRecovery(actualCtx, report.id);
+
+    const nextRoute = await mkRoute(provider.id);
+    await addStop(userId, nextRoute.id, 0, 'Alternate holding office', { superAgentId: actualHub.id });
+    await addStop(userId, nextRoute.id, 1, 'Original destination office', { superAgentId: destHub.id });
+    const nextRun = await runService.createRun(userId, {
+      routeId: nextRoute.id, scheduledDeparture: new Date(Date.now() + 172800000),
+    });
+    const stops = await runService.getRunStops(nextRun.id);
+    const loadStop = stops.find((stop) => stop.locationLabel === 'Alternate holding office')!;
+    const unloadStop = stops.find((stop) => stop.locationLabel === 'Original destination office')!;
+
+    const tender = await assignmentService.tenderFromSuperAgent(actualCtx, {
+      parcelId: parcel.id, transportProviderId: provider.id, runId: nextRun.id,
+      loadRunStopId: loadStop.id, idempotencyKey: 'wrong-office-recovery:' + report.id + ':next-leg',
+    });
+    expect(tender.source).toBe('super_agent_release');
+    expect(Number(tender.releasingSuperAgentId)).toBe(actualHub.id);
+
+    const nextAssignment = await assignmentService.createAssignment(userId, {
+      runId: nextRun.id, parcelId: parcel.id, loadRunStopId: loadStop.id, unloadRunStopId: unloadStop.id,
+    });
+    expect(nextAssignment.status).toBe(ParcelRunAssignmentStatus.SCHEDULED);
+    expect(nextAssignment.id).not.toBe(assignment.id);
+    const original = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
+    expect(original.status).toBe(ParcelRunAssignmentStatus.REDIRECTED);
+  });
   it('keeps an exception-reported parcel blocked from a new Run until receipt is resolved', async () => {
     const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
     await assignmentService.reportMovementException(
