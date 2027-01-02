@@ -236,10 +236,15 @@ export default function OfisiTumaScreen(_: P) {
           <View style={s.chips}>
             <Pressable onPress={()=>setReceiverMode('office')} style={[s.chip,receiverMode==='office'&&s.chipOn]}><Text style={{color:receiverMode==='office'?'#fff':colors.ink}}>Ofisi ya Kentexa</Text></Pressable>
             <Pressable onPress={()=>setReceiverMode('manual')} style={[s.chip,receiverMode==='manual'&&s.chipOn]}><Text style={{color:receiverMode==='manual'?'#fff':colors.ink}}>Mtu / ofisi nyingine</Text></Pressable>
+            <Pressable onPress={()=>{setReceiverMode('customer');setManualReceiverName('');setManualReceiverPhone('');}} style={[s.chip,receiverMode==='customer'&&s.chipOn]}><Text style={{color:receiverMode==='customer'?'#fff':colors.ink}}>Wateja wajichukulie</Text></Pressable>
           </View>
-          {receiverMode==='office' ? hubs.map(h=><Pressable key={h.id} onPress={()=>setHubId(h.id)} style={[s.hub,hubId===h.id&&s.hubOn]}><Text style={type.name}>{h.businessName} · {h.city} {hubId===h.id?'✓':''}</Text><Text style={type.meta}>{h.address || ''}</Text></Pressable>) : <>
+          {receiverMode==='office' ? hubs.map(h=><Pressable key={h.id} onPress={()=>setHubId(h.id)} style={[s.hub,hubId===h.id&&s.hubOn]}><Text style={type.name}>{h.businessName} · {h.city} {hubId===h.id?'✓':''}</Text><Text style={type.meta}>{h.address || ''}</Text></Pressable>) : receiverMode==='manual' ? <>
             <TextInput value={manualReceiverName} onChangeText={setManualReceiverName} placeholder="Jina la mpokeaji" style={s.input}/>
             <TextInput value={manualReceiverPhone} onChangeText={setManualReceiverPhone} placeholder="Namba ya simu ya mpokeaji" keyboardType="phone-pad" style={s.input}/>
+          </> : <>
+            <Text style={type.meta}>Mteja atapokea ujumbe wa usafiri na atajichukulia mzigo mwenyewe.</Text>
+            <TextInput value={manualReceiverName} onChangeText={setManualReceiverName} placeholder="Jina la mteja" style={s.input}/>
+            <TextInput value={manualReceiverPhone} onChangeText={setManualReceiverPhone} placeholder="Simu ya mteja" keyboardType="phone-pad" style={s.input}/>
           </>}
         </>}
         {parcels.filter(p=>p.destinationCity===destination).map(p=><Pressable key={p.trackingNumber} onPress={()=>toggle(p.trackingNumber)} style={s.parcel}><Text style={s.mark}>{selected.includes(p.trackingNumber)?'☑':'□'}</Text><View style={{flex:1}}><Text style={s.code}>{p.customerNumber||p.trackingNumber}</Text><Text style={type.meta}>{p.itemDescription||p.destinationCity}</Text></View></Pressable>)}
