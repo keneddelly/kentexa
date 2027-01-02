@@ -20,12 +20,12 @@ export default function RegisterScreen({ navigation }: P) {
   const [step, setStep] = useState<'details' | 'verify'>('details');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const identifier = method === 'phone' ? contact.replace(/[\\s-]/g, '') : contact.trim().toLowerCase();
+  const identifier = method === 'phone' ? contact.replace(/[\s-]/g, '') : contact.trim().toLowerCase();
 
   const submit = async () => {
     if (name.trim().length < 2) return setError('Andika jina lako kamili.');
-    if (method === 'phone' && identifier.replace(/\\D/g, '').length < 9) return setError('Andika namba sahihi ya simu.');
-    if (method === 'email' && !/^\\S+@\\S+\\.\\S+$/.test(identifier)) return setError('Andika barua pepe sahihi.');
+    if (method === 'phone' && identifier.replace(/\D/g, '').length < 9) return setError('Andika namba sahihi ya simu.');
+    if (method === 'email' && !/^\S+@\S+\\.\S+$/.test(identifier)) return setError('Andika barua pepe sahihi.');
     if (password.length < 6) return setError('Nenosiri liwe na angalau herufi 6.');
     setBusy(true); setError('');
     try {
@@ -37,7 +37,7 @@ export default function RegisterScreen({ navigation }: P) {
   };
 
   const verify = async () => {
-    if (!/^\\d{6}$/.test(otp)) return setError('Weka namba 6 za uthibitisho.');
+    if (!/^\d{6}$/.test(otp)) return setError('Weka namba 6 za uthibitisho.');
     setBusy(true); setError('');
     try {
       await api.post('/auth/verify-otp', { identifier, otp });
