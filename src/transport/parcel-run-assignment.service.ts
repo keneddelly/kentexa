@@ -893,6 +893,78 @@ export class ParcelRunAssignmentService {
     );
   }
 
+  /**
+   * Accepts physical custody at the office identified by a wrong-office
+   * report. This is not destination receipt: it closes the old movement leg
+   * as redirected and appends a separate authenticated custody event.
+   */
+  async acceptWrongOfficeRecovery(context: RoleContext, exceptionId: number): Promise<any> {
+    if (context.roleType !== 'super_agent' || context.profileId == null) throw new ForbiddenException('Super Agent role required');
+    await this.assertSuperAgentAuthority(context.userId, context.profileId);
+    return this.dataSource.transaction(async (manager) => {
+      const preview = await manager.query(
+        'SELECT "parcelId" FROM public.parcel_movement_exception WHERE id=$1',
+        [exceptionId],
+      );
+      if (!preview.length) throw new NotFoundException('Wrong-office report not found');
+      await this.lockParcel(manager, Number(preview[0].parcelId));
+      const rows = await manager.query(
+        'SELECT e.id AS "exceptionId", e."assignmentId", e."parcelId", e."runId", e."superAgentId" AS "expectedSuperAgentId", e."actualHoldingSuperAgentId", e.kind, e.status AS "exceptionStatus", a.status AS "assignmentStatus", r."providerId" FROM public.parcel_movement_exception e JOIN public.parcel_run_assignment a ON a.id=e."assignmentId" JOIN public.transport_run r ON r.id=a."runId" WHERE e.id=$1 FOR UPDATE OF e,a',
+        [exceptionId],
+      );
+      if (!rows.length) throw new NotFoundException('Wrong-office report not found');
+      const report = rows[0];
+      if (report.kind !== 'wrong_office' || Number(report.actualHoldingSuperAgentId) !== Number(context.profileId)) {
+        throw new ForbiddenException('This recovery report is not assigned to your office');
+      }
+      if (!['open', 'investigating'].includes(report.exceptionStatus)) throw new ConflictException('This recovery report is no longer open');
+      if (report.assignmentStatus !== ParcelRunAssignmentStatus.UNLOADED) throw new ConflictException('The original movement is no longer awaiting recovery');
+      if (Number(report.expectedSuperAgentId) === Number(context.profileId)) throw new ConflictException('Recovery office must differ from the expected receiving office');
+
+      const latest = await manager.query(
+        'SELECT "eventKind", "operationKey", "fromCustodianType", "fromCustodianId", "toCustodianType", "toCustodianId", "assignmentId", "assignmentType" FROM public.parcel_custody_event WHERE "parcelId"=$1 ORDER BY "recordedAt" DESC, id DESC LIMIT 1',
+        [report.parcelId],
+      );
+      if (!latest.length || latest[0].eventKind !== 'parcel_run_unloaded' ||
+          Number(latest[0].assignmentId) !== Number(report.assignmentId) ||
+          latest[0].assignmentType !== 'parcel_run_assignment' ||
+          latest[0].toCustodianType != null || latest[0].toCustodianId != null) {
+        throw new ConflictException('Latest custody evidence does not support this wrong-office recovery');
+      }
+
+      const custodyRepo = manager.getRepository(ParcelCustodyEvent);
+      const custody = await custodyRepo.save(custodyRepo.create({
+        parcelId: Number(report.parcelId),
+        eventKind: 'wrong_office_recovery_received',
+        operationKey: `wrong-office-recovery-received:${report.exceptionId}`,
+        fromCustodianType: 'transport_provider',
+        fromCustodianId: Number(report.providerId),
+        toCustodianType: 'super_agent',
+        toCustodianId: Number(context.profileId),
+        actorSource: 'account_role',
+        actorUserId: context.userId,
+        actorAccountRoleId: context.accountRoleId,
+        actorRoleType: context.roleType,
+        actorWorkspaceId: context.workspaceId ?? null,
+        actorProviderId: null,
+        hubId: Number(context.profileId),
+        assignmentId: Number(report.assignmentId),
+        assignmentType: 'parcel_run_assignment',
+        evidenceRef: `parcel_movement_exception:${report.exceptionId}`,
+      } as any));
+
+      await manager.query(
+        'UPDATE public.parcel_run_assignment SET status=$2, "updatedAt"=now() WHERE id=$1',
+        [report.assignmentId, ParcelRunAssignmentStatus.REDIRECTED],
+      );
+      await manager.query(
+        'UPDATE public.parcel_movement_exception SET status=\'resolved\', "resolutionNote"=$2, "resolvedByUserId"=$3, "resolvedAt"=now(), "updatedAt"=now() WHERE id=$1',
+        [report.exceptionId, 'Physical custody accepted by the reported holding office; original movement redirected. Final-destination receipt remains unconfirmed.', context.userId],
+      );
+      return { exceptionId: Number(report.exceptionId), assignmentId: Number(report.assignmentId), status: ParcelRunAssignmentStatus.REDIRECTED, custodyEventId: custody.id, holdingSuperAgentId: Number(context.profileId), destinationReceiptConfirmed: false };
+    });
+  }
+
   async confirmReceipt(context: RoleContext, assignmentId: number): Promise<ParcelRunAssignment> {
     const result = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(ParcelRunAssignment);
