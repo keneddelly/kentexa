@@ -1374,6 +1374,29 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     });
   });
 
+  it('markLoaded rolls back custody, tracking and assignment status together when tracking projection fails', async () => {
+    const { userId, provider } = await mkProviderWithUser();
+    const { run, stops } = await mkPilotRun(userId, provider.id);
+    const parcel = await mkParcel();
+    const assignment = await assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+    });
+    await ds.query(`CREATE OR REPLACE FUNCTION public.test_reject_parcel_tracking_insert() RETURNS trigger AS $
+      BEGIN RAISE EXCEPTION 'simulated parcel tracking failure'; END; $ LANGUAGE plpgsql`);
+    await ds.query(`CREATE TRIGGER test_reject_parcel_tracking_insert BEFORE INSERT ON public.parcel_tracking
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_parcel_tracking_insert()`);
+    try {
+      await expect(assignmentService.markLoaded(mkRoleContext(userId, provider.id), assignment.id)).rejects.toThrow('simulated parcel tracking failure');
+    } finally {
+      await ds.query(`DROP TRIGGER IF EXISTS test_reject_parcel_tracking_insert ON public.parcel_tracking`);
+      await ds.query(`DROP FUNCTION IF EXISTS public.test_reject_parcel_tracking_insert()`);
+    }
+    const unchanged = await ds.getRepository(ParcelRunAssignment).findOneOrFail({ where: { id: assignment.id } });
+    expect(unchanged.status).toBe(ParcelRunAssignmentStatus.SCHEDULED);
+    expect(unchanged.loadedAt).toBeNull();
+    expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id, eventKind: 'parcel_run_loaded' } })).toBe(0);
+    expect((await ds.query(`SELECT count(*)::int AS n FROM public.parcel_tracking WHERE "parcelId"=$1`, [parcel.id]))[0].n).toBe(0);
+  });
   it('repeated markLoaded/markUnloaded calls never create a second custody event for the same operation', async () => {
     const { userId, provider } = await mkProviderWithUser();
     const { run, stops } = await mkPilotRun(userId, provider.id);
