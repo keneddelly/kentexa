@@ -46,6 +46,22 @@ describe('destination arrival routes', () => {
     expect(service.orderRepo.update).not.toHaveBeenCalled();
   });
 
+  it('rejects a different active office through the generic status endpoint', async () => {
+    service.parcelRepo.findOne = jest.fn().mockResolvedValue({
+      ...parcel,
+      status: ParcelStatus.IN_TRANSIT,
+      destinationSuperAgent: { id: 88, city: 'Mwanza' },
+      superAgent: { id: 3 },
+    });
+    service.superAgentRepo.findOne = jest.fn().mockResolvedValue({
+      id: 77, userId: user.id, status: 'active', city: 'Mwanza',
+    });
+    await expect(service.updateParcelStatus(user, 'KTX-31', {
+      status: ParcelStatus.ARRIVED_AT_HUB, city: 'Mwanza',
+    }, { ...context, profileId: 77 })).rejects.toThrow('active receiving hub');
+    expect(service.recordDestinationHubReceipt).not.toHaveBeenCalled();
+  });
+
   it('rejects admin and seller claims of physical hub receipt', async () => {
     await expect(service.confirmShipmentArrived(user, 'KTX-31', {}, {
       ...context, roleType: AccountRoleType.ADMIN,
