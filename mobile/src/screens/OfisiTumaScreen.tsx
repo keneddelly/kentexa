@@ -40,6 +40,7 @@ export default function OfisiTumaScreen(_: P) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [recovery, setRecovery] = useState<{ id: number; label: string } | null>(null);
   const cities = useMemo(() => [...new Set(parcels.map(p => p.destinationCity).filter(Boolean))].sort(), [parcels]);
   const selectedParcels = useMemo(() => parcels.filter(p => selected.includes(p.trackingNumber)), [parcels, selected]);
   const selfCollectPhone = useMemo(() => {
@@ -47,6 +48,19 @@ export default function OfisiTumaScreen(_: P) {
     const phones = selectedParcels.map(p => String(p.buyerPhone || '').replace(/[\s()-]/g, ''));
     return phones[0] && phones.every(phone => phone === phones[0]) ? phones[0] : '';
   }, [selectedParcels]);
+
+  const recoverHandoverCode = async () => {
+    if (!recovery) return;
+    setBusy(true); setError('');
+    try {
+      const result: any = await api.post('/super-agents/shehena/' + recovery.id + '/recover-code', {});
+      if (!result?.handoverCode) throw new Error('Mfumo haujarejesha namba ya makabidhiano. Jaribu tena au wasiliana na msaada.');
+      setNotice('Namba ya makabidhiano ya ' + recovery.label + ': ' + result.handoverCode);
+      setRecovery(null);
+    } catch (e: any) {
+      setError(e?.message || 'Imeshindwa kurejesha namba ya makabidhiano.');
+    } finally { setBusy(false); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -136,8 +150,10 @@ export default function OfisiTumaScreen(_: P) {
         transportProviderId: transportProviderId || undefined,
         transportRef: transportReference.trim() || undefined,
       });
-      setNotice('Kifurushi ' + (dispatchParcel.customerNumber || dispatchParcel.trackingNumber) +
-        ' kimetumwa kupitia Shehena. ' + (sent?.handoverCode ? 'Namba ya makabidhiano: ' + sent.handoverCode : 'Angalia Historia ya Shehena kwa taarifa za makabidhiano.'));
+      const parcelLabel = dispatchParcel.customerNumber || dispatchParcel.trackingNumber;
+      setNotice('Kifurushi ' + parcelLabel + ' kimetumwa kupitia Shehena. ' +
+        (sent?.handoverCode ? 'Namba ya makabidhiano: ' + sent.handoverCode : 'Usafirishaji umethibitishwa; namba ya makabidhiano haikupatikana.'));
+      setRecovery(sent?.handoverCode ? null : { id: Number(created.shipmentId), label: parcelLabel });
       setDispatchParcel(null); setTransportCompany(''); setTransportReference(''); setTransportProviderId(null);
       setManualReceiverName(''); setManualReceiverPhone(''); setHubId(null); await load();
     } catch (e: any) { setError(e?.message || 'Imeshindwa kutuma kifurushi kupitia Shehena.'); }
@@ -157,7 +173,8 @@ export default function OfisiTumaScreen(_: P) {
         totalShippingCost: parsedCost,
       });
       setNotice('Shehena imetumwa. Vifurushi: ' + (result?.parcelsDispatched ?? target.totalParcels) +
-        (result?.handoverCode ? '. Namba ya makabidhiano: ' + result.handoverCode : '. Angalia sehemu ya Shehena kwa namba ya makabidhiano.'));
+        (result?.handoverCode ? '. Namba ya makabidhiano: ' + result.handoverCode : '. Usafirishaji umethibitishwa; namba ya makabidhiano haikupatikana.'));
+      setRecovery(result?.handoverCode ? null : { id: target.id, label: 'Shehena ' + (target.shipmentCode || target.id) });
       setBatch(null); setCompany(''); setReference(''); setCost(''); setTransportProviderId(null); await load();
     } catch (e: any) { setError(e?.message || 'Imeshindwa kutuma shehena.'); }
     finally { setBusy(false); }
@@ -167,6 +184,11 @@ export default function OfisiTumaScreen(_: P) {
     <View style={s.hero}><Text style={s.eyebrow}>KENTEXA LOGISTICS</Text><Text style={s.heroTitle}>Tuma vifurushi</Text><Text style={s.heroLine}>Panga safari ya mzigo hadi ofisi inayopokea.</Text></View>
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {!!notice && <Text accessibilityLiveRegion="polite" style={s.notice}>{notice}</Text>}
+    {!!recovery && <View style={s.card}>
+      <Text style={type.name}>Namba ya makabidhiano haijapatikana</Text>
+      <Text style={type.meta}>Shehena tayari imetumwa. Unaweza kuomba mfumo utoe namba ya makabidhiano tena bila kutuma kifurushi mara ya pili.</Text>
+      <Button title={busy ? 'Inatafuta…' : 'Rejesha namba ya makabidhiano'} onPress={recoverHandoverCode} disabled={busy}/>
+    </View>}
     {!!addTarget ? <View style={s.card}>
       <Text style={type.name}>Ongeza vifurushi · {addTarget.destinationCity}</Text>
       <Text style={type.meta}>Chagua mizigo mingine iliyo tayari kwenda kwenye shehena hii.</Text>
