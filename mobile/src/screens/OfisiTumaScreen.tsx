@@ -104,7 +104,7 @@ export default function OfisiTumaScreen(_: P) {
       const rejected = Array.isArray(result?.notFound) ? result.notFound : [];
       setNotice(rejected.length
         ? 'Shehena imeundwa kwa vifurushi ' + (result?.linkedCount ?? selected.length) + '. ' + rejected.length + ' havikuunganishwa kwa sababu haviko tayari au havimilikiwi na ofisi hii: ' + rejected.join(', ') + '. Hakiki kabla ya kutuma.'
-        : 'Shehena imeundwa. Weka taarifa za usafiri ili kuituma.');
+        : 'Safari imeandaliwa. Weka taarifa za usafiri ili kutuma kifurushi.');
       await load();
     } catch (e: any) { setError(e?.message || 'Imeshindwa kuunda shehena.'); }
     finally { setBusy(false); }
@@ -172,7 +172,7 @@ export default function OfisiTumaScreen(_: P) {
         transportCompany: company.trim() || transporters.find(t => t.id === transportProviderId)?.name, transportProviderId: transportProviderId || undefined, transportRef: reference.trim() || undefined,
         totalShippingCost: parsedCost,
       });
-      setNotice('Shehena imetumwa. Vifurushi: ' + (result?.parcelsDispatched ?? target.totalParcels) +
+      setNotice('Safari imetumwa. Vifurushi: ' + (result?.parcelsDispatched ?? target.totalParcels) +
         (result?.handoverCode ? '. Namba ya makabidhiano: ' + result.handoverCode : '. Usafirishaji umethibitishwa; namba ya makabidhiano haikupatikana.'));
       setRecovery(result?.handoverCode ? null : { id: target.id, label: 'Shehena ' + (target.shipmentCode || target.id) });
       setBatch(null); setCompany(''); setReference(''); setCost(''); setTransportProviderId(null); await load();
@@ -196,12 +196,12 @@ export default function OfisiTumaScreen(_: P) {
         <Text style={s.mark}>{selected.includes(p.trackingNumber) ? '☑' : '□'}</Text>
         <View style={{flex:1}}><Text style={s.code}>{p.customerNumber || p.trackingNumber}</Text><Text style={type.meta}>{p.itemDescription || p.destinationCity}</Text></View>
       </Pressable>)}
-      <Button title={busy ? 'Inaongeza…' : 'Ongeza kwenye shehena (' + selected.length + ')'} onPress={() => addToBatch(addTarget)} disabled={busy || !selected.length}/>
+      <Button title={busy ? 'Inaongeza…' : 'Ongeza kwenye safari (' + selected.length + ')'} onPress={() => addToBatch(addTarget)} disabled={busy || !selected.length}/>
       <Pressable onPress={() => { setAddTarget(null); setSelected([]); }} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : !!dispatchParcel ? <View style={s.card}>
-      <Text style={type.name}>Tuma mzigo mmoja · Shehena ya 1</Text>
+      <Text style={type.name}>Tuma kifurushi</Text>
       <Text style={s.code}>{dispatchParcel.customerNumber || dispatchParcel.trackingNumber} → {dispatchParcel.destinationCity}</Text>
-      <Text style={type.meta}>Chagua atakayepokea huko, kisha weka usafiri. Mfumo utatumia utaratibu uleule wa Shehena wa web.</Text>
+      <Text style={type.meta}>Chagua atakayepokea huko, kisha weka usafiri. Mfumo utaratumia utaratibu uleule wa makabidhiano wa Kentexa.</Text>
       <Text style={s.fieldLabel}>Atakayepokea</Text>
       <View style={s.chips}>
         <Pressable onPress={() => setReceiverMode('office')} style={[s.chip,receiverMode==='office'&&s.chipOn]}><Text style={{color:receiverMode==='office'?'#fff':colors.ink}}>Ofisi ya Kentexa</Text></Pressable>
@@ -221,10 +221,10 @@ export default function OfisiTumaScreen(_: P) {
       </Pressable>)}
       <TextInput value={transportCompany} onChangeText={value=>{setTransportCompany(value);setTransportProviderId(null);}} placeholder="Au andika jina la basi / kampuni" style={s.input}/>
       <TextInput value={transportReference} onChangeText={setTransportReference} placeholder="Namba ya tiketi / rejea (hiari)" style={s.input}/>
-      <Button title={busy ? 'Inatuma…' : 'Unda Shehena ya 1 na tuma'} onPress={dispatchSingle} disabled={busy || (!transportCompany.trim() && !transportProviderId) || (receiverMode==='office'&&!hubId) || (receiverMode!=='office'&&(!manualReceiverName.trim()||!manualReceiverPhone.trim()))}/>
+      <Button title={busy ? 'Inatuma…' : 'Thibitisha kutuma kifurushi'} onPress={dispatchSingle} disabled={busy || (!transportCompany.trim() && !transportProviderId) || (receiverMode==='office'&&!hubId) || (receiverMode!=='office'&&(!manualReceiverName.trim()||!manualReceiverPhone.trim()))}/>
       <Pressable onPress={() => {setDispatchParcel(null);setTransportCompany('');setTransportReference('');setHubId(null);}} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : !!batch ? <View style={s.card}>
-      <Text style={type.name}>Tuma shehena · {batch.destinationCity}</Text>
+      <Text style={type.name}>Tuma safari ya pamoja · {batch.destinationCity}</Text>
       <Text style={type.meta}>Vifurushi: {batch.totalParcels} · {batch.lastMileSuperAgent?.businessName || ''}</Text>
       <Text style={s.fieldLabel}>Msafirishaji wa Kentexa (hiari)</Text>
       {transporters.map(t=><Pressable key={t.id} onPress={()=>{setTransportProviderId(transportProviderId===t.id?null:t.id);if(transportProviderId!==t.id)setCompany(t.name);}} style={[s.hub,transportProviderId===t.id&&s.hubOn]}>
@@ -250,15 +250,15 @@ export default function OfisiTumaScreen(_: P) {
         <Text style={s.sectionTitle}>Shehena <Text style={s.count}>({open.length})</Text></Text>
         <Text style={s.shehenaHint}>Kusanya vifurushi vingi vinavyosafiri njia moja.</Text>
       </View>
-      <Button title="＋ Unda shehena ya vifurushi vingi" dark={false} onPress={() => {setDestination('');setSelected([]);setHubId(null);setBatch(null);setAddTarget(null);setCreatingBatch(true);setTransportProviderId(null);setReceiverMode('office');setError('');}}/>
+      <Button title="＋ Panga safari ya pamoja" dark={false} onPress={() => {setDestination('');setSelected([]);setHubId(null);setBatch(null);setAddTarget(null);setCreatingBatch(true);setTransportProviderId(null);setReceiverMode('office');setError('');}}/>
       {open.map(item => <View key={item.id} style={s.card}>
-        <Text style={s.code}>{'Shehena ya ' + item.destinationCity}</Text>
-        <Text style={type.meta}>{item.destinationCity} · Vifurushi ndani: {item.totalParcels}</Text>
+        <Text style={s.code}>{'Safari ya pamoja · ' + item.destinationCity}</Text>
+        <Text style={type.meta}>{item.destinationCity} · Vifurushi: {item.totalParcels}</Text>
         <Button title="Ongeza vifurushi" dark={false} onPress={() => {setSelected([]);setAddTarget(item);}}/>
         <Button title="Weka usafiri na tuma shehena" onPress={() => setBatch(item)}/>
       </View>)}
       {creatingBatch && <View style={s.card}>
-        <Text style={type.name}>Anzisha shehena · Chagua mji</Text>
+        <Text style={type.name}>Panga safari ya pamoja · Chagua mji</Text>
         <Text style={type.meta}>Chagua mji wa mwisho, ofisi ya kupokea na vifurushi vya safari hiyo.</Text>
         <View style={s.chips}>{cities.map(city=><Pressable key={city} onPress={()=>selectCity(city)} style={[s.chip,destination===city&&s.chipOn]}><Text style={{color:destination===city?'#fff':colors.ink}}>{city}</Text></Pressable>)}</View>
         {!!destination && <>
@@ -279,7 +279,7 @@ export default function OfisiTumaScreen(_: P) {
           </>}
         </>}
         {parcels.filter(p=>p.destinationCity===destination).map(p=><Pressable key={p.trackingNumber} onPress={()=>toggle(p.trackingNumber)} style={s.parcel}><Text style={s.mark}>{selected.includes(p.trackingNumber)?'☑':'□'}</Text><View style={{flex:1}}><Text style={s.code}>{p.customerNumber||p.trackingNumber}</Text><Text style={type.meta}>{p.itemDescription||p.destinationCity}</Text></View></Pressable>)}
-        <Button title={busy?'Inaandaa…':'Unda shehena ('+selected.length+')'} onPress={create} disabled={busy||!selected.length||!destination||(receiverMode==='office'&&!hubId)||(receiverMode!=='office'&&(!manualReceiverName.trim()||!manualReceiverPhone.trim()))}/>
+        <Button title={busy?'Inaandaa…':'Tuma vifurushi ('+selected.length+')'} onPress={create} disabled={busy||!selected.length||!destination||(receiverMode==='office'&&!hubId)||(receiverMode!=='office'&&(!manualReceiverName.trim()||!manualReceiverPhone.trim()))}/>
       </View>}
     </>}
   </ScrollView>;
