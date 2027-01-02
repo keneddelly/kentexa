@@ -19,6 +19,7 @@ export default function OfisiTumaScreen(_: P) {
   const [open, setOpen] = useState<Batch[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [destination, setDestination] = useState('');
+  const [creatingBatch, setCreatingBatch] = useState(false);
   const [hubId, setHubId] = useState<number | null>(null);
   const [batch, setBatch] = useState<Batch | null>(null);
   const [dispatchParcel, setDispatchParcel] = useState<Parcel | null>(null);
@@ -67,7 +68,7 @@ export default function OfisiTumaScreen(_: P) {
       const result: any = await api.post('/super-agents/bulk-shipments', { destinationCity: destination, destinationSuperAgentId: hubId, trackingNumbers: selected });
       const hub = hubs.find(h => h.id === hubId) || null;
       setBatch({ id: Number(result.shipmentId), destinationCity: destination, totalParcels: Number(result.linkedCount ?? selected.length), lastMileSuperAgent: hub });
-      setSelected([]);
+      setSelected([]); setCreatingBatch(false);
       const rejected = Array.isArray(result?.notFound) ? result.notFound : [];
       setNotice(rejected.length
         ? 'Shehena imeundwa kwa vifurushi ' + (result?.linkedCount ?? selected.length) + '. ' + rejected.length + ' havikuunganishwa kwa sababu haviko tayari au havimilikiwi na ofisi hii: ' + rejected.join(', ') + '. Hakiki kabla ya kutuma.'
@@ -153,7 +154,7 @@ export default function OfisiTumaScreen(_: P) {
       <TextInput value={reference} onChangeText={setReference} placeholder="Namba ya tiketi / waybill (si lazima)" style={s.input}/>
       <TextInput value={cost} onChangeText={setCost} placeholder="Gharama ya usafiri TZS (si lazima)" keyboardType="decimal-pad" style={s.input}/>
       <Button title={busy ? 'Inatuma…' : 'Thibitisha na tuma shehena'} onPress={() => dispatch(batch)} disabled={busy}/>
-      <Pressable onPress={() => setBatch(null)} style={s.cancel}><Text>Rudi</Text></Pressable>
+      <Pressable onPress={() => {setCreatingBatch(false);setDestination('');setSelected([]);setHubId(null);}} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : <>
       <View style={s.sectionHead}><Text style={s.sectionTitle}>Vifurushi vya kutuma <Text style={s.count}>({parcels.length})</Text></Text></View>
       {parcels.length === 0 ? <Text style={type.meta}>Hakuna kifurushi kilicho tayari kutumwa kwa sasa.</Text> : parcels.map(p => <View key={p.trackingNumber} style={s.parcelCard}>
@@ -168,15 +169,15 @@ export default function OfisiTumaScreen(_: P) {
         <Text style={s.sectionTitle}>Shehena <Text style={s.count}>({open.length})</Text></Text>
         <Text style={s.shehenaHint}>Kusanya vifurushi vingi vinavyosafiri njia moja.</Text>
       </View>
-      <Button title="＋ Unda shehena ya vifurushi vingi" dark={false} onPress={() => {setDestination('');setSelected([]);setHubId(null);setBatch(null);setAddTarget(null);setError('');}}/>
+      <Button title="＋ Unda shehena ya vifurushi vingi" dark={false} onPress={() => {setDestination('');setSelected([]);setHubId(null);setBatch(null);setAddTarget(null);setCreatingBatch(true);setError('');}}/>
       {open.map(item => <View key={item.id} style={s.card}>
         <Text style={s.code}>{item.shipmentCode || 'Shehena #' + item.id}</Text>
         <Text style={type.meta}>{item.destinationCity} · Vifurushi ndani: {item.totalParcels}</Text>
         <Button title="Ongeza vifurushi" dark={false} onPress={() => {setSelected([]);setAddTarget(item);}}/>
         <Button title="Weka usafiri na tuma shehena" onPress={() => setBatch(item)}/>
       </View>)}
-      {!!destination && <View style={s.card}>
-        <Text style={type.name}>Anzisha shehena · {destination || 'Chagua mji'}</Text>
+      {creatingBatch && <View style={s.card}>
+        <Text style={type.name}>Anzisha shehena · Chagua mji</Text>
         <Text style={type.meta}>Chagua mji wa mwisho, ofisi ya kupokea na vifurushi vya safari hiyo.</Text>
         <View style={s.chips}>{cities.map(city=><Pressable key={city} onPress={()=>selectCity(city)} style={[s.chip,destination===city&&s.chipOn]}><Text style={{color:destination===city?'#fff':colors.ink}}>{city}</Text></Pressable>)}</View>
         {!!destination && hubs.map(h=><Pressable key={h.id} onPress={()=>setHubId(h.id)} style={[s.hub,hubId===h.id&&s.hubOn]}><Text style={type.name}>{h.businessName} {hubId===h.id?'✓':''}</Text></Pressable>)}
