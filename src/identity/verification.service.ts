@@ -217,7 +217,8 @@ export class VerificationService {
     if (profile?.status === IdentityVerificationStatus.VERIFIED) return profile;
     const previousStatus = profile?.status || IdentityVerificationStatus.NOT_SUBMITTED;
 
-    const normalizedData = { ...data, dateOfBirth: normalizeDateOfBirth(data.dateOfBirth) };\n    const result = await this.provider.submit(normalizedData);
+    const normalizedData = { ...data, dateOfBirth: normalizeDateOfBirth(data.dateOfBirth) };
+    const result = await this.provider.submit(normalizedData);
 
     if (!profile) {
       profile = this.identityRepo.create({ user });
