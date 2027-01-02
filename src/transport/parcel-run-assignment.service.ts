@@ -638,6 +638,12 @@ export class ParcelRunAssignmentService {
       const repo = manager.getRepository(ParcelRunAssignment);
       const preview = await repo.findOne({ where: { id: assignmentId } });
       if (!preview) throw new NotFoundException('Assignment not found');
+      // Serialize the physical-load transition against cancelRun. The Run
+      // row is locked before the assignment row, matching cancelRun's
+      // lifecycle lock order; otherwise cancellation could observe SCHEDULED
+      // while a concurrent load commits, then cancel the Run around cargo
+      // that has physically departed.
+      await manager.query('SELECT id FROM public.transport_run WHERE id = $1 FOR UPDATE', [preview.runId]);
       await this.lockParcel(manager, preview.parcelId);
       const assignment = await repo.findOne({ where: { id: assignmentId }, lock: { mode: 'pessimistic_write' } });
       if (!assignment) throw new NotFoundException('Assignment not found');
