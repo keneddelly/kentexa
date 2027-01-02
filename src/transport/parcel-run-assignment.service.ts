@@ -825,6 +825,35 @@ export class ParcelRunAssignmentService {
     );
   }
 
+  /** Report an unresolved carrier handoff without asserting physical receipt. */
+  async reportMovementException(context: RoleContext, assignmentId: number, dto: { kind: 'missing' | 'damaged' | 'wrong_office' | 'other'; description: string }): Promise<any> {
+    if (context.roleType !== 'super_agent' || context.profileId == null) throw new ForbiddenException('Super Agent role required');
+    if (!['missing', 'damaged', 'wrong_office', 'other'].includes(dto?.kind)) throw new BadRequestException('Unsupported exception kind');
+    const description = String(dto?.description ?? '').trim();
+    if (description.length < 3 || description.length > 4000) throw new BadRequestException('Description must contain between 3 and 4000 characters');
+    return this.dataSource.transaction(async (manager) => {
+      const preview = await manager.query('SELECT "parcelId" FROM public.parcel_run_assignment WHERE id=$1', [assignmentId]);
+      if (!preview.length) throw new NotFoundException('Assignment not found');
+      await this.lockParcel(manager, Number(preview[0].parcelId));
+      const rows = await manager.query('SELECT a.id, a."parcelId", a."runId", a.status, us."superAgentId" FROM public.parcel_run_assignment a JOIN public.transport_run_stop us ON us.id=a."unloadRunStopId" WHERE a.id=$1 FOR UPDATE OF a', [assignmentId]);
+      if (!rows.length) throw new NotFoundException('Assignment not found');
+      const assignment = rows[0];
+      if (Number(assignment.superAgentId) !== Number(context.profileId)) throw new ForbiddenException('This parcel was not unloaded at your office');
+      await this.assertSuperAgentAuthority(context.userId, Number(assignment.superAgentId));
+      if (assignment.status !== ParcelRunAssignmentStatus.UNLOADED) throw new ConflictException('Exceptions can only be reported for an unloaded parcel awaiting receipt');
+      const inserted = await manager.query('INSERT INTO public.parcel_movement_exception ("assignmentId", "parcelId", "runId", "superAgentId", "reportedByUserId", kind, description) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, "assignmentId", "parcelId", "runId", "superAgentId", "reportedByUserId", kind, description, status, "createdAt"', [assignment.id, assignment.parcelId, assignment.runId, context.profileId, context.userId, dto.kind, description]);
+      return inserted[0];
+    });
+  }
+
+  /** Office-scoped exception queue; no custody or parcel state is changed. */
+  async listMovementExceptionsForSuperAgent(context: RoleContext, status?: string): Promise<any[]> {
+    if (context.roleType !== 'super_agent' || context.profileId == null) throw new ForbiddenException('Super Agent role required');
+    await this.assertSuperAgentAuthority(context.userId, context.profileId);
+    if (status && !['open', 'investigating', 'resolved', 'closed'].includes(status)) throw new BadRequestException('Unsupported exception status');
+    return this.dataSource.query('SELECT e.id, e."assignmentId", e."parcelId", e."runId", e.kind, e.description, e.status, e."resolutionNote", e."createdAt", e."updatedAt", p."trackingNumber", p."recipientName", r."scheduledDeparture", tp."businessName" AS "transportProviderName" FROM public.parcel_movement_exception e JOIN public.parcel p ON p.id=e."parcelId" JOIN public.transport_run r ON r.id=e."runId" JOIN public.transport_provider tp ON tp.id=r."providerId" WHERE e."superAgentId"=$1 AND ($2::varchar IS NULL OR e.status=$2) ORDER BY e."createdAt" DESC, e.id DESC', [context.profileId, status ?? null]);
+  }
+
   async confirmReceipt(context: RoleContext, assignmentId: number): Promise<ParcelRunAssignment> {
     const result = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(ParcelRunAssignment);
