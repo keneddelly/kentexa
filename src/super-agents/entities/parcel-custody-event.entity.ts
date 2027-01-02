@@ -30,6 +30,20 @@ import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn 
   `"assignmentType" IS NULL OR "assignmentType" IN ('transport_assignment','parcel_run_assignment')`)
 @Check('CHK_parcel_custody_assignment_type_pairing',
   `("assignmentId" IS NULL) = ("assignmentType" IS NULL)`)
+@Check('CHK_parcel_custody_actor', `
+  ("actorSource" = 'account_role' AND "actorUserId" IS NOT NULL
+    AND "actorAccountRoleId" IS NOT NULL AND "actorRoleType" IS NOT NULL
+    AND "actorProviderId" IS NULL)
+  OR ("actorSource" = 'system' AND "actorUserId" IS NULL
+    AND "actorAccountRoleId" IS NULL AND "actorRoleType" IS NULL
+    AND "actorWorkspaceId" IS NULL AND "actorProviderId" IS NULL)
+  OR ("actorSource" = 'provider_webhook' AND "actorProviderId" IS NOT NULL
+    AND "actorUserId" IS NULL AND "actorAccountRoleId" IS NULL
+    AND "actorRoleType" IS NULL AND "actorWorkspaceId" IS NULL)
+  OR ("actorSource" = 'transport_provider' AND "actorUserId" IS NOT NULL
+    AND "actorProviderId" IS NOT NULL AND "actorAccountRoleId" IS NULL
+    AND "actorRoleType" IS NULL AND "actorWorkspaceId" IS NULL)
+`)
 export class ParcelCustodyEvent {
   @PrimaryGeneratedColumn()
   id: number;
