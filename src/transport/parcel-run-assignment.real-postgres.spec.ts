@@ -476,6 +476,30 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     expect(reconsumed.status).toBe('consumed');
     expect(Number(reconsumed.consumedByParcelRunAssignmentId)).toBe(second.id);
   });
+  it('cancelling an assignment on a closed Run does not reopen its consumed tender', async () => {
+    const { userId, provider } = await mkProviderWithUser();
+    const { run, stops } = await mkPilotRun(userId, provider.id);
+    const parcel = await mkParcel();
+    const [tender] = await ds.query(
+      `INSERT INTO public.parcel_movement_tender
+        ("parcelId","transportProviderId","runId","loadRunStopId","source","status","issuedByUserId","issuedByRoleType","idempotencyKey")
+       VALUES ($1,$2,$3,$4,'shipment_provider_booking','open',$5,'transport_provider',$6) RETURNING id`,
+      [parcel.id, provider.id, run.id, stops.mbagala.id, userId, `closed-run-cancel:${parcel.id}`],
+    );
+    const assignment = await assignmentService.createAssignment(userId, {
+      runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+    });
+    await ds.query(`UPDATE public.transport_run SET status='closed' WHERE id=$1`, [run.id]);
+
+    await assignmentService.cancelAssignment(userId, assignment.id);
+    const [result] = await ds.query(
+      `SELECT status, "consumedByParcelRunAssignmentId" FROM public.parcel_movement_tender WHERE id=$1`,
+      [tender.id],
+    );
+    expect(result.status).toBe('cancelled');
+    expect(Number(result.consumedByParcelRunAssignmentId)).toBe(assignment.id);
+  });
+
   it('cancelAssignment refuses a LOADED assignment (only scheduled can be retracted this way)', async () => {
     const { userId, provider } = await mkProviderWithUser();
     const { run, stops } = await mkPilotRun(userId, provider.id);
