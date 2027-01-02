@@ -9,7 +9,7 @@ import { colors, type } from '../theme';
 import type { RootStackParams } from '../navigation/types';
 
 type P = NativeStackScreenProps<RootStackParams, 'OfisiTuma'>;
-type Parcel = { trackingNumber: string; customerNumber?: string; destinationCity: string; status: string; itemDescription?: string };
+type Parcel = { trackingNumber: string; customerNumber?: string; destinationCity: string; originCity?: string; status: string; itemDescription?: string; senderName?: string; recipientName?: string; senderPhone?: string; recipientPhone?: string; orderTrackingNumber?: string };
 type Hub = { id: number; businessName: string; city: string; address?: string };
 type Batch = { id: number; shipmentCode?: string; destinationCity: string; totalParcels: number; lastMileSuperAgent?: Hub | null };
 
