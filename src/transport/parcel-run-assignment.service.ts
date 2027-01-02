@@ -826,9 +826,20 @@ export class ParcelRunAssignmentService {
   }
 
   /** Report an unresolved carrier handoff without asserting physical receipt. */
-  async reportMovementException(context: RoleContext, assignmentId: number, dto: { kind: 'missing' | 'damaged' | 'wrong_office' | 'other'; description: string }): Promise<any> {
+  async reportMovementException(context: RoleContext, assignmentId: number, dto: { kind: 'missing' | 'damaged' | 'wrong_office' | 'other'; description: string; actualHoldingSuperAgentId?: number | null }): Promise<any> {
     if (context.roleType !== 'super_agent' || context.profileId == null) throw new ForbiddenException('Super Agent role required');
     if (!['missing', 'damaged', 'wrong_office', 'other'].includes(dto?.kind)) throw new BadRequestException('Unsupported exception kind');
+    const actualHoldingSuperAgentId = dto?.actualHoldingSuperAgentId == null ? null : Number(dto.actualHoldingSuperAgentId);
+    if (dto.kind === 'wrong_office') {
+      if (!Number.isInteger(actualHoldingSuperAgentId) || actualHoldingSuperAgentId <= 0) {
+        throw new BadRequestException('actualHoldingSuperAgentId is required for a wrong-office report');
+      }
+      if (actualHoldingSuperAgentId === Number(context.profileId)) {
+        throw new BadRequestException('The physically holding office must differ from the expected receiving office');
+      }
+    } else if (actualHoldingSuperAgentId != null) {
+      throw new BadRequestException('actualHoldingSuperAgentId is only valid for a wrong-office report');
+    }
     const description = String(dto?.description ?? '').trim();
     if (description.length < 3 || description.length > 4000) throw new BadRequestException('Description must contain between 3 and 4000 characters');
     return this.dataSource.transaction(async (manager) => {
@@ -843,7 +854,7 @@ export class ParcelRunAssignmentService {
       if (assignment.status !== ParcelRunAssignmentStatus.UNLOADED) throw new ConflictException('Exceptions can only be reported for an unloaded parcel awaiting receipt');
       let inserted: any[];
       try {
-        inserted = await manager.query('INSERT INTO public.parcel_movement_exception ("assignmentId", "parcelId", "runId", "superAgentId", "reportedByUserId", kind, description) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, "assignmentId", "parcelId", "runId", "superAgentId", "reportedByUserId", kind, description, status, "createdAt"', [assignment.id, assignment.parcelId, assignment.runId, context.profileId, context.userId, dto.kind, description]);
+        inserted = await manager.query('INSERT INTO public.parcel_movement_exception ("assignmentId", "parcelId", "runId", "superAgentId", "reportedByUserId", kind, description, "actualHoldingSuperAgentId") VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, "assignmentId", "parcelId", "runId", "superAgentId", "reportedByUserId", kind, description, "actualHoldingSuperAgentId", status, "createdAt"', [assignment.id, assignment.parcelId, assignment.runId, context.profileId, context.userId, dto.kind, description, actualHoldingSuperAgentId]);
       } catch (error: any) {
         if (error?.code === '23505') throw new ConflictException('An open exception already exists for this parcel movement');
         throw error;
