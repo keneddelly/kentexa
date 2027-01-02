@@ -780,6 +780,32 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       )).toHaveLength(0);
     });
 
+    it('does not replay an expired Super Agent tender as a successful release', async () => {
+      const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+      await assignmentService.confirmReceipt(mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id);
+
+      const route = await mkRoute(provider.id);
+      await addStop(userId, route.id, 0, 'Bunju', { superAgentId: destHub.id });
+      await addStop(userId, route.id, 1, 'Mbagala');
+      const run = await runService.createRun(userId, {
+        routeId: route.id, scheduledDeparture: new Date(Date.now() + 86400000),
+      });
+      const loadStop = (await runService.getRunStops(run.id)).find((stop) => stop.locationLabel === 'Bunju')!;
+      const key = `expired-release:${parcel.id}:${run.id}`;
+      await ds.query(
+        `INSERT INTO public.parcel_movement_tender
+          ("parcelId","transportProviderId","runId","loadRunStopId","releasingSuperAgentId","source","status",
+           "issuedByUserId","issuedByRoleType","idempotencyKey","expiresAt")
+         VALUES ($1,$2,$3,$4,$5,'super_agent_release','open',$6,'super_agent',$7,now()-interval '1 minute')`,
+        [parcel.id,provider.id,run.id,loadStop.id,destHub.id,destHub.userId,key],
+      );
+
+      await expect(assignmentService.tenderFromSuperAgent(
+        mkSuperAgentRoleContext(destHub.userId, destHub.id),
+        { parcelId: parcel.id, transportProviderId: provider.id, runId: run.id, loadRunStopId: loadStop.id, idempotencyKey: key },
+      )).rejects.toThrow(ConflictException);
+    });
+
     it('confirmed receipt writes the real qualifying custody event and automatically generates the correct earning', async () => {
       await rateService.configureRate({ commissionType: 'handling', amount: 500, effectiveFrom: new Date(Date.now() - 1000), createdByUserId: null });
       const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
