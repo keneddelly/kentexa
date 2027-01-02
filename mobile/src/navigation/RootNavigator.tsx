@@ -8,6 +8,7 @@ import { F, colors } from '../theme';
 import HomeScreen from '../screens/HomeScreen';
 import PostScreen from '../screens/PostScreen';
 import LoginScreen from '../screens/LoginScreen';
+import RegisterScreen from '../screens/RegisterScreen';
 import WebScreen from '../screens/WebScreen';
 import KaziScreen from '../screens/KaziScreen';
 import { CreateScreen } from '../screens/Placeholders';
@@ -116,6 +117,7 @@ export default function RootNavigator() {
       <Stack.Screen name="Web" component={WebScreen} options={{ title: 'KenteXa' }} />
       <Stack.Group screenOptions={{ presentation: 'modal' }}>
         <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Ingia' }} />
+        <Stack.Screen name="Register" component={RegisterScreen} options={{ title: 'Jisajili' }} />
         <Stack.Screen name="Create" component={CreateScreen} options={{ title: 'Tengeneza' }} />
         <Stack.Screen name="Account" component={AccountScreen} options={{ title: 'Akaunti' }} />
       </Stack.Group>
