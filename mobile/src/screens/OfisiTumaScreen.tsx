@@ -41,6 +41,12 @@ export default function OfisiTumaScreen(_: P) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const cities = useMemo(() => [...new Set(parcels.map(p => p.destinationCity).filter(Boolean))].sort(), [parcels]);
+  const selectedParcels = useMemo(() => parcels.filter(p => selected.includes(p.trackingNumber)), [parcels, selected]);
+  const selfCollectPhone = useMemo(() => {
+    if (!selectedParcels.length) return '';
+    const phones = selectedParcels.map(p => String(p.buyerPhone || '').replace(/[\\s()-]/g, ''));
+    return phones[0] && phones.every(phone => phone === phones[0]) ? phones[0] : '';
+  }, [selectedParcels]);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -73,7 +79,7 @@ export default function OfisiTumaScreen(_: P) {
   const create = async () => {
     if (!destination || !selected.length) return setError('Chagua mji na angalau mzigo mmoja.');
     if (receiverMode === 'office' && !hubId) return setError('Chagua ofisi ya kupokea.');
-    if (receiverMode !== 'office' && (!manualReceiverName.trim() || !manualReceiverPhone.trim())) return setError('Weka jina na simu ya atakayepokea.');
+    if (receiverMode === 'customer' && (!selfCollectPhone || manualReceiverPhone.replace(/[\\s()-]/g, '') !== selfCollectPhone)) return setError('Kujichukulia kunahitaji namba ileile ya mnunuzi kwa kila kifurushi kilichochaguliwa.');\n    if (receiverMode !== 'office' && (!manualReceiverName.trim() || !manualReceiverPhone.trim())) return setError('Weka jina na simu ya atakayepokea.');
     setBusy(true); setError(''); setNotice('');
     try {
       const result: any = await api.post('/super-agents/bulk-shipments', { destinationCity: destination, destinationSuperAgentId: receiverMode === 'office' ? hubId : undefined, manualContactName: receiverMode === 'office' ? undefined : manualReceiverName.trim(), manualContactPhone: receiverMode === 'office' ? undefined : manualReceiverPhone.trim(), manualContactCity: destination, manualContactAddress: receiverMode === 'manual' ? manualReceiverAddress.trim() : undefined, trackingNumbers: selected });
@@ -244,7 +250,7 @@ export default function OfisiTumaScreen(_: P) {
             <TextInput value={manualReceiverPhone} onChangeText={setManualReceiverPhone} placeholder="Namba ya simu ya mpokeaji" keyboardType="phone-pad" style={s.input}/>
             <TextInput value={manualReceiverAddress} onChangeText={setManualReceiverAddress} placeholder="Mahali / anwani ya mpokeaji (hiari)" style={s.input}/>
           </> : <>
-            <Text style={type.meta}>Mteja atapokea ujumbe wa usafiri na atajichukulia mzigo mwenyewe.</Text>
+            <Text style={type.meta}>Mteja atapokea ujumbe wa usafiri na atajichukulia mzigo mwenyewe. Namba inalingana na mnunuzi wa vifurushi vyote vilivyochaguliwa.</Text>
             <TextInput value={manualReceiverName} onChangeText={setManualReceiverName} placeholder="Jina la mteja" style={s.input}/>
             <TextInput value={manualReceiverPhone} onChangeText={setManualReceiverPhone} placeholder="Simu ya mteja" keyboardType="phone-pad" style={s.input}/>
           </>}
