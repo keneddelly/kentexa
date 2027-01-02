@@ -893,6 +893,12 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     const report = await assignmentService.reportMovementException(ctx, assignment.id,
       { kind: 'wrong_office', description: 'Carrier reports delivery to a different office', actualHoldingSuperAgentId: actualHub.id });
     expect(Number(report.actualHoldingSuperAgentId)).toBe(actualHub.id);
+    const incoming = await assignmentService.listIncomingWrongOfficeReports(
+      mkSuperAgentRoleContext(actualHub.userId, actualHub.id),
+    );
+    expect(incoming.map((row) => Number(row.id))).toContain(Number(report.id));
+    const unrelatedIncoming = await assignmentService.listIncomingWrongOfficeReports(ctx);
+    expect(unrelatedIncoming.map((row) => Number(row.id))).not.toContain(Number(report.id));
 
     await assignmentService.confirmReceipt(ctx, assignment.id);
 
