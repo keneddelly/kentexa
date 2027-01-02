@@ -189,6 +189,7 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     await ds.query(`CREATE TABLE public.parcel_movement_exception (
       id SERIAL PRIMARY KEY, "assignmentId" integer NOT NULL, "parcelId" integer NOT NULL,
       "runId" integer NOT NULL, "superAgentId" integer NOT NULL, "reportedByUserId" integer NOT NULL,
+      "actualHoldingSuperAgentId" integer NULL,
       kind varchar(32) NOT NULL CHECK (kind IN ('missing','damaged','wrong_office','other')),
       description text NOT NULL CHECK (length(trim(description)) BETWEEN 3 AND 4000),
       status varchar(20) NOT NULL DEFAULT 'open' CHECK (status IN ('open','investigating','resolved','closed')),
@@ -887,9 +888,11 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
 
   it('does not auto-resolve a wrong-office report without a documented custody correction', async () => {
     const { destHub, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const actualHub = await mkSuperAgent();
     const ctx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
     const report = await assignmentService.reportMovementException(ctx, assignment.id,
-      { kind: 'wrong_office', description: 'Carrier reports delivery to a different office' });
+      { kind: 'wrong_office', description: 'Carrier reports delivery to a different office', actualHoldingSuperAgentId: actualHub.id });
+    expect(Number(report.actualHoldingSuperAgentId)).toBe(actualHub.id);
 
     await assignmentService.confirmReceipt(ctx, assignment.id);
 
@@ -938,10 +941,11 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     const otherHub = await mkSuperAgent();
     const otherCtx = mkSuperAgentRoleContext(otherHub.userId, otherHub.id);
     await expect(assignmentService.reportMovementException(otherCtx, assignment.id,
-      { kind: 'wrong_office', description: 'Parcel delivered to another office' })).rejects.toBeInstanceOf(ForbiddenException);
+      { kind: 'wrong_office', description: 'Parcel delivered to another office', actualHoldingSuperAgentId: destHub.id })).rejects.toBeInstanceOf(ForbiddenException);
+    const actualHub = await mkSuperAgent();
     const report = await assignmentService.reportMovementException(
       mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id,
-      { kind: 'wrong_office', description: 'Parcel delivered to another office' },
+      { kind: 'wrong_office', description: 'Parcel delivered to another office', actualHoldingSuperAgentId: actualHub.id },
     );
     const otherQueue = await assignmentService.listMovementExceptionsForSuperAgent(otherCtx);
     expect(otherQueue.map((row) => Number(row.id))).not.toContain(Number(report.id));
