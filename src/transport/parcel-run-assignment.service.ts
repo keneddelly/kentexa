@@ -250,7 +250,16 @@ export class ParcelRunAssignmentService {
             Number(e.releasingSuperAgentId)!==Number(ctx.profileId)) {
           throw new ConflictException('idempotencyKey was already used for a different movement tender');
         }
+        if (e.status !== 'open' || (e.expiresAt != null && new Date(e.expiresAt).getTime() <= Date.now())) {
+          throw new ConflictException('This movement tender idempotency key refers to an expired or already-used release');
+        }
         return e;
+      }
+      if (dto.expiresAt != null) {
+        const expiry = new Date(dto.expiresAt);
+        if (Number.isNaN(expiry.getTime()) || expiry.getTime() <= Date.now()) {
+          throw new BadRequestException('expiresAt must be a valid future date');
+        }
       }
       const rows = await manager.query(
         `INSERT INTO public.parcel_movement_tender
