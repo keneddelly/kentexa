@@ -57,6 +57,7 @@ export enum ParcelRunAssignmentStatus {
   // Terminal. Only reachable from UNLOADED, and only when the unload stop
   // names a real Super Agent.
   RECEIVED = 'received',
+  REDIRECTED = 'redirected', // terminal -- wrong-office custody accepted by the actual holding office
   CANCELLED = 'cancelled', // terminal -- retracted before loading
 }
 
