@@ -115,6 +115,8 @@ const TransportProviderDashboard = ({ onNavigate, onOpenMoment, inboxUnread }) =
   const [tab,           setTab]           = useState('home');
   const [quotes,        setQuotes]        = useState([]);
   const [shehena,       setShehena]       = useState([]);
+  const [shehenaCodes,  setShehenaCodes]  = useState({});
+  const [shehenaBusy,   setShehenaBusy]   = useState(null);
   const [tripBusy,      setTripBusy]      = useState(null);
   const [showRouteForm, setShowRouteForm] = useState(false);
   const [routeForm,     setRouteForm]     = useState({
@@ -453,6 +455,20 @@ const TransportProviderDashboard = ({ onNavigate, onOpenMoment, inboxUnread }) =
     finally { setTripBusy(null); }
   };
 
+  // A Kentexa transporter confirms custody of a whole office Shehena once,
+  // using the six-digit code written on the parcel by the sending office.
+  const confirmOfficeShehena = async (item) => {
+    const code = String(shehenaCodes[item.id] || '').replace(/\\s+/g, '');
+    if (!/^\\d{6}$/.test(code)) return alert('Weka namba sahihi ya tarakimu 6 iliyoandikwa kwenye shehena.');
+    setShehenaBusy(item.id);
+    try {
+      await api.post(`/super-agents/shehena/as-transport/${item.id}/confirm`, { code });
+      setShehenaCodes(current => ({ ...current, [item.id]: '' }));
+      await fetchAll();
+    } catch (e) { alert(e?.response?.data?.message || 'Imeshindikana kuthibitisha kupokea shehena.'); }
+    finally { setShehenaBusy(null); }
+  };
+
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
   const completed = assignments.filter(a => a.status === 'completed');
   const earnedThisMonth = completed.filter(a => new Date(a.completedAt || a.updatedAt || a.createdAt) >= monthStart)
@@ -583,7 +599,17 @@ const TransportProviderDashboard = ({ onNavigate, onOpenMoment, inboxUnread }) =
                 <div style={{ fontSize: 13, color: TRANSPORT_COLORS.grey, marginTop: 2 }}>
                   Kutoka: {x.fromOffice || 'Ofisi'}{x.toOffice ? ` · Kwenda: ${x.toOffice}${x.toPhone ? ` (${x.toPhone})` : ''}` : ''}
                 </div>
-                <div style={{ fontSize: 13, color: TRANSPORT_COLORS.grey, marginTop: 4 }}>Ofisi ya kupokea ndiyo inathibitisha imefika.</div>
+                {x.transportConfirmedAt ? (
+                  <div style={{ marginTop: 10, padding: 10, borderRadius: 10, background: '#dcfce7', color: '#166534', fontSize: 13, fontWeight: 800 }}>✓ Umethibitisha kuipokea kutoka ofisi iliyotuma.</div>
+                ) : (
+                  <div style={{ marginTop: 10, padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: TRANSPORT_COLORS.ink, marginBottom: 7 }}>Thibitisha kupokea shehena</div>
+                    <input aria-label={`Namba ya makabidhiano ${x.code || x.id}`} inputMode="numeric" maxLength={6} value={shehenaCodes[x.id] || ''} onChange={e => setShehenaCodes(current => ({ ...current, [x.id]: e.target.value.replace(/\\D/g, '').slice(0, 6) }))} placeholder="Namba ya tarakimu 6" style={{ ...inp, fontSize: 16, letterSpacing: 3, marginBottom: 8 }} />
+                    <button type="button" disabled={shehenaBusy === x.id || (shehenaCodes[x.id] || '').length !== 6} onClick={() => confirmOfficeShehena(x)} style={{ ...pill(true), width: '100%', opacity: shehenaBusy === x.id || (shehenaCodes[x.id] || '').length !== 6 ? .55 : 1 }}>
+                      {shehenaBusy === x.id ? 'Inathibitisha…' : 'Thibitisha nimepokea'}
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
             {hiredTrips.length > 0 && (
