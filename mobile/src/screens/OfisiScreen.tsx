@@ -163,7 +163,7 @@ export default function OfisiScreen({ navigation }: P) {
     return (
       <View style={s.wrap}>
         {header}
-        <Empty title="Huna ofisi bado" text="Omba kuwa ofisi kwenye KenteXa, kisha utaona mizigo yako hapa." action={<Button title="Omba ofisi" dark={false} onPress={() => openWeb('/p/BecomeSuperAgentInfo', 'Omba ofisi')} />} />
+        <Empty title="Huna ofisi bado" text="Omba kuwa ofisi kwenye KenteXa, kisha utaona mizigo yako hapa." action={<Button title="Omba ofisi" dark={false} onPress={() => navigation.navigate('OfisiApplication')} />} />
       </View>
     );
   }
@@ -171,7 +171,7 @@ export default function OfisiScreen({ navigation }: P) {
     return (
       <View style={s.wrap}>
         {header}
-        <Empty title="Ofisi haijawashwa" text="Ombi lako bado halijakubaliwa, au wasifu wa ofisi haujawashwa. Angalia kwenye KenteXa." action={<Button title="Fungua ofisi" dark={false} onPress={() => openWeb('/p/SuperAgentDashboard', 'Ofisi')} />} />
+        <Empty title="Ofisi haijawashwa" text="Ombi lako bado halijakubaliwa, au wasifu wa ofisi haujawashwa. Angalia kwenye KenteXa." action={<Button title="Fungua ofisi" dark={false} onPress={() => navigation.navigate('OfisiApplication')} />} />
       </View>
     );
   }
