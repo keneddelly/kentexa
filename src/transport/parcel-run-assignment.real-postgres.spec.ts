@@ -846,6 +846,28 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     expect(queue.map((row) => Number(row.id))).toContain(Number(report.id));
   });
 
+  it('keeps an exception-reported parcel blocked from a new Run until receipt is resolved', async () => {
+    const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    await assignmentService.reportMovementException(
+      mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id,
+      { kind: 'missing', description: 'Parcel not present at the receiving counter' },
+    );
+    const nextRoute = await mkRoute(provider.id);
+    await addStop(userId, nextRoute.id, 0, 'Bunju', { superAgentId: destHub.id });
+    await addStop(userId, nextRoute.id, 1, 'Mbagala');
+    const nextRun = await runService.createRun(userId, {
+      routeId: nextRoute.id, scheduledDeparture: new Date(Date.now() + 172800000),
+    });
+    const stops = await runService.getRunStops(nextRun.id);
+    const loadStop = stops.find((stop) => stop.locationLabel === 'Bunju')!;
+    const unloadStop = stops.find((stop) => stop.locationLabel === 'Mbagala')!;
+    await expect(assignmentService.createAssignment(userId, {
+      runId: nextRun.id, parcelId: parcel.id, loadRunStopId: loadStop.id, unloadRunStopId: unloadStop.id,
+    })).rejects.toBeInstanceOf(ConflictException);
+    const unchanged = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
+    expect(unchanged.status).toBe(ParcelRunAssignmentStatus.UNLOADED);
+  });
+
   it('rejects a duplicate open exception for the same assignment', async () => {
     const { destHub, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
     const ctx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
