@@ -844,6 +844,9 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       mkSuperAgentRoleContext(destHub.userId, destHub.id), 'open',
     );
     expect(queue.map((row) => Number(row.id))).toContain(Number(report.id));
+    const adminQueue = await assignmentService.adminListMovementExceptions('open');
+    expect(adminQueue.map((row) => Number(row.id))).toContain(Number(report.id));
+    expect(adminQueue.find((row) => Number(row.id) === Number(report.id)).officeName).toBe('Hub');
   });
 
   it('resolves an open exception only when the receiving office confirms physical receipt', async () => {
