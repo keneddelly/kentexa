@@ -868,6 +868,40 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id, eventKind: 'parcel_run_received' } })).toBe(1);
   });
 
+  it('does not auto-resolve a damaged report merely because the receiving office confirms custody', async () => {
+    const { destHub, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const ctx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    const report = await assignmentService.reportMovementException(ctx, assignment.id,
+      { kind: 'damaged', description: 'Parcel arrived with visible damage to the outer packaging' });
+
+    await assignmentService.confirmReceipt(ctx, assignment.id);
+
+    const after = await ds.query(
+      'SELECT status, "resolutionNote", "resolvedAt" FROM public.parcel_movement_exception WHERE id=$1',
+      [report.id],
+    );
+    expect(after[0].status).toBe('open');
+    expect(after[0].resolutionNote).toBeNull();
+    expect(after[0].resolvedAt).toBeNull();
+  });
+
+  it('does not auto-resolve a wrong-office report without a documented custody correction', async () => {
+    const { destHub, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const ctx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    const report = await assignmentService.reportMovementException(ctx, assignment.id,
+      { kind: 'wrong_office', description: 'Carrier reports delivery to a different office' });
+
+    await assignmentService.confirmReceipt(ctx, assignment.id);
+
+    const after = await ds.query(
+      'SELECT status, "resolutionNote", "resolvedAt" FROM public.parcel_movement_exception WHERE id=$1',
+      [report.id],
+    );
+    expect(after[0].status).toBe('open');
+    expect(after[0].resolutionNote).toBeNull();
+    expect(after[0].resolvedAt).toBeNull();
+  });
+
   it('keeps an exception-reported parcel blocked from a new Run until receipt is resolved', async () => {
     const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
     await assignmentService.reportMovementException(
