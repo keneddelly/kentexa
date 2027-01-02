@@ -1012,9 +1012,12 @@ export class ParcelRunAssignmentService {
       assignment.status = ParcelRunAssignmentStatus.RECEIVED;
       assignment.receivedAt = new Date();
       const saved = await repo.save(assignment);
-      // A previously reported exception is resolved only by this office's
-      // independent physical receipt confirmation. Investigation/report
-      // history remains intact; no generic admin override can release it.
+      // A "missing" report is resolved by this office's independent
+      // physical receipt confirmation. Damage and wrong-office reports are
+      // deliberately retained: receipt alone proves custody, not parcel
+      // condition or a corrected inter-office transfer. Their investigation
+      // must remain visible until a dedicated evidence-backed resolution path
+      // exists; no generic admin override can release them.
       await manager.query(
         `UPDATE public.parcel_movement_exception
             SET status='resolved',
