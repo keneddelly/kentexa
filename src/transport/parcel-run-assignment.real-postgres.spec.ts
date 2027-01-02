@@ -186,6 +186,17 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       "consumedByParcelRunAssignmentId" integer NULL UNIQUE, "consumedAt" timestamp NULL,
       "createdAt" timestamp NOT NULL DEFAULT now()
     )`);
+    await ds.query(`CREATE TABLE public.parcel_movement_exception (
+      id SERIAL PRIMARY KEY, "assignmentId" integer NOT NULL, "parcelId" integer NOT NULL,
+      "runId" integer NOT NULL, "superAgentId" integer NOT NULL, "reportedByUserId" integer NOT NULL,
+      kind varchar(32) NOT NULL CHECK (kind IN ('missing','damaged','wrong_office','other')),
+      description text NOT NULL CHECK (length(trim(description)) BETWEEN 3 AND 4000),
+      status varchar(20) NOT NULL DEFAULT 'open' CHECK (status IN ('open','investigating','resolved','closed')),
+      "resolutionNote" text NULL, "resolvedByUserId" integer NULL, "resolvedAt" timestamptz NULL,
+      "createdAt" timestamptz NOT NULL DEFAULT now(), "updatedAt" timestamptz NOT NULL DEFAULT now()
+    )`);
+    await ds.query(`CREATE UNIQUE INDEX "UQ_parcel_movement_exception_open_assignment"
+      ON public.parcel_movement_exception ("assignmentId") WHERE status IN ('open','investigating')`);
     await new MakeShipmentProviderTenderGenerationSafe1788289200000().up(ds.createQueryRunner() as any);
 
     providers = ds.getRepository(TransportProvider);
@@ -813,6 +824,49 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     expect(firstInbox.map((row) => Number(row.assignmentId))).not.toContain(second.assignment.id);
     expect(secondInbox.map((row) => Number(row.assignmentId))).toContain(second.assignment.id);
     expect(secondInbox.map((row) => Number(row.assignmentId))).not.toContain(first.assignment.id);
+  });
+
+  it('reports a missing parcel without confirming receipt or changing custody', async () => {
+    const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const beforeEvents = await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id } });
+    const report = await assignmentService.reportMovementException(
+      mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id,
+      { kind: 'missing', description: 'Carrier reports unload but parcel is not physically present' },
+    );
+    expect(report.kind).toBe('missing');
+    expect(report.status).toBe('open');
+    const persisted = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
+    expect(persisted.status).toBe(ParcelRunAssignmentStatus.UNLOADED);
+    expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id } })).toBe(beforeEvents);
+    expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id, eventKind: 'parcel_run_received' } })).toBe(0);
+    expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id, eventKind: 'destination_hub_received' } })).toBe(0);
+    const queue = await assignmentService.listMovementExceptionsForSuperAgent(
+      mkSuperAgentRoleContext(destHub.userId, destHub.id), 'open',
+    );
+    expect(queue.map((row) => Number(row.id))).toContain(Number(report.id));
+  });
+
+  it('rejects a duplicate open exception for the same assignment', async () => {
+    const { destHub, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const ctx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    await assignmentService.reportMovementException(ctx, assignment.id,
+      { kind: 'damaged', description: 'Parcel packaging visibly damaged' });
+    await expect(assignmentService.reportMovementException(ctx, assignment.id,
+      { kind: 'missing', description: 'Parcel cannot be located' })).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('does not allow another Super Agent office to report or view an exception', async () => {
+    const { destHub, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const otherHub = await mkSuperAgent();
+    const otherCtx = mkSuperAgentRoleContext(otherHub.userId, otherHub.id);
+    await expect(assignmentService.reportMovementException(otherCtx, assignment.id,
+      { kind: 'wrong_office', description: 'Parcel delivered to another office' })).rejects.toBeInstanceOf(ForbiddenException);
+    const report = await assignmentService.reportMovementException(
+      mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id,
+      { kind: 'wrong_office', description: 'Parcel delivered to another office' },
+    );
+    const otherQueue = await assignmentService.listMovementExceptionsForSuperAgent(otherCtx);
+    expect(otherQueue.map((row) => Number(row.id))).not.toContain(Number(report.id));
   });
 
   it('intermediate hub receipt records the handoff but does not claim final-destination arrival', async () => {
