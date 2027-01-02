@@ -25,7 +25,7 @@ export default function RegisterScreen({ navigation }: P) {
   const submit = async () => {
     if (name.trim().length < 2) return setError('Andika jina lako kamili.');
     if (method === 'phone' && identifier.replace(/\D/g, '').length < 9) return setError('Andika namba sahihi ya simu.');
-    if (method === 'email' && !/^\S+@\S+\\.\S+$/.test(identifier)) return setError('Andika barua pepe sahihi.');
+    if (method === 'email' && !/^\S+@\S+\.\S+$/.test(identifier)) return setError('Andika barua pepe sahihi.');
     if (password.length < 6) return setError('Nenosiri liwe na angalau herufi 6.');
     setBusy(true); setError('');
     try {
