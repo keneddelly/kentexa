@@ -973,9 +973,29 @@ export class ParcelRunAssignmentService {
       // pool; otherwise shipment-derived deterministic tenders remain consumed
       // forever and a legitimate replacement assignment cannot be created.
       await manager.query(
-        `UPDATE public.parcel_movement_tender
-            SET status='open', "consumedByParcelRunAssignmentId"=NULL, "consumedAt"=NULL
-          WHERE "consumedByParcelRunAssignmentId"=$1 AND status='consumed'`,
+        `UPDATE public.parcel_movement_tender t
+            SET status = CASE
+                  WHEN EXISTS (
+                    SELECT 1 FROM public.transport_run r
+                     WHERE r.id = t."runId" AND r.status IN ('scheduled', 'open')
+                  ) THEN 'open'
+                  ELSE 'cancelled'
+                END,
+                "consumedByParcelRunAssignmentId" = CASE
+                  WHEN EXISTS (
+                    SELECT 1 FROM public.transport_run r
+                     WHERE r.id = t."runId" AND r.status IN ('scheduled', 'open')
+                  ) THEN NULL
+                  ELSE t."consumedByParcelRunAssignmentId"
+                END,
+                "consumedAt" = CASE
+                  WHEN EXISTS (
+                    SELECT 1 FROM public.transport_run r
+                     WHERE r.id = t."runId" AND r.status IN ('scheduled', 'open')
+                  ) THEN NULL
+                  ELSE t."consumedAt"
+                END
+          WHERE t."consumedByParcelRunAssignmentId"=$1 AND t.status='consumed'`,
         [assignment.id],
       );
       return saved;
