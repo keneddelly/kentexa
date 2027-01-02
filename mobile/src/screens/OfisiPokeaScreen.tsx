@@ -114,7 +114,7 @@ export default function OfisiPokeaScreen({ navigation }: P) {
   // Match the web HubExpectedShipments workflow: one waybill/order/tracking input,
   // resolve against the office queue first, then load order or parcel details before
   // allowing the receiving clerk to confirm custody.
-  const normalizeRef = (value: string) => String(value || '').toUpperCase().replace(/[\\s-]/g, '');
+  const normalizeRef = (value: string) => String(value || '').toUpperCase().replace(/[\s-]/g, '');
   const lookupParcel = async () => {
     const typed = parcelNumber.trim();
     if (!typed) return;
