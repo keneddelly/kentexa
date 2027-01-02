@@ -867,6 +867,25 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       expect(persistedAssignment.status).toBe(ParcelRunAssignmentStatus.LOADED);
     });
 
+    it('refuses Run cancellation after a parcel is unloaded and awaiting hub receipt', async () => {
+      const { userId, provider } = await mkProviderWithUser();
+      const { run, stops } = await mkPilotRun(userId, provider.id);
+      const parcel = await mkParcel();
+      const assignment = await assignmentService.createAssignment(userId, {
+        runId: run.id, parcelId: parcel.id, loadRunStopId: stops.mbagala.id, unloadRunStopId: stops.bunju.id,
+      });
+      await assignmentService.markLoaded(mkRoleContext(userId, provider.id), assignment.id);
+      await assignmentService.markUnloaded(mkRoleContext(userId, provider.id), assignment.id);
+
+      await expect(runService.cancelRun(userId, run.id)).rejects.toThrow(ConflictException);
+      const [persistedRun] = await ds.query(`SELECT status FROM public.transport_run WHERE id=$1`, [run.id]);
+      const [persistedAssignment] = await ds.query(
+        `SELECT status FROM public.parcel_run_assignment WHERE id=$1`, [assignment.id],
+      );
+      expect(persistedRun.status).not.toBe('cancelled');
+      expect(persistedAssignment.status).toBe(ParcelRunAssignmentStatus.UNLOADED);
+    });
+
     it('refuses a Super Agent movement tender for a closed Run', async () => {
       const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
       await assignmentService.confirmReceipt(mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id);
