@@ -23,10 +23,8 @@ export class AddWrongOfficeHoldingSuperAgent1794700000000 implements MigrationIn
           (kind <> 'wrong_office' AND "actualHoldingSuperAgentId" IS NULL)
         ) NOT VALID
     `);
-    await queryRunner.query(`
-      ALTER TABLE public.parcel_movement_exception
-        VALIDATE CONSTRAINT "CHK_parcel_movement_exception_holding_office"
-    `);
+    // NOT VALID intentionally preserves historical wrong-office reports that
+    // predate this field; PostgreSQL still enforces the CHECK for new writes.
     await queryRunner.query(`
       CREATE INDEX "IDX_parcel_movement_exception_holding_office"
         ON public.parcel_movement_exception ("actualHoldingSuperAgentId", status, "createdAt" DESC)
