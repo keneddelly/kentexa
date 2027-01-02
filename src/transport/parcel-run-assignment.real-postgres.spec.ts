@@ -752,6 +752,34 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       })).toBe(1);
     });
 
+    it('cancelling a Run closes its open hub movement tenders', async () => {
+      const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+      await assignmentService.confirmReceipt(mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id);
+
+      const route = await mkRoute(provider.id);
+      await addStop(userId, route.id, 0, 'Bunju', { superAgentId: destHub.id });
+      await addStop(userId, route.id, 1, 'Mbagala');
+      const run = await runService.createRun(userId, {
+        routeId: route.id, scheduledDeparture: new Date(Date.now() + 86400000),
+      });
+      const loadStop = (await runService.getRunStops(run.id)).find((stop) => stop.locationLabel === 'Bunju')!;
+      const tender = await assignmentService.tenderFromSuperAgent(
+        mkSuperAgentRoleContext(destHub.userId, destHub.id),
+        {
+          parcelId: parcel.id, transportProviderId: provider.id, runId: run.id,
+          loadRunStopId: loadStop.id, idempotencyKey: `cancel-run-release:${parcel.id}:${run.id}`,
+        },
+      );
+
+      const cancelled = await runService.cancelRun(userId, run.id);
+      expect(cancelled.status).toBe('cancelled');
+      const rows = await ds.query(
+        `SELECT status FROM public.parcel_movement_tender WHERE id=$1`, [tender.id],
+      );
+      expect(rows[0].status).toBe('cancelled');
+      expect(await assignmentService.listOpenTendersForProvider(userId)).toHaveLength(0);
+    });
+
     it('refuses a Super Agent movement tender for a closed Run', async () => {
       const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
       await assignmentService.confirmReceipt(mkSuperAgentRoleContext(destHub.userId, destHub.id), assignment.id);
