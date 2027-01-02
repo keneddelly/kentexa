@@ -4,7 +4,6 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/Ui';
 import { F, colors } from '../theme';
-import { WEB_URL } from '../config';
 import type { RootStackParams } from '../navigation/types';
 
 /** Ingia (#422 N0): phone or email and password. Google and sign-up come natively in N4; until then they open the web page. */
