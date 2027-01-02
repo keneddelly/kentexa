@@ -21,6 +21,9 @@ export default function OfisiTumaScreen(_: P) {
   const [destination, setDestination] = useState('');
   const [hubId, setHubId] = useState<number | null>(null);
   const [batch, setBatch] = useState<Batch | null>(null);
+  const [dispatchParcel, setDispatchParcel] = useState<Parcel | null>(null);
+  const [transportCompany, setTransportCompany] = useState('');
+  const [transportReference, setTransportReference] = useState('');
   const [addTarget, setAddTarget] = useState<Batch | null>(null);
   const [company, setCompany] = useState('');
   const [reference, setReference] = useState('');
@@ -87,6 +90,22 @@ export default function OfisiTumaScreen(_: P) {
     finally { setBusy(false); }
   };
 
+  const dispatchSingle = async () => {
+    if (!dispatchParcel) return;
+    if (!transportCompany.trim()) return setError('Weka jina la basi au kampuni ya usafiri.');
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await api.patch('/super-agents/parcels/' + encodeURIComponent(dispatchParcel.trackingNumber) + '/dispatch', {
+        transportType: 'bus', busCompany: transportCompany.trim(),
+        busTicketNumber: transportReference.trim() || undefined,
+      });
+      setNotice((dispatchParcel.customerNumber || dispatchParcel.trackingNumber) + ' imetumwa kwa usafiri.');
+      setDispatchParcel(null); setTransportCompany(''); setTransportReference('');
+      await load();
+    } catch (e: any) { setError(e?.message || 'Imeshindwa kutuma kifurushi.'); }
+    finally { setBusy(false); }
+  };
+
   const dispatch = async (target: Batch) => {
     if (!company.trim()) return setError('Weka jina la basi au kampuni ya usafiri.');
     const parsedCost = cost.trim() ? Number(cost.trim()) : undefined;
@@ -119,40 +138,51 @@ export default function OfisiTumaScreen(_: P) {
       </Pressable>)}
       <Button title={busy ? 'Inaongeza…' : 'Ongeza kwenye shehena (' + selected.length + ')'} onPress={() => addToBatch(addTarget)} disabled={busy || !selected.length}/>
       <Pressable onPress={() => { setAddTarget(null); setSelected([]); }} style={s.cancel}><Text>Rudi</Text></Pressable>
+    </View> : !!dispatchParcel ? <View style={s.card}>
+      <Text style={type.name}>Tuma kifurushi kimoja</Text>
+      <Text style={s.code}>{dispatchParcel.customerNumber || dispatchParcel.trackingNumber} → {dispatchParcel.destinationCity}</Text>
+      <Text style={type.meta}>Kifurushi hiki kitatumwa peke yake; hakitaunda shehena ya pamoja.</Text>
+      <TextInput value={transportCompany} onChangeText={setTransportCompany} placeholder="Jina la basi / kampuni ya usafiri" style={s.input}/>
+      <TextInput value={transportReference} onChangeText={setTransportReference} placeholder="Namba ya tiketi (si lazima)" style={s.input}/>
+      <Button title={busy ? 'Inatuma…' : 'Thibitisha na tuma kifurushi'} onPress={dispatchSingle} disabled={busy || !transportCompany.trim()}/>
+      <Pressable onPress={() => {setDispatchParcel(null);setTransportCompany('');setTransportReference('');}} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : !!batch ? <View style={s.card}>
       <Text style={type.name}>Tuma shehena · {batch.destinationCity}</Text>
       <Text style={type.meta}>Vifurushi: {batch.totalParcels} · {batch.lastMileSuperAgent?.businessName || ''}</Text>
-      <TextInput value={company} onChangeText={setCompany} placeholder="Jina la basi / kampuni ya usafiri" style={s.input}/>
+      <TextInput value={company} onChangeText={setCompany} placeholder="Jina la basi au kampuni ya usafiri" style={s.input}/>
       <TextInput value={reference} onChangeText={setReference} placeholder="Namba ya tiketi / waybill (si lazima)" style={s.input}/>
       <TextInput value={cost} onChangeText={setCost} placeholder="Gharama ya usafiri TZS (si lazima)" keyboardType="decimal-pad" style={s.input}/>
-      <Button title={busy ? 'Inatuma…' : 'Thibitisha na tuma'} onPress={() => dispatch(batch)} disabled={busy}/>
+      <Button title={busy ? 'Inatuma…' : 'Thibitisha na tuma shehena'} onPress={() => dispatch(batch)} disabled={busy}/>
       <Pressable onPress={() => setBatch(null)} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : <>
-      <Text style={s.sectionTitle}>Vifurushi tayari kutumwa <Text style={s.count}>({parcels.length})</Text></Text>
-      {parcels.length === 0 ? <Text style={type.meta}>Hakuna kifurushi kipya kilichopokelewa na kuthibitishwa kwa sasa.</Text> : <>
-        <Text style={type.meta}>Chagua mji ili kuona vifurushi vya safari hiyo, kisha chagua ofisi ya kupokea.</Text>
-        <View style={s.chips}>{cities.map(city => <Pressable key={city} onPress={() => selectCity(city)} style={[s.chip, destination === city && s.chipOn]}><Text style={{color:destination===city?'#fff':colors.ink}}>{city} · {parcels.filter(p=>p.destinationCity===city).length}</Text></Pressable>)}</View>
-      </>}
-      {!!destination && <>
-        <Text style={s.fieldLabel}>Ofisi ya kupokea · {destination}</Text>
-        {hubs.map(hub => <Pressable key={hub.id} onPress={() => setHubId(hub.id)} style={[s.hub,hubId===hub.id&&s.hubOn]}>
-          <View style={{flex:1}}><Text style={type.name}>{hub.businessName}</Text>{!!hub.address&&<Text style={type.meta}>{hub.address}</Text>}</View>
-          <Text>{hubId===hub.id?'●':'○'}</Text>
-        </Pressable>)}
-        <Text style={s.fieldLabel}>Chagua vifurushi ({selected.length})</Text>
-        {parcels.filter(p=>p.destinationCity===destination).map(p=><Pressable key={p.trackingNumber} onPress={() => toggle(p.trackingNumber)} style={s.parcel}>
-          <Text style={s.mark}>{selected.includes(p.trackingNumber)?'☑':'□'}</Text>
-          <View style={{flex:1}}><Text style={s.code}>{p.customerNumber||p.trackingNumber}</Text><Text style={type.meta}>{p.itemDescription||p.destinationCity}</Text></View>
-        </Pressable>)}
-        <Button title={busy?'Inaandaa…':'Unda safari ya shehena ('+selected.length+')'} onPress={create} disabled={busy||!selected.length||!hubId}/>
-      </>}
-      <Text style={[s.sectionTitle, s.section]}>Safari za shehena zilizo wazi <Text style={s.count}>({open.length})</Text></Text>
-      {open.map(item => <View key={item.id} style={s.card}>
-        <Text style={s.code}>{item.shipmentCode || 'Safari #' + item.id}</Text>
-        <Text style={type.meta}>{item.destinationCity} · Vifurushi ndani: {item.totalParcels}</Text>
-        <Button title="Ongeza vifurushi" dark={false} onPress={() => { setSelected([]); setAddTarget(item); }}/>
-        <Button title="Weka usafiri na tuma" onPress={() => setBatch(item)}/>
+      <View style={s.sectionHead}><Text style={s.sectionTitle}>Vifurushi vya kutuma <Text style={s.count}>({parcels.length})</Text></Text></View>
+      {parcels.length === 0 ? <Text style={type.meta}>Hakuna kifurushi kilicho tayari kutumwa kwa sasa.</Text> : parcels.map(p => <View key={p.trackingNumber} style={s.parcelCard}>
+        <View style={s.parcelTop}><Text style={s.parcelCode}>{p.customerNumber || p.trackingNumber}</Text><Text style={s.parcelStatus}>Iko ofisini</Text></View>
+        <Text style={s.route}>{'Ofisi yako'}  →  {p.destinationCity}</Text>
+        {!!p.itemDescription && <Text style={s.parcelMeta}>{p.itemDescription}</Text>}
+        <Pressable style={s.sendButton} onPress={() => {setDispatchParcel(p);setTransportCompany('');setTransportReference('');}}>
+          <Text style={s.sendButtonText}>Tuma</Text>
+        </Pressable>
       </View>)}
+      <View style={s.shehenaHeading}>
+        <Text style={s.sectionTitle}>Shehena <Text style={s.count}>({open.length})</Text></Text>
+        <Text style={s.shehenaHint}>Kusanya vifurushi vingi vinavyosafiri njia moja.</Text>
+      </View>
+      <Button title="＋ Unda shehena ya vifurushi vingi" dark={false} onPress={() => {setDestination('');setSelected([]);setHubId(null);setBatch(null);setAddTarget(null);setError('');}}/>
+      {open.map(item => <View key={item.id} style={s.card}>
+        <Text style={s.code}>{item.shipmentCode || 'Shehena #' + item.id}</Text>
+        <Text style={type.meta}>{item.destinationCity} · Vifurushi ndani: {item.totalParcels}</Text>
+        <Button title="Ongeza vifurushi" dark={false} onPress={() => {setSelected([]);setAddTarget(item);}}/>
+        <Button title="Weka usafiri na tuma shehena" onPress={() => setBatch(item)}/>
+      </View>)}
+      {!!destination && <View style={s.card}>
+        <Text style={type.name}>Anzisha shehena · {destination || 'Chagua mji'}</Text>
+        <Text style={type.meta}>Chagua mji wa mwisho, ofisi ya kupokea na vifurushi vya safari hiyo.</Text>
+        <View style={s.chips}>{cities.map(city=><Pressable key={city} onPress={()=>selectCity(city)} style={[s.chip,destination===city&&s.chipOn]}><Text style={{color:destination===city?'#fff':colors.ink}}>{city}</Text></Pressable>)}</View>
+        {!!destination && hubs.map(h=><Pressable key={h.id} onPress={()=>setHubId(h.id)} style={[s.hub,hubId===h.id&&s.hubOn]}><Text style={type.name}>{h.businessName} {hubId===h.id?'✓':''}</Text></Pressable>)}
+        {parcels.filter(p=>p.destinationCity===destination).map(p=><Pressable key={p.trackingNumber} onPress={()=>toggle(p.trackingNumber)} style={s.parcel}><Text style={s.mark}>{selected.includes(p.trackingNumber)?'☑':'□'}</Text><View style={{flex:1}}><Text style={s.code}>{p.customerNumber||p.trackingNumber}</Text><Text style={type.meta}>{p.itemDescription||p.destinationCity}</Text></View></Pressable>)}
+        <Button title={busy?'Inaandaa…':'Unda shehena ('+selected.length+')'} onPress={create} disabled={busy||!selected.length||!hubId}/>
+      </View>}
     </>}
   </ScrollView>;
 }
@@ -161,10 +191,10 @@ const s=StyleSheet.create({
  body:{padding:16,paddingBottom:30,gap:13,backgroundColor:'#F4F7FC'},
  head:{gap:4},hero:{backgroundColor:'#092B68',borderRadius:21,padding:20,gap:6,minHeight:130,justifyContent:'center'},
  eyebrow:{fontSize:10,fontWeight:'800',letterSpacing:1.2,color:'#9CC5FF'},heroTitle:{fontSize:24,fontWeight:'900',color:'#fff'},heroLine:{fontSize:13,color:'#D8E6FF',lineHeight:19},
- section:{marginTop:10},sectionTitle:{fontSize:17,fontWeight:'900',color:'#142744'},count:{fontSize:14,color:'#718096'},
+ section:{marginTop:10},sectionHead:{marginTop:2},shehenaHeading:{marginTop:12,gap:3},shehenaHint:{fontSize:12,color:'#718096'},sectionTitle:{fontSize:17,fontWeight:'900',color:'#142744'},count:{fontSize:14,color:'#718096'},
  fieldLabel:{fontSize:13,fontWeight:'800',color:'#536780',marginTop:5},
  card:{borderWidth:1,borderColor:'#E5EBF4',borderRadius:17,padding:15,gap:10,backgroundColor:'#fff'},
- code:{fontSize:16,fontWeight:'900',color:'#142744'},
+ code:{fontSize:16,fontWeight:'900',color:'#142744'},parcelCard:{backgroundColor:'#fff',borderRadius:15,borderWidth:1,borderColor:'#E5EBF4',padding:14,gap:8},parcelTop:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},parcelCode:{fontSize:15,fontWeight:'900',color:'#1554C0'},parcelStatus:{fontSize:11,fontWeight:'800',color:'#1554C0',backgroundColor:'#EEF4FF',paddingHorizontal:9,paddingVertical:5,borderRadius:10},route:{fontSize:13,color:'#536780'},parcelMeta:{fontSize:12,color:'#718096'},sendButton:{alignSelf:'flex-start',backgroundColor:'#16A34A',borderRadius:9,paddingHorizontal:18,paddingVertical:9},sendButtonText:{fontSize:13,fontWeight:'900',color:'#fff'},
  input:{borderWidth:1,borderColor:'#DCE4EF',borderRadius:12,paddingHorizontal:13,paddingVertical:12,fontSize:15,color:'#142744',backgroundColor:'#FBFCFE'},
  error:{color:'#B91C1C',fontSize:14,backgroundColor:'#FFF1F1',padding:11,borderRadius:11},notice:{color:'#167447',fontSize:14,backgroundColor:'#EAF8F0',padding:11,borderRadius:11},
  chips:{flexDirection:'row',flexWrap:'wrap',gap:8},chip:{paddingHorizontal:14,paddingVertical:10,borderWidth:1,borderColor:'#DCE4EF',borderRadius:13,backgroundColor:'#fff'},chipOn:{backgroundColor:'#1554C0',borderColor:'#1554C0'},
