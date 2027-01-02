@@ -30,7 +30,7 @@ function make(bulk: any, extra: { carrier?: any; parcels?: string[] } = {}) {
             id: index + 1, trackingNumber, status: 'dispatched', superAgentId: 1,
           }));
         }
-        if (sql.includes('INSERT INTO public.parcel_custody_event')) return [];
+        if (sql.includes('INSERT INTO public.parcel_custody_event')) return [{ id: 501 }];
         if (sql.includes('SET "codeAttempts" = $2')) { bulk.codeAttempts = params[1]; return []; }
         if (sql.includes('SET "transportConfirmedAt" = now()')) return [{ transportConfirmedAt: '2026-11-02T18:00:00Z' }];
         return [];
