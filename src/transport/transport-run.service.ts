@@ -650,6 +650,15 @@ export class TransportRunService implements OnApplicationBootstrap {
           WHERE "runId" = $1 AND status = 'scheduled'`,
         [runId],
       );
+      // A cancelled Run can no longer carry any open movement authority.
+      // Retain consumedBy/consumedAt as historical linkage for assignments
+      // that were cancelled above, while closing every still-live tender.
+      await manager.query(
+        `UPDATE public.parcel_movement_tender
+            SET status = 'cancelled'
+          WHERE "runId" = $1 AND status IN ('open', 'consumed')`,
+        [runId],
+      );
       run.status = TransportRunStatus.CANCELLED;
       return runRepo.save(run);
     });
