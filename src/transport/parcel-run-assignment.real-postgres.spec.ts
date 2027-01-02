@@ -798,7 +798,24 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
       return { userId, provider, destHub, run, parcel, assignment: a };
     };
 
-    it('intermediate hub receipt records the handoff but does not claim final-destination arrival', async () => {
+    it('Super Agent pending-receipt inbox lists only unloaded parcels assigned to that hub', async () => {
+    const first = await mkUnloadedAssignmentAtSuperAgentStop();
+    const second = await mkUnloadedAssignmentAtSuperAgentStop();
+
+    const firstInbox = await assignmentService.listPendingReceiptsForSuperAgent(
+      mkSuperAgentRoleContext(first.destHub.userId, first.destHub.id),
+    );
+    const secondInbox = await assignmentService.listPendingReceiptsForSuperAgent(
+      mkSuperAgentRoleContext(second.destHub.userId, second.destHub.id),
+    );
+
+    expect(firstInbox.map((row) => Number(row.assignmentId))).toContain(first.assignment.id);
+    expect(firstInbox.map((row) => Number(row.assignmentId))).not.toContain(second.assignment.id);
+    expect(secondInbox.map((row) => Number(row.assignmentId))).toContain(second.assignment.id);
+    expect(secondInbox.map((row) => Number(row.assignmentId))).not.toContain(first.assignment.id);
+  });
+
+  it('intermediate hub receipt records the handoff but does not claim final-destination arrival', async () => {
       const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
       const finalHub = await mkSuperAgent();
       await ds.query('UPDATE public.parcel SET "destinationSuperAgentId"=$1 WHERE id=$2', [finalHub.id, parcel.id]);
