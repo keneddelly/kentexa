@@ -786,6 +786,20 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
         `SELECT count(*)::int AS n FROM public.parcel_custody_event WHERE "parcelId" = $1 AND "eventKind" = 'parcel_run_received'`, [parcel.id]);
       expect(events[0].n).toBe(1);
       expect(await earningRepo.count({ where: { parcelId: parcel.id, superAgentId: destHub.id } })).toBe(1);
+
+      // The final-destination projection is part of the same idempotency
+      // contract: replay must not append a second ARRIVED_AT_HUB history row
+      // or duplicate the canonical destination custody signal.
+      const destinationEvents = await ds.query(
+        `SELECT count(*)::int AS n FROM public.parcel_custody_event
+          WHERE "parcelId"=$1 AND "eventKind"='destination_hub_received'`, [parcel.id],
+      );
+      const arrivalTracking = await ds.query(
+        `SELECT count(*)::int AS n FROM public.parcel_tracking
+          WHERE "parcelId"=$1 AND status=$2`, [parcel.id, ParcelStatus.ARRIVED_AT_HUB],
+      );
+      expect(destinationEvents[0].n).toBe(1);
+      expect(arrivalTracking[0].n).toBe(1);
     });
 
     it('rejects confirming receipt before the provider has even unloaded it', async () => {
