@@ -44,7 +44,7 @@ export default function OfisiTumaScreen(_: P) {
   const selectedParcels = useMemo(() => parcels.filter(p => selected.includes(p.trackingNumber)), [parcels, selected]);
   const selfCollectPhone = useMemo(() => {
     if (!selectedParcels.length) return '';
-    const phones = selectedParcels.map(p => String(p.buyerPhone || '').replace(/[\\s()-]/g, ''));
+    const phones = selectedParcels.map(p => String(p.buyerPhone || '').replace(/[\s()-]/g, ''));
     return phones[0] && phones.every(phone => phone === phones[0]) ? phones[0] : '';
   }, [selectedParcels]);
 
@@ -79,7 +79,8 @@ export default function OfisiTumaScreen(_: P) {
   const create = async () => {
     if (!destination || !selected.length) return setError('Chagua mji na angalau mzigo mmoja.');
     if (receiverMode === 'office' && !hubId) return setError('Chagua ofisi ya kupokea.');
-    if (receiverMode === 'customer' && (!selfCollectPhone || manualReceiverPhone.replace(/[\\s()-]/g, '') !== selfCollectPhone)) return setError('Kujichukulia kunahitaji namba ileile ya mnunuzi kwa kila kifurushi kilichochaguliwa.');\n    if (receiverMode !== 'office' && (!manualReceiverName.trim() || !manualReceiverPhone.trim())) return setError('Weka jina na simu ya atakayepokea.');
+    if (receiverMode === 'customer' && (!selfCollectPhone || manualReceiverPhone.replace(/[\s()-]/g, '') !== selfCollectPhone)) return setError('Kujichukulia kunahitaji namba ileile ya mnunuzi kwa kila kifurushi kilichochaguliwa.');
+    if (receiverMode !== 'office' && (!manualReceiverName.trim() || !manualReceiverPhone.trim())) return setError('Weka jina na simu ya atakayepokea.');
     setBusy(true); setError(''); setNotice('');
     try {
       const result: any = await api.post('/super-agents/bulk-shipments', { destinationCity: destination, destinationSuperAgentId: receiverMode === 'office' ? hubId : undefined, manualContactName: receiverMode === 'office' ? undefined : manualReceiverName.trim(), manualContactPhone: receiverMode === 'office' ? undefined : manualReceiverPhone.trim(), manualContactCity: destination, manualContactAddress: receiverMode === 'manual' ? manualReceiverAddress.trim() : undefined, trackingNumbers: selected });
@@ -183,7 +184,7 @@ export default function OfisiTumaScreen(_: P) {
       <View style={s.chips}>
         <Pressable onPress={() => setReceiverMode('office')} style={[s.chip,receiverMode==='office'&&s.chipOn]}><Text style={{color:receiverMode==='office'?'#fff':colors.ink}}>Ofisi ya Kentexa</Text></Pressable>
         <Pressable onPress={() => setReceiverMode('manual')} style={[s.chip,receiverMode==='manual'&&s.chipOn]}><Text style={{color:receiverMode==='manual'?'#fff':colors.ink}}>Mtu / ofisi nyingine</Text></Pressable>
-        <Pressable onPress={() => {setReceiverMode('customer');setManualReceiverName(dispatchParcel.recipientName || '');setManualReceiverPhone(dispatchParcel.buyerPhone || dispatchParcel.recipientPhone || '');}} style={[s.chip,receiverMode==='customer'&&s.chipOn]}><Text style={{color:receiverMode==='customer'?'#fff':colors.ink}}>Mteja mwenyewe</Text></Pressable>
+        <Pressable onPress={() => {setReceiverMode('customer');setManualReceiverName(dispatchParcel.recipientName || '');setManualReceiverPhone(dispatchParcel.buyerPhone || '');}} style={[s.chip,receiverMode==='customer'&&s.chipOn]}><Text style={{color:receiverMode==='customer'?'#fff':colors.ink}}>Mteja mwenyewe</Text></Pressable>
       </View>
       {receiverMode==='office' && hubs.map(h=><Pressable key={h.id} onPress={()=>setHubId(h.id)} style={[s.hub,hubId===h.id&&s.hubOn]}><Text style={type.name}>{h.businessName} · {h.city} {hubId===h.id?'✓':''}</Text><Text style={type.meta}>{h.address || ''}</Text></Pressable>)}
       {receiverMode!=='office' && <>
@@ -243,7 +244,7 @@ export default function OfisiTumaScreen(_: P) {
           <View style={s.chips}>
             <Pressable onPress={()=>setReceiverMode('office')} style={[s.chip,receiverMode==='office'&&s.chipOn]}><Text style={{color:receiverMode==='office'?'#fff':colors.ink}}>Ofisi ya Kentexa</Text></Pressable>
             <Pressable onPress={()=>setReceiverMode('manual')} style={[s.chip,receiverMode==='manual'&&s.chipOn]}><Text style={{color:receiverMode==='manual'?'#fff':colors.ink}}>Mtu / ofisi nyingine</Text></Pressable>
-            <Pressable onPress={()=>{setReceiverMode('customer');setManualReceiverName('');setManualReceiverPhone('');}} style={[s.chip,receiverMode==='customer'&&s.chipOn]}><Text style={{color:receiverMode==='customer'?'#fff':colors.ink}}>Wateja wajichukulie</Text></Pressable>
+            {!!selfCollectPhone && <Pressable onPress={()=>{setReceiverMode('customer');setManualReceiverName(selectedParcels[0]?.recipientName || '');setManualReceiverPhone(selfCollectPhone);}} style={[s.chip,receiverMode==='customer'&&s.chipOn]}><Text style={{color:receiverMode==='customer'?'#fff':colors.ink}}>Wateja wajichukulie</Text></Pressable>}
           </View>
           {receiverMode==='office' ? hubs.map(h=><Pressable key={h.id} onPress={()=>setHubId(h.id)} style={[s.hub,hubId===h.id&&s.hubOn]}><Text style={type.name}>{h.businessName} · {h.city} {hubId===h.id?'✓':''}</Text><Text style={type.meta}>{h.address || ''}</Text></Pressable>) : receiverMode==='manual' ? <>
             <TextInput value={manualReceiverName} onChangeText={setManualReceiverName} placeholder="Jina la mpokeaji" style={s.input}/>
