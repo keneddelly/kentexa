@@ -339,6 +339,25 @@ export class VanPilotController {
     return this.assignments.listPendingReceiptsForSuperAgent(ctx);
   }
 
+  // ── SUPER AGENT: parcel movement exception reporting ─────────────────────
+  @Post('assignments/:assignmentId/exceptions')
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  reportMovementException(
+    @CurrentRoleContext() ctx: RoleContext,
+    @Param('assignmentId', ParseIntPipe) assignmentId: number,
+    @Body() dto: { kind: 'missing' | 'damaged' | 'wrong_office' | 'other'; description: string },
+  ) {
+    return this.assignments.reportMovementException(ctx, assignmentId, dto);
+  }
+
+  @Get('desk/movement-exceptions')
+  @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
+  @RequireActiveRole(AccountRoleType.SUPER_AGENT)
+  listMovementExceptions(@CurrentRoleContext() ctx: RoleContext, @Query('status') status?: string) {
+    return this.assignments.listMovementExceptionsForSuperAgent(ctx, status);
+  }
+
   // ── SUPER AGENT: receiving desk ──────────────────────────────────────────
   @Patch('assignments/:assignmentId/confirm-receipt')
   @UseGuards(JwtAuthGuard, RoleContextGuard, ActiveRoleGuard)
