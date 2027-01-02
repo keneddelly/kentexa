@@ -6,6 +6,7 @@ export type RootStackParams = {
   Thread: { mode: 'buyer' | 'seller'; id: number; title?: string };
   Web: { url: string; title?: string };
   Login: undefined;
+  Register: undefined;
   Create: undefined;
   CreateClassified: undefined;
   Account: undefined;
