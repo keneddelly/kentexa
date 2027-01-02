@@ -3732,6 +3732,12 @@ export class SuperAgentsService {
     const carrier = dto.transportProviderId != null && this.shehenaTransport && shipment.superAgent?.id
       ? await this.shehenaTransport.assertUsable(shipment.superAgent.id, Number(dto.transportProviderId))
       : null;
+    // A selected Kentexa transporter must be durably linked in the same
+    // transaction as dispatch. Do not dispatch first and silently lose the
+    // assignment if a later best-effort UPDATE fails.
+    if (carrier && !(await this.shehenaTransport!.ready())) {
+      throw new ConflictException('Usafiri wa Kentexa haujawezeshwa kikamilifu. Hakuna kilichotumwa; jaribu tena baadaye.');
+    }
     if (carrier && !String(dto.transportCompany || '').trim()) dto = { ...dto, transportCompany: carrier.name };
 
     const lastMileAgent = (shipment as any).lastMileSuperAgent as SuperAgent | null;
@@ -3775,6 +3781,12 @@ export class SuperAgentsService {
         courierCostReceipt: dto.courierCostReceipt || null,
         notes: dto.notes || shipment.notes,
       });
+      if (carrier) {
+        await manager.query(
+          'UPDATE public.bulk_shipment SET "transportProviderId" = $2 WHERE id = $1',
+          [shipmentId, carrier.id],
+        );
+      }
       for (const parcel of locked) {
         await manager.getRepository(Parcel).update(parcel.id, {
           status: ParcelStatus.DISPATCHED, dispatchTime: dispatchedAt,
@@ -3811,8 +3823,8 @@ export class SuperAgentsService {
     const handoverCode = this.shehenaCodes ? await this.shehenaCodes.issue(shipmentId).catch(() => null) : null;
 
     if (carrier && this.shehenaTransport) {
-      await this.shehenaTransport.link(shipmentId, carrier.id).catch((e) => console.warn('Shehena transport link failed:', e?.message));
-      // The transporter sees it on its dashboard (in-app only: no KenteXa SMS spent).
+      // The transporter sees the transactionally linked shehena on its dashboard
+      // (in-app only: no KenteXa SMS spent).
       const [owner] = await this.dataSource.query(`SELECT "userId" FROM public.transport_provider WHERE id = $1`, [carrier.id]).catch(() => []);
       if (owner?.userId) {
         this.inAppNotif.notify({
