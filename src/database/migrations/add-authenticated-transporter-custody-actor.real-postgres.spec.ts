@@ -49,4 +49,16 @@ suite('Authenticated transporter custody actor migration: real PostgreSQL', () =
       VALUES (1,'transport_provider_collected','bad-provider-actor','transport_provider',7)`))
       .rejects.toThrow();
   });
+
+  it('refuses rollback after transporter custody evidence has been recorded', async () => {
+    const migration = new AllowAuthenticatedTransporterCustodyActor1794500000000();
+    const runner = ds.createQueryRunner();
+    try {
+      await expect(migration.down(runner))
+        .rejects.toThrow('Cannot revert authenticated transporter custody actor constraint while evidence exists');
+    } finally { await runner.release(); }
+    const row = (await ds.query(`SELECT count(*)::int AS n FROM public.parcel_custody_event
+      WHERE "actorSource" = 'transport_provider'`))[0];
+    expect(row.n).toBe(1);
+  });
 });
