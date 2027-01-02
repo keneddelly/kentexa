@@ -23,6 +23,9 @@ export default function OfisiTumaScreen(_: P) {
   const [hubId, setHubId] = useState<number | null>(null);
   const [batch, setBatch] = useState<Batch | null>(null);
   const [dispatchParcel, setDispatchParcel] = useState<Parcel | null>(null);
+  const [receiverMode, setReceiverMode] = useState<'office' | 'manual' | 'customer'>('office');
+  const [manualReceiverName, setManualReceiverName] = useState('');
+  const [manualReceiverPhone, setManualReceiverPhone] = useState('');
   const [transportCompany, setTransportCompany] = useState('');
   const [transportReference, setTransportReference] = useState('');
   const [addTarget, setAddTarget] = useState<Batch | null>(null);
@@ -91,19 +94,37 @@ export default function OfisiTumaScreen(_: P) {
     finally { setBusy(false); }
   };
 
+  // Web parity: a single parcel is a Shehena of one. Resolve who receives it,
+  // create the canonical bulk shipment, then dispatch through the same handover flow.
   const dispatchSingle = async () => {
     if (!dispatchParcel) return;
+    if (receiverMode === 'office' && !hubId) return setError('Chagua ofisi ya kupokea.');
+    if (receiverMode !== 'office' && (!manualReceiverName.trim() || !manualReceiverPhone.trim())) {
+      return setError('Weka jina na simu ya atakayepokea.');
+    }
     if (!transportCompany.trim()) return setError('Weka jina la basi au kampuni ya usafiri.');
     setBusy(true); setError(''); setNotice('');
     try {
-      await api.patch('/super-agents/parcels/' + encodeURIComponent(dispatchParcel.trackingNumber) + '/dispatch', {
-        transportType: 'bus', busCompany: transportCompany.trim(),
-        busTicketNumber: transportReference.trim() || undefined,
+      const created: any = await api.post('/super-agents/bulk-shipments', {
+        destinationCity: dispatchParcel.destinationCity,
+        destinationSuperAgentId: receiverMode === 'office' ? hubId : undefined,
+        manualContactName: receiverMode === 'office' ? undefined : manualReceiverName.trim(),
+        manualContactPhone: receiverMode === 'office' ? undefined : manualReceiverPhone.trim(),
+        manualContactCity: dispatchParcel.destinationCity,
+        trackingNumbers: [dispatchParcel.trackingNumber],
       });
-      setNotice((dispatchParcel.customerNumber || dispatchParcel.trackingNumber) + ' imetumwa kwa usafiri.');
+      if (!created?.shipmentId || Number(created.linkedCount || 0) !== 1) {
+        throw new Error('Shehena haikuundwa kikamilifu kwa kifurushi hiki. Hakiki orodha kabla ya kujaribu tena.');
+      }
+      const sent: any = await api.patch('/super-agents/bulk-shipments/' + created.shipmentId + '/dispatch', {
+        transportCompany: transportCompany.trim(),
+        transportRef: transportReference.trim() || undefined,
+      });
+      setNotice('Kifurushi ' + (dispatchParcel.customerNumber || dispatchParcel.trackingNumber) +
+        ' kimetumwa kupitia Shehena. ' + (sent?.handoverCode ? 'Namba ya makabidhiano: ' + sent.handoverCode : 'Angalia Historia ya Shehena kwa taarifa za makabidhiano.'));
       setDispatchParcel(null); setTransportCompany(''); setTransportReference('');
-      await load();
-    } catch (e: any) { setError(e?.message || 'Imeshindwa kutuma kifurushi.'); }
+      setManualReceiverName(''); setManualReceiverPhone(''); setHubId(null); await load();
+    } catch (e: any) { setError(e?.message || 'Imeshindwa kutuma kifurushi kupitia Shehena.'); }
     finally { setBusy(false); }
   };
 
@@ -140,13 +161,25 @@ export default function OfisiTumaScreen(_: P) {
       <Button title={busy ? 'Inaongeza…' : 'Ongeza kwenye shehena (' + selected.length + ')'} onPress={() => addToBatch(addTarget)} disabled={busy || !selected.length}/>
       <Pressable onPress={() => { setAddTarget(null); setSelected([]); }} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : !!dispatchParcel ? <View style={s.card}>
-      <Text style={type.name}>Tuma kifurushi kimoja</Text>
+      <Text style={type.name}>Tuma mzigo mmoja · Shehena ya 1</Text>
       <Text style={s.code}>{dispatchParcel.customerNumber || dispatchParcel.trackingNumber} → {dispatchParcel.destinationCity}</Text>
-      <Text style={type.meta}>Kifurushi hiki kitatumwa peke yake; hakitaunda shehena ya pamoja.</Text>
+      <Text style={type.meta}>Chagua atakayepokea huko, kisha weka usafiri. Mfumo utatumia utaratibu uleule wa Shehena wa web.</Text>
+      <Text style={s.fieldLabel}>Atakayepokea</Text>
+      <View style={s.chips}>
+        <Pressable onPress={() => setReceiverMode('office')} style={[s.chip,receiverMode==='office'&&s.chipOn]}><Text style={{color:receiverMode==='office'?'#fff':colors.ink}}>Ofisi ya Kentexa</Text></Pressable>
+        <Pressable onPress={() => setReceiverMode('manual')} style={[s.chip,receiverMode==='manual'&&s.chipOn]}><Text style={{color:receiverMode==='manual'?'#fff':colors.ink}}>Mtu / ofisi nyingine</Text></Pressable>
+        <Pressable onPress={() => {setReceiverMode('customer');setManualReceiverName(dispatchParcel.recipientName || '');setManualReceiverPhone(dispatchParcel.recipientPhone || dispatchParcel.senderPhone || '');}} style={[s.chip,receiverMode==='customer'&&s.chipOn]}><Text style={{color:receiverMode==='customer'?'#fff':colors.ink}}>Mteja mwenyewe</Text></Pressable>
+      </View>
+      {receiverMode==='office' && hubs.map(h=><Pressable key={h.id} onPress={()=>setHubId(h.id)} style={[s.hub,hubId===h.id&&s.hubOn]}><Text style={type.name}>{h.businessName} · {h.city} {hubId===h.id?'✓':''}</Text><Text style={type.meta}>{h.address || ''}</Text></Pressable>)}
+      {receiverMode!=='office' && <>
+        <TextInput value={manualReceiverName} onChangeText={setManualReceiverName} placeholder="Jina la mpokeaji" style={s.input}/>
+        <TextInput value={manualReceiverPhone} onChangeText={setManualReceiverPhone} placeholder="Namba ya simu ya mpokeaji" keyboardType="phone-pad" style={s.input}/>
+      </>}
+      <Text style={s.fieldLabel}>Usafiri</Text>
       <TextInput value={transportCompany} onChangeText={setTransportCompany} placeholder="Jina la basi / kampuni ya usafiri" style={s.input}/>
-      <TextInput value={transportReference} onChangeText={setTransportReference} placeholder="Namba ya tiketi (si lazima)" style={s.input}/>
-      <Button title={busy ? 'Inatuma…' : 'Thibitisha na tuma kifurushi'} onPress={dispatchSingle} disabled={busy || !transportCompany.trim()}/>
-      <Pressable onPress={() => {setDispatchParcel(null);setTransportCompany('');setTransportReference('');}} style={s.cancel}><Text>Rudi</Text></Pressable>
+      <TextInput value={transportReference} onChangeText={setTransportReference} placeholder="Namba ya tiketi / rejea (hiari)" style={s.input}/>
+      <Button title={busy ? 'Inatuma…' : 'Unda Shehena ya 1 na tuma'} onPress={dispatchSingle} disabled={busy || !transportCompany.trim() || (receiverMode==='office'&&!hubId) || (receiverMode!=='office'&&(!manualReceiverName.trim()||!manualReceiverPhone.trim()))}/>
+      <Pressable onPress={() => {setDispatchParcel(null);setTransportCompany('');setTransportReference('');setHubId(null);}} style={s.cancel}><Text>Rudi</Text></Pressable>
     </View> : !!batch ? <View style={s.card}>
       <Text style={type.name}>Tuma shehena · {batch.destinationCity}</Text>
       <Text style={type.meta}>Vifurushi: {batch.totalParcels} · {batch.lastMileSuperAgent?.businessName || ''}</Text>
@@ -161,7 +194,7 @@ export default function OfisiTumaScreen(_: P) {
         <View style={s.parcelTop}><Text style={s.parcelCode}>{p.customerNumber || p.trackingNumber}</Text><Text style={s.parcelStatus}>Iko ofisini</Text></View>
         <Text style={s.route}>{'Ofisi yako'}  →  {p.destinationCity}</Text>
         {!!p.itemDescription && <Text style={s.parcelMeta}>{p.itemDescription}</Text>}
-        <Pressable style={s.sendButton} onPress={() => {setDispatchParcel(p);setTransportCompany('');setTransportReference('');}}>
+        <Pressable style={s.sendButton} onPress={() => {setDispatchParcel(p);setTransportCompany('');setTransportReference('');setHubId(null);setReceiverMode('office');setManualReceiverName('');setManualReceiverPhone('');selectCity(p.destinationCity);}}>
           <Text style={s.sendButtonText}>Tuma</Text>
         </Pressable>
       </View>)}
