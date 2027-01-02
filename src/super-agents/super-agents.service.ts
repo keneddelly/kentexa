@@ -3400,7 +3400,9 @@ export class SuperAgentsService {
 
     const candidates = await this.parcelRepo.find({
       where,
-      order: { createdAt: 'ASC' } as any,
+      // Show the most recently received/registered parcels first in the
+      // office dispatch queue; older waiting parcels remain below.
+      order: { createdAt: 'DESC' } as any,
     });
     return candidates.map((p) => ({ ...p, customerNumber: customerParcelNumber(p) }));
   }
