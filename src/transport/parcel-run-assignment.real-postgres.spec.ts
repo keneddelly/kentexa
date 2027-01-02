@@ -911,6 +911,53 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     expect(after[0].resolvedAt).toBeNull();
   });
 
+  it('accepts wrong-office custody only at the reported holding office and redirects the original assignment without claiming destination receipt', async () => {
+    const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const actualHub = await mkSuperAgent();
+    const expectedCtx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    const actualCtx = mkSuperAgentRoleContext(actualHub.userId, actualHub.id);
+    const report = await assignmentService.reportMovementException(expectedCtx, assignment.id, {
+      kind: 'wrong_office',
+      description: 'Carrier delivered parcel to another Kentexa office',
+      actualHoldingSuperAgentId: actualHub.id,
+    });
+
+    await expect(assignmentService.acceptWrongOfficeRecovery(expectedCtx, report.id))
+      .rejects.toBeInstanceOf(ForbiddenException);
+
+    const accepted = await assignmentService.acceptWrongOfficeRecovery(actualCtx, report.id);
+    expect(accepted.status).toBe(ParcelRunAssignmentStatus.REDIRECTED);
+    expect(accepted.destinationReceiptConfirmed).toBe(false);
+
+    const reread = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
+    expect(reread.status).toBe(ParcelRunAssignmentStatus.REDIRECTED);
+    const exception = (await ds.query(
+      'SELECT status, "resolvedByUserId", "resolutionNote" FROM public.parcel_movement_exception WHERE id=$1',
+      [report.id],
+    ))[0];
+    expect(exception.status).toBe('resolved');
+    expect(Number(exception.resolvedByUserId)).toBe(actualHub.userId);
+    expect(exception.resolutionNote).toContain('Final-destination receipt remains unconfirmed');
+
+    const events = await ds.query(
+      'SELECT "eventKind", "toCustodianType", "toCustodianId", "assignmentId" FROM public.parcel_custody_event WHERE "parcelId"=$1 ORDER BY id ASC',
+      [parcel.id],
+    );
+    expect(events.map((event: any) => event.eventKind)).toContain('parcel_run_unloaded');
+    const recovery = events.find((event: any) => event.eventKind === 'wrong_office_recovery_received');
+    expect(recovery).toBeDefined();
+    expect(recovery.toCustodianType).toBe('super_agent');
+    expect(Number(recovery.toCustodianId)).toBe(actualHub.id);
+    expect(Number(recovery.assignmentId)).toBe(assignment.id);
+    expect(events.map((event: any) => event.eventKind)).not.toContain('destination_hub_received');
+    expect(await ds.getRepository(ParcelCustodyEvent).count({
+      where: { parcelId: parcel.id, eventKind: 'wrong_office_recovery_received' },
+    })).toBe(1);
+
+    await expect(assignmentService.acceptWrongOfficeRecovery(actualCtx, report.id))
+      .rejects.toBeInstanceOf(ConflictException);
+  });
+
   it('keeps an exception-reported parcel blocked from a new Run until receipt is resolved', async () => {
     const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
     await assignmentService.reportMovementException(
