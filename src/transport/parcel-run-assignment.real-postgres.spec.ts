@@ -994,6 +994,26 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     expect(nextAssignment.id).not.toBe(assignment.id);
     const original = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
     expect(original.status).toBe(ParcelRunAssignmentStatus.REDIRECTED);
+
+    // Complete the second physical leg and independently confirm receipt.
+    const providerCtx = mkRoleContext(userId, provider.id);
+    await assignmentService.markLoaded(providerCtx, nextAssignment.id);
+    await assignmentService.markUnloaded(providerCtx, nextAssignment.id);
+    const received = await assignmentService.confirmReceipt(
+      mkSuperAgentRoleContext(destHub.userId, destHub.id),
+      nextAssignment.id,
+    );
+    expect(received.status).toBe(ParcelRunAssignmentStatus.RECEIVED);
+    expect(received.receivedAt).not.toBeNull();
+
+    const finalEvents = await ds.query(
+      'SELECT "eventKind", "assignmentId" FROM public.parcel_custody_event WHERE "parcelId"=$1 ORDER BY id ASC',
+      [parcel.id],
+    );
+    expect(finalEvents.filter((event: any) => event.eventKind === 'wrong_office_recovery_received')).toHaveLength(1);
+    expect(finalEvents.filter((event: any) => event.eventKind === 'parcel_run_received')).toHaveLength(1);
+    expect(finalEvents.filter((event: any) => event.eventKind === 'destination_hub_received')).toHaveLength(1);
+    expect(Number(finalEvents.find((event: any) => event.eventKind === 'destination_hub_received').assignmentId)).toBe(nextAssignment.id);
   });
   it('keeps an exception-reported parcel blocked from a new Run until receipt is resolved', async () => {
     const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
