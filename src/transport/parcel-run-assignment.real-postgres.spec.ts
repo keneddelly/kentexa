@@ -846,6 +846,25 @@ suite('Stage 3S-C3 — parcel run assignment and multi-stop movement, real Postg
     expect(queue.map((row) => Number(row.id))).toContain(Number(report.id));
   });
 
+  it('resolves an open exception only when the receiving office confirms physical receipt', async () => {
+    const { destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
+    const ctx = mkSuperAgentRoleContext(destHub.userId, destHub.id);
+    const report = await assignmentService.reportMovementException(ctx, assignment.id,
+      { kind: 'missing', description: 'Parcel not initially found at the receiving office' });
+    const before = await ds.query('SELECT status FROM public.parcel_movement_exception WHERE id=$1', [report.id]);
+    expect(before[0].status).toBe('open');
+
+    await assignmentService.confirmReceipt(ctx, assignment.id);
+    const after = await ds.query('SELECT status, "resolutionNote", "resolvedByUserId", "resolvedAt" FROM public.parcel_movement_exception WHERE id=$1', [report.id]);
+    expect(after[0].status).toBe('resolved');
+    expect(after[0].resolutionNote).toContain('Physical receipt independently confirmed');
+    expect(Number(after[0].resolvedByUserId)).toBe(ctx.userId);
+    expect(after[0].resolvedAt).not.toBeNull();
+    const assignmentAfter = await ds.getRepository(ParcelRunAssignment).findOneByOrFail({ id: assignment.id });
+    expect(assignmentAfter.status).toBe(ParcelRunAssignmentStatus.RECEIVED);
+    expect(await ds.getRepository(ParcelCustodyEvent).count({ where: { parcelId: parcel.id, eventKind: 'parcel_run_received' } })).toBe(1);
+  });
+
   it('keeps an exception-reported parcel blocked from a new Run until receipt is resolved', async () => {
     const { userId, provider, destHub, parcel, assignment } = await mkUnloadedAssignmentAtSuperAgentStop();
     await assignmentService.reportMovementException(
