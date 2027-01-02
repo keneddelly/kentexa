@@ -78,6 +78,28 @@ describe('Super Agent Shehena receiving', () => {
     expect(service.shehenaCodes.issue).not.toHaveBeenCalled();
   });
 
+  it('retries only parcels still awaiting receipt after a partial batch attempt', async () => {
+    const service = build('KTX-002');
+    service.shehenaCodes.checkReceive
+      .mockResolvedValueOnce({
+        withCode: true, reason: null,
+        trackingNumbers: ['KTX-001', 'KTX-002'],
+        skippedTrackingNumbers: [],
+      })
+      .mockResolvedValueOnce({
+        withCode: true, reason: null,
+        trackingNumbers: ['KTX-002'],
+        skippedTrackingNumbers: [],
+      });
+    await expect(service.receiveShehena(user, 91, { code: '123456' }, roleContext))
+      .resolves.toMatchObject({ received: 1, skipped: ['KTX-002'], complete: false });
+    await expect(service.receiveShehena(user, 91, { code: '123456' }, roleContext))
+      .resolves.toMatchObject({ received: 1, skipped: [], complete: true });
+    expect(service.confirmShipmentArrived.mock.calls.map((call: any[]) => call[1]))
+      .toEqual(['KTX-001', 'KTX-002', 'KTX-002']);
+    expect(service.shehenaCodes.markArrived).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a batch open when a parcel has an unexpected state', async () => {
     const service = build();
     service.shehenaCodes.checkReceive.mockResolvedValue({
