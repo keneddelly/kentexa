@@ -222,15 +222,22 @@ export class ParcelRunAssignmentService {
       if (!latest.length || latest[0].toCustodianType !== 'super_agent' || Number(latest[0].toCustodianId) !== Number(ctx.profileId)) {
         throw new NotFoundException('Parcel not found');
       }
+      // Serialize release against the provider's Run lifecycle transition.
+      // A tender must never be issued for a closed, started, completed or
+      // cancelled Run (the provider's tender inbox only exposes scheduled/open).
       const runRows = await manager.query(
-        `SELECT r.id, r."providerId", s."superAgentId"
+        `SELECT r.id, r."providerId", r.status, s."superAgentId"
            FROM public.transport_run r
            JOIN public.transport_run_stop s ON s.id=$2 AND s."runId"=r.id
-          WHERE r.id=$1 AND r."providerId"=$3`,
+          WHERE r.id=$1 AND r."providerId"=$3
+          FOR UPDATE OF r`,
         [dto.runId, dto.loadRunStopId, dto.transportProviderId],
       );
       if (!runRows.length || Number(runRows[0].superAgentId) !== Number(ctx.profileId)) {
         throw new NotFoundException('Run not found');
+      }
+      if (!['scheduled', 'open'].includes(String(runRows[0].status))) {
+        throw new ConflictException('Movement tenders can only be released for a scheduled or open Run');
       }
       const existing = await manager.query(
         `SELECT * FROM public.parcel_movement_tender WHERE "idempotencyKey"=$1`,
