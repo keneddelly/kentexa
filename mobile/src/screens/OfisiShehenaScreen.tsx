@@ -114,7 +114,7 @@ export default function OfisiShehenaScreen(_: P) {
         setNotice('Namba imerejeshwa. SMS haijathibitishwa kufika; wasiliana na ofisi inayopokea.');
       }
     } catch (e: any) {
-      setError(e?.message || 'Imeshindikana kurejesha namba ya shehena.');
+      setError(String(e?.message || '').includes('Cannot POST') ? 'Huduma ya kurejesha namba bado haijawezeshwa kwenye seva. Usitume kifurushi tena; wasiliana na msaada wa Kentexa.' : (e?.message || 'Imeshindikana kurejesha namba ya makabidhiano.'));
     } finally {
       setBusy('');
     }
@@ -163,13 +163,13 @@ export default function OfisiShehenaScreen(_: P) {
           <Text style={type.meta}>Kwenda: {row.destinationCity || '—'} · Vifurushi: {row.totalParcels}</Text>
           {!!row.handoverCode ? (
             <>
-              <Text style={type.small}>Namba ya kuandika kwenye mzigo</Text>
+              <Text style={type.small}>Namba ya makabidhiano · itumie kuthibitisha kupokea</Text>
               <Text selectable style={s.handover}>{row.handoverCode}</Text>
               {row.codeRecovered && !row.receiverNotified && <Text style={s.warning}>SMS haijathibitishwa kufika. Wasiliana na ofisi inayopokea na uwape namba hii.</Text>}
             </>
           ) : (
             <>
-              <Text style={s.warning}>Namba haikupatikana wakati wa kutuma.</Text>
+              <Text style={s.warning}>Namba ya makabidhiano haikupatikana.</Text>
               <Button title={busy === 'recover-' + row.id ? 'Inarejesha…' : 'Rejesha namba'}
                 onPress={() => recover(row)} disabled={!!busy} />
             </>
