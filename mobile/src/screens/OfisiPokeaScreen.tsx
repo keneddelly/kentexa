@@ -82,7 +82,7 @@ export default function OfisiPokeaScreen({ navigation }: P) {
       setError(e?.message || 'Imeshindikana kupakia mizigo inayoingia.');
     } finally { setLoading(false); }
   }, []);
-  useEffect(() => { if (user) load(); }, [user, load]);
+  useFocusEffect(useCallback(() => { if (user) load(); return undefined; }, [user, load]));
 
   const parcels = useMemo(() => {
     const map = new Map<string, Parcel>();
