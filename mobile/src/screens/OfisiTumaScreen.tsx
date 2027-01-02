@@ -11,7 +11,7 @@ import type { RootStackParams } from '../navigation/types';
 type P = NativeStackScreenProps<RootStackParams, 'OfisiTuma'>;
 type Parcel = { trackingNumber: string; customerNumber?: string; destinationCity: string; originCity?: string; status: string; itemDescription?: string; senderName?: string; recipientName?: string; senderPhone?: string; recipientPhone?: string; orderTrackingNumber?: string };
 type Hub = { id: number; businessName: string; city: string; address?: string };
-type Batch = { id: number; shipmentCode?: string; destinationCity: string; totalParcels: number; lastMileSuperAgent?: Hub | null };
+type Batch = { id: number; shipmentCode?: string; destinationCity: string; totalParcels: number; createdAt?: string; lastMileSuperAgent?: Hub | null };
 
 export default function OfisiTumaScreen(_: P) {
   const [parcels, setParcels] = useState<Parcel[]>([]);
@@ -45,7 +45,7 @@ export default function OfisiTumaScreen(_: P) {
         api.get<Batch[]>('/super-agents/bulk-shipments/open'),
       ]);
       setParcels(Array.isArray(candidateRows) ? candidateRows : []);
-      setOpen(Array.isArray(openRows) ? openRows : []);
+      setOpen(Array.isArray(openRows) ? [...openRows].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()) : []);
     } catch (e: any) { setError(e?.message || 'Imeshindwa kupakia TUMA.'); }
     finally { setLoading(false); }
   }, []);
@@ -171,7 +171,7 @@ export default function OfisiTumaScreen(_: P) {
       </View>
       <Button title="＋ Unda shehena ya vifurushi vingi" dark={false} onPress={() => {setDestination('');setSelected([]);setHubId(null);setBatch(null);setAddTarget(null);setCreatingBatch(true);setError('');}}/>
       {open.map(item => <View key={item.id} style={s.card}>
-        <Text style={s.code}>{item.shipmentCode || 'Shehena #' + item.id}</Text>
+        <Text style={s.code}>{'Shehena ya ' + item.destinationCity}</Text>
         <Text style={type.meta}>{item.destinationCity} · Vifurushi ndani: {item.totalParcels}</Text>
         <Button title="Ongeza vifurushi" dark={false} onPress={() => {setSelected([]);setAddTarget(item);}}/>
         <Button title="Weka usafiri na tuma shehena" onPress={() => setBatch(item)}/>
